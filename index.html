@@ -1065,11 +1065,10 @@ body{background:radial-gradient(ellipse at 5% 0%,rgba(219,234,254,.55),transpare
 #page-dashboard .wel{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.12);padding:24px;min-height:150px;background:linear-gradient(115deg,#172554 0%,#1d4ed8 62%,#0ea5e9 120%);box-shadow:0 16px 36px rgba(37,99,235,.17)}
 #page-dashboard .wel-topline{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:18px;direction:rtl}
 #page-dashboard .wel-info{min-width:0;flex:1}
-#page-dashboard .wel-clock{flex:0 0 auto;min-width:174px;padding:10px 14px;border:1px solid rgba(255,255,255,.24);border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.12);text-align:center;backdrop-filter:blur(8px);font-variant-numeric:tabular-nums}
+#page-dashboard .wel-clock{flex:0 0 auto;min-width:174px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;text-align:center;backdrop-filter:none;font-variant-numeric:tabular-nums}
 #page-dashboard .wel-clock-time{font-size:clamp(1.35rem,3vw,2rem);line-height:1.35;font-weight:800;letter-spacing:.04em;white-space:nowrap}
 #page-dashboard .wel-clock-date{margin-top:3px;font-size:.78rem;font-weight:700;white-space:nowrap}
-#page-dashboard .wel-clock-zone{margin-top:3px;font-size:.64rem;opacity:.76}
-@media(max-width:520px){#page-dashboard .wel{padding:16px 13px}#page-dashboard .wel-topline{gap:8px;align-items:flex-start}#page-dashboard .wel-clock{min-width:126px;padding:8px 7px;border-radius:11px}#page-dashboard .wel-clock-time{font-size:1.25rem}#page-dashboard .wel-clock-date{font-size:.67rem;white-space:normal;line-height:1.5}#page-dashboard .wel-clock-zone{font-size:.58rem}#page-dashboard .wel-info h2{font-size:1rem}#page-dashboard .wel-info #ws{font-size:.72rem!important}#page-dashboard .wel-info .online{font-size:.62rem;padding:5px 7px;gap:5px}}
+@media(max-width:520px){#page-dashboard .wel{padding:16px 13px}#page-dashboard .wel-topline{gap:8px;align-items:flex-start}#page-dashboard .wel-clock{min-width:126px;padding:0}#page-dashboard .wel-clock-time{font-size:1.25rem}#page-dashboard .wel-clock-date{font-size:.67rem;white-space:normal;line-height:1.5}#page-dashboard .wel-info h2{font-size:1rem}#page-dashboard .wel-info #ws{font-size:.72rem!important}#page-dashboard .wel-info .online{font-size:.62rem;padding:5px 7px;gap:5px}}
 @media(max-width:360px){#page-dashboard .wel-clock{min-width:112px;padding:7px 5px}#page-dashboard .wel-clock-time{font-size:1.12rem}#page-dashboard .wel-info .online{font-size:.57rem}}
 
 #page-dashboard .wel:after{content:"";position:absolute;left:-35px;top:-85px;width:230px;height:230px;border:1px solid rgba(255,255,255,.15);border-radius:50%;box-shadow:0 0 0 26px rgba(255,255,255,.035),0 0 0 54px rgba(255,255,255,.025);pointer-events:none}
@@ -1246,10 +1245,9 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <p id="ws" style="font-size:.82rem;opacity:.9"></p>
 <div class="online"><i></i> آنلاین — همگام با سرور</div>
 </div>
-<div class="wel-clock" role="group" aria-label="ساعت و تاریخ تهران">
+<div class="wel-clock" role="group" aria-label="ساعت و تاریخ محلی">
 <div class="wel-clock-time" id="wel-clock-time" dir="ltr">--:--:--</div>
 <div class="wel-clock-date" id="wel-clock-date">در حال دریافت تاریخ…</div>
-<div class="wel-clock-zone">به وقت تهران</div>
 </div>
 </div>
 <p style="font-size:.75rem;opacity:.9;margin-top:8px">مدیریت مدرسه شهید فتح‌الله فلاح‌پور</p>
@@ -1261,8 +1259,8 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
   var dateEl=document.getElementById('wel-clock-date');
   if(!timeEl||!dateEl||timeEl.getAttribute('data-clock-ready'))return;
   timeEl.setAttribute('data-clock-ready','1');
-  var timeFmt=new Intl.DateTimeFormat('fa-IR-u-nu-arabext',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-  var dateFmt=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext',{timeZone:'Asia/Tehran',weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  var timeFmt=new Intl.DateTimeFormat('fa-IR-u-nu-arabext',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  var dateFmt=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   var lastDate='';
   function tick(){
     var now=new Date();
