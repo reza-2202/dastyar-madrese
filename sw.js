@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v119-20261128-statfeedback1';const BASE = '/dastyar-madrese/';
+const CACHE = 'dastyar-shell-v120-20261128-exclusivepanels1';const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE,
   BASE + 'index.html',

@@ -17505,6 +17505,53 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 
 
+<script id="dastyar-exclusive-dashboard-stat-panels-v1">
+(function(){
+  'use strict';
+  if(window.__dastyarExclusiveDashboardPanelsV1)return;
+  window.__dastyarExclusiveDashboardPanelsV1=true;
+  var panelIds=[
+    'pending-file-class-list',
+    'attendance-class-list',
+    'discipline-dash-list',
+    'absent-dash-list',
+    'admin-urgent-messages',
+    'evaluation-class-list',
+    'qa-class-list',
+    'parent-invitation-class-list'
+  ];
+  var actions=[
+    ['togglePendingFileClasses','pending-file-class-list'],
+    ['toggleAttendanceClassList','attendance-class-list'],
+    ['toggleDisciplineDashList','discipline-dash-list'],
+    ['toggleAbsentDashList','absent-dash-list'],
+    ['toggleAdminUrgentPanel','admin-urgent-messages'],
+    ['toggleEvaluationClassList','evaluation-class-list'],
+    ['toggleQaClassList','qa-class-list'],
+    ['toggleParentInvitationClassList','parent-invitation-class-list']
+  ];
+  actions.forEach(function(entry){
+    var name=entry[0],panelId=entry[1],original=window[name];
+    if(typeof original!=='function'||original.__dastyarExclusiveWrapped)return;
+    var wrapped=function(){
+      var own=document.getElementById(panelId);
+      var opening=!!own&&(own.style.display==='none'||!own.style.display);
+      if(opening){
+        panelIds.forEach(function(id){
+          if(id===panelId)return;
+          var other=document.getElementById(id);
+          if(other)other.style.display='none';
+        });
+      }
+      return original.apply(this,arguments);
+    };
+    wrapped.__dastyarExclusiveWrapped=true;
+    wrapped.__dastyarOriginal=original;
+    window[name]=wrapped;
+  });
+})();
+</script>
+
 <style id="dastyar-dashboard-stat-touch-feedback-20261128">
 /* بازخورد دیداری سبک برای کارت‌های آماری داشبورد؛ بدون تغییر رنگ اصلی هر کارت */
 #page-dashboard>#dashboard-stats-rail.sg>.sc{
