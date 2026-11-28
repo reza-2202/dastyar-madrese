@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v121-20261128-tehranclock1';const BASE = '/dastyar-madrese/';
+const CACHE = 'dastyar-shell-v122-20261128-localclock';const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE,
   BASE + 'index.html',
