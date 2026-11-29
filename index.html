@@ -439,7 +439,7 @@ async function syncQueue(){if(!global.navigator.onLine)return;if(syncRunning){sy
       // پاسخ موفق سرور، وضعیت آنلاین را تثبیت می‌کند؛ خطای یک ردیف به‌تنهایی اتصال را قطع نمی‌کند.
       /* فقط فشرده‌سازی محلی صف در مسیر سریع انجام می‌شود. پاک‌سازی قبلی برای تک‌تک ردیف‌ها GET ترتیبی می‌زد و ارسال را بسیار کند می‌کرد؛ تکراری‌های POST هنگام ارسال با شناسهٔ اصلی و پاسخ 23505 ایمن مدیریت می‌شوند. */
       try{await compactQueue();}catch(e){console.warn('فشرده‌سازی صف انجام نشد؛ ادامه با حفظ صف:',e);}
-      var items=await allQueue(), failedCount=0, firstFailure=null, sentCount=0, sentActivities=false, sentEvaluations=false, sentDiscipline=false;
+      var items=await allQueue(), failedCount=0, firstFailure=null, sentCount=0, sentActivities=false, sentEvaluations=false, sentDiscipline=false, sentWeeklySchedules=false;
       for(var i=0;i<items.length;i++){
         if(!global.navigator.onLine)break;
         var item=items[i];
@@ -447,7 +447,7 @@ async function syncQueue(){if(!global.navigator.onLine)return;if(syncRunning){sy
           await syncOne(item);
           await removeQueue(item);
           sentCount++;
-          if(String(item.table||'')==='sa_activities')sentActivities=true;if(String(item.table||'')==='sa_evaluations')sentEvaluations=true;if(String(item.table||'')==='sa_discipline')sentDiscipline=true;
+          if(String(item.table||'')==='sa_activities')sentActivities=true;if(String(item.table||'')==='sa_evaluations')sentEvaluations=true;if(String(item.table||'')==='sa_discipline')sentDiscipline=true;if(String(item.table||'')==='sa_weekly_schedules')sentWeeklySchedules=true;
         }catch(e){
           // Never discard a failed item. Keep it for retry, but don't let one
           // invalid row block unrelated queued changes behind it.
@@ -472,8 +472,11 @@ async function syncQueue(){if(!global.navigator.onLine)return;if(syncRunning){sy
         }catch(qaRefreshError){console.warn('به‌روزرسانی ارزشیابی پرسش‌وپاسخ‌های آفلاین ناموفق بود؛ داده‌های صف حفظ شدند.',qaRefreshError);}
       }
       if(left.length===0){forceLocal=false;global.isOffline=false;notify('همگام‌سازی کامل شد؛ صف تغییرات خالی است.');}
-      else if(sentCount>0)notify('تعداد '+sentCount+' مورد ارسال شد؛ '+left.length+' مورد در صف باقی ماند'+(firstFailure?'؛ خطای نخست: '+firstFailure.table+' / '+firstFailure.message:''));
-      else notify('تعداد '+left.length+' مورد هنوز همگام نشده است'+(firstFailure?'؛ خطا: '+firstFailure.table+' / '+firstFailure.message:''));
+      if(sentWeeklySchedules){try{global.dispatchEvent(new global.Event('dastyar:weekly-sync-complete'));}catch(e){}}
+      if(left.length>0){
+        if(sentCount>0)notify('تعداد '+sentCount+' مورد ارسال شد؛ '+left.length+' مورد در صف باقی ماند'+(firstFailure?'؛ خطای نخست: '+firstFailure.table+' / '+firstFailure.message:''));
+        else notify('تعداد '+left.length+' مورد هنوز همگام نشده است'+(firstFailure?'؛ خطا: '+firstFailure.table+' / '+firstFailure.message:''));
+      }
       updateOfflineBadge();
     }catch(e){if(probeAttempted&&!probeSucceeded)noteServerProbeFailure();console.warn('بررسی/همگام‌سازی سرور ناموفق بود؛ وضعیت اتصال با خطای موقت تغییر نمی‌کند و اطلاعات محفوظ می‌مانند.',e);}finally{syncRunning=false;updateOfflineBadge();if(syncRequested&&global.navigator.onLine){syncRequested=false;setTimeout(function(){syncQueue();},50);}}}
   function queueFingerprint(item){
@@ -10695,7 +10698,7 @@ async function saveWeekly(){
  if(!localWrite(weeklyKey(),all))return;
  renderWeeklyEditor();
  if(user.role==='teacher')renderTeacherTodaySchedule();
- if(!sb||!navigator.onLine||window.isOffline){
+ if(!sb||!navigator.onLine){
   weeklyLastLoadAt=0;
   toast('برنامه روی همین گوشی ذخیره شد؛ پس از اتصال، خودکار برای مدیر ارسال می‌شود.');
   return;
@@ -10729,6 +10732,11 @@ if(!window.__dastyarWeeklySyncListeners){
  window.addEventListener('online',function(){
   weeklyLastLoadAt=0;
   setTimeout(function(){if(user)loadWeeklySchedules(true);},1200);
+  setTimeout(function(){if(user)loadWeeklySchedules(true);},5500);
+ });
+ window.addEventListener('dastyar:weekly-sync-complete',function(){
+  weeklyLastLoadAt=0;
+  if(user&&navigator.onLine)setTimeout(function(){loadWeeklySchedules(true);},250);
  });
  document.addEventListener('visibilitychange',function(){
   if(document.visibilityState!=='visible'||!user)return;
