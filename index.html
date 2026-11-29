@@ -69,7 +69,7 @@
   function putPendingDocument(row){if(!row||!row.id)return Promise.reject(new Error('شناسه فایل برای صف ارسال مشخص نیست'));return store('readwrite',DOCS,function(s){return s.put(clone(row));});}
   function allPendingDocuments(){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(DOCS,'readonly'),req=tx.objectStore(DOCS).getAll();req.onsuccess=function(){resolve(req.result||[]);};req.onerror=function(){reject(req.error||new Error('خواندن صف فایل‌های ارسالی ناموفق بود'));};});});}
   function removePendingDocument(id){return store('readwrite',DOCS,function(s){return s.delete(String(id));});}
-  function buildQuery(filters){var qs=[];(filters||[]).forEach(function(f){if(f.type==='eq')qs.push(encodeURIComponent(f.col)+'=eq.'+encodeURIComponent(f.val));if(f.type==='in'){var vals=Array.isArray(f.val)?f.val:[];var list=vals.map(function(v){return '"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';}).join(',');qs.push(encodeURIComponent(f.col)+'='+encodeURIComponent('in.('+list+')'));}if(f.type==='limit')qs.push('limit='+encodeURIComponent(f.val));if(f.type==='range'){qs.push('offset='+encodeURIComponent(f.from));qs.push('limit='+encodeURIComponent(Math.max(1,f.to-f.from+1)));}if(f.type==='order')qs.push('order='+encodeURIComponent(f.col)+'.'+(f.asc?'asc':'desc'));});return qs.length?'?'+qs.join('&'):'';}
+  function buildQuery(filters){var qs=[];(filters||[]).forEach(function(f){if(f.type==='eq')qs.push(encodeURIComponent(f.col)+'=eq.'+encodeURIComponent(f.val));if(f.type==='in'){var vals=Array.isArray(f.val)?f.val:[];var list=vals.map(function(v){return '"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';}).join(',');qs.push(encodeURIComponent(f.col)+'='+encodeURIComponent('in.('+list+')'));}if(f.type==='limit')qs.push('limit='+encodeURIComponent(f.val));if(f.type==='range'){qs.push('offset='+encodeURIComponent(f.from));qs.push('limit='+encodeURIComponent(Math.max(1,f.to-f.from+1)));}if(f.type==='order')qs.push('order='+encodeURIComponent(f.col)+'.'+(f.asc?'asc':'desc'));if(f.type==='on_conflict')qs.push('on_conflict='+encodeURIComponent(f.val));});return qs.length?'?'+qs.join('&'):'';}
   function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
   function notify(text){try{console.info('[دستیار آفلاین]',text);}catch(e){}}
   var lastBadgeLabel=null,lastBadgeColor=null,badgeRefreshTimer=null,badgeRefreshBusy=false;
@@ -160,7 +160,7 @@
         return builder;
       }
       api.insert=function(rows){return mutationBuilder('POST',rows,{});};
-      api.upsert=function(rows){return mutationBuilder('POST',rows,{'Prefer':'resolution=merge-duplicates,return=representation'});};
+      api.upsert=function(rows,options){if(options&&options.onConflict)filters.push({type:'on_conflict',val:String(options.onConflict)});return mutationBuilder('POST',rows,{'Prefer':'resolution=merge-duplicates,return=representation'});};
       api.update=function(obj){return mutationBuilder('PATCH',obj,{});};
       api.delete=function(){return mutationBuilder('DELETE',undefined,{});};
       // حذف مستقیم و قطعی از سرور؛ این مسیر نباید به صف آفلاین یا پاسخ کش‌شده واگذار شود.
@@ -10545,6 +10545,36 @@ function localWrite(key,val){try{localStorage.setItem(key,JSON.stringify(val));r
 function currentOwner(){return user?(user.role==='admin'?'admin':(user.username||user.full_name||'teacher')):'guest'}
 function fillWeeklyClasses(){const el=document.getElementById('wk-class');if(!el)return;const old=el.value;el.innerHTML=myClasses().map(c=>'<option value="'+escHtml(c.id)+'">'+escHtml(c.label)+'</option>').join('')||'<option value="">کلاسی ندارید</option>';if(old)el.value=old;el.onchange=renderWeeklyEditor}
 function weeklyKey(){return 'dastyar_weekly_schedules_v1'}
+function weeklyNormalizeOwner(value){
+  var s=String(value||'').trim().toLowerCase();
+  try{if(s.normalize)s=s.normalize('NFC');}catch(e){}
+  return s.replace(/ي/g,'ی').replace(/ك/g,'ک');
+}
+function weeklyOwnerAliases(){
+  var values=user?[user.username,user.full_name,currentOwner()]:[];
+  return values.map(weeklyNormalizeOwner).filter(function(x,i,a){return !!x&&a.indexOf(x)===i;});
+}
+function weeklyOwnerMatches(record){
+  var owner=weeklyNormalizeOwner(record&&record.owner);
+  return !!owner&&weeklyOwnerAliases().indexOf(owner)>=0;
+}
+function weeklyTimestamp(record){
+  var value=record&&(record.updated_at||record.created_at)||0;
+  var stamp=typeof value==='number'?value:Date.parse(value);
+  return Number.isFinite(stamp)?stamp:0;
+}
+function weeklyMergeRecords(localRows,serverRows){
+  var map=Object.create(null);
+  function add(record,fromServer){
+    if(!record||record.class_id==null||record.owner==null)return;
+    var key=weeklyRecordKey(record),old=map[key];
+    if(!old||weeklyTimestamp(record)>weeklyTimestamp(old)||(weeklyTimestamp(record)===weeklyTimestamp(old)&&fromServer))map[key]=record;
+  }
+  (Array.isArray(localRows)?localRows:[]).forEach(function(r){add(r,false);});
+  (Array.isArray(serverRows)?serverRows:[]).forEach(function(r){add(r,true);});
+  return Object.keys(map).map(function(k){return map[k];});
+}
+function weeklyAllRecords(){return weeklyMergeRecords(localRead(weeklyKey()),weeklyServerRecords);}
 function renderTeacherTodaySchedule(){
   var box=document.getElementById('teacher-today-schedule'),content=document.getElementById('teacher-today-schedule-content');
   if(!box||!content)return;
@@ -10553,23 +10583,24 @@ function renderTeacherTodaySchedule(){
   var day=weekdayNow(),date=today(),classes=myClasses();
   if(!classes.length){content.innerHTML='برای حساب شما کلاسی تعریف نشده است.';return;}
   if(SCHOOL_DAYS.indexOf(day)<0){content.innerHTML='<b>'+escHtml(day)+'، '+escHtml(date)+'</b><br>امروز در برنامه هفتگی مدرسه زنگی ثبت نشده است.';return;}
-  var all=weeklyAllRecords(),html='',weeklyByClass=Object.create(null);
-  (all||[]).forEach(function(r){var key=String(r.class_id);if(!weeklyByClass[key])weeklyByClass[key]=[];weeklyByClass[key].push(r);});
+  var all=weeklyAllRecords(),html='';
   classes.forEach(function(cl){
-    var records=weeklyByClass[String(cl.id)]||[];
-    var mine=records.filter(function(r){return String(r.owner||'')===String(currentOwner());});
-    var rec=(mine.length?mine:records).slice().sort(function(a,b){return String(b.updated_at||'').localeCompare(String(a.updated_at||''))||Number(b.created_at||0)-Number(a.created_at||0);})[0];
+    var records=all.filter(function(r){return String(r.class_id)===String(cl.id)&&weeklyOwnerMatches(r);});
+    records.sort(function(a,b){return weeklyTimestamp(b)-weeklyTimestamp(a);});
+    var rec=records[0]||null;
     html+='<div style="margin:5px 0 10px"><b>'+escHtml(cl.label||'کلاس')+'</b> — '+escHtml(day)+'، '+escHtml(date)+'</div>';
-    if(!rec||!rec.slots){html+='<div class="meta">برای این کلاس هنوز برنامه هفتگی ذخیره نشده است.</div>';return;}
-    var rows=[];for(var p=1;p<=5;p++){var subject=String(rec.slots[day+'_'+p]||'').trim();if(subject)rows.push('<div style="display:inline-flex;flex:0 0 auto;gap:6px;align-items:center;padding:4px 8px;margin:2px;background:#fff;border:1px solid #dbeafe;border-radius:8px;white-space:nowrap"><b style="color:#1d4ed8">زنگ '+fa(p)+'</b><span>'+escHtml(subject)+'</span></div>');}
+    if(!rec||!rec.slots){html+='<div class="meta">برای این کلاس هنوز برنامه هفتگیِ همین معلم ذخیره نشده است.</div>';return;}
+    var rows=[];
+    for(var p=1;p<=5;p++){
+      var subject=String(rec.slots[day+'_'+p]||'').trim();
+      if(subject)rows.push('<div style="display:inline-flex;flex:0 0 auto;gap:6px;align-items:center;padding:4px 8px;margin:2px;background:#fff;border:1px solid #dbeafe;border-radius:8px;white-space:nowrap"><b style="color:#1d4ed8">زنگ '+fa(p)+'</b><span>'+escHtml(subject)+'</span></div>');
+    }
     html+=rows.length?'<div style="display:flex;flex-wrap:wrap;gap:3px;align-items:center">'+rows.join('')+'</div>':'<div class="meta">برای امروز در برنامه این کلاس درسی ثبت نشده است.</div>';
   });
   content.innerHTML=html;
 }
-
 let weeklyServerRecords=[],weeklyLoadPromise=null,weeklyLastLoadAt=0;
 function weeklyRecordKey(r){return String(r&&r.class_id||'')+'::'+String(r&&r.owner||'');}
-function weeklyAllRecords(){const map=Object.create(null);localRead(weeklyKey()).forEach(r=>{if(r&&r.class_id!=null)map[weeklyRecordKey(r)]=r;});(weeklyServerRecords||[]).forEach(r=>{if(r&&r.class_id!=null)map[weeklyRecordKey(r)]=r;});return Object.keys(map).map(k=>map[k]);}
 async function loadWeeklySchedules(force){
  if(!sb||!user||!navigator.onLine||window.isOffline)return;
  if(weeklyLoadPromise)return weeklyLoadPromise;
@@ -10582,47 +10613,104 @@ async function loadWeeklySchedules(force){
    const result=await sb.from('sa_weekly_schedules').select('*').in('class_id',classIds);
    if(!result||result.error||!Array.isArray(result.data)){console.warn('دریافت برنامه هفتگی ناموفق بود',result&&result.error);return;}
    let serverRows=result.data.slice();
-   const serverKeys=new Set(serverRows.map(weeklyRecordKey));
    const localRows=localRead(weeklyKey());
-   const pending=localRows.filter(r=>r&&classIds.includes(String(r.class_id))&&!serverKeys.has(weeklyRecordKey(r)));
+   const safeLocalRows=Array.isArray(localRows)?localRows:[];
+   const serverByKey=Object.create(null);
+   serverRows.forEach(function(r){if(r&&r.class_id!=null)serverByKey[weeklyRecordKey(r)]=r;});
+   const pending=safeLocalRows.filter(function(r){
+    if(!r||!classIds.includes(String(r.class_id)))return false;
+    var server=serverByKey[weeklyRecordKey(r)];
+    return !server||weeklyTimestamp(r)>weeklyTimestamp(server);
+   });
    if(pending.length){
     const uploaded=await sb.from('sa_weekly_schedules').upsert(pending,{onConflict:'class_id,owner'});
-    if(!uploaded||uploaded.error){console.warn('انتقال برنامه محلی به سرور ناموفق بود',uploaded&&uploaded.error);}
-    else{serverRows=serverRows.concat(pending);pending.forEach(r=>serverKeys.add(weeklyRecordKey(r)));}
+    if(!uploaded||uploaded.error){
+      console.warn('انتقال برنامه محلی به سرور ناموفق بود؛ نسخه محلی حفظ شد',uploaded&&uploaded.error);
+    }else{
+      const verified=await sb.from('sa_weekly_schedules').select('*').in('class_id',classIds);
+      if(verified&&!verified.error&&Array.isArray(verified.data))serverRows=verified.data.slice();
+      else serverRows=serverRows.concat(pending);
+    }
    }
    weeklyServerRecords=serverRows;
-   const merged=localRows.filter(r=>!r||!classIds.includes(String(r.class_id))||!serverKeys.has(weeklyRecordKey(r))).concat(serverRows);
+   const merged=weeklyMergeRecords(safeLocalRows,serverRows);
    localWrite(weeklyKey(),merged);
    weeklyLastLoadAt=Date.now();
    renderWeeklyEditor();
    if(user&&user.role==='teacher')renderTeacherTodaySchedule();
-  }catch(e){console.warn('دریافت برنامه هفتگی',e);}
+  }catch(e){console.warn('دریافت/همگام‌سازی برنامه هفتگی',e);}
  })().finally(function(){weeklyLoadPromise=null;});
  return weeklyLoadPromise;
 }
 function selectedWeekly(){
  const cl=String(document.getElementById('wk-class')?.value||'');
- const records=weeklyAllRecords().filter(x=>String(x.class_id)===cl);
- if(user&&user.role==='teacher')return records.find(x=>String(x.owner)===String(currentOwner()))||null;
- return records.slice().sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))||Number(b.created_at||0)-Number(a.created_at||0))[0]||null;
+ const records=weeklyAllRecords().filter(function(x){return String(x.class_id)===cl;});
+ if(user&&user.role==='teacher'){
+  const mine=records.filter(weeklyOwnerMatches);
+  mine.sort(function(a,b){return weeklyTimestamp(b)-weeklyTimestamp(a);});
+  return mine[0]||null;
+ }
+ return records.slice().sort(function(a,b){return weeklyTimestamp(b)-weeklyTimestamp(a);})[0]||null;
 }
 function renderWeeklyEditor(){const box=document.getElementById('weekly-editor');if(!box)return;const rec=selectedWeekly();let html='<table class="week-grid"><thead><tr><th>روز</th>'+[1,2,3,4,5].map(n=>'<th>زنگ '+fa(n)+'</th>').join('')+'</tr></thead><tbody>';SCHOOL_DAYS.forEach((day,di)=>{html+='<tr><td class="day">'+day+'</td>';for(let period=1;period<=5;period++){const val=rec?.slots?.[day+'_'+period]||'';html+='<td><input aria-label="'+day+' زنگ '+period+'" data-day="'+day+'" data-period="'+period+'" value="'+escHtml(val)+'" placeholder="درس" /></td>'}html+='</tr>'});box.innerHTML=html+'</tbody></table>';const st=document.getElementById('weekly-status');if(st)st.textContent=rec?'برنامهٔ ذخیره‌شدهٔ '+(myClasses().find(c=>String(c.id)===String(rec.class_id))?.label||'کلاس')+(rec.owner_name?' — معلم: '+rec.owner_name:'')+' نمایش داده شد.':'برای این کلاس هنوز برنامه‌ای ذخیره نشده است.'}
 async function saveWeekly(){
  const cls=String(document.getElementById('wk-class')?.value||'');
  if(!cls||!user){toast('ابتدا وارد شوید و کلاس را انتخاب کنید');return;}
  if(user.role==='teacher'&&!myClasses().some(c=>String(c.id)===cls)){toast('اجازه ثبت برنامه برای این کلاس را ندارید');return;}
- const slots={};document.querySelectorAll('#weekly-editor input[data-day]').forEach(i=>slots[i.dataset.day+'_'+i.dataset.period]=i.value.trim());
- const previous=weeklyAllRecords().find(x=>String(x.class_id)===cls&&String(x.owner)===String(currentOwner()));
- const row={id:previous&&previous.id?previous.id:uid(),class_id:cls,owner:currentOwner(),owner_name:user.full_name||user.username||'',updated_at:new Date().toISOString(),slots};
- const all=localRead(weeklyKey()).filter(x=>!(String(x.class_id)===cls&&String(x.owner)===String(currentOwner())));all.push(row);
+ const slots={};
+ document.querySelectorAll('#weekly-editor input[data-day]').forEach(function(i){slots[i.dataset.day+'_'+i.dataset.period]=i.value.trim();});
+ const matches=weeklyAllRecords().filter(function(x){return String(x.class_id)===cls&&weeklyOwnerMatches(x);});
+ matches.sort(function(a,b){return weeklyTimestamp(b)-weeklyTimestamp(a);});
+ const previous=matches[0]||null;
+ const owner=currentOwner();
+ const row={id:previous&&String(previous.owner)===String(owner)&&previous.id?previous.id:uid(),class_id:cls,owner:owner,owner_name:user.full_name||user.username||'',updated_at:new Date().toISOString(),slots:slots};
+ const localRows=localRead(weeklyKey());
+ const all=(Array.isArray(localRows)?localRows:[]).filter(function(x){return !(String(x.class_id)===cls&&String(x.owner)===String(owner));});
+ all.push(row);
  if(!localWrite(weeklyKey(),all))return;
- if(!sb||!navigator.onLine||window.isOffline){toast('برنامه روی همین دستگاه ذخیره شد و پس از اتصال به سرور همگام می‌شود');renderWeeklyEditor();if(user.role==='teacher')renderTeacherTodaySchedule();return;}
+ renderWeeklyEditor();
+ if(user.role==='teacher')renderTeacherTodaySchedule();
+ if(!sb||!navigator.onLine||window.isOffline){
+  weeklyLastLoadAt=0;
+  toast('برنامه روی همین گوشی ذخیره شد؛ پس از اتصال، خودکار برای مدیر ارسال می‌شود.');
+  return;
+ }
  try{
   const saved=await sb.from('sa_weekly_schedules').upsert(row,{onConflict:'class_id,owner'});
-  if(saved&&saved.error){toast('برنامه روی دستگاه ذخیره شد، اما ارسال به سرور ناموفق بود؛ بعداً دوباره همگام می‌شود');console.warn('ذخیره برنامه هفتگی',saved.error);return;}
-  weeklyServerRecords=weeklyServerRecords.filter(x=>!(String(x.class_id)===cls&&String(x.owner)===String(currentOwner())));weeklyServerRecords.push(row);weeklyLastLoadAt=Date.now();
-  toast('برنامه هفتگی ذخیره شد و در پنل مدیر قابل مشاهده است');renderWeeklyEditor();if(user.role==='teacher')renderTeacherTodaySchedule();
- }catch(e){console.warn('ذخیره برنامه هفتگی',e);toast('برنامه روی دستگاه ذخیره شد؛ همگام‌سازی سرور بعداً انجام می‌شود');}
+  if(saved&&saved.error){
+   weeklyLastLoadAt=0;
+   toast('برنامه روی گوشی محفوظ است، اما ارسال به سرور انجام نشد؛ با اتصال بعدی دوباره تلاش می‌شود.');
+   console.warn('ذخیره برنامه هفتگی در سرور ناموفق بود',saved.error);
+   return;
+  }
+  if(saved&&saved.offline){
+   weeklyLastLoadAt=0;
+   toast('برنامه روی گوشی محفوظ و در صف ارسال قرار گرفت؛ پس از اتصال برای مدیر همگام می‌شود.');
+   return;
+  }
+  weeklyServerRecords=weeklyMergeRecords(weeklyServerRecords,[row]);
+  weeklyLastLoadAt=Date.now();
+  renderWeeklyEditor();
+  if(user.role==='teacher')renderTeacherTodaySchedule();
+  toast('برنامه هفتگی در سرور ذخیره شد و برای مدیر قابل مشاهده است.');
+ }catch(e){
+  weeklyLastLoadAt=0;
+  console.warn('ذخیره برنامه هفتگی',e);
+  toast('برنامه روی گوشی محفوظ است؛ همگام‌سازی سرور در ورود بعدی دوباره انجام می‌شود.');
+ }
+}
+if(!window.__dastyarWeeklySyncListeners){
+ window.__dastyarWeeklySyncListeners=true;
+ window.addEventListener('online',function(){
+  weeklyLastLoadAt=0;
+  setTimeout(function(){if(user)loadWeeklySchedules(true);},1200);
+ });
+ document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState!=='visible'||!user)return;
+  var active=document.querySelector('.page.on');
+  var pageId=active?String(active.id||'').replace(/^page-/,''):'';
+  if(pageId==='dashboard'||pageId==='weekly')loadWeeklySchedules(false);
+ });
 }
 function clearWeekly(){if(!confirm('خانه‌های برنامه خالی شوند؟'))return;document.querySelectorAll('#weekly-editor input').forEach(i=>i.value='')}
 function weeklyPrintMarkup(rec){const cl=myClasses().find(c=>c.id===rec.class_id);let h='<section class="print-schedule"><h2>برنامه هفتگی — دبستان شهید فتح‌الله فلاح‌پور</h2><div>کلاس: '+escHtml(cl?.label||'')+'　 |　 معلم: '+escHtml(rec.owner_name||'')+'　 |　 سال تحصیلی ۱۴۰۵–۱۴۰۶</div><table class="week-grid"><thead><tr><th>روز</th>'+[1,2,3,4,5].map(n=>'<th>زنگ '+fa(n)+'</th>').join('')+'</tr></thead><tbody>';SCHOOL_DAYS.forEach(day=>{h+='<tr><td class="day">'+day+'</td>';for(let p=1;p<=5;p++)h+='<td><span class="print-subject">'+escHtml(rec.slots?.[day+'_'+p]||'')+'</span></td>';h+='</tr>'});return h+'</tbody></table><div style="text-align:left;font-size:8pt;margin-top:5px">امضای معلم: ....................　 امضای مدیر: '+PRINCIPAL+'</div></section>'}
