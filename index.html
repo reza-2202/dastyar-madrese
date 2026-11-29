@@ -10580,12 +10580,30 @@ function weeklyMergeRecords(localRows,serverRows){
   return preserved.concat(Object.keys(map).map(function(k){return map[k];}));
 }
 function weeklyAllRecords(){return weeklyMergeRecords(localRead(weeklyKey()),weeklyServerRecords);}
+function weeklySchoolClock(){
+  try{
+    var formatter=new Intl.DateTimeFormat('fa-IR-u-nu-latn-ca-persian',{
+      timeZone:'Asia/Tehran',weekday:'long',year:'numeric',month:'2-digit',day:'2-digit'
+    });
+    var parts=formatter.formatToParts(new Date());
+    var get=function(type){var part=parts.find(function(x){return x.type===type;});return part?part.value:'';};
+    var raw=String(get('weekday')||'').replace(/\u200c/g,'').trim();
+    var normalized=({
+      'شنبه':'شنبه','یکشنبه':'یکشنبه','دوشنبه':'دوشنبه','سهشنبه':'سه‌شنبه',
+      'چهارشنبه':'چهارشنبه','پنجشنبه':'پنجشنبه','جمعه':'جمعه'
+    })[raw]||raw;
+    return {weekday:normalized,date:get('year')+'/'+get('month')+'/'+get('day')};
+  }catch(e){
+    console.warn('محاسبه روز مدرسه بر اساس ساعت تهران انجام نشد؛ از ساعت دستگاه استفاده می‌شود',e);
+    return {weekday:weekdayNow(),date:today()};
+  }
+}
 function renderTeacherTodaySchedule(){
   var box=document.getElementById('teacher-today-schedule'),content=document.getElementById('teacher-today-schedule-content');
   if(!box||!content)return;
   var isTeacher=!!(user&&user.role==='teacher');box.style.display=isTeacher?'block':'none';
   if(!isTeacher){content.innerHTML='';return;}
-  var day=weekdayNow(),date=today(),classes=myClasses();
+  var schoolClock=weeklySchoolClock(),day=schoolClock.weekday,date=schoolClock.date,classes=myClasses();
   if(!classes.length){content.innerHTML='برای حساب شما کلاسی تعریف نشده است.';return;}
   if(SCHOOL_DAYS.indexOf(day)<0){content.innerHTML='<b>'+escHtml(day)+'، '+escHtml(date)+'</b><br>امروز در برنامه هفتگی مدرسه زنگی ثبت نشده است.';return;}
   var all=weeklyAllRecords(),html='';
