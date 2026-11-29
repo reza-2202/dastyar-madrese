@@ -2832,6 +2832,11 @@ async function reloadAll(){
     if(!(cache.students||[]).length && navigator.onLine) await ensureStudentsFromServer();
   }
   try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
+  try{
+    var activePage=document.querySelector('.page.on');
+    var activePageId=activePage?String(activePage.id||'').replace(/^page-/,''):'';
+    if(user&&(activePageId==='dashboard'||activePageId==='weekly'))await loadWeeklySchedules(false);
+  }catch(weeklySyncError){console.warn('همگام‌سازی برنامه هفتگی پس از بارگذاری داده‌ها انجام نشد',weeklySyncError);}
 }
 
 function setRole(r){
