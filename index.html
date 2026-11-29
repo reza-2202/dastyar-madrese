@@ -27,7 +27,7 @@
 })();
 </script>
 
-<title>دستیار مدرسه و معلم (آنلاین اول + آفلاین) v2026.10.28.54</title>
+<title>دستیار مدرسه و معلم (آنلاین اول + آفلاین) v2026.10.28.55</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin/>
@@ -3357,7 +3357,7 @@ function go(p){
   if(p==='parentcontact'){try{if(typeof initParentContactPage==='function')initParentContactPage();}catch(e){}}
   if(p==='monthlyreport'){try{if(typeof initMonthlyReportPage==='function')initMonthlyReportPage();}catch(e){}}
   window.__dastyarFastNavigation=true;
-  if(p==='dashboard'){if(user){try{ensureSchoolDocumentRealtimeSync();}catch(e){}try{if(typeof refreshDashboardDocumentCache==='function'){if(!__dastyarDashboardDocsRefreshPromise)__dastyarDashboardDocsRefreshAt=0;refreshDashboardDocumentCache();}}catch(e){}}try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}refreshDash();if(user&&user.role==='teacher'){renderTeacherNotices();renderTeacherTodaySchedule();loadWeeklySchedules();if(typeof loadTeacherBirthdayReminders==='function')loadTeacherBirthdayReminders();setTimeout(function(){try{var ni=document.getElementById('teacher-notice-inbox');if(ni&&ni.style.display!=='none')ni.scrollIntoView({behavior:'auto',block:'start'});}catch(e){}},100);}else{var ts=document.getElementById('teacher-today-schedule');if(ts)ts.style.display='none';}}
+  if(p==='dashboard'){if(user){try{ensureSchoolDocumentRealtimeSync();}catch(e){}try{if(typeof refreshChatUnreadCount==='function')refreshChatUnreadCount(false);}catch(e){}try{if(typeof refreshDashboardDocumentCache==='function'){if(!__dastyarDashboardDocsRefreshPromise)__dastyarDashboardDocsRefreshAt=0;refreshDashboardDocumentCache();}}catch(e){}}try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}refreshDash();if(user&&user.role==='teacher'){renderTeacherNotices();renderTeacherTodaySchedule();loadWeeklySchedules();if(typeof loadTeacherBirthdayReminders==='function')loadTeacherBirthdayReminders();setTimeout(function(){try{var ni=document.getElementById('teacher-notice-inbox');if(ni&&ni.style.display!=='none')ni.scrollIntoView({behavior:'auto',block:'start'});}catch(e){}},100);}else{var ts=document.getElementById('teacher-today-schedule');if(ts)ts.style.display='none';}}
   if(p==='teacheraccounts'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}renderTeacherAdminList();}
   if(p==='teacherperformance'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}fillTeacherPerformanceSelects();renderTeacherPerformance();}
   if(p==='studentdata'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}try{initExportPrincipalName();}catch(e){}document.getElementById('student-import-preview').innerHTML='';document.getElementById('student-import-status').textContent='';document.getElementById('student-import-commit').classList.add('hidden');if(!navigator.onLine||window.isOffline){restoreOfflineSnapshot().then(()=>{renderStudents();refreshDash();}).catch(()=>{});}else{Promise.race([reloadAll(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))]).catch(async()=>{globalStatus(true);await restoreOfflineSnapshot();renderStudents();refreshDash();});}}
@@ -3380,7 +3380,7 @@ function go(p){
   if(p==='absentees'){try{jdateInitAll();fillAbsenteesClassSelect();loadAbsenteesReport(true);if(typeof loadAbsenteesNeedsAttention==='function')loadAbsenteesNeedsAttention();}catch(e){}}
   if(p==='charts'){fillSelects();loadChartStudents();renderChartView();}
   if(p==='documents'){fillDocumentClassSelect();loadSchoolDocuments();}
-  if(p==='chat'){loadSchoolMessages();}
+  if(p==='chat'){try{ensureSchoolDocumentRealtimeSync();}catch(e){}loadSchoolMessages();}
   if(p==='weekly'){fillSelects();fillWeeklyClasses();renderWeeklyEditor();loadWeeklySchedules(true);}
   if(p==='parentmeet'){fillParentClasses();if(!document.getElementById('pm-date').value)document.getElementById('pm-date').value=today();syncParentWeekday();if(!document.getElementById('pm-comments').children.length)addParentComment();renderParentMeetings();}
   if(p==='report'){fillSelects();loadReportStudents(true);document.getElementById('rp-edit').innerHTML='';}
@@ -8724,8 +8724,9 @@ function ensureSchoolDocumentRealtimeSync(){
     // کانال مشترک برای تغییرات مدرسه؛ RLS سرور محدودیت مشاهده هر نقش را حفظ می‌کند.
     var watchedTables=['sa_documents','sa_activities','sa_evaluations','sa_discipline','sa_attendance','sa_scores','sa_competencies','sa_finance','sa_student_guidance','sa_students','sa_classes','sa_achievements','sa_messages','sa_homework_tasks','sa_homework_feedback','sa_class_homework','sa_class_homework_feedback'];
     watchedTables.forEach(function(table){
-      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:table},function(){
+      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:table},function(payload){
         if(!window.user)return;
+        if(table==='sa_messages'&&handleSchoolChatRealtime(payload))return;
         queueDastyarDashboardRealtimeRefresh(table);
       });
     });
@@ -8734,6 +8735,7 @@ function ensureSchoolDocumentRealtimeSync(){
     __dastyarDocumentsRealtimeChannel=channel.subscribe(function(status,error){
       if(status==='SUBSCRIBED'){
         console.info('دریافت زنده تغییرات داشبورد فعال شد');
+        if(typeof refreshChatUnreadCount==='function')refreshChatUnreadCount(true);
       }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
         console.warn('اتصال زنده داشبورد برقرار نماند؛ تلاش مجدد انجام می‌شود.',error||status);
         if(__dastyarDocumentsRealtimeChannel===channel){
@@ -8978,12 +8980,117 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
  }
 }
 
+
+var __dastyarChatUnreadCount=0,__dastyarChatUnreadReady=false,__dastyarChatUnreadBusy=false,__dastyarChatUnreadQueued=false,__dastyarChatUnreadLastRefreshAt=0,__dastyarChatUnreadUserKey='',__dastyarChatLiveRefreshTimer=null;
+function chatUnreadStorageKey(suffix){
+  var uname=String(window.user&&user.username||'');
+  return 'dastyar_chat_'+suffix+'_v1_'+encodeURIComponent(uname);
+}
+function chatUnreadLastReadAt(){
+  try{return Number(localStorage.getItem(chatUnreadStorageKey('last_read')))||0;}catch(e){return 0;}
+}
+function saveChatUnreadLastReadAt(value){
+  try{localStorage.setItem(chatUnreadStorageKey('last_read'),String(Number(value)||Date.now()));}catch(e){}
+}
+function updateChatUnreadBadge(value){
+  var count=Math.max(0,Math.floor(Number(value)||0));
+  __dastyarChatUnreadCount=count;
+  try{localStorage.setItem(chatUnreadStorageKey('count'),String(count));}catch(e){}
+  var targets=Array.prototype.slice.call(document.querySelectorAll('.ni[data-p="chat"]'));
+  Array.prototype.forEach.call(document.querySelectorAll('button[onclick]'),function(el){
+    var action=el.getAttribute('onclick')||'';
+    if(action.indexOf("go('chat')")>=0||action.indexOf('go("chat")')>=0){if(targets.indexOf(el)<0)targets.push(el);}
+  });
+  targets.forEach(function(target){
+    var badge=target.querySelector('.dastyar-chat-unread-badge');
+    if(!badge){badge=document.createElement('span');badge.className='dastyar-chat-unread-badge';target.appendChild(badge);}
+    target.style.position='relative';
+    badge.style.cssText='position:absolute;top:'+(target.classList.contains('home-tile')?'7px':'1px')+';right:'+(target.classList.contains('home-tile')?'7px':'2px')+';z-index:3;display:'+(count?'inline-flex':'none')+';align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#dc2626;color:#fff;border:2px solid #fff;font:700 10px/1 Tahoma,sans-serif;box-shadow:0 1px 4px rgba(15,23,42,.22);pointer-events:none';
+    badge.textContent=count>99?'۹۹+':count.toLocaleString('fa-IR');
+    badge.setAttribute('aria-label',count+' پیام خوانده‌نشده');
+  });
+}
+function ensureChatUnreadUserState(){
+  var uname=String(window.user&&user.username||'');
+  if(!uname)return false;
+  if(uname!==__dastyarChatUnreadUserKey){
+    __dastyarChatUnreadUserKey=uname;
+    __dastyarChatUnreadReady=false;
+    __dastyarChatUnreadLastRefreshAt=0;
+    var cached=0;
+    try{cached=Number(localStorage.getItem(chatUnreadStorageKey('count')))||0;}catch(e){}
+    updateChatUnreadBadge(cached);
+  }
+  return true;
+}
+function markSchoolChatRead(){
+  if(!ensureChatUnreadUserState())return;
+  saveChatUnreadLastReadAt(Date.now());
+  __dastyarChatUnreadReady=true;
+  __dastyarChatUnreadLastRefreshAt=Date.now();
+  updateChatUnreadBadge(0);
+}
+async function refreshChatUnreadCount(force){
+  if(!ensureChatUnreadUserState()||!window.sb||!navigator.onLine||window.isOffline)return;
+  if(__dastyarChatUnreadBusy){__dastyarChatUnreadQueued=true;return;}
+  if(!force&&__dastyarChatUnreadReady&&Date.now()-__dastyarChatUnreadLastRefreshAt<15000)return;
+  var requestUser=String(user.username||'');
+  var lastRead=chatUnreadLastReadAt();
+  if(!lastRead){lastRead=Date.now();saveChatUnreadLastReadAt(lastRead);}
+  __dastyarChatUnreadBusy=true;
+  try{
+    var result=await sb.from('sa_messages').select('id,sender_username,created_at').eq('kind','chat').order('created_at',{ascending:false}).limit(200);
+    if(result&&result.error)throw result.error;
+    if(String(window.user&&user.username||'')!==requestUser)return;
+    var rows=Array.isArray(result&&result.data)?result.data:[];
+    var count=rows.filter(function(message){
+      var created=Date.parse(message&&message.created_at||'');
+      return message&&String(message.sender_username||'')!==requestUser&&created>lastRead;
+    }).length;
+    __dastyarChatUnreadReady=true;
+    __dastyarChatUnreadLastRefreshAt=Date.now();
+    updateChatUnreadBadge(count);
+  }catch(e){console.warn('شمارنده پیام‌های خوانده‌نشده به‌روزرسانی نشد:',e);}
+  finally{
+    __dastyarChatUnreadBusy=false;
+    if(__dastyarChatUnreadQueued){
+      __dastyarChatUnreadQueued=false;
+      if(window.user&&window.user.username)setTimeout(function(){refreshChatUnreadCount(true);},0);
+    }
+  }
+}
+function queueSchoolChatLiveRefresh(){
+  if(__dastyarChatLiveRefreshTimer)return;
+  __dastyarChatLiveRefreshTimer=setTimeout(function(){
+    __dastyarChatLiveRefreshTimer=null;
+    var page=document.querySelector('.page.on');
+    if(page&&page.id==='page-chat'&&window.user)loadSchoolMessages();
+  },350);
+}
+function handleSchoolChatRealtime(payload){
+  if(!window.user||!payload)return false;
+  var eventType=String(payload.eventType||payload.event||'').toUpperCase();
+  var row=eventType==='DELETE'?payload.old:payload.new;
+  if(!row||row.kind!=='chat')return false;
+  var page=document.querySelector('.page.on');
+  if(page&&page.id==='page-chat'){queueSchoolChatLiveRefresh();return true;}
+  if(eventType==='INSERT'){
+    if(!__dastyarChatUnreadReady||__dastyarChatUnreadBusy){__dastyarChatUnreadQueued=true;return true;}
+    var created=Date.parse(row.created_at||'');
+    if(String(row.sender_username||'')!==String(user.username||'')&&created>chatUnreadLastReadAt())updateChatUnreadBadge(__dastyarChatUnreadCount+1);
+  }else if(eventType==='DELETE'){
+    var deletedAt=Date.parse(row.created_at||'');
+    if(__dastyarChatUnreadReady&&!__dastyarChatUnreadBusy&&String(row.sender_username||'')!==String(user.username||'')&&deletedAt>chatUnreadLastReadAt())updateChatUnreadBadge(Math.max(0,__dastyarChatUnreadCount-1));
+  }
+  return true;
+}
+
 async function loadSchoolMessages(){
  const box=document.getElementById('chat-list');if(!box||!sb||!user)return;box.innerHTML='در حال دریافت پیام‌ها...';
  const {data,error}=await sb.from('sa_messages').select('*').eq('kind','chat').order('created_at',{ascending:true}).limit(200);
  if(error){box.textContent='خطا در دریافت پیام‌ها: '+error.message;return;}
- if(!data||!data.length){box.textContent='هنوز پیامی ثبت نشده است.';return;}
- box.innerHTML=data.map(m=>{const canDelete=user.role==='admin'||m.sender_username===user.username;return '<div class="card" style="margin:8px 0"><b>'+escHtml(m.sender_name||m.sender_username||'کاربر')+'</b><small> — '+escHtml(m.created_at?new Date(m.created_at).toLocaleString('fa-IR'):'')+'</small><p style="white-space:pre-wrap">'+escHtml(m.message_text||'')+'</p>'+(m.audio_url?'<audio controls src="'+escHtml(m.audio_url)+'" style="width:100%"></audio>':'')+(canDelete?'<button class="btn btn-o btn-sm" style="margin-top:8px;color:#b91c1c" onclick="deleteSchoolMessage(\''+String(m.id).replace(/'/g,'')+'\')">🗑️ حذف پیام</button>':'')+'</div>';}).join('');box.scrollTop=box.scrollHeight;
+ if(!data||!data.length){box.textContent='هنوز پیامی ثبت نشده است.';markSchoolChatRead();return;}
+ box.innerHTML=data.map(m=>{const canDelete=user.role==='admin'||m.sender_username===user.username;return '<div class="card" style="margin:8px 0"><b>'+escHtml(m.sender_name||m.sender_username||'کاربر')+'</b><small> — '+escHtml(m.created_at?new Date(m.created_at).toLocaleString('fa-IR'):'')+'</small><p style="white-space:pre-wrap">'+escHtml(m.message_text||'')+'</p>'+(m.audio_url?'<audio controls src="'+escHtml(m.audio_url)+'" style="width:100%"></audio>':'')+(canDelete?'<button class="btn btn-o btn-sm" style="margin-top:8px;color:#b91c1c" onclick="deleteSchoolMessage(\''+String(m.id).replace(/'/g,'')+'\')">🗑️ حذف پیام</button>':'')+'</div>';}).join('');box.scrollTop=box.scrollHeight;markSchoolChatRead();
 }
 async function deleteSchoolMessage(id){
  if(!user||!sb){toast('ابتدا وارد شوید');return;}
@@ -10908,7 +11015,7 @@ window.addEventListener('afterprint',function(){const area=document.getElementBy
 #dastyar-version-tag{position:fixed;z-index:99998;bottom:8px;right:8px;background:#f3f4f6;color:#4b5563;border:1px solid #e5e7eb;border-radius:8px;padding:3px 7px;font:10px Tahoma,Arial,sans-serif;opacity:.82}
 @media print{#dastyar-update-box,#dastyar-version-tag,#dastyar-update-check{display:none!important}}
 </style>
-<div aria-label="نسخه برنامه" id="dastyar-version-tag">نسخه 2026.10.28.54</div>
+<div aria-label="نسخه برنامه" id="dastyar-version-tag">نسخه 2026.10.28.55</div>
 <button aria-label="بررسی به‌روزرسانی" id="dastyar-update-check" type="button">↻ بررسی به‌روزرسانی</button>
 <div aria-live="polite" id="dastyar-update-box" role="status">
 <div class="du-row"><div><strong id="dastyar-update-title">بررسی نسخه برنامه</strong><div id="dastyar-update-message">در حال بررسی…</div><ul id="dastyar-update-changes"></ul></div>
@@ -10917,8 +11024,8 @@ window.addEventListener('afterprint',function(){const area=document.getElementBy
 <script>
 (function(){
   // این نسخه همین فایل است — برای به‌روزرسانی واقعی باید فایل جدید را جایگزین کنید
-    const CURRENT_VERSION = '2026.10.28.54';
-    const CURRENT_BUILD = '20261112x';
+    const CURRENT_VERSION = '2026.10.28.55';
+    const CURRENT_BUILD = '20261129chat1';
     const VERSION_URL = 'https://reza-2202.github.io/dastyar-madrese/version.json?t=' + Date.now();
   const FALLBACK_APP_URL = 'https://reza-2202.github.io/dastyar-madrese/';
   const box = document.getElementById('dastyar-update-box');
