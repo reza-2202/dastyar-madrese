@@ -10586,7 +10586,7 @@ async function loadWeeklySchedules(force){
    const localRows=localRead(weeklyKey());
    const pending=localRows.filter(r=>r&&classIds.includes(String(r.class_id))&&!serverKeys.has(weeklyRecordKey(r)));
    if(pending.length){
-    const uploaded=await sb.from('sa_weekly_schedules').upsert(pending);
+    const uploaded=await sb.from('sa_weekly_schedules').upsert(pending,{onConflict:'class_id,owner'});
     if(!uploaded||uploaded.error){console.warn('انتقال برنامه محلی به سرور ناموفق بود',uploaded&&uploaded.error);}
     else{serverRows=serverRows.concat(pending);pending.forEach(r=>serverKeys.add(weeklyRecordKey(r)));}
    }
@@ -10618,7 +10618,7 @@ async function saveWeekly(){
  if(!localWrite(weeklyKey(),all))return;
  if(!sb||!navigator.onLine||window.isOffline){toast('برنامه روی همین دستگاه ذخیره شد و پس از اتصال به سرور همگام می‌شود');renderWeeklyEditor();if(user.role==='teacher')renderTeacherTodaySchedule();return;}
  try{
-  const saved=await sb.from('sa_weekly_schedules').upsert(row);
+  const saved=await sb.from('sa_weekly_schedules').upsert(row,{onConflict:'class_id,owner'});
   if(saved&&saved.error){toast('برنامه روی دستگاه ذخیره شد، اما ارسال به سرور ناموفق بود؛ بعداً دوباره همگام می‌شود');console.warn('ذخیره برنامه هفتگی',saved.error);return;}
   weeklyServerRecords=weeklyServerRecords.filter(x=>!(String(x.class_id)===cls&&String(x.owner)===String(currentOwner())));weeklyServerRecords.push(row);weeklyLastLoadAt=Date.now();
   toast('برنامه هفتگی ذخیره شد و در پنل مدیر قابل مشاهده است');renderWeeklyEditor();if(user.role==='teacher')renderTeacherTodaySchedule();
