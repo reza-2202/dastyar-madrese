@@ -16525,9 +16525,6 @@ else{install();setTimeout(install,900)}
   if(!home)return;
   var stats=byId('dashboard-stats-toggle');
   var statsWrap=stats&&stats.parentNode;
-  /* برنامه هفتگی برای معلم دسترسی مستقیم داشته باشد و پشت گروه جمع‌شونده پنهان نماند. */
-  var weeklyTile=Array.prototype.slice.call(home.querySelectorAll('.home-tile')).find(function(t){return /go\(['"]weekly['"]\)/.test(t.getAttribute('onclick')||'');});
-  if(weeklyTile&&weeklyTile.parentNode!==home){home.insertBefore(weeklyTile,stats&&stats.parentNode===home?stats.nextSibling:home.firstChild);}
   var statsRail=byId('dashboard-stats-rail');
   if(stats){
    /* دکمه داشبورد در فهرست دسترسی سریع بماند؛ فقط محتوای آمار در بالای صفحه باز شود. */
