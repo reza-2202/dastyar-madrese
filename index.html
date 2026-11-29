@@ -16614,16 +16614,7 @@ else{install();setTimeout(install,900)}
   var layoutUser=window.user;try{if(!layoutUser&&typeof user!=='undefined')layoutUser=user;}catch(e){}
   var isTeacher=!!(layoutUser&&layoutUser.role==='teacher');
   var schedule=byId('teacher-today-schedule'),birthday=byId('teacher-birthday-reminders'),notices=byId('teacher-notice-inbox');
-  if(isTeacher){
-   try{if(typeof renderTeacherTodaySchedule==='function')renderTeacherTodaySchedule();}catch(e){}
-   if(schedule)schedule.style.display='block';
-   var scheduleBody=byId('teacher-today-schedule-body');
-   if(scheduleBody&&scheduleBody.style.display==='none'){
-    scheduleBody.style.display='block';
-    var toggle=schedule&&schedule.querySelector('button[aria-expanded]');
-    if(toggle){toggle.textContent='−';toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','بستن برنامه و تکالیف امروز');}
-   }
-  }
+  if(isTeacher&&schedule)schedule.style.display='block';
   if(welcome&&welcome.parentNode===page){
    var cursor=welcome;
    /* مدیر: آمار زیر سلام؛ معلم: آمار دقیقاً زیر برنامه روزانه. */
