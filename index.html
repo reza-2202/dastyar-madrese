@@ -1967,7 +1967,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="card no-print">
 <div class="ct">🗓️ برنامه هفتگی کلاس — شنبه تا چهارشنبه، ۵ زنگ</div>
 <div class="fg"><label>کلاس</label><select id="wk-class"></select></div>
-<p style="font-size:.76rem;color:#64748b">موضوع هر زنگ را در خانهٔ مربوط به روز و زنگ بنویسید. ذخیره روی همین دستگاه انجام می‌شود.</p>
+<p style="font-size:.76rem;color:#64748b">موضوع هر زنگ را در خانهٔ مربوط به روز و زنگ بنویسید. برنامه روی سرور و همین دستگاه ذخیره می‌شود و مدیر هم می‌تواند آن را مشاهده کند.</p>
 <div id="weekly-editor"></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-p btn-sm" onclick="saveWeekly()">💾 ذخیره برنامه</button><button class="btn btn-s btn-sm" onclick="printWeekly()">🖨️ چاپ دو نسخه در A4</button><button class="btn btn-o btn-sm" onclick="clearWeekly()">پاک‌کردن جدول</button></div>
 </div>
@@ -3349,7 +3349,7 @@ function go(p){
   if(p==='parentcontact'){try{if(typeof initParentContactPage==='function')initParentContactPage();}catch(e){}}
   if(p==='monthlyreport'){try{if(typeof initMonthlyReportPage==='function')initMonthlyReportPage();}catch(e){}}
   window.__dastyarFastNavigation=true;
-  if(p==='dashboard'){if(user){try{ensureSchoolDocumentRealtimeSync();}catch(e){}try{if(typeof refreshDashboardDocumentCache==='function'){if(!__dastyarDashboardDocsRefreshPromise)__dastyarDashboardDocsRefreshAt=0;refreshDashboardDocumentCache();}}catch(e){}}try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}refreshDash();if(user&&user.role==='teacher'){renderTeacherNotices();renderTeacherTodaySchedule();if(typeof loadTeacherBirthdayReminders==='function')loadTeacherBirthdayReminders();setTimeout(function(){try{var ni=document.getElementById('teacher-notice-inbox');if(ni&&ni.style.display!=='none')ni.scrollIntoView({behavior:'auto',block:'start'});}catch(e){}},100);}else{var ts=document.getElementById('teacher-today-schedule');if(ts)ts.style.display='none';}}
+  if(p==='dashboard'){if(user){try{ensureSchoolDocumentRealtimeSync();}catch(e){}try{if(typeof refreshDashboardDocumentCache==='function'){if(!__dastyarDashboardDocsRefreshPromise)__dastyarDashboardDocsRefreshAt=0;refreshDashboardDocumentCache();}}catch(e){}}try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}refreshDash();if(user&&user.role==='teacher'){renderTeacherNotices();renderTeacherTodaySchedule();loadWeeklySchedules();if(typeof loadTeacherBirthdayReminders==='function')loadTeacherBirthdayReminders();setTimeout(function(){try{var ni=document.getElementById('teacher-notice-inbox');if(ni&&ni.style.display!=='none')ni.scrollIntoView({behavior:'auto',block:'start'});}catch(e){}},100);}else{var ts=document.getElementById('teacher-today-schedule');if(ts)ts.style.display='none';}}
   if(p==='teacheraccounts'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}renderTeacherAdminList();}
   if(p==='teacherperformance'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}fillTeacherPerformanceSelects();renderTeacherPerformance();}
   if(p==='studentdata'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}try{initExportPrincipalName();}catch(e){}document.getElementById('student-import-preview').innerHTML='';document.getElementById('student-import-status').textContent='';document.getElementById('student-import-commit').classList.add('hidden');if(!navigator.onLine||window.isOffline){restoreOfflineSnapshot().then(()=>{renderStudents();refreshDash();}).catch(()=>{});}else{Promise.race([reloadAll(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))]).catch(async()=>{globalStatus(true);await restoreOfflineSnapshot();renderStudents();refreshDash();});}}
@@ -3373,7 +3373,7 @@ function go(p){
   if(p==='charts'){fillSelects();loadChartStudents();renderChartView();}
   if(p==='documents'){fillDocumentClassSelect();loadSchoolDocuments();}
   if(p==='chat'){loadSchoolMessages();}
-  if(p==='weekly'){fillSelects();fillWeeklyClasses();renderWeeklyEditor();}
+  if(p==='weekly'){fillSelects();fillWeeklyClasses();renderWeeklyEditor();loadWeeklySchedules(true);}
   if(p==='parentmeet'){fillParentClasses();if(!document.getElementById('pm-date').value)document.getElementById('pm-date').value=today();syncParentWeekday();if(!document.getElementById('pm-comments').children.length)addParentComment();renderParentMeetings();}
   if(p==='report'){fillSelects();loadReportStudents(true);document.getElementById('rp-edit').innerHTML='';}
   window.__dastyarFastNavigation=false;
@@ -10553,7 +10553,7 @@ function renderTeacherTodaySchedule(){
   var day=weekdayNow(),date=today(),classes=myClasses();
   if(!classes.length){content.innerHTML='برای حساب شما کلاسی تعریف نشده است.';return;}
   if(SCHOOL_DAYS.indexOf(day)<0){content.innerHTML='<b>'+escHtml(day)+'، '+escHtml(date)+'</b><br>امروز در برنامه هفتگی مدرسه زنگی ثبت نشده است.';return;}
-  var all=localRead(weeklyKey()),html='',weeklyByClass=Object.create(null);
+  var all=weeklyAllRecords(),html='',weeklyByClass=Object.create(null);
   (all||[]).forEach(function(r){var key=String(r.class_id);if(!weeklyByClass[key])weeklyByClass[key]=[];weeklyByClass[key].push(r);});
   classes.forEach(function(cl){
     var records=weeklyByClass[String(cl.id)]||[];
@@ -10567,9 +10567,63 @@ function renderTeacherTodaySchedule(){
   content.innerHTML=html;
 }
 
-function selectedWeekly(){const cl=document.getElementById('wk-class')?.value||'';const all=localRead(weeklyKey()).filter(x=>x.class_id===cl);return all.find(x=>x.owner===currentOwner())||(user?.role==='admin'?all.sort((a,b)=>(b.created_at||0)-(a.created_at||0))[0]:null)}
-function renderWeeklyEditor(){const box=document.getElementById('weekly-editor');if(!box)return;const rec=selectedWeekly();let html='<table class="week-grid"><thead><tr><th>روز</th>'+[1,2,3,4,5].map(n=>'<th>زنگ '+fa(n)+'</th>').join('')+'</tr></thead><tbody>';SCHOOL_DAYS.forEach((day,di)=>{html+='<tr><td class="day">'+day+'</td>';for(let period=1;period<=5;period++){const val=rec?.slots?.[day+'_'+period]||'';html+='<td><input aria-label="'+day+' زنگ '+period+'" data-day="'+day+'" data-period="'+period+'" value="'+escHtml(val)+'" placeholder="درس" /></td>'}html+='</tr>'});box.innerHTML=html+'</tbody></table>';const st=document.getElementById('weekly-status');if(st)st.textContent=rec?'برنامهٔ ذخیره‌شدهٔ '+(myClasses().find(c=>c.id===rec.class_id)?.label||'کلاس')+' نمایش داده شد.':'برای این کلاس هنوز برنامه‌ای ذخیره نشده است.'}
-function saveWeekly(){const cls=document.getElementById('wk-class')?.value;if(!cls){toast('ابتدا کلاس را انتخاب کنید');return}const slots={};document.querySelectorAll('#weekly-editor input[data-day]').forEach(i=>slots[i.dataset.day+'_'+i.dataset.period]=i.value.trim());const all=localRead(weeklyKey()).filter(x=>!(x.class_id===cls&&x.owner===currentOwner()));all.push({id:uid(),class_id:cls,owner:currentOwner(),owner_name:user?.full_name||user?.username||'',updated_at:today(),slots});if(localWrite(weeklyKey(),all)){toast('برنامه هفتگی ذخیره شد');renderWeeklyEditor();if(user&&user.role==='teacher')renderTeacherTodaySchedule()}}
+let weeklyServerRecords=[],weeklyLoadPromise=null,weeklyLastLoadAt=0;
+function weeklyRecordKey(r){return String(r&&r.class_id||'')+'::'+String(r&&r.owner||'');}
+function weeklyAllRecords(){const map=Object.create(null);localRead(weeklyKey()).forEach(r=>{if(r&&r.class_id!=null)map[weeklyRecordKey(r)]=r;});(weeklyServerRecords||[]).forEach(r=>{if(r&&r.class_id!=null)map[weeklyRecordKey(r)]=r;});return Object.keys(map).map(k=>map[k]);}
+async function loadWeeklySchedules(force){
+ if(!sb||!user||!navigator.onLine||window.isOffline)return;
+ if(weeklyLoadPromise)return weeklyLoadPromise;
+ if(!force&&Date.now()-weeklyLastLoadAt<15000)return;
+ const classes=user.role==='admin'?(cache.classes||[]):myClasses();
+ const classIds=classes.filter(c=>c&&c.id!=null).map(c=>String(c.id));
+ if(!classIds.length)return;
+ weeklyLoadPromise=(async function(){
+  try{
+   const result=await sb.from('sa_weekly_schedules').select('*').in('class_id',classIds);
+   if(!result||result.error||!Array.isArray(result.data)){console.warn('دریافت برنامه هفتگی ناموفق بود',result&&result.error);return;}
+   let serverRows=result.data.slice();
+   const serverKeys=new Set(serverRows.map(weeklyRecordKey));
+   const localRows=localRead(weeklyKey());
+   const pending=localRows.filter(r=>r&&classIds.includes(String(r.class_id))&&!serverKeys.has(weeklyRecordKey(r)));
+   if(pending.length){
+    const uploaded=await sb.from('sa_weekly_schedules').upsert(pending);
+    if(!uploaded||uploaded.error){console.warn('انتقال برنامه محلی به سرور ناموفق بود',uploaded&&uploaded.error);}
+    else{serverRows=serverRows.concat(pending);pending.forEach(r=>serverKeys.add(weeklyRecordKey(r)));}
+   }
+   weeklyServerRecords=serverRows;
+   const merged=localRows.filter(r=>!r||!classIds.includes(String(r.class_id))||!serverKeys.has(weeklyRecordKey(r))).concat(serverRows);
+   localWrite(weeklyKey(),merged);
+   weeklyLastLoadAt=Date.now();
+   renderWeeklyEditor();
+   if(user&&user.role==='teacher')renderTeacherTodaySchedule();
+  }catch(e){console.warn('دریافت برنامه هفتگی',e);}
+ })().finally(function(){weeklyLoadPromise=null;});
+ return weeklyLoadPromise;
+}
+function selectedWeekly(){
+ const cl=String(document.getElementById('wk-class')?.value||'');
+ const records=weeklyAllRecords().filter(x=>String(x.class_id)===cl);
+ if(user&&user.role==='teacher')return records.find(x=>String(x.owner)===String(currentOwner()))||null;
+ return records.slice().sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))||Number(b.created_at||0)-Number(a.created_at||0))[0]||null;
+}
+function renderWeeklyEditor(){const box=document.getElementById('weekly-editor');if(!box)return;const rec=selectedWeekly();let html='<table class="week-grid"><thead><tr><th>روز</th>'+[1,2,3,4,5].map(n=>'<th>زنگ '+fa(n)+'</th>').join('')+'</tr></thead><tbody>';SCHOOL_DAYS.forEach((day,di)=>{html+='<tr><td class="day">'+day+'</td>';for(let period=1;period<=5;period++){const val=rec?.slots?.[day+'_'+period]||'';html+='<td><input aria-label="'+day+' زنگ '+period+'" data-day="'+day+'" data-period="'+period+'" value="'+escHtml(val)+'" placeholder="درس" /></td>'}html+='</tr>'});box.innerHTML=html+'</tbody></table>';const st=document.getElementById('weekly-status');if(st)st.textContent=rec?'برنامهٔ ذخیره‌شدهٔ '+(myClasses().find(c=>String(c.id)===String(rec.class_id))?.label||'کلاس')+(rec.owner_name?' — معلم: '+rec.owner_name:'')+' نمایش داده شد.':'برای این کلاس هنوز برنامه‌ای ذخیره نشده است.'}
+async function saveWeekly(){
+ const cls=String(document.getElementById('wk-class')?.value||'');
+ if(!cls||!user){toast('ابتدا وارد شوید و کلاس را انتخاب کنید');return;}
+ if(user.role==='teacher'&&!myClasses().some(c=>String(c.id)===cls)){toast('اجازه ثبت برنامه برای این کلاس را ندارید');return;}
+ const slots={};document.querySelectorAll('#weekly-editor input[data-day]').forEach(i=>slots[i.dataset.day+'_'+i.dataset.period]=i.value.trim());
+ const previous=weeklyAllRecords().find(x=>String(x.class_id)===cls&&String(x.owner)===String(currentOwner()));
+ const row={id:previous&&previous.id?previous.id:uid(),class_id:cls,owner:currentOwner(),owner_name:user.full_name||user.username||'',updated_at:new Date().toISOString(),slots};
+ const all=localRead(weeklyKey()).filter(x=>!(String(x.class_id)===cls&&String(x.owner)===String(currentOwner())));all.push(row);
+ if(!localWrite(weeklyKey(),all))return;
+ if(!sb||!navigator.onLine||window.isOffline){toast('برنامه روی همین دستگاه ذخیره شد و پس از اتصال به سرور همگام می‌شود');renderWeeklyEditor();if(user.role==='teacher')renderTeacherTodaySchedule();return;}
+ try{
+  const saved=await sb.from('sa_weekly_schedules').upsert(row);
+  if(saved&&saved.error){toast('برنامه روی دستگاه ذخیره شد، اما ارسال به سرور ناموفق بود؛ بعداً دوباره همگام می‌شود');console.warn('ذخیره برنامه هفتگی',saved.error);return;}
+  weeklyServerRecords=weeklyServerRecords.filter(x=>!(String(x.class_id)===cls&&String(x.owner)===String(currentOwner())));weeklyServerRecords.push(row);weeklyLastLoadAt=Date.now();
+  toast('برنامه هفتگی ذخیره شد و در پنل مدیر قابل مشاهده است');renderWeeklyEditor();if(user.role==='teacher')renderTeacherTodaySchedule();
+ }catch(e){console.warn('ذخیره برنامه هفتگی',e);toast('برنامه روی دستگاه ذخیره شد؛ همگام‌سازی سرور بعداً انجام می‌شود');}
+}
 function clearWeekly(){if(!confirm('خانه‌های برنامه خالی شوند؟'))return;document.querySelectorAll('#weekly-editor input').forEach(i=>i.value='')}
 function weeklyPrintMarkup(rec){const cl=myClasses().find(c=>c.id===rec.class_id);let h='<section class="print-schedule"><h2>برنامه هفتگی — دبستان شهید فتح‌الله فلاح‌پور</h2><div>کلاس: '+escHtml(cl?.label||'')+'　 |　 معلم: '+escHtml(rec.owner_name||'')+'　 |　 سال تحصیلی ۱۴۰۵–۱۴۰۶</div><table class="week-grid"><thead><tr><th>روز</th>'+[1,2,3,4,5].map(n=>'<th>زنگ '+fa(n)+'</th>').join('')+'</tr></thead><tbody>';SCHOOL_DAYS.forEach(day=>{h+='<tr><td class="day">'+day+'</td>';for(let p=1;p<=5;p++)h+='<td><span class="print-subject">'+escHtml(rec.slots?.[day+'_'+p]||'')+'</span></td>';h+='</tr>'});return h+'</tbody></table><div style="text-align:left;font-size:8pt;margin-top:5px">امضای معلم: ....................　 امضای مدیر: '+PRINCIPAL+'</div></section>'}
 function printWeekly(){const cls=document.getElementById('wk-class')?.value;const rec=selectedWeekly();if(!cls){toast('ابتدا کلاس را انتخاب کنید');return}const live={class_id:cls,owner:currentOwner(),owner_name:user?.full_name||user?.username||'',slots:{}};document.querySelectorAll('#weekly-editor input[data-day]').forEach(i=>live.slots[i.dataset.day+'_'+i.dataset.period]=i.value.trim());const area=document.getElementById('print-area');area.innerHTML='<div class="schedule-a4">'+weeklyPrintMarkup(live)+weeklyPrintMarkup(live)+'<div class="cut">✂ برش از خط جداکننده</div></div>';window.print()}
