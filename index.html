@@ -1140,7 +1140,7 @@ button[onclick*="search" i]:before{font-family:"Font Awesome 6 Free";font-weight
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   var swUrl = (location.pathname.indexOf('/dastyar-madrese') === 0) ? '/dastyar-madrese/sw.js' : './sw.js';
   var scope = (location.pathname.indexOf('/dastyar-madrese') === 0) ? '/dastyar-madrese/' : './';
-  navigator.serviceWorker.register(swUrl, { scope: scope }).then(function(reg){
+  navigator.serviceWorker.register(swUrl, { scope: scope, updateViaCache: 'none' }).then(function(reg){
     try{ console.info('[PWA] service worker ok', reg.scope); }catch(e){}
     return navigator.serviceWorker.ready;
   }).then(function(){
