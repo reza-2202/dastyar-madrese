@@ -10628,8 +10628,14 @@ function renderTeacherTodaySchedule(){
 let weeklyServerRecords=[],weeklyLoadPromise=null,weeklyLastLoadAt=0;
 function weeklyRecordKey(r){return String(r&&r.class_id||'')+'::'+String(r&&r.owner||'');}
 async function loadWeeklySchedules(force){
- if(!sb||!user||!navigator.onLine||window.isOffline)return;
  if(weeklyLoadPromise)return weeklyLoadPromise;
+ if(!sb||!user||!navigator.onLine)return;
+ // اگر موتور آفلاین به‌اشتباه در حالت محلی مانده، پیش از خواندن برنامه
+ // یک بار اتصال واقعی و صف پایدار را بررسی کن؛ وگرنه بازیابی محلی هرگز آغاز نمی‌شود.
+ if(window.isOffline||(window.DastyarOffline&&typeof window.DastyarOffline.isLocalOnly==='function'&&window.DastyarOffline.isLocalOnly())){
+  try{if(window.DastyarOffline&&typeof window.DastyarOffline.sync==='function')await window.DastyarOffline.sync();}catch(recoveryProbeError){console.warn('بررسی اتصال برای بازیابی برنامه هفتگی ناموفق بود؛ نسخه محلی حفظ شد',recoveryProbeError);}
+ }
+ if(!navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof window.DastyarOffline.isLocalOnly==='function'&&window.DastyarOffline.isLocalOnly()))return;
  if(!force&&Date.now()-weeklyLastLoadAt<15000)return;
  const classes=user.role==='admin'?(cache.classes||[]):myClasses();
  const classIds=classes.filter(c=>c&&c.id!=null).map(c=>String(c.id));
