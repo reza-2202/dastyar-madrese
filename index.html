@@ -16526,7 +16526,7 @@ else{install();setTimeout(install,900)}
   var stats=byId('dashboard-stats-toggle');
   var statsWrap=stats&&stats.parentNode;
   /* برنامه هفتگی برای معلم دسترسی مستقیم داشته باشد و پشت گروه جمع‌شونده پنهان نماند. */
-  var weeklyTile=Array.prototype.slice.call(home.querySelectorAll('.home-tile')).find(function(t){return /go\\(['\"]weekly['\"]\\)/.test(t.getAttribute('onclick')||'');});
+  var weeklyTile=Array.prototype.slice.call(home.querySelectorAll('.home-tile')).find(function(t){return /go\(['"]weekly['"]\)/.test(t.getAttribute('onclick')||'');});
   if(weeklyTile&&weeklyTile.parentNode!==home){home.insertBefore(weeklyTile,stats&&stats.parentNode===home?stats.nextSibling:home.firstChild);}
   var statsRail=byId('dashboard-stats-rail');
   if(stats){
@@ -16621,7 +16621,6 @@ else{install();setTimeout(install,900)}
    try{if(typeof renderTeacherTodaySchedule==='function')renderTeacherTodaySchedule();}catch(e){}
    if(schedule)schedule.style.display='block';
    var scheduleBody=byId('teacher-today-schedule-body');
-   var scheduleToggle=schedule&&schedule.querySelector('button[aria-controls]');
    if(scheduleBody&&scheduleBody.style.display==='none'){
     scheduleBody.style.display='block';
     var toggle=schedule&&schedule.querySelector('button[aria-expanded]');
