@@ -10569,15 +10569,15 @@ function weeklyTimestamp(record){
   return Number.isFinite(stamp)?stamp:0;
 }
 function weeklyMergeRecords(localRows,serverRows){
-  var map=Object.create(null);
+  var map=Object.create(null),preserved=[];
   function add(record,fromServer){
-    if(!record||record.class_id==null||record.owner==null)return;
+    if(!record||record.class_id==null||record.owner==null){if(!fromServer)preserved.push(record);return;}
     var key=weeklyRecordKey(record),old=map[key];
     if(!old||weeklyTimestamp(record)>weeklyTimestamp(old)||(weeklyTimestamp(record)===weeklyTimestamp(old)&&fromServer))map[key]=record;
   }
   (Array.isArray(localRows)?localRows:[]).forEach(function(r){add(r,false);});
   (Array.isArray(serverRows)?serverRows:[]).forEach(function(r){add(r,true);});
-  return Object.keys(map).map(function(k){return map[k];});
+  return preserved.concat(Object.keys(map).map(function(k){return map[k];}));
 }
 function weeklyAllRecords(){return weeklyMergeRecords(localRead(weeklyKey()),weeklyServerRecords);}
 function renderTeacherTodaySchedule(){
@@ -10639,7 +10639,8 @@ async function loadWeeklySchedules(force){
    }
    weeklyServerRecords=serverRows;
    const merged=weeklyMergeRecords(safeLocalRows,serverRows);
-   localWrite(weeklyKey(),merged);
+   if(Array.isArray(localRows))localWrite(weeklyKey(),merged);
+   else console.warn('داده محلی برنامه هفتگی قالب مورد انتظار ندارد؛ برای جلوگیری از بازنویسی حفظ شد');
    weeklyLastLoadAt=Date.now();
    renderWeeklyEditor();
    if(user&&user.role==='teacher')renderTeacherTodaySchedule();
@@ -10670,7 +10671,8 @@ async function saveWeekly(){
  const owner=currentOwner();
  const row={id:previous&&String(previous.owner)===String(owner)&&previous.id?previous.id:uid(),class_id:cls,owner:owner,owner_name:user.full_name||user.username||'',updated_at:new Date().toISOString(),slots:slots};
  const localRows=localRead(weeklyKey());
- const all=(Array.isArray(localRows)?localRows:[]).filter(function(x){return !(String(x.class_id)===cls&&String(x.owner)===String(owner));});
+ if(!Array.isArray(localRows)){toast('اطلاعات محلی برنامه هفتگی قابل خواندن نیست؛ برای جلوگیری از بازنویسی، ذخیره انجام نشد.');return;}
+ const all=localRows.filter(function(x){return !(String(x.class_id)===cls&&String(x.owner)===String(owner));});
  all.push(row);
  if(!localWrite(weeklyKey(),all))return;
  renderWeeklyEditor();
