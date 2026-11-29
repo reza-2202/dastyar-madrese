@@ -16525,6 +16525,9 @@ else{install();setTimeout(install,900)}
   if(!home)return;
   var stats=byId('dashboard-stats-toggle');
   var statsWrap=stats&&stats.parentNode;
+  /* برنامه هفتگی برای معلم دسترسی مستقیم داشته باشد و پشت گروه جمع‌شونده پنهان نماند. */
+  var weeklyTile=Array.prototype.slice.call(home.querySelectorAll('.home-tile')).find(function(t){return /go\(['"]weekly['"]\)/.test(t.getAttribute('onclick')||'');});
+  if(weeklyTile&&weeklyTile.parentNode!==home){home.insertBefore(weeklyTile,stats&&stats.parentNode===home?stats.nextSibling:home.firstChild);}
   var statsRail=byId('dashboard-stats-rail');
   if(stats){
    /* دکمه داشبورد در فهرست دسترسی سریع بماند؛ فقط محتوای آمار در بالای صفحه باز شود. */
@@ -16611,8 +16614,19 @@ else{install();setTimeout(install,900)}
   if(allWrap.parentNode!==home||allWrap!==home.firstElementChild)home.insertBefore(allWrap,home.firstChild);
   updateAllButton();
   var welcome=page.querySelector('.wel');
-  var isTeacher=!!(window.user&&window.user.role==='teacher');
+  var layoutUser=window.user;try{if(!layoutUser&&typeof user!=='undefined')layoutUser=user;}catch(e){}
+  var isTeacher=!!(layoutUser&&layoutUser.role==='teacher');
   var schedule=byId('teacher-today-schedule'),birthday=byId('teacher-birthday-reminders'),notices=byId('teacher-notice-inbox');
+  if(isTeacher){
+   try{if(typeof renderTeacherTodaySchedule==='function')renderTeacherTodaySchedule();}catch(e){}
+   if(schedule)schedule.style.display='block';
+   var scheduleBody=byId('teacher-today-schedule-body');
+   if(scheduleBody&&scheduleBody.style.display==='none'){
+    scheduleBody.style.display='block';
+    var toggle=schedule&&schedule.querySelector('button[aria-expanded]');
+    if(toggle){toggle.textContent='−';toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','بستن برنامه و تکالیف امروز');}
+   }
+  }
   if(welcome&&welcome.parentNode===page){
    var cursor=welcome;
    /* مدیر: آمار زیر سلام؛ معلم: آمار دقیقاً زیر برنامه روزانه. */
