@@ -140,7 +140,26 @@
         if(method==='GET'&&(!global.navigator.onLine||forceLocal)){var saved=await getResponse(url).catch(function(){return null;});if(saved){var cached=await overlayPending(name,filters,clone(saved.value));if(api._maybeSingle&&Array.isArray(cached))cached=cached[0]||null;return {data:cached,error:null,status:200,offline:true,cached:true};}return {data:null,error:{message:'این اطلاعات هنوز روی گوشی ذخیره نشده است؛ یک‌بار با اینترنت برنامه را باز کنید.'},status:0,offline:true};}
         var controller=typeof AbortController!=='undefined'?new AbortController():null,timer=controller?setTimeout(function(){controller.abort();},12000):null;
         try{var res=await fetch(url,{method:method,headers:headers,body:payload!==undefined&&payload!==null?JSON.stringify(payload):undefined,signal:controller?controller.signal:undefined});var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
-          if(!res.ok){var msg=(data&&(data.message||data.error||data.hint))||txt||('HTTP '+res.status);return {data:null,error:{message:String(msg),code:data&&data.code},status:res.status};}
+          if(!res.ok){
+            var msg=(data&&(data.message||data.error||data.hint))||txt||('HTTP '+res.status);
+            /* Supabase quota/rate-limit and temporary server failures must not strand
+               writes in the UI: preserve them in IndexedDB and serve cached reads. */
+            var backendUnavailable=(res.status===402||res.status===408||res.status===425||res.status===429||(res.status>=500&&res.status<=599));
+            if(backendUnavailable){
+              if(res.status===402){forceLocal=true;global.isOffline=true;}
+              else noteServerProbeFailure();
+              if(isWrite&&allowQueue!==false)return await queueWrite(method,payload,extraHeaders);
+              if(method==='GET'){
+                var unavailableCache=await getResponse(url).catch(function(){return null;});
+                if(unavailableCache){
+                  var unavailableData=await overlayPending(name,filters,clone(unavailableCache.value));
+                  if(api._maybeSingle&&Array.isArray(unavailableData))unavailableData=unavailableData[0]||null;
+                  return {data:unavailableData,error:null,status:200,offline:true,cached:true,serverStatus:res.status};
+                }
+              }
+            }
+            return {data:null,error:{message:String(msg),code:data&&data.code},status:res.status};
+          }
           if(method==='GET'){await saveResponse(url,data).catch(function(e){console.warn('Offline cache write failed',e);});data=await overlayPending(name,filters,data);}
           if(api._maybeSingle&&Array.isArray(data))data=data[0]||null;
           return {data:data,error:null,status:res.status};
