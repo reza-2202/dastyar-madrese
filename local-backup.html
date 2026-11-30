@@ -58,7 +58,17 @@ function collect(v,out,depth=0){
  }
  if(Array.isArray(v)){for(const x of v) collect(x,out,depth+1);return;}
  if(typeof v!=='object') return;
- for(const [k,x] of Object.entries(v)){
+ const entries=Object.entries(v);
+ const routeHint=entries.map(([k,x])=>/^(url|key|endpoint|query|requesturl|path)$/i.test(k)?String(x||''):'').join(' ');
+ const routeTable=tableName(routeHint);
+ if(routeTable){
+  for(const [k,x] of entries) if(/^(data|body|response|value|result|json)$/i.test(k)){
+   let rows=x; if(typeof rows==='string'){try{rows=JSON.parse(rows)}catch{}}
+   if(Array.isArray(rows)) out[routeTable].push(...rows.filter(z=>z&&typeof z==='object'));
+   else if(rows&&typeof rows==='object') out[routeTable].push(rows);
+  }
+ }
+ for(const [k,x] of entries){
   const t=tableName(k);
   if(t){
    let rows=x;
