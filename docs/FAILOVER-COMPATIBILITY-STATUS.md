@@ -1,0 +1,89 @@
+# Temporary failover compatibility layer — status and implementation contract
+
+> Status: DESIGN / NOT CONNECTED TO THE SCHOOL APP. This branch is isolated from `main`. Do not enable teacher traffic until the acceptance tests in this document pass.
+
+## Safety boundaries
+
+- Production GitHub Pages URL and `main` remain unchanged.
+- The existing Supabase project remains the source of truth until an explicit cutover.
+- The temporary Cloudflare Worker and D1 are a separate school-only environment. Never use the commercial Worker or database.
+- No historical student records, credentials, password hashes, access tokens, or files are copied by this project automatically.
+- The local IndexedDB/cache is partial and is not an authoritative baseline.
+- Any future cutover must be reversible, idempotent, auditable, and preserve deletes/tombstones and conflict history.
+
+## Current verified state (2026-11-30)
+
+- Worker: `dastyar-school-sync-server`; D1 binding: `DB`.
+- `GET /health` confirms the Worker can query D1.
+- Public synthetic test endpoints have been disabled; `GET /api/test-records` returned `test_api_disabled`.
+- D1 currently contains migration/journal infrastructure and leftover test/schema scaffolding; it does not yet contain a production-compatible school data model.
+- The app has NOT been pointed at this Worker. No teacher sign-in or school-data API is active here.
+- The existing school app uses a Supabase-style REST client, plus RPC, Storage, Realtime and three Edge Function routes. A Worker that only accepts generic journal writes is not a drop-in replacement.
+
+## Application data/API inventory
+
+Tables/resources referenced by the school app:
+
+`sa_activities`, `sa_attendance`, `sa_class_homework`, `sa_class_homework_feedback`, `sa_classes`, `sa_competencies`, `sa_discipline`, `sa_documents`, `sa_evaluations`, `sa_finance`, `sa_homework_feedback`, `sa_homework_tasks`, `sa_messages`, `sa_parent_contacts`, `sa_scores`, `sa_student_guidance`, `sa_students`, `sa_users`, `sa_weekly_schedules`, and Storage bucket `teacher-documents`.
+
+RPC dependencies:
+
+`get_parent_portal_package_mode`, `get_teacher_parent_link_permission`, `issue_sa_student_photo_token`, `publish_parent_portal_package`, `refresh_parent_portal_package`, `sa_achievements_save`, `sa_birthday_reminders_dismiss`, `sa_birthday_reminders_list`, `set_parent_portal_access`, `set_teacher_parent_link_permission`.
+
+Edge Function dependencies:
+
+- `student-photos`
+- `teacher-shared-inbox`
+- `award-certificate`
+
+The app also depends on Supabase-compatible query semantics used by its client: select, filters, ordering, limits/ranges, single-row reads, insert/upsert/update/delete and conflict handling. A partial implementation must fail closed for unsupported operations rather than silently dropping data.
+
+## Required implementation phases
+
+### Phase 0 — preserve and inventory
+- Keep the work on this branch and retain the current production commit as the rollback point.
+- Record every table, field, query operator, RPC signature, Storage path and Edge Function request/response used by the current app.
+- Do not infer SQL columns from the browser cache or sample student records.
+
+### Phase 1 — secure identity (before data endpoints)
+- Add a dedicated server-side identity store for school users; do not copy the legacy plaintext passwords.
+- Establish a password-reset / credential-enrolment procedure for each teacher and manager.
+- Use salted password hashing (Argon2id or PBKDF2), short-lived signed sessions, rotation/revocation, rate limiting and audit events.
+- Authorize every request by role and class/ownership scope. Never treat a public frontend key, CORS, an obscure URL or a client-supplied role as authentication.
+- Keep secrets in Worker secrets, never in the public HTML or repository.
+
+### Phase 2 — REST compatibility
+- Implement only the exact table/query operations discovered in the app inventory.
+- Validate table and column allowlists, payload size, field types and row ownership.
+- Support atomic writes and idempotency keys for retry-safe offline synchronization.
+- Preserve update/delete conflict metadata and tombstones.
+- Return Supabase-compatible status/error shapes only where semantics are actually implemented.
+
+### Phase 3 — offline queue and cutover
+- Keep local queued writes until the server confirms durable acceptance.
+- Use stable change IDs, per-device IDs, server revisions and explicit conflict responses.
+- Do not replay old local cache as a baseline.
+- Cut over only after a manager-approved maintenance window, successful backup, role-by-role login tests and end-to-end create/read/update/delete tests.
+
+### Phase 4 — remaining platform services
+- Implement and test Storage uploads/downloads and the three Edge Function equivalents separately.
+- Realtime may be replaced by low-frequency polling only if the app can tolerate it and the load budget is measured. Do not introduce frequent polling.
+- Implement each RPC only after its exact SQL contract and app call sites are documented.
+
+## Acceptance checklist (all required before teacher access)
+
+- [ ] Main branch and live Pages URL unchanged.
+- [ ] No production Supabase table or setting modified.
+- [ ] Every table and query operation used by the app has a documented contract.
+- [ ] Teacher and manager authentication tested without exposing credentials.
+- [ ] Role/class authorization negative tests pass.
+- [ ] Insert, select, update, upsert, delete and duplicate retry tests pass.
+- [ ] Offline queue survives reload and network interruption without losing or duplicating writes.
+- [ ] Storage and all required RPC/Edge Function flows tested.
+- [ ] Load/latency test shows no noticeable slowdown on normal app actions.
+- [ ] Backup and rollback procedure tested.
+- [ ] Manager explicitly approves cutover.
+
+## Explicit non-goal
+
+This document does not authorize changing the public app's Supabase URL, publishing a new app build, importing personal data, or switching teachers to the temporary server.
