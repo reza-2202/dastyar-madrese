@@ -173,3 +173,25 @@ The failover branch remains isolated from `main`; no Pages deployment or public 
 - These checks were catalog/definition metadata only. No production table rows, credentials, reminder records, or stored file contents were read.
 
 Additional blockers are therefore: private birthday reminder storage and scheduled generation, the guidance-to-homework trigger behavior, and a secure translation of the existing SECURITY DEFINER RPC authorization model.
+
+
+### Quantified structural parity check — 2026-11-30
+
+A read-only comparison was performed across all 27 public Supabase tables and the 27 corresponding D1 tables (303 source columns). No rows were read from Supabase and no D1 schema or data was changed.
+
+| Check | Supabase source | Current D1 scaffold |
+|---|---:|---:|
+| Tables | 27 | 27 |
+| Columns | 303 | 303 |
+| Foreign-key constraints | 6 | 2 |
+| Unique constraints | 11 | 7 |
+| CHECK constraints | 14 | 5 |
+| Primary-key declarations | 27 | 27 |
+
+Additional exact mismatches:
+- Seven boolean columns are currently declared as TEXT in D1 rather than INTEGER/0-1 semantics.
+- 26 primary-key columns in the generic scaffold do not explicitly declare NOT NULL. SQLite's ordinary rowid-table behavior can permit NULL in a non-integer primary key, unlike PostgreSQL; this must be corrected rather than assumed equivalent.
+- The four existing homework tables are the best-aligned subset and retain their previously tested task references/status checks, but they do not establish parity for the other tables.
+- The D1 schema must also preserve source unique pairs such as attendance (student_id, class_id, date), competency (student_id, name), score (student_id, subject), and weekly schedule (class_id, owner), not only the seven current unique constraints.
+
+This confirms that a corrected migration is required before any application integration. Because the D1 school tables are currently empty, a carefully designed rebuild migration is possible, but it must be staged, validated against the full PostgreSQL catalog, tested on a disposable copy, and include explicit rollback instructions before it is applied to the live D1 database.
