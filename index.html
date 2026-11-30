@@ -4395,7 +4395,7 @@ async function refreshTodayAttendanceFromServer(){
     }catch(e){console.warn('dashboard attendance live refresh',e);}
     finally{busy=false;}
   }
-  setInterval(tick,30000);
+  setInterval(tick,90000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)tick();});
 })();
 
