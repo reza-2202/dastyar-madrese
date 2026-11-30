@@ -112,3 +112,12 @@ This document does not authorize changing the public app's Supabase URL, publish
 - Password enrolment/reset and a reviewed session-signing design are not yet implemented.
 - No login, REST data endpoint, Storage, RPC, Realtime or Edge Function replacement is active.
 - No app build or GitHub Pages deployment has been changed.
+
+
+### Reproducible D1 migration and source audit — 2026-11-30
+
+- Added `cloudflare/d1/migrations/0001_school_failover_bootstrap.sql` on this branch. It records the additive auth/schema-registry and four homework table definitions created in school D1; it is idempotent and contains no school records or credentials.
+- Re-fetched the exact live `main/index.html` blob (1,668,898 bytes) and confirmed 20 direct data/storage resources, 10 RPC names, three Edge Function routes, and use of select/filter/order/range/single/insert/upsert/update/delete operations.
+- The repository currently contains only nine SQL migration files, all recent feature migrations; it does not contain the original CREATE TABLE definitions for core tables such as `sa_students`, `sa_classes`, `sa_attendance`, `sa_scores`, `sa_evaluations`, or `sa_users`. Their complete schema cannot safely be reconstructed from partial browser call sites, so no guessed core-table definitions were added.
+- The four homework table DDLs were tested with synthetic-only rows. Foreign-key restriction and allowed-status checks behaved as expected, and all test rows were removed.
+- All 20 registry resources remain disabled; authentication tables contain zero users/sessions/audit events. The app and production Worker routes remain unchanged.
