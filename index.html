@@ -10779,7 +10779,7 @@ setInterval(async function(){
   try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}
   try{if(typeof updateOfflineExportCardAvailability==='function')updateOfflineExportCardAvailability();}catch(e){}
  }
-},90000);
+},45000);
 
 
 function fillPublicInviteClasses(){
@@ -16141,7 +16141,7 @@ async function refreshAchievementViews(){
 window.addEventListener('online',function(){setTimeout(async function(){await syncPending();await refreshAchievementViews()},900)});
 window.addEventListener('focus',function(){refreshAchievementViews()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshAchievementViews()});
-window.setInterval(function(){if(user&&navigator.onLine)syncPending();refreshAchievementViews()},90000);
+window.setInterval(function(){if(user&&navigator.onLine)syncPending();refreshAchievementViews()},30000);
 document.addEventListener('DOMContentLoaded',function(){installPage();rows=read();window.__dastyarAchievementsRows=rows;});
 setTimeout(function(){installPage();rows=read();window.__dastyarAchievementsRows=rows},1200);
 })();
