@@ -66,6 +66,36 @@
   function removeQueue(item){var qid=typeof item==='object'&&item?item.qid:item;var name=(typeof item==='object'&&item&&item._queueStore)||QUEUE;return store('readwrite',name,function(s){return s.delete(qid);});}
   function getResponse(key){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(RESPONSES,'readonly'),req=tx.objectStore(RESPONSES).get(key);req.onsuccess=function(){resolve(req.result||null);};req.onerror=function(){reject(req.error);};});});}
   function saveResponse(key,value){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(RESPONSES,'readwrite');tx.objectStore(RESPONSES).put({key:key,value:value,updatedAt:Date.now()});tx.oncomplete=function(){resolve();};tx.onerror=function(){reject(tx.error);};});});}
+  // Local-first online cache: scoped per signed-in user and exact query URL.
+  // A short freshness window avoids repeated full downloads without hiding remote edits for long.
+  var LOCAL_FIRST_CACHE_TTL_MS=60000;
+  function localFirstCacheKey(url){
+    var u=global.user||global.currentUser||null;
+    if(!u)return null;
+    var scope=String(u.id||u.username||u.email||'');
+    if(!scope)return null;
+    return String(url)+'|__dastyar_local_first_v1__|'+encodeURIComponent(scope);
+  }
+  function isLocalFirstCacheable(tableName){
+    return ['sa_users','profiles','teacher_entries','sa_shared_inbox_tokens','sa_shared_inbox_bootstrap','sa_student_photo_tokens','sa_teacher_parent_link_permission','sa_parent_portal_packages'].indexOf(String(tableName))<0;
+  }
+  async function getFreshLocalFirstResponse(url){
+    var key=localFirstCacheKey(url);if(!key)return null;
+    var entry=await getResponse(key).catch(function(){return null;});
+    if(!entry||!entry.updatedAt||Date.now()-entry.updatedAt>LOCAL_FIRST_CACHE_TTL_MS)return null;
+    return entry;
+  }
+  function invalidateTableResponses(tableName){
+    var prefix=base+'/'+String(tableName);
+    return openDB().then(function(db){return new Promise(function(resolve,reject){
+      var tx=db.transaction(RESPONSES,'readwrite'),store=tx.objectStore(RESPONSES),req=store.openCursor(),removed=0;
+      req.onsuccess=function(){var c=req.result;if(!c)return;var k=String(c.key||'');
+        if(k===prefix||k.indexOf(prefix+'?')===0||k.indexOf(prefix+'|')===0){c.delete();removed++;}
+        c.continue();
+      };
+      tx.oncomplete=function(){resolve(removed);};tx.onerror=function(){reject(tx.error||new Error('پاک‌سازی کش محلی ناموفق بود'));};
+    });}).catch(function(e){console.warn('Local cache invalidation failed',e);return 0;});
+  }
   function putPendingDocument(row){if(!row||!row.id)return Promise.reject(new Error('شناسه فایل برای صف ارسال مشخص نیست'));return store('readwrite',DOCS,function(s){return s.put(clone(row));});}
   function allPendingDocuments(){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(DOCS,'readonly'),req=tx.objectStore(DOCS).getAll();req.onsuccess=function(){resolve(req.result||[]);};req.onerror=function(){reject(req.error||new Error('خواندن صف فایل‌های ارسالی ناموفق بود'));};});});}
   function removePendingDocument(id){return store('readwrite',DOCS,function(s){return s.delete(String(id));});}
@@ -128,6 +158,7 @@
     activeEndpoint=String(url).replace(/\/$/,'');
     activeApiKey=String(key||'');
     var base=activeEndpoint+'/rest/v1';
+    global.DastyarCache={invalidateTable:function(tableName){return invalidateTableResponses(tableName);}};
     var baseHeaders={'apikey':key,'Authorization':'Bearer '+key,'Content-Type':'application/json','Prefer':'return=representation'};
     function table(name){
       var filters=[], api={_cols:'*',_maybeSingle:false};
@@ -137,11 +168,16 @@
       async function run(method,payload,extraHeaders,allowQueue){var url=makeUrl(method),headers=Object.assign({},baseHeaders,extraHeaders||{}),isWrite=method!=='GET';
         if(method==='POST'&&payload!=null){payload=clone(payload);if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}
         if(isWrite&&allowQueue!==false&&(!global.navigator.onLine||forceLocal))return queueWrite(method,payload,extraHeaders);
+        if(method==='GET'&&global.navigator.onLine&&!forceLocal&&isLocalFirstCacheable(name)){
+          var fresh=await getFreshLocalFirstResponse(url).catch(function(){return null;});
+          if(fresh){var localData=await overlayPending(name,filters,clone(fresh.value));if(api._maybeSingle&&Array.isArray(localData))localData=localData[0]||null;return {data:localData,error:null,status:200,cached:true,localFirst:true};}
+        }
         if(method==='GET'&&(!global.navigator.onLine||forceLocal)){var saved=await getResponse(url).catch(function(){return null;});if(saved){var cached=await overlayPending(name,filters,clone(saved.value));if(api._maybeSingle&&Array.isArray(cached))cached=cached[0]||null;return {data:cached,error:null,status:200,offline:true,cached:true};}return {data:null,error:{message:'این اطلاعات هنوز روی گوشی ذخیره نشده است؛ یک‌بار با اینترنت برنامه را باز کنید.'},status:0,offline:true};}
         var controller=typeof AbortController!=='undefined'?new AbortController():null,timer=controller?setTimeout(function(){controller.abort();},12000):null;
         try{var res=await fetch(url,{method:method,headers:headers,body:payload!==undefined&&payload!==null?JSON.stringify(payload):undefined,signal:controller?controller.signal:undefined});var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
           if(!res.ok){var msg=(data&&(data.message||data.error||data.hint))||txt||('HTTP '+res.status);return {data:null,error:{message:String(msg),code:data&&data.code},status:res.status};}
-          if(method==='GET'){await saveResponse(url,data).catch(function(e){console.warn('Offline cache write failed',e);});data=await overlayPending(name,filters,data);}
+          if(method==='GET'){await saveResponse(url,data).catch(function(e){console.warn('Offline cache write failed',e);});if(isLocalFirstCacheable(name)){var cacheKey=localFirstCacheKey(url);if(cacheKey)await saveResponse(cacheKey,data).catch(function(e){console.warn('Local-first cache write failed',e);});}data=await overlayPending(name,filters,data);}
+          else await invalidateTableResponses(name);
           if(api._maybeSingle&&Array.isArray(data))data=data[0]||null;
           return {data:data,error:null,status:res.status};
         }catch(err){if(isWrite&&allowQueue!==false&&isNetworkFailure(err))return queueWrite(method,payload,extraHeaders);if(method==='GET'){var prior=await getResponse(url).catch(function(){return null;});if(prior){var cachedData=await overlayPending(name,filters,clone(prior.value));if(api._maybeSingle&&Array.isArray(cachedData))cachedData=cachedData[0]||null;return {data:cachedData,error:null,status:200,offline:true,cached:true};}}return {data:null,error:{message:(err&&err.name==='AbortError')?'درخواست پس از ۱۲ ثانیه پاسخ نگرفت؛ اتصال اینترنت یا پایگاه‌داده را بررسی کنید.':(err.message||String(err))},status:0};}
@@ -185,6 +221,7 @@
             return {data:null,error:{message:String((vb&&(vb.message||vb.error||vb.hint||vb.details))||verifyRaw||('HTTP '+verify.status))},status:verify.status};
           }
           if(Array.isArray(remaining)&&remaining.length)return {data:null,error:{message:'سرور هنوز رکورد فایل را حذف نکرده است؛ مجوز حذف جدول اسناد را بررسی کنید.'},status:409};
+          await invalidateTableResponses(name);
           return {data:deleted,error:null,status:response.status,verified:true};
         }catch(e){return {data:null,error:{message:e&&e.message?e.message:String(e)},status:0};}
       };
@@ -445,6 +482,7 @@ async function syncQueue(){if(!global.navigator.onLine)return;if(syncRunning){sy
         var item=items[i];
         try{
           await syncOne(item);
+          await invalidateTableResponses(item.table);
           await removeQueue(item);
           sentCount++;
           if(String(item.table||'')==='sa_activities')sentActivities=true;if(String(item.table||'')==='sa_evaluations')sentEvaluations=true;if(String(item.table||'')==='sa_discipline')sentDiscipline=true;if(String(item.table||'')==='sa_weekly_schedules')sentWeeklySchedules=true;
@@ -8622,6 +8660,7 @@ var __dastyarRealtimeRole=null;
 var __dastyarRealtimeRetryTimer=null;
 function queueDastyarDashboardRealtimeRefresh(table){
   if(!table)return;
+  try{if(window.DastyarCache&&typeof window.DastyarCache.invalidateTable==='function')window.DastyarCache.invalidateTable(table);}catch(e){}
   __dastyarDashboardRealtimeDirtyTables[table]=true;
   if(__dastyarDocumentsRealtimeRefreshTimer)clearTimeout(__dastyarDocumentsRealtimeRefreshTimer);
   __dastyarDocumentsRealtimeRefreshTimer=setTimeout(flushDastyarDashboardRealtimeChanges,350);
