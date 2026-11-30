@@ -162,3 +162,14 @@ D1 scaffold comparison against read-only Supabase schema metadata:
 ### Current safe boundary
 
 The failover branch remains isolated from `main`; no Pages deployment or public app configuration has changed. The new server remains a schema/auth scaffold, not an available teacher service. Do not direct teachers to it until schema parity, the missing `sa_parent_contacts` source, authentication/role enforcement, Storage/RPC/Edge replacements, offline queue behavior, and rollback/load tests are resolved.
+
+
+### Additional database behavior discovered — 2026-11-30
+
+- The 10 RPC functions directly named in the app were checked through PostgreSQL catalog metadata. All 10 are `SECURITY DEFINER` functions and accept username/password arguments (plus operation-specific data). Their authorization behavior, restricted execute grants, and fixed `search_path` settings are part of the production security boundary; they cannot be replaced with permissive public D1 routes.
+- The birthday reminder functions refer to `dastyar_private.sa_birthday_reminders`, a private-schema table not included in the 27 public tables. Its schema metadata was read without reading any reminder rows. It contains teacher/student/class identifiers, Jalali birthday components, day offset, timestamps, and dismissal timestamp. A matching D1 private-equivalent schema and scheduler semantics are not yet implemented.
+- `sa_parent_contacts` was searched across database relations and remains absent; unlike the birthday table, no relation with that name was found in any schema.
+- One public trigger was discovered: `sa_student_guidance_homework_sync`, which invokes `sa_sync_homework_task_from_guidance()` after INSERT or UPDATE on `sa_student_guidance`. The trigger function must be recreated or equivalently implemented in the Worker before guidance-to-homework behavior can be considered compatible.
+- These checks were catalog/definition metadata only. No production table rows, credentials, reminder records, or stored file contents were read.
+
+Additional blockers are therefore: private birthday reminder storage and scheduled generation, the guidance-to-homework trigger behavior, and a secure translation of the existing SECURITY DEFINER RPC authorization model.
