@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>پشتیبان کامل اطلاعات مدرسه</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172033;font-family:Tahoma,Arial,sans-serif;line-height:1.9}.wrap{max-width:760px;margin:24px auto;padding:16px}.card{background:#fff;border:1px solid #dbe3ee;border-radius:18px;padding:22px;box-shadow:0 8px 28px #0f172a0c}h1{font-size:1.35rem;margin:0 0 10px}.muted{color:#526174;font-size:.92rem}.warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px;margin:16px 0;color:#7c2d12}.btn{border:0;border-radius:12px;padding:13px 18px;background:#075985;color:white;font-size:1rem;font-weight:bold;width:100%;cursor:pointer}.btn:disabled{opacity:.55}.status{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-top:14px;min-height:60px;font-size:.9rem}.small{font-size:.8rem;color:#64748b;margin-top:12px}
+</style></head>
+<body><main class="wrap"><section class="card">
+<h1>📦 تهیهٔ نسخهٔ پشتیبان اطلاعات مدرسه</h1>
+<p class="muted">این ابزار فقط حافظهٔ محلی همین مرورگر و گوشی را می‌خواند و یک فایل پشتیبان روی دستگاه شما می‌سازد. هیچ اطلاعاتی به اینترنت یا سرور ارسال نمی‌شود.</p>
+<div class="warn"><b>مهم:</b> این نسخه را در همان مرورگر و همان گوشی‌ای باز کنید که برنامهٔ مدرسه روی آن اطلاعات را نشان می‌دهد. برنامه را حذف نکنید و داده‌های مرورگر را پاک نکنید. این ابزار چیزی را در برنامه تغییر نمی‌دهد.</div>
+<button class="btn" id="backup">بررسی حافظه و دریافت نسخهٔ پشتیبان</button>
+<div class="status" id="status">آمادهٔ بررسی. با زدن دکمه، تعداد رکوردهای قابل‌بازیابی نمایش داده می‌شود؛ سپس فایل JSON روی گوشی ذخیره خواهد شد.</div>
+<p class="small">اطلاعات ورود، رمزها، توکن‌ها، فایل‌های ارسالی معلمان و اطلاعات صندوق فایل عمداً در خروجی قرار نمی‌گیرند. عکس‌ها به‌صورت فایل جداگانه منتقل نمی‌شوند.</p>
+</section></main>
+<script>
+(function(){
+'use strict';
+const DB='dastyar_offline_db', STORE_NAMES=['responses','queue','sync_queue'];
+const TABLES=['sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations','sa_discipline','sa_finance','sa_parent_portal_packages','sa_weekly_schedules','sa_achievements','sa_student_guidance','sa_homework_tasks','sa_homework_feedback','sa_class_homework','sa_class_homework_feedback','sa_teacher_parent_link_permission'];
+const SNAP_MAP={classes:'sa_classes',students:'sa_students',attendance:'sa_attendance',scores:'sa_scores',competencies:'sa_competencies',activities:'sa_activities',evaluations:'sa_evaluations',discipline:'sa_discipline',finance:'sa_finance'};
+const status=document.getElementById('status'),button=document.getElementById('backup');
+function openDB(){return new Promise((resolve,reject)=>{if(!indexedDB){reject(Error('IndexedDB در این مرورگر در دسترس نیست'));return}const req=indexedDB.open(DB);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('بازکردن حافظهٔ محلی ناموفق بود'));req.onblocked=()=>reject(Error('پایگاه‌داده محلی مشغول است؛ برنامه را کامل ببندید و دوباره تلاش کنید'))})}
+function readAll(db,name){return new Promise((resolve,reject)=>{if(!db.objectStoreNames.contains(name)){resolve([]);return}const req=db.transaction(name,'readonly').objectStore(name).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)})}
+function clean(v){if(Array.isArray(v))return v.map(clean);if(!v||typeof v!=='object')return v;const o={};for(const [k,val] of Object.entries(v)){if(/password|passwd|secret|token|authorization|apikey|api_key|private.?key|access.?key/i.test(k))continue;o[k]=clean(val)}return o}
+function rowsFrom(v){if(Array.isArray(v))return v;if(v&&Array.isArray(v.data))return v.data;if(v&&Array.isArray(v.rows))return v.rows;return []}
+function rowKey(r){if(!r||typeof r!=='object')return null;if(r.id!==undefined&&r.id!==null)return String(r.id);if(r.student_id!==undefined&&r.student_id!==null&&r.date!==undefined)return String(r.student_id)+'|'+String(r.date)+'|'+String(r.subject||'');return JSON.stringify(r)}
+function filterMatch(row,filters){return (filters||[]).every(f=>{if(!f||!f.type)return true;const value=row[String(f.col)];if(f.type==='eq')return value===f.val||String(value)===String(f.val);if(f.type==='in')return Array.isArray(f.val)&&f.val.some(v=>value===v||String(value)===String(v));return true})}
+function merge(table,items){const map=new Map();for(const r of items){if(!r||typeof r!=='object')continue;map.set(rowKey(r)||JSON.stringify(r),r)}return map}
+async function run(){
+ button.disabled=true;status.textContent='در حال خواندن حافظهٔ محلی…';
+ let db;
+ try{
+  db=await openDB();const [responses,queue,syncQueue]=await Promise.all(STORE_NAMES.map(n=>readAll(db,n)));
+  let snap=null;try{snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null')}catch(e){};let indexedSnapshot=null;const snapshotEntry=responses.find(x=>x&&x.key==='__dastyar_full_snapshot__');if(snapshotEntry&&snapshotEntry.value&&typeof snapshotEntry.value==='object')indexedSnapshot=snapshotEntry.value;if(!snap&&indexedSnapshot)snap=indexedSnapshot;
+  const maps={};for(const t of TABLES)maps[t]=merge(t,[]);
+  let sources={};
+  if(snap&&typeof snap==='object'){for(const [field,t] of Object.entries(SNAP_MAP)){if(Array.isArray(snap[field])){for(const r of snap[field])maps[t].set(rowKey(r)||JSON.stringify(r),r);sources[t]=(sources[t]||[]).concat(indexedSnapshot===snap?'IndexedDB full snapshot':'localStorage snapshot')}}}
+  for(const entry of responses){if(!entry)continue;const key=String(entry.key||'');for(const t of TABLES){if(new RegExp('(?:^|/)'+t+'(?:[/?]|$)').test(key)){for(const r of rowsFrom(entry.value)){maps[t].set(rowKey(r)||JSON.stringify(r),r)}sources[t]=(sources[t]||[]).concat('IndexedDB responses')}}}
+  let queueApplied=0;
+  for(const entry of [...queue,...syncQueue]){if(!entry||!TABLES.includes(entry.table))continue;const t=entry.table,method=String(entry.method||entry.operation||'POST').toUpperCase(),filters=entry.filters||[],payload=Array.isArray(entry.payload)?entry.payload:(entry.payload&&typeof entry.payload==='object'?[entry.payload]:[]);
+    if(method==='DELETE'){for(const [k,r] of maps[t])if(filterMatch(r,filters))maps[t].delete(k);queueApplied++;continue}
+    if(method==='PATCH'||method==='UPDATE'){for(const [k,r] of maps[t])if(filterMatch(r,filters))maps[t].set(k,Object.assign({},r,...payload));queueApplied++;continue}
+    for(const r of payload){maps[t].set(rowKey(r)||JSON.stringify(r),r);queueApplied++}
+    if(payload.length)sources[t]=(sources[t]||[]).concat('offline write queue');
+  }
+  const tables={};for(const t of TABLES){const arr=Array.from(maps[t].values()).map(clean);if(arr.length)tables[t]=arr}
+  const counts={};for(const t of TABLES)counts[t]=(tables[t]||[]).length;
+  const total=Object.values(counts).reduce((a,b)=>a+b,0);
+  const pkg={format:'dastyar-school-local-backup',format_version:2,created_at:new Date().toISOString(),origin:'same-device-browser-local-storage-and-indexeddb',warning:'Local cache and pending offline changes only; this is not guaranteed to be a complete or latest server export.',counts,total_records:total,queue_items_read:queue.length+syncQueue.length,queue_operations_applied:queueApplied,indexeddb_full_snapshot_found:!!indexedSnapshot,localstorage_snapshot_found:!!(localStorage.getItem('dastyar_school_snapshot_v1')),source_coverage:sources,excluded:['sa_users and all credentials','profiles','teacher_entries','sa_documents and teacher-uploaded files','sa_shared_inbox_files','sa_shared_inbox_tokens','sa_shared_inbox_bootstrap','sa_student_photo_tokens','pending_documents','auth/session secrets'],tables};
+  status.textContent='بررسی تمام شد.\nتعداد کل رکوردهای محلی قابل‌بازیابی: '+total+'\n'+TABLES.map(t=>t+': '+counts[t]).join('\n')+'\n\nدر حال آماده‌سازی فایل…';
+  if(!total){status.textContent+='\nهیچ رکوردی از جدول‌های مجاز پیدا نشد. این خروجی خالی را به‌عنوان پشتیبان کامل تلقی نکنید.';return}
+  const blob=new Blob([JSON.stringify(pkg,null,2)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='dastyar-school-local-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status.textContent+='\nفایل پشتیبان روی همین دستگاه ذخیره شد.\nاین فایل را در جای امن نگه دارید و برای انتقال بعدی حذف نکنید.';
+ }catch(e){status.textContent='تهیهٔ نسخهٔ پشتیبان انجام نشد:\n'+(e&&e.message?e.message:String(e))+'\nاطلاعات برنامه تغییری نکرده است.'}
+ finally{if(db)db.close();button.disabled=false}
+}
+button.addEventListener('click',run);
+})();
+</script></body></html>
