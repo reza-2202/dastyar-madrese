@@ -140,3 +140,25 @@ This document does not authorize changing the public app's Supabase URL, publish
 - The live app code calls `sa_parent_contacts` in three places, but the Supabase public-schema metadata currently reports no table with that name. This is an unresolved source-schema inconsistency; its intended columns/constraints must be found in migration history or app design before creating anything. No speculative table was added.
 - The existing `sa_users` schema includes a legacy `password` field. No values were read or copied. The failover authentication store remains separate and empty; teachers must be re-enrolled/reset using the new password-hashing flow rather than migrating legacy credentials.
 - The 20 application resource registry entries remain disabled. No REST, login, RPC, Storage, Realtime or Edge Function endpoint was enabled. The public Pages app and `main` branch remain unchanged.
+
+
+### Verified app query contracts and D1 compatibility audit — 2026-11-30
+
+Read-only audit of the exact live `main/index.html` blob (1,668,898 bytes):
+
+- The app directly references 20 data/storage resources. The 19 database table resources are `sa_users`, `sa_classes`, `sa_students`, `sa_attendance`, `sa_scores`, `sa_competencies`, `sa_activities`, `sa_evaluations`, `sa_discipline`, `sa_finance`, `sa_parent_contacts`, `sa_student_guidance`, `sa_documents`, `sa_messages`, `sa_weekly_schedules`, `sa_homework_tasks`, `sa_homework_feedback`, `sa_class_homework`, and `sa_class_homework_feedback`; `teacher-documents` is a Storage bucket.
+- Ten RPC names and three Edge Function routes were enumerated from source. They are not yet implemented on the replacement server.
+- Query operations used across the data tables include SELECT, INSERT, UPSERT, UPDATE, DELETE, equality/filter/match/in/order/limit/range, and single/maybeSingle result expectations. The replacement must preserve these semantics, including error handling and duplicate retry behavior.
+- Exact call-site scan confirms `sa_parent_contacts` is selected, upserted, and deleted in three code paths, while the live Supabase public schema contains no such table. This is a genuine unresolved source mismatch; no table definition is inferred or fabricated.
+
+D1 scaffold comparison against read-only Supabase schema metadata:
+
+- The 27 Supabase public table names are present in D1, but presence is not equivalence.
+- The current scaffold still has boolean-valued columns stored as TEXT in multiple tables (including attendance, achievements, messages, parent portal packages, shared inbox token/bootstrap and teacher-parent permission structures). JSON/JSONB/array values are represented as TEXT and need explicit serialization/validation rules.
+- Most core-table foreign keys and CHECK constraints from the source metadata are not represented in the current D1 scaffold. The two homework feedback tables retain their tested task foreign keys and status checks; the homework task tables retain their existing tested checks.
+- PostgreSQL-specific UUID/identity/default/interval semantics require deliberate Worker-side handling or verified SQLite equivalents. Existing scaffolds are not safe to treat as drop-in REST-compatible tables.
+- No D1 table rebuild, DROP, production data import, auth enablement, or public endpoint change was performed during this audit. Existing D1 rows remain untouched.
+
+### Current safe boundary
+
+The failover branch remains isolated from `main`; no Pages deployment or public app configuration has changed. The new server remains a schema/auth scaffold, not an available teacher service. Do not direct teachers to it until schema parity, the missing `sa_parent_contacts` source, authentication/role enforcement, Storage/RPC/Edge replacements, offline queue behavior, and rollback/load tests are resolved.
