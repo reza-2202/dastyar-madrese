@@ -26,17 +26,17 @@ function readAll(db,name){return new Promise((resolve,reject)=>{if(!db.objectSto
 function clean(v){if(Array.isArray(v))return v.map(clean);if(!v||typeof v!=='object')return v;const o={};for(const [k,val] of Object.entries(v)){if(/password|passwd|secret|token|authorization|apikey|api_key|private.?key|access.?key/i.test(k))continue;o[k]=clean(val)}return o}
 function rowsFrom(v){if(Array.isArray(v))return v;if(v&&Array.isArray(v.data))return v.data;if(v&&Array.isArray(v.rows))return v.rows;return []}
 function rowKey(r){if(!r||typeof r!=='object')return null;if(r.id!==undefined&&r.id!==null)return String(r.id);if(r.student_id!==undefined&&r.student_id!==null&&r.date!==undefined)return String(r.student_id)+'|'+String(r.date)+'|'+String(r.subject||'');return JSON.stringify(r)}
-function filterMatch(row,filters){return (filters||[]).every(f=>!f||!f.col||row[String(f.col)]===f.val||String(row[String(f.col)])===String(f.val))}
+function filterMatch(row,filters){return (filters||[]).every(f=>{if(!f||!f.type)return true;const value=row[String(f.col)];if(f.type==='eq')return value===f.val||String(value)===String(f.val);if(f.type==='in')return Array.isArray(f.val)&&f.val.some(v=>value===v||String(value)===String(v));return true})}
 function merge(table,items){const map=new Map();for(const r of items){if(!r||typeof r!=='object')continue;map.set(rowKey(r)||JSON.stringify(r),r)}return map}
 async function run(){
  button.disabled=true;status.textContent='در حال خواندن حافظهٔ محلی…';
  let db;
  try{
   db=await openDB();const [responses,queue,syncQueue]=await Promise.all(STORE_NAMES.map(n=>readAll(db,n)));
-  let snap=null;try{snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null')}catch(e){}
+  let snap=null;try{snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null')}catch(e){};let indexedSnapshot=null;const snapshotEntry=responses.find(x=>x&&x.key==='__dastyar_full_snapshot__');if(snapshotEntry&&snapshotEntry.value&&typeof snapshotEntry.value==='object')indexedSnapshot=snapshotEntry.value;if(!snap&&indexedSnapshot)snap=indexedSnapshot;
   const maps={};for(const t of TABLES)maps[t]=merge(t,[]);
   let sources={};
-  if(snap&&typeof snap==='object'){for(const [field,t] of Object.entries(SNAP_MAP)){if(Array.isArray(snap[field])){for(const r of snap[field])maps[t].set(rowKey(r)||JSON.stringify(r),r);sources[t]=(sources[t]||[]).concat('localStorage snapshot')}}}
+  if(snap&&typeof snap==='object'){for(const [field,t] of Object.entries(SNAP_MAP)){if(Array.isArray(snap[field])){for(const r of snap[field])maps[t].set(rowKey(r)||JSON.stringify(r),r);sources[t]=(sources[t]||[]).concat(indexedSnapshot===snap?'IndexedDB full snapshot':'localStorage snapshot')}}}
   for(const entry of responses){if(!entry)continue;const key=String(entry.key||'');for(const t of TABLES){if(new RegExp('(?:^|/)'+t+'(?:[/?]|$)').test(key)){for(const r of rowsFrom(entry.value)){maps[t].set(rowKey(r)||JSON.stringify(r),r)}sources[t]=(sources[t]||[]).concat('IndexedDB responses')}}}
   let queueApplied=0;
   for(const entry of [...queue,...syncQueue]){if(!entry||!TABLES.includes(entry.table))continue;const t=entry.table,method=String(entry.method||entry.operation||'POST').toUpperCase(),filters=entry.filters||[],payload=Array.isArray(entry.payload)?entry.payload:(entry.payload&&typeof entry.payload==='object'?[entry.payload]:[]);
@@ -48,7 +48,7 @@ async function run(){
   const tables={};for(const t of TABLES){const arr=Array.from(maps[t].values()).map(clean);if(arr.length)tables[t]=arr}
   const counts={};for(const t of TABLES)counts[t]=(tables[t]||[]).length;
   const total=Object.values(counts).reduce((a,b)=>a+b,0);
-  const pkg={format:'dastyar-school-local-backup',format_version:1,created_at:new Date().toISOString(),origin:'same-device-browser-local-storage-and-indexeddb',warning:'Local cache and pending offline changes only; this is not guaranteed to be a complete or latest server export.',counts,total_records:total,queue_items_read:queue.length+syncQueue.length,queue_operations_applied:queueApplied,source_coverage:sources,excluded:['sa_users and all credentials','profiles','teacher_entries','sa_documents and teacher-uploaded files','sa_shared_inbox_files','sa_shared_inbox_tokens','sa_shared_inbox_bootstrap','sa_student_photo_tokens','pending_documents','auth/session secrets'],tables};
+  const pkg={format:'dastyar-school-local-backup',format_version:2,created_at:new Date().toISOString(),origin:'same-device-browser-local-storage-and-indexeddb',warning:'Local cache and pending offline changes only; this is not guaranteed to be a complete or latest server export.',counts,total_records:total,queue_items_read:queue.length+syncQueue.length,queue_operations_applied:queueApplied,indexeddb_full_snapshot_found:!!indexedSnapshot,localstorage_snapshot_found:!!(localStorage.getItem('dastyar_school_snapshot_v1')),source_coverage:sources,excluded:['sa_users and all credentials','profiles','teacher_entries','sa_documents and teacher-uploaded files','sa_shared_inbox_files','sa_shared_inbox_tokens','sa_shared_inbox_bootstrap','sa_student_photo_tokens','pending_documents','auth/session secrets'],tables};
   status.textContent='بررسی تمام شد.\nتعداد کل رکوردهای محلی قابل‌بازیابی: '+total+'\n'+TABLES.map(t=>t+': '+counts[t]).join('\n')+'\n\nدر حال آماده‌سازی فایل…';
   if(!total){status.textContent+='\nهیچ رکوردی از جدول‌های مجاز پیدا نشد. این خروجی خالی را به‌عنوان پشتیبان کامل تلقی نکنید.';return}
   const blob=new Blob([JSON.stringify(pkg,null,2)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
