@@ -73,13 +73,31 @@
     var u=global.user||global.currentUser||null;
     if(!u)return null;
     var scope=String(u.id||u.username||u.email||'');
-    if(!scope)return null;
-    return String(url)+'|__dastyar_local_first_v1__|'+encodeURIComponent(scope);
+    var role=String(u.role||'unknown');
+    if(!scope||role==='unknown')return null;
+    return String(url)+'|__dastyar_local_first_v1__|'+encodeURIComponent(scope)+'|'+encodeURIComponent(role);
   }
   function isLocalFirstCacheable(tableName){
     return ['sa_users','profiles','teacher_entries','sa_shared_inbox_tokens','sa_shared_inbox_bootstrap','sa_student_photo_tokens','sa_teacher_parent_link_permission','sa_parent_portal_packages'].indexOf(String(tableName))<0;
   }
+  var localFirstLastPruneAt=0,localFirstPrunePromise=null;
+  function pruneExpiredLocalFirstResponses(){
+    var now=Date.now();
+    if(localFirstPrunePromise)return localFirstPrunePromise;
+    if(now-localFirstLastPruneAt<600000)return Promise.resolve(0);
+    localFirstLastPruneAt=now;
+    localFirstPrunePromise=openDB().then(function(db){return new Promise(function(resolve,reject){
+      var tx=db.transaction(RESPONSES,'readwrite'),st=tx.objectStore(RESPONSES),req=st.openCursor(),removed=0;
+      req.onsuccess=function(){var c=req.result;if(!c)return;var v=c.value||{},k=String(v.key||'');
+        if(k.indexOf('|__dastyar_local_first_v1__|')>0&&(!v.updatedAt||now-v.updatedAt>LOCAL_FIRST_CACHE_TTL_MS)){c.delete();removed++;}
+        c.continue();
+      };
+      tx.oncomplete=function(){resolve(removed);};tx.onerror=function(){reject(tx.error||new Error('پاک‌سازی کش منقضی‌شده ناموفق بود'));};
+    });}).catch(function(e){console.warn('Local-first cache cleanup failed',e);return 0;}).finally(function(){localFirstPrunePromise=null;});
+    return localFirstPrunePromise;
+  }
   async function getFreshLocalFirstResponse(url){
+    pruneExpiredLocalFirstResponses();
     var key=localFirstCacheKey(url);if(!key)return null;
     var entry=await getResponse(key).catch(function(){return null;});
     if(!entry||!entry.updatedAt||Date.now()-entry.updatedAt>LOCAL_FIRST_CACHE_TTL_MS)return null;
