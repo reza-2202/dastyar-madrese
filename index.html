@@ -8764,7 +8764,7 @@ var __dastyarDocumentCounterFallbackTimer=null;
 function startDashboardDocumentCounterFallback(){
   if(__dastyarDocumentCounterFallbackTimer)return;
   // مسیر پشتیبان فقط وقتی داشبورد واقعاً باز و قابل مشاهده است اجرا می‌شود.
-  // Realtime مسیر فوری می‌ماند؛ این بررسی سبک هر ۱۵ ثانیه قطعی/رویداد ازدست‌رفته را جبران می‌کند.
+  // Realtime مسیر فوری می‌ماند؛ این بررسی پشتیبان هر ۳ دقیقه رویداد ازدست‌رفته را جبران می‌کند.
   __dastyarDocumentCounterFallbackTimer=setInterval(function(){
     if(!window.user||!window.sb||!navigator.onLine||window.isOffline||document.visibilityState!=='visible')return;
     var page=document.querySelector('.page.on');
