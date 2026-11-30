@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>گزارش ممیزی حافظه محلی مدرسه</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172033;font-family:Tahoma,Arial,sans-serif;line-height:1.9}.wrap{max-width:900px;margin:20px auto;padding:14px}.card{background:#fff;border:1px solid #dbe3ee;border-radius:16px;padding:18px;margin-bottom:14px}h1{font-size:1.25rem;margin:0 0 8px}h2{font-size:1rem;margin:0 0 8px}.muted{color:#64748b;font-size:.88rem}.warn{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:10px;padding:12px;margin:12px 0}.btn{border:0;border-radius:10px;padding:12px 16px;background:#075985;color:#fff;font-weight:bold;font-size:1rem;width:100%}.status{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-top:12px;font-size:.88rem;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;font-size:.82rem}th,td{border-bottom:1px solid #e2e8f0;padding:7px 5px;text-align:right;vertical-align:top}th{background:#f8fafc}.ok{color:#047857;font-weight:bold}.bad{color:#b45309;font-weight:bold}.small{font-size:.78rem;color:#64748b}
+</style></head>
+<body><main class="wrap">
+<section class="card">
+<h1>🔎 گزارش ممیزی حافظهٔ محلی مدرسه</h1>
+<p class="muted">این صفحه فقط حافظهٔ همین مرورگر را می‌خواند. هیچ اطلاعاتی، حتی نام دانش‌آموزان یا شناسهٔ رکوردها، به اینترنت ارسال یا در فایل ذخیره نمی‌شود.</p>
+<div class="warn"><b>توجه:</b> این گزارش، کامل‌بودن اطلاعات سرور را اثبات نمی‌کند؛ فقط نشان می‌دهد چه مقدار داده در حافظهٔ محلی و صف آفلاین وجود دارد. برنامهٔ اصلی و اطلاعات آن تغییر نمی‌کنند.</div>
+<button class="btn" id="run">اجرای بررسی فقط‌خواندنی</button>
+<div class="status" id="status">برای شروع، دکمه را بزنید.</div>
+</section>
+<section class="card" id="results" hidden>
+<h2>خلاصهٔ حافظه</h2><div id="summary"></div>
+</section>
+<section class="card" id="detail" hidden>
+<h2>جزئیات جدول‌ها</h2><div id="table"></div>
+</section>
+<section class="card" id="keys" hidden>
+<h2>کلیدهای کش شناسایی‌شده</h2><p class="small">فقط نام مسیر و تعداد ردیف‌ها نمایش داده می‌شود؛ محتوای رکوردها خوانده یا نمایش داده نمی‌شود.</p><div id="keylist"></div>
+</section>
+<script>
+(function(){
+'use strict';
+const DB='dastyar_offline_db', STORE=['responses','queue','sync_queue'];
+const TABLES=['sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations','sa_discipline','sa_finance','sa_parent_portal_packages','sa_weekly_schedules','sa_achievements','sa_student_guidance','sa_homework_tasks','sa_homework_feedback','sa_class_homework','sa_class_homework_feedback','sa_teacher_parent_link_permission'];
+const SNAP={sa_classes:'classes',sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_finance:'finance'};
+const $=id=>document.getElementById(id);
+function openDB(){return new Promise((resolve,reject)=>{if(!indexedDB)return reject(Error('IndexedDB در دسترس نیست'));const q=indexedDB.open(DB);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error||Error('خطا در خواندن پایگاه‌داده'));q.onblocked=()=>reject(Error('پایگاه‌داده محلی مشغول است؛ برنامه را ببندید و دوباره تلاش کنید'))})}
+function readAll(db,n){return new Promise((resolve,reject)=>{if(!db.objectStoreNames.contains(n))return resolve([]);const q=db.transaction(n,'readonly').objectStore(n).getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error)})}
+function rows(v){if(Array.isArray(v))return v;if(v&&Array.isArray(v.data))return v.data;if(v&&Array.isArray(v.rows))return v.rows;return []}
+function keyFor(r){if(!r||typeof r!=='object')return null;if(r.id!=null)return String(r.id);if(r.student_id!=null&&r.date!=null)return String(r.student_id)+'|'+String(r.date)+'|'+String(r.subject||'');return JSON.stringify(r)}
+function matchKey(k,t){return new RegExp('(?:^|/)'+t+'(?:[/?#]|$)','i').test(k)}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function run(){
+ $('run').disabled=true;$('status').textContent='در حال خواندن حافظهٔ محلی به‌صورت فقط‌خواندنی…';let db;
+ try{
+  db=await openDB();const [responses,queue,sync]=await Promise.all(STORE.map(n=>readAll(db,n)));
+  let snap=null,snapSource='وجود ندارد';
+  try{snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null');if(snap)snapSource='localStorage'}catch(e){}
+  const full=responses.find(x=>x&&x.key==='__dastyar_full_snapshot__');
+  if(!snap&&full&&full.value&&typeof full.value==='object'){snap=full.value;snapSource='IndexedDB full snapshot'}
+  const result={};for(const t of TABLES)result[t]={snapshot:0,response:0,responseKeys:0,queueAdds:0,queuePatches:0,queueDeletes:0,merged:0,ids:new Set(),sources:[]};
+  if(snap&&typeof snap==='object')for(const [t,f] of Object.entries(SNAP))if(Array.isArray(snap[f])){const x=result[t];x.snapshot=snap[f].length;x.sources.push(snapSource);snap[f].forEach(r=>{const k=keyFor(r);if(k!==null)x.ids.add(k)})}
+  const keyRows=[];
+  for(const entry of responses){if(!entry)continue;const k=String(entry.key||'');for(const t of TABLES)if(matchKey(k,t)){const a=rows(entry.value),x=result[t];x.response+=a.length;x.responseKeys++;x.sources.push('IndexedDB responses');a.forEach(r=>{const id=keyFor(r);if(id!==null)x.ids.add(id)});let path=k;try{const u=new URL(k,location.href);path=u.pathname+u.search.replace(/(apikey|token|key)=[^&]*/ig,'$1=[حذف‌شده]')}catch(e){}keyRows.push({table:t,path:path.slice(0,180),count:a.length})}}
+  const allq=[...queue,...sync];for(const q of allq){if(!q||!result[q.table])continue;const x=result[q.table],m=String(q.method||q.operation||'POST').toUpperCase(),p=Array.isArray(q.payload)?q.payload:(q.payload&&typeof q.payload==='object'?[q.payload]:[]);if(m==='DELETE')x.queueDeletes++;else if(m==='PATCH'||m==='UPDATE')x.queuePatches++;else{x.queueAdds+=p.length;p.forEach(r=>{const id=keyFor(r);if(id!==null)x.ids.add(id)})}}
+  for(const t of TABLES)result[t].merged=result[t].ids.size;
+  const total=fn=>TABLES.reduce((n,t)=>n+result[t][fn],0);
+  const localSnap=!!(localStorage.getItem('dastyar_school_snapshot_v1'));
+  $('summary').innerHTML='<table><tbody>'+
+   '<tr><th>نسخهٔ محلی</th><td>'+safe(snapSource)+'</td></tr>'+
+   '<tr><th>تعداد پاسخ‌های ذخیره‌شده</th><td>'+responses.length+'</td></tr>'+
+   '<tr><th>تعداد درخواست‌های صف عادی</th><td>'+queue.length+'</td></tr>'+
+   '<tr><th>تعداد درخواست‌های صف دانش‌آموزان</th><td>'+sync.length+'</td></tr>'+
+   '<tr><th>کل عملیات در صف</th><td>'+allq.length+'</td></tr>'+
+   '<tr><th>کل ردیف‌های پاسخ‌های کش‌شده (با احتساب تکرار صفحات)</th><td>'+total('response')+'</td></tr>'+
+   '<tr><th>کل ردیف‌های snapshot</th><td>'+total('snapshot')+'</td></tr>'+
+   '<tr><th>کل شناسه‌های یکتای قابل‌شناسایی در منابع محلی</th><td>'+total('merged')+'</td></tr>'+
+   '</tbody></table><p class="small">توجه: مجموع شناسه‌های یکتا بین جدول‌ها جمع شده و معادل تعداد رکوردهای یکتای کل پایگاه‌داده نیست. حذف/ویرایش‌های صف نیز در شمارش نهایی به‌طور قطعی اعمال نشده‌اند.</p>';
+  let html='<div style="overflow:auto"><table><thead><tr><th>جدول</th><th>Snapshot</th><th>ردیف کش</th><th>کلید کش</th><th>افزودن صف</th><th>ویرایش صف</th><th>حذف صف</th><th>شناسه‌های محلی</th></tr></thead><tbody>';
+  for(const t of TABLES){const x=result[t];html+='<tr><td>'+t+'</td><td>'+x.snapshot+'</td><td>'+x.response+'</td><td>'+x.responseKeys+'</td><td>'+x.queueAdds+'</td><td>'+x.queuePatches+'</td><td>'+x.queueDeletes+'</td><td>'+x.merged+'</td></tr>'}
+  $('table').innerHTML=html+'</tbody></table></div>';
+  $('keylist').innerHTML=keyRows.length?'<div style="overflow:auto"><table><thead><tr><th>جدول</th><th>مسیر کش</th><th>ردیف</th></tr></thead><tbody>'+keyRows.map(x=>'<tr><td>'+x.table+'</td><td dir="ltr">'+safe(x.path)+'</td><td>'+x.count+'</td></tr>').join('')+'</tbody></table></div>':'هیچ پاسخ جدولی در کش پیدا نشد.';
+  $('results').hidden=false;$('detail').hidden=false;$('keys').hidden=false;
+  const warning=(result.sa_attendance.snapshot>=1000||result.sa_attendance.response>=1000)?'تعداد بالای سوابق حضور و غیاب دیده شد؛ این عدد به‌تنهایی کامل‌بودن را ثابت نمی‌کند.':'';
+  $('status').textContent='بررسی تمام شد. فقط داده‌های محلی خوانده شدند؛ هیچ تغییری انجام نشد و هیچ اطلاعاتی ارسال نشد.\n'+warning+'\nبرای ارزیابی، از جدول جزئیات فقط تعدادها و نام کلیدهای کش را می‌توان گزارش کرد؛ محتوای شخصی دانش‌آموزان را ارسال نکنید.';
+ }catch(e){$('status').textContent='بررسی انجام نشد: '+(e&&e.message||String(e))+'\nهیچ داده‌ای تغییر نکرده است.'}
+ finally{if(db)db.close();$('run').disabled=false}
+}
+$('run').addEventListener('click',run);
+})();
+</script></section></main></body></html>
