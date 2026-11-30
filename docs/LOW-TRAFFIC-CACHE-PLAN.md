@@ -122,3 +122,18 @@ The event table must have reviewed RLS policies and role/class authorization. No
 ## Explicit non-goals
 
 This partial cache optimization exists only on the isolated test branch. It does not alter the production app, activate a new API, or authorize merge, deployment, Supabase schema changes or data migration.
+
+
+## Pre-connection static preflight — 2026-11-30
+
+- Re-fetched the current isolated branch and confirmed it is 6 commits ahead of `main`, with no commits behind. The only changed paths relative to `main` are this plan and `index.html`.
+- Confirmed the dedicated backup branch `backup-before-low-traffic-code` remains present and is 1 documentation-only commit ahead of `main`; it does not contain the application cache patch.
+- Recompiled all 57 inline scripts from both `main` and `low-traffic-policy-prep-v2` using a JavaScript parser. Both have the same single pre-existing syntax error in inline script 7; no new syntax error was introduced by the branch changes.
+- Confirmed the prepared cache key includes exact request URL, account identity and role; cache is bypassed when identity or role is unavailable; expired entries are pruned locally no more than once per 10 minutes; cache invalidation is wired to successful writes and existing Realtime refresh callbacks.
+- The current client still contains the legacy 90-second active-section refresh, 180-second document-counter fallback, 45-second offline-queue cycle and 17-table Realtime dashboard subscriptions. These have **not** been reduced yet because replacing them safely depends on a working server-side revision/event contract.
+- Stable idempotency keys and exponential backoff are not yet implemented for the offline write queue. Do not claim duplicate-safe batch sync is ready.
+- No real browser/multi-device test or live Supabase test was possible in this pre-connection stage. No production API calls were made for this audit, no student data was copied, and no server/schema changes were made.
+
+## Work that can safely wait for Supabase connectivity
+
+The next server-dependent phase is intentionally blocked until the current Supabase project is reachable and quota access is restored: schema/RLS review for revision cursors and compact events; idempotency/deduplication contract; aggregate dashboard counters; bounded offline batch acknowledgements; and measured acceptance tests. Do not redirect teacher traffic to the temporary Cloudflare Worker/D1 as a substitute: its app-compatible CRUD/auth/storage/RPC surface is not ready.
