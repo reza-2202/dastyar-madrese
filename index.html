@@ -86,7 +86,7 @@
     return entry;
   }
   function invalidateTableResponses(tableName){
-    var prefix=base+'/'+String(tableName);
+    var prefix=String(activeEndpoint||'')+'/rest/v1/'+String(tableName);
     return openDB().then(function(db){return new Promise(function(resolve,reject){
       var tx=db.transaction(RESPONSES,'readwrite'),store=tx.objectStore(RESPONSES),req=store.openCursor(),removed=0;
       req.onsuccess=function(){var c=req.result;if(!c)return;var k=String(c.key||'');
