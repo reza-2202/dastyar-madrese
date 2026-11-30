@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v131-20261130-reduced-api-polling';const BASE = '/dastyar-madrese/';
+const CACHE = 'dastyar-shell-v128-20261129-weekly-schedule-fix';const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE,
   BASE + 'index.html',
