@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>پشتیبان‌گیری محلی مدرسه</title>
+<style>
+body{font-family:Tahoma,Arial,sans-serif;background:#f4f6fb;color:#172033;margin:0;padding:20px;line-height:1.9}
+main{max-width:760px;margin:auto;background:#fff;border-radius:16px;padding:22px;box-shadow:0 6px 24px #17203312}
+h2{margin-top:0}button{background:#1769aa;color:#fff;border:0;border-radius:10px;padding:13px 20px;font-size:16px;cursor:pointer}
+button:disabled{opacity:.5}#status{white-space:pre-wrap;background:#f1f5f9;padding:14px;border-radius:10px;margin-top:16px}
+.note{color:#8a4b08;background:#fff7e6;padding:12px;border-radius:10px}
+</style></head>
+<body><main>
+<h2>پشتیبان‌گیری اطلاعات همین گوشی</h2>
+<p>این ابزار اطلاعات ذخیره‌شده در حافظه محلی برنامه مدرسه را می‌خواند و یک فایل JSON روی همین گوشی می‌سازد. اطلاعات به هیچ سروری ارسال نمی‌شود.</p>
+<p class="note">فایل پشتیبان محرمانه است و شامل اطلاعات دانش‌آموزان و سوابق مدرسه خواهد بود. آن را فقط در محل امن نگهداری کنید. این ابزار رمزها، توکن‌ها و فایل‌های بارگذاری‌شده را صادر نمی‌کند.</p>
+<button id="go">ساخت پشتیبان کامل محلی</button>
+<div id="status">آماده اجرا</div>
+</main>
+<script>
+(()=> {
+const allow = [
+'sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities',
+'sa_evaluations','sa_discipline','sa_finance','sa_parent_portal_packages','sa_weekly_schedules',
+'sa_achievements','sa_student_guidance','sa_homework_tasks','sa_homework_feedback',
+'sa_class_homework','sa_class_homework_feedback','sa_teacher_parent_link_permission'
+];
+const aliases = {
+classes:'sa_classes',students:'sa_students',attendance:'sa_attendance',scores:'sa_scores',
+competencies:'sa_competencies',activities:'sa_activities',evaluations:'sa_evaluations',
+discipline:'sa_discipline',finance:'sa_finance',parent_contacts:'sa_teacher_parent_link_permission'
+};
+const status = document.getElementById('status'), btn=document.getElementById('go');
+const clean = v => {
+ if(Array.isArray(v)) return v.map(clean);
+ if(v && typeof v==='object'){
+  const o={}; for(const [k,x] of Object.entries(v)){
+   if(/password|passwd|secret|token|authorization|apikey|api_key|access_key|refresh_key|private_key/i.test(k)) continue;
+   o[k]=clean(x);
+  } return o;
+ }
+ return v;
+};
+function tableName(x){
+ const s=String(x||'').toLowerCase();
+ const hit=allow.find(t=>s.includes(t));
+ if(hit) return hit;
+ for(const [k,v] of Object.entries(aliases)) if(s.includes(k)) return v;
+ return null;
+}
+function collect(v,out,depth=0){
+ if(depth>7||v==null) return;
+ if(typeof v==='string'){
+  const s=v.trim();
+  if((s.startsWith('{')&&s.endsWith('}'))||(s.startsWith('[')&&s.endsWith(']'))){
+   try{collect(JSON.parse(s),out,depth+1)}catch{}
+  } return;
+ }
+ if(Array.isArray(v)){for(const x of v) collect(x,out,depth+1);return;}
+ if(typeof v!=='object') return;
+ for(const [k,x] of Object.entries(v)){
+  const t=tableName(k);
+  if(t){
+   let rows=x;
+   if(typeof rows==='string'){try{rows=JSON.parse(rows)}catch{}}
+   if(Array.isArray(rows)) out[t].push(...rows.filter(z=>z&&typeof z==='object'));
+   else if(rows&&typeof rows==='object') out[t].push(rows);
+  }
+  collect(x,out,depth+1);
+ }
+}
+function readAll(db,name){
+ return new Promise((resolve,reject)=>{
+  if(!db.objectStoreNames.contains(name)) return resolve([]);
+  const tx=db.transaction(name,'readonly'), req=tx.objectStore(name).getAll();
+  req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+ });
+}
+async function run(){
+ btn.disabled=true; status.textContent='در حال خواندن حافظه محلی برنامه…';
+ try{
+  const out=Object.fromEntries(allow.map(t=>[t,[]]));
+  const sources={};
+  let db;
+  try{
+   db=await new Promise((resolve,reject)=>{
+    const q=indexedDB.open('dastyar_offline_db');
+    q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+   });
+   for(const name of ['responses','queue','sync_queue']){
+    const rows=await readAll(db,name);sources[name]=rows.length;
+    for(const row of rows) collect(row,out);
+   }
+   db.close();
+  }catch(e){sources.indexeddb_error=String(e)}
+  try{
+   const snap=localStorage.getItem('dastyar_school_snapshot_v1');
+   if(snap){sources.local_snapshot_present=true;collect(JSON.parse(snap),out)}
+   else sources.local_snapshot_present=false;
+  }catch(e){sources.local_snapshot_error=String(e)}
+  const data={};
+  const counts={};
+  for(const t of allow){
+   const seen=new Map();
+   for(const row of out[t]){
+    const safe=clean(row);
+    const id=safe.id??safe.student_id??safe.class_id??JSON.stringify(safe);
+    seen.set(String(id),safe);
+   }
+   data[t]=[...seen.values()];counts[t]=data[t].length;
+  }
+  const total=Object.values(counts).reduce((a,b)=>a+b,0);
+  const pkg={
+   format:'dastyar-school-local-backup',format_version:1,
+   created_at:new Date().toISOString(),
+   source:'this-device-indexeddb-and-localstorage',
+   warning:'Local cache only; not guaranteed to contain every server record. Verify counts before migration.',
+   excluded:['credentials/passwords','tokens/secrets','teacher uploaded files','document binaries','temporary photo tokens'],
+   sources,counts,total_rows:total,tables:data
+  };
+  const blob=new Blob([JSON.stringify(pkg)],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url;a.download='dastyar-school-local-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status.textContent='پشتیبان ساخته شد.\nتعداد کل ردیف‌های استخراج‌شده: '+total+'\n'+
+   allow.map(t=>t+': '+counts[t]).join('\n')+
+   '\n\nتوجه: این خروجی فقط داده‌های موجود روی همین گوشی است؛ خالی بودن یک جدول به معنی خالی بودن آن در سرور نیست. فایل را امن نگه دارید.';
+ }catch(e){status.textContent='ساخت پشتیبان ناموفق بود: '+(e&&e.message||String(e))}
+ finally{btn.disabled=false}
+}
+btn.addEventListener('click',run);
+})();
+</script></body></html>
