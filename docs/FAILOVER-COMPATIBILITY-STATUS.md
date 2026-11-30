@@ -87,3 +87,28 @@ The app also depends on Supabase-compatible query semantics used by its client: 
 ## Explicit non-goal
 
 This document does not authorize changing the public app's Supabase URL, publishing a new app build, importing personal data, or switching teachers to the temporary server.
+
+
+## Implementation progress — 2026-11-30
+
+### Completed on the isolated school D1 (additive only)
+
+- Created empty identity tables: `school_auth_users`, `school_auth_sessions`, and `school_auth_audit`.
+- Created session lookup/expiry indexes.
+- Created `school_api_schema_registry` with 20 registered resources. All resources remain disabled.
+- Implemented the four homework-related D1 schemas from the exact committed Supabase migrations:
+  - `sa_homework_tasks`
+  - `sa_homework_feedback`
+  - `sa_class_homework`
+  - `sa_class_homework_feedback`
+- Verified the four tables exist and all four contain zero records.
+- Ran synthetic-only constraint checks: valid insert succeeded; invalid feedback status was rejected; parent deletion while feedback exists was rejected; all synthetic test rows were removed (zero remaining).
+- Authentication tables are empty. No teacher credentials or personal/student data were imported.
+- Public test API remains disabled. No school REST endpoints have been enabled.
+
+### Remaining blockers
+
+- The committed migration folder contains only a subset of the full schema history. The primary table definitions and exact app query call sites for the other resources still need to be recovered and documented.
+- Password enrolment/reset and a reviewed session-signing design are not yet implemented.
+- No login, REST data endpoint, Storage, RPC, Realtime or Edge Function replacement is active.
+- No app build or GitHub Pages deployment has been changed.
