@@ -1,6 +1,6 @@
 # Low-traffic cache and event-driven sync — implementation contract
 
-Status: partial implementation on an isolated engineering branch. A 60-second, per-user, exact-query local-first cache has been added to the test branch. The production app, `main`, GitHub Pages, Supabase project, and the separate commercial project remain unchanged. This is not yet a production release.
+Status: preparation only on isolated engineering branch low-traffic-policy-prep-v2. The 60-second local-first cache is scoped by exact query, account and role, with periodic cleanup of expired cache entries. No production deployment has occurred. The production app, main, GitHub Pages, current Supabase project, and separate commercial project remain unchanged.
 
 ## User-visible requirement
 
@@ -21,7 +21,18 @@ A cache hit is not permission to hide another teacher's later changes forever. T
 - Offline writes are queued locally, but successful online writes can trigger queue synchronization immediately; a separate 45-second queue cycle and reconnect reload behavior also exist.
 - These paths overlap and can cause repeated downloads or bursts. This is a source-code audit, not a measured network baseline.
 
-## Implemented first-pass change (test branch only)\n\n- Online GET responses for ordinary school data tables are now eligible for a 60-second local-first cache, keyed by the exact REST URL and signed-in user's ID/username. Reopening the exact same query during that window returns IndexedDB data without a full-data REST request. Identity, profile, shared-inbox token, photo-token and teacher-parent permission resources are excluded.\n- Successful online writes invalidate cached queries for that table. Successfully synchronized offline writes do the same. Existing dashboard Realtime table-change notifications also invalidate the affected table cache.\n- The existing offline cache and pending-write queue remain in place; no database schema, server endpoint, student record, credential, or production setting was changed.\n- Static JavaScript compilation passed for the modified application script. The whole-file syntax scan also reports one pre-existing syntax error in inline script 3, identical in `main` and this branch; it is not introduced by this patch.\n- Not yet verified in a real browser or against a working Supabase endpoint. The 60-second window is a conservative interim compromise: another device's edit may remain unseen for up to 60 seconds when no Realtime invalidation reaches this client. The true no-repeat-download design still requires a server-side revision/event cursor and measured acceptance tests.\n\n## Target architecture
+## Prepared client-side safeguards (test branch only)
+
+- Ordinary school-data GET responses use a 60-second local-first cache keyed by the exact REST URL, signed-in account and account role. If account identity or role is unavailable, the new cache is bypassed.
+- Sensitive identity, profile, shared-inbox token, photo-token and teacher-parent permission resources remain excluded.
+- Expired local-first cache entries are pruned from IndexedDB at most once per 10 minutes while cache reads occur. This is local device maintenance and does not issue server requests.
+- Successful online writes, synchronized offline writes and existing dashboard Realtime notifications invalidate the affected table cache.
+- Existing offline cache and pending-write queue are retained. No server schema, production endpoint, student record, credential or production setting was changed.
+- Static JavaScript compilation scan found one syntax error in inline script 7; the identical error exists in the main baseline and is not introduced by these changes.
+- Browser behavior, cross-device freshness, Supabase integration, request counts, transferred bytes and latency have not yet been measured. The 60-second cache can delay visibility of a remote edit when Realtime invalidation is unavailable.
+- This is preparation, not a complete low-traffic architecture or a production-ready release.
+
+## Target architecture
 
 ### 1. Local-first reads with revision validation
 
@@ -90,7 +101,7 @@ The event table must have reviewed RLS policies and role/class authorization. No
 ## Required implementation sequence
 
 1. **Baseline and compatibility map:** enumerate every GET/POST/PATCH/DELETE, query filter, RPC, Storage operation and screen cache scope. Measure request count, response bytes, Realtime messages, latency and cache hit rate using synthetic/test accounts only.
-2. **Local-first read adapter:** first-pass 60-second cache is present on the test branch; next verify exact query-scope keys, partial-page handling, user isolation and stale-cache behavior in browser tests before expanding the cache window.
+2. **Local-first read adapter:** account-and-role scoped 60-second cache and expired-entry cleanup are prepared on the test branch; after Supabase access is restored, verify exact query-scope keys, partial-page handling, user isolation and stale-cache behavior in browser tests.
 3. **Revision cursor:** add a minimal server-side revision mechanism and delta query contract. No full-table polling.
 4. **Dashboard events:** add compact event feed and aggregate counters with reviewed RLS and idempotent event processing. Preserve existing manager notices and counters.
 5. **Offline write batches:** add stable operation IDs, bounded batches, retry/backoff and server deduplication.
