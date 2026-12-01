@@ -5,6 +5,7 @@
 -- No live rows, teacher credentials, tokens, or file contents are included.
 -- sa_users.password is an empty legacy compatibility placeholder only;
 -- authentication is intended to use school_auth_users password hashes.
+-- auth.users was mapped to school_auth_users(user_id) for this isolated lab.
 
 CREATE TABLE school_auth_users (
  user_id TEXT PRIMARY KEY NOT NULL,
@@ -87,32 +88,9 @@ CREATE TABLE "sa_attendance" (
  UNIQUE ("student_id", "class_id", "date")
 );
 
-CREATE TABLE sa_class_homework (
- id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
- class_id TEXT NOT NULL,
- class_name TEXT NOT NULL DEFAULT '',
- title TEXT NOT NULL DEFAULT 'تکالیف امروز کلاس',
- items TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(items) AND json_type(items)='array'),
- assigned_by TEXT NOT NULL DEFAULT '',
- assigned_username TEXT NOT NULL DEFAULT '',
- assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- due_date TEXT NOT NULL,
- active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
- created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+CREATE TABLE sa_class_homework (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), class_id TEXT NOT NULL, class_name TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT 'تکالیف امروز کلاس', items TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(items) AND json_type(items)='array'), assigned_by TEXT NOT NULL DEFAULT '', assigned_username TEXT NOT NULL DEFAULT '', assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, due_date TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 
-CREATE TABLE sa_class_homework_feedback (
- id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
- task_id TEXT NOT NULL REFERENCES sa_class_homework(id) ON DELETE RESTRICT,
- class_id TEXT NOT NULL,
- student_id TEXT NOT NULL,
- status TEXT NOT NULL CHECK(status IN ('done','partial','not_done')),
- comment TEXT NOT NULL DEFAULT '',
- teacher_username TEXT NOT NULL DEFAULT '',
- teacher_name TEXT NOT NULL DEFAULT '',
- created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+CREATE TABLE sa_class_homework_feedback (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), task_id TEXT NOT NULL REFERENCES sa_class_homework(id) ON DELETE RESTRICT, class_id TEXT NOT NULL, student_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('done','partial','not_done')), comment TEXT NOT NULL DEFAULT '', teacher_username TEXT NOT NULL DEFAULT '', teacher_name TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 
 CREATE TABLE "sa_classes" (
  "id" TEXT NOT NULL,
@@ -214,41 +192,9 @@ CREATE TABLE "sa_finance" (
  CHECK (amount > 0)
 );
 
-CREATE TABLE sa_homework_feedback (
- id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
- task_id TEXT NOT NULL REFERENCES sa_homework_tasks(id) ON DELETE RESTRICT,
- student_id TEXT NOT NULL,
- class_id TEXT NOT NULL,
- status TEXT NOT NULL CHECK(status IN ('done','partial','not_done')),
- comment TEXT NOT NULL DEFAULT '',
- next_step TEXT NOT NULL DEFAULT '',
- teacher_username TEXT,
- teacher_name TEXT,
- created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+CREATE TABLE sa_homework_feedback (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), task_id TEXT NOT NULL REFERENCES sa_homework_tasks(id) ON DELETE RESTRICT, student_id TEXT NOT NULL, class_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('done','partial','not_done')), comment TEXT NOT NULL DEFAULT '', next_step TEXT NOT NULL DEFAULT '', teacher_username TEXT, teacher_name TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 
-CREATE TABLE sa_homework_tasks (
- id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
- guidance_id TEXT NOT NULL UNIQUE,
- student_id TEXT NOT NULL,
- class_id TEXT NOT NULL,
- source_type TEXT,
- source_id TEXT,
- subject TEXT,
- homework TEXT NOT NULL,
- guidance TEXT,
- duration TEXT,
- assigned_by TEXT,
- assigned_role TEXT,
- assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- due_date TEXT NOT NULL,
- active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
- created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- completed_at TEXT,
- completed_by TEXT,
- completed_role TEXT
-);
+CREATE TABLE sa_homework_tasks (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), guidance_id TEXT NOT NULL UNIQUE, student_id TEXT NOT NULL, class_id TEXT NOT NULL, source_type TEXT, source_id TEXT, subject TEXT, homework TEXT NOT NULL, guidance TEXT, duration TEXT, assigned_by TEXT, assigned_role TEXT, assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, due_date TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, completed_at TEXT, completed_by TEXT, completed_role TEXT);
 
 CREATE TABLE "sa_messages" (
  "id" TEXT NOT NULL,
@@ -303,43 +249,9 @@ CREATE TABLE "sa_shared_inbox_bootstrap" (
  CHECK (id = 1)
 );
 
-CREATE TABLE "sa_shared_inbox_files" (
- "id" TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
- "token_id" TEXT NOT NULL,
- "teacher_username" TEXT NOT NULL,
- "teacher_name" TEXT NOT NULL,
- "class_ids" TEXT NOT NULL DEFAULT '[]' CHECK (json_valid("class_ids")),
- "class_names" TEXT NOT NULL DEFAULT '[]' CHECK (json_valid("class_names")),
- "file_name" TEXT NOT NULL,
- "storage_path" TEXT NOT NULL,
- "mime_type" TEXT,
- "file_size" INTEGER NOT NULL DEFAULT 0,
- "title" TEXT,
- "source" TEXT NOT NULL DEFAULT 'share',
- "status" TEXT NOT NULL DEFAULT 'received',
- "created_at" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- "updated_at" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- PRIMARY KEY ("id"),
- CHECK (status IN ('received', 'opened', 'printed', 'deleted')),
- FOREIGN KEY ("token_id") REFERENCES "sa_shared_inbox_tokens" ("id"),
- UNIQUE ("storage_path")
-);
+CREATE TABLE sa_shared_inbox_files (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), token_id TEXT NOT NULL REFERENCES sa_shared_inbox_tokens(id), teacher_username TEXT NOT NULL, teacher_name TEXT NOT NULL, class_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(class_ids)), class_names TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(class_names)), file_name TEXT NOT NULL, storage_path TEXT NOT NULL UNIQUE, mime_type TEXT, file_size INTEGER NOT NULL DEFAULT 0, title TEXT, source TEXT NOT NULL DEFAULT 'share', status TEXT NOT NULL DEFAULT 'received' CHECK(status IN ('received','opened','printed','deleted')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 
-CREATE TABLE "sa_shared_inbox_tokens" (
- "id" TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
- "token_hash" TEXT NOT NULL,
- "role" TEXT NOT NULL,
- "teacher_username" TEXT,
- "teacher_name" TEXT,
- "class_ids" TEXT NOT NULL DEFAULT '[]' CHECK (json_valid("class_ids")),
- "active" INTEGER NOT NULL DEFAULT 1 CHECK ("active" IN (0,1)),
- "created_at" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- "last_used_at" TEXT,
- "class_names" TEXT NOT NULL DEFAULT '[]' CHECK (json_valid("class_names")),
- PRIMARY KEY ("id"),
- CHECK (role IN ('manager', 'teacher')),
- UNIQUE ("token_hash")
-);
+CREATE TABLE sa_shared_inbox_tokens (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), token_hash TEXT NOT NULL UNIQUE, role TEXT NOT NULL CHECK(role IN ('manager','teacher')), teacher_username TEXT, teacher_name TEXT, class_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(class_ids)), active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_used_at TEXT, class_names TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(class_names)));
 
 CREATE TABLE sa_student_guidance (
  id TEXT PRIMARY KEY NOT NULL,
@@ -358,17 +270,7 @@ CREATE TABLE sa_student_guidance (
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE sa_student_photo_tokens (
- id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
- token TEXT NOT NULL UNIQUE,
- user_id TEXT NOT NULL,
- username TEXT NOT NULL,
- role TEXT NOT NULL,
- class_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(class_ids) AND json_type(class_ids)='array'),
- expires_at TEXT NOT NULL DEFAULT (datetime('now','+12 hours')),
- created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- last_used_at TEXT
-);
+CREATE TABLE sa_student_photo_tokens (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), token TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL, username TEXT NOT NULL, role TEXT NOT NULL, class_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(class_ids) AND json_type(class_ids)='array'), expires_at TEXT NOT NULL DEFAULT (datetime('now','+12 hours')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_used_at TEXT);
 
 CREATE TABLE "sa_students" (
  "id" TEXT NOT NULL,
