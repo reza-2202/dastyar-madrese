@@ -228,3 +228,15 @@ This confirms that a corrected migration is required before any application inte
 - Password-change verification now validates the stored KDF identifier, hash type, iteration range (100,000–1,000,000), and decoded salt length (16–64 bytes) before PBKDF2 work. Malformed stored credential records fail closed with a service-unavailable response.
 - Added a synthetic Worker test for malformed stored PBKDF2 parameters. GitHub Actions run 46640019677 (run 34) completed successfully, including the Worker safety contract job.
 - No production app, Supabase data/settings, teacher credentials, commercial resources, or deployed Worker were changed.
+
+
+### Isolated schema parity laboratory — 2026-12-01
+
+- Created a separate empty D1 database `dastyar-school-schema-lab-20261201` in EU / EEUR with read replication disabled. It is not bound to the school Worker or Pages app.
+- Reconstructed all 27 public Supabase tables (303 source columns) in the lab, plus one lab-only `school_auth_users` table to represent the external `auth.users` relationship. The 27-table public schema remains distinct from this additional auth table.
+- Preserved source primary keys, 11 unique constraints, 14 CHECK constraints and all 6 foreign-key relationships; added 14 non-unique workload indexes. PostgreSQL boolean, JSON/JSONB/array, date/time and numeric types were mapped to validated SQLite representations.
+- The source `auth.users` reference is represented as `school_auth_users(user_id)` in the isolated lab. `sa_users.password` is an empty legacy placeholder only; no password values, hashes, tokens or user records were copied.
+- Synthetic-only tests passed for valid profile/auth, class/student, attendance and homework writes. Duplicate attendance, invalid homework feedback status and deletion of a homework task with dependent feedback were rejected. All test rows were removed; cleanup counts returned zero. `PRAGMA foreign_key_check` returned no violations and foreign-key enforcement is enabled.
+- Added the reproducible lab snapshot at `cloudflare/d1/lab/20261201_school_schema_parity.sql` and the audit at `docs/FAILOVER_SCHEMA_LAB_2026-12-01.md`.
+- `sa_parent_contacts` remains intentionally absent because it is referenced by the frontend but absent from the source Supabase schema metadata; its authoritative definition is still required.
+- Important: this lab work does not resolve the missing retained/restore-tested D1 backup, frontend token integration, role/class authorization, PostgREST/RPC/Storage/Realtime/Edge Function compatibility, or offline queue migration. No production D1 schema/data was changed, no Worker was deployed, no Pages build was changed, no PR was merged, and no teacher traffic was switched.
