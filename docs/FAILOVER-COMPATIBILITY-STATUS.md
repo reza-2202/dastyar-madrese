@@ -221,3 +221,10 @@ This confirms that a corrected migration is required before any application inte
 - Migration status and journal routes require a server-side migration token. CORS is restricted to the existing personal-school Pages origin; CORS is not treated as authentication.
 - Added automated coverage for generic unknown-user login failure and migration-route authorization. GitHub Actions run 46639479366 completed successfully after the timing-side-channel change. The subsequent password-change rate-limit patch is awaiting its own CI result.
 - These are authentication foundations only. No account-enrolment workflow, role/class-scope enforcement across application data, REST/RPC/Storage/Edge Function compatibility, or frontend token integration is complete. All data routes remain fail-closed and the Worker remains undeployed.
+
+### Follow-up authentication safety checks — 2026-12-01
+
+- Hardened the rate-limit window so a backward system-clock adjustment starts a fresh window instead of leaving a stale future window active.
+- Password-change verification now validates the stored KDF identifier, hash type, iteration range (100,000–1,000,000), and decoded salt length (16–64 bytes) before PBKDF2 work. Malformed stored credential records fail closed with a service-unavailable response.
+- Added a synthetic Worker test for malformed stored PBKDF2 parameters. GitHub Actions run 46640019677 (run 34) completed successfully, including the Worker safety contract job.
+- No production app, Supabase data/settings, teacher credentials, commercial resources, or deployed Worker were changed.
