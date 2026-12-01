@@ -78,3 +78,30 @@ The sender signs and transmits batches over HTTPS. Its contract explicitly requi
 The lab Worker has **not** been deployed or exposed at a public URL. The PostgreSQL fixture has **not** been executed against a running local PostgreSQL instance, and the sender has not yet read actual rows from a PostgreSQL outbox. The receiver tests use a D1-compatible in-memory test double; the earlier SQL behavior tests were run against the real isolated D1 database.
 
 Therefore this is a code-level signed sender/receiver integration test plus real D1 SQL validation—not yet a network-level PostgreSQL-to-Cloudflare D1 replication proof. No Supabase project, production Worker, production D1, Pages app, school records, credentials, or commercial resource was changed.
+
+
+## Isolated Cloudflare Worker deployment — 2026-12-01
+
+An independently named lab Worker was uploaded and configured:
+
+- Worker: `dastyar-school-replication-lab-20261201`
+- Endpoint base: `https://dastyar-school-replication-lab-20261201.rezafalahatkar2202.workers.dev`
+- Health path: `/health`
+- Receiver path: `/lab/replication/events`
+- D1 binding: the isolated schema-lab database `dastyar-school-schema-lab-20261201` only.
+- Secret: a separately generated HMAC key is stored as a Worker secret binding; its value is not committed to the repository.
+- No custom domain, route, Pages binding, cron trigger, queue, production Worker binding, or teacher-facing app integration was configured.
+
+Cloudflare's script settings read-back confirmed the Worker has exactly the intended D1 binding and HMAC secret binding. This proves deployment/configuration, not successful public HTTP delivery: the available web request environment could not open the workers.dev health URL, and no independent HTTP client was available to POST a signed request from outside Cloudflare.
+
+## Remaining hard blocker for the requested final network test
+
+A live PostgreSQL-to-Worker network test is **not yet completed**. The PostgreSQL source fixture remains a disposable-local-PostgreSQL script and was not executed because no isolated PostgreSQL runtime/connection is provisioned in this environment. The primary school Supabase project must not be used as a substitute. The GitHub connection also does not expose repository Actions-secret write access, so the HMAC key was not copied into a public workflow or source file (that would defeat authentication).
+
+Accordingly:
+- The lab Worker is deployed and isolated.
+- D1 schema and SQL behavior have been tested.
+- Sender/receiver logic has passing automated tests using a D1-compatible test double.
+- **A real PostgreSQL process sending over the public network to this Worker remains unverified.**
+
+No Supabase project, production school D1, existing school Worker, Pages app, teacher traffic, or commercial resource was changed. Do not treat this deployment as a production failover service.
