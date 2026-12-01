@@ -24,7 +24,7 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(
-        keys.filter(function (k) { return k !== CACHE; }).map(function (k) {
+        keys.filter(function (k) { return k.indexOf('dastyar-shell-') === 0 && k !== CACHE; }).map(function (k) {
           return caches.delete(k);
         })
       );
@@ -100,7 +100,7 @@ self.addEventListener('fetch', function (e) {
     });
     var controller = new AbortController();
     var timeout = setTimeout(function () { controller.abort(); }, 7000);
-    var networkUpdate = fetch(e.request, { signal: controller.signal, cache: 'no-cache' }).then(function (response) {
+    var networkUpdate = fetch(e.request, { signal: controller.signal, cache: 'default' }).then(function (response) {
       clearTimeout(timeout);
       if (response && response.ok) {
         var copy = response.clone();
