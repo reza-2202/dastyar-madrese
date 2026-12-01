@@ -259,3 +259,16 @@ This confirms that a corrected migration is required before any application inte
 - Validation: 39/39 tables, 19/19 indexes, all 58 table/index SQL definitions identical, all 39 table row counts identical, and all 21 populated metadata rows identical field-for-field. `PRAGMA foreign_key_check` returned no violations in source or restored D1.
 - Detailed report: `docs/FAILOVER_D1_BACKUP_RESTORE_VALIDATION_2026-12-01.md`.
 - This closes the D1 logical backup/restore rehearsal gate only. Storage-object backup and all application/auth/API integration blockers remain open. No production D1 data/schema, Worker deployment, Pages deployment, merge, or teacher traffic was changed.
+
+
+## Authority model clarification — 2026-12-01
+
+The intended architecture is **Supabase primary + Cloudflare warm standby**, not two independent databases:
+
+- In normal operation, Supabase remains the only source of truth and receives all live application writes.
+- Cloudflare D1 must follow Supabase through verified, ordered replication, including updates and deletes/tombstones. No dual-write is allowed in normal operation.
+- D1 can accept writes only after a deliberate, audited failover with single-writer fencing. On recovery, changes must be reconciled back to Supabase before normal authority is restored.
+- No replication, failover promotion, or failback implementation is currently active. The Worker is not connected to the PWA and its data endpoints remain fail-closed.
+- The D1 logical backup validated in this branch protects the D1 staging database only; it is not a backup or replica of Supabase.
+
+This distinction is a release blocker: do not call the system a synchronized backup or production-ready failover until replication, delete propagation, outage tests, split-brain prevention, and failback rehearsal pass.
