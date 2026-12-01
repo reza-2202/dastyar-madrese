@@ -4455,16 +4455,19 @@ function getStudentPhotoRecord(id){return studentPhotoDbRequest('readonly',funct
 function putStudentPhotoRecord(id,blob,photoPath){
  if(!blob||!blob.size||blob.size>STUDENT_PHOTO_MAX_BYTES)return Promise.reject(new Error('حجم عکس برای ذخیره محلی مجاز نیست'));
  var record={key:studentPhotoCacheKey(id),owner:studentPhotoOwnerKey(),studentId:String(id),photoPath:String(photoPath||''),blob:blob,mimeType:blob.type||'image/jpeg',size:blob.size,updatedAt:Date.now()};
- return studentPhotoDbRequest('readwrite',function(store){
-  var req=store.getAll();
+ return openStudentPhotoDb().then(function(db){return new Promise(function(resolve,reject){
+  var tx=db.transaction(STUDENT_PHOTO_DB_STORE,'readwrite'),store=tx.objectStore(STUDENT_PHOTO_DB_STORE),req=store.getAll();
   req.onsuccess=function(){
    var rows=(req.result||[]).filter(function(x){return x&&x.owner===record.owner&&x.key!==record.key;});
    rows.sort(function(a,b){return Number(a.updatedAt||0)-Number(b.updatedAt||0);});
    while(rows.length>=400){var stale=rows.shift();if(stale)store.delete(stale.key);}
    store.put(record);
   };
-  return req;
- }).then(function(){return record;});
+  req.onerror=function(){reject(req.error||new Error('خواندن فهرست عکس‌های محلی ناموفق بود'));};
+  tx.oncomplete=function(){resolve(record);};
+  tx.onerror=function(){reject(tx.error||new Error('ذخیره عکس محلی ناموفق بود'));};
+  tx.onabort=function(){reject(tx.error||new Error('ذخیره عکس محلی لغو شد'));};
+ });});
 }
 function deleteStudentPhotoRecord(id){
  var key=studentPhotoCacheKey(id),old=studentPhotoObjectUrls[key];if(old){try{URL.revokeObjectURL(old);}catch(e){}delete studentPhotoObjectUrls[key];}
