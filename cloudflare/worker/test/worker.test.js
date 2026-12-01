@@ -43,3 +43,26 @@ test("login rejects malformed credentials without database auth writes", async (
   assert.equal(res.status, 400);
   assert.equal((await res.json()).error, "invalid_credentials");
 });
+
+test("migration journal refuses requests without a server-side token", async () => {
+  const DB = fakeDb();
+  const res = await worker.fetch(new Request("https://worker.test/migration/changes", { method: "GET" }), { DB });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, "migration_auth_not_configured");
+});
+
+test("migration journal rejects an incorrect bearer token", async () => {
+  const DB = fakeDb();
+  const res = await worker.fetch(new Request("https://worker.test/migration/changes", {
+    method: "GET", headers: { Authorization: "Bearer definitely-wrong" }
+  }), { DB, MIGRATION_TOKEN: "server-secret-that-is-not-in-the-browser" });
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, "unauthorized");
+});
+
+test("unknown routes do not expose internal exception details", async () => {
+  const DB = fakeDb();
+  const res = await worker.fetch(new Request("https://worker.test/unknown"), { DB });
+  assert.equal(res.status, 404);
+  assert.equal((await res.json()).error, "not_found");
+});
