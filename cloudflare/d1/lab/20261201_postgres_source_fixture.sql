@@ -16,30 +16,31 @@ CREATE TABLE IF NOT EXISTS lab_replication_outbox (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK ((operation='delete' AND payload IS NULL) OR (operation='upsert' AND payload IS NOT NULL))
 );
+CREATE OR REPLACE FUNCTION lab_bump_row_revision() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.revision := OLD.revision + 1;
+  RETURN NEW;
+END $$;
 CREATE OR REPLACE FUNCTION lab_capture_row_change() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE
-  next_revision BIGINT;
-  target_id TEXT;
 BEGIN
   IF TG_OP='DELETE' THEN
-    target_id := OLD.entity_id;
-    next_revision := OLD.revision + 1;
     INSERT INTO lab_replication_outbox(event_id,entity_id,operation,row_revision,payload)
-    VALUES (replace(gen_random_uuid()::text,'-',''),target_id,'delete',next_revision,NULL);
+    VALUES (replace(gen_random_uuid()::text,'-',''),OLD.entity_id,'delete',OLD.revision + 1,NULL);
     RETURN OLD;
   ELSIF TG_OP='INSERT' THEN
     INSERT INTO lab_replication_outbox(event_id,entity_id,operation,row_revision,payload)
     VALUES (replace(gen_random_uuid()::text,'-',''),NEW.entity_id,'upsert',NEW.revision,to_jsonb(NEW));
     RETURN NEW;
   ELSE
-    target_id := NEW.entity_id;
-    next_revision := GREATEST(NEW.revision, OLD.revision + 1);
-    NEW.revision := next_revision;
     INSERT INTO lab_replication_outbox(event_id,entity_id,operation,row_revision,payload)
     VALUES (replace(gen_random_uuid()::text,'-',''),NEW.entity_id,'upsert',NEW.revision,to_jsonb(NEW));
     RETURN NEW;
   END IF;
 END $$;
+DROP TRIGGER IF EXISTS lab_source_rows_revision ON lab_source_rows;
+CREATE TRIGGER lab_source_rows_revision
+BEFORE UPDATE ON lab_source_rows
+FOR EACH ROW EXECUTE FUNCTION lab_bump_row_revision();
 DROP TRIGGER IF EXISTS lab_source_rows_outbox ON lab_source_rows;
 CREATE TRIGGER lab_source_rows_outbox
 AFTER INSERT OR UPDATE OR DELETE ON lab_source_rows
