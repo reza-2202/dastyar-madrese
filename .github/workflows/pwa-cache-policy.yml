@@ -1,0 +1,24 @@
+name: PWA cache policy tests
+
+on:
+  push:
+    branches:
+      - performance-pwa-min-egress-20261201
+  pull_request:
+    paths:
+      - "sw.js"
+      - "scripts/test-sw-cache-policy.mjs"
+      - ".github/workflows/pwa-cache-policy.yml"
+
+jobs:
+  pwa-cache-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check service worker syntax
+        run: node --check sw.js
+      - name: Test cache-first launch and asset behavior
+        run: node scripts/test-sw-cache-policy.mjs
