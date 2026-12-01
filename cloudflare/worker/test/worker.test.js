@@ -44,6 +44,19 @@ test("login rejects malformed credentials without database auth writes", async (
   assert.equal((await res.json()).error, "invalid_credentials");
 });
 
+test("migration status refuses requests without a server-side token", async () => {
+  const DB = fakeDb();
+  const missing = await worker.fetch(new Request("https://worker.test/migration/status"), { DB });
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).error, "migration_auth_not_configured");
+
+  const denied = await worker.fetch(new Request("https://worker.test/migration/status", {
+    headers: { Authorization: "Bearer wrong-token" }
+  }), { DB, MIGRATION_TOKEN: "server-side-secret" });
+  assert.equal(denied.status, 401);
+  assert.equal((await denied.json()).error, "unauthorized");
+});
+
 test("migration journal refuses requests without a server-side token", async () => {
   const DB = fakeDb();
   const res = await worker.fetch(new Request("https://worker.test/migration/changes", { method: "GET" }), { DB });
