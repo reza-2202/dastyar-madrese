@@ -134,23 +134,19 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // Same-origin app assets are cache-first: icon, style and script requests
-  // should not consume a network round trip on every panel open or app launch.
-  // Refresh cached copies in the background so the next launch gets updates.
-  var cachedAsset = caches.match(e.request);
-  var assetUpdate = fetch(e.request).then(function (response) {
-    if (response && response.ok) {
-      var copy = response.clone();
-      return caches.open(CACHE).then(function (cache) {
-        return cache.put(e.request, copy).then(function () { return response; });
-      });
-    }
-    return response;
-  });
-  e.waitUntil(assetUpdate.then(function () {}).catch(function () {}));
-  e.respondWith(cachedAsset.then(function (cached) {
+  // Cache-first static assets: do not contact GitHub Pages again on each
+  // icon/panel open. Bump CACHE on every release to refresh these assets.
+  e.respondWith(caches.match(e.request).then(function (cached) {
     if (cached) return cached;
-    return assetUpdate.catch(function () {
+    return fetch(e.request).then(function (response) {
+      if (response && response.ok) {
+        var copy = response.clone();
+        caches.open(CACHE).then(function (cache) {
+          cache.put(e.request, copy);
+        }).catch(function () {});
+      }
+      return response;
+    }).catch(function () {
       return caches.match(BASE + 'index.html');
     });
   }));
