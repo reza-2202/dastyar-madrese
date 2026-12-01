@@ -240,3 +240,11 @@ This confirms that a corrected migration is required before any application inte
 - Added the reproducible lab snapshot at `cloudflare/d1/lab/20261201_school_schema_parity.sql` and the audit at `docs/FAILOVER_SCHEMA_LAB_2026-12-01.md`.
 - `sa_parent_contacts` remains intentionally absent because it is referenced by the frontend but absent from the source Supabase schema metadata; its authoritative definition is still required.
 - Important: this lab work does not resolve the missing retained/restore-tested D1 backup, frontend token integration, role/class authorization, PostgREST/RPC/Storage/Realtime/Edge Function compatibility, or offline queue migration. No production D1 schema/data was changed, no Worker was deployed, no Pages build was changed, no PR was merged, and no teacher traffic was switched.
+
+
+### Partial D1 backup reference — 2026-12-01
+
+- Retained a schema-only snapshot of the existing personal-school D1 at `cloudflare/d1/lab/20261201_school_d1_current_schema_snapshot.sql` (39 user/application/infrastructure table definitions and 19 explicit indexes; Cloudflare internal `_cf_KV` excluded).
+- This snapshot contains no table rows, secrets, credentials, tokens, file contents or internal D1 state. It is a schema rollback reference only, not a complete database backup.
+- Cloudflare's export endpoint reported `complete`, but its temporary signed URL could not be downloaded through the available connector path. No full SQL dump has been retained and no restore test has passed.
+- The full-backup/restore gate remains open. Do not perform destructive rebuilds or production cutover until a retained full export has been restored successfully in a separate test database.
