@@ -195,3 +195,18 @@ Additional exact mismatches:
 - The D1 schema must also preserve source unique pairs such as attendance (student_id, class_id, date), competency (student_id, name), score (student_id, subject), and weekly schedule (class_id, owner), not only the seven current unique constraints.
 
 This confirms that a corrected migration is required before any application integration. Because the D1 school tables are currently empty, a carefully designed rebuild migration is possible, but it must be staged, validated against the full PostgreSQL catalog, tested on a disposable copy, and include explicit rollback instructions before it is applied to the live D1 database.
+
+
+### Isolated D1 hardening — 2026-12-01
+
+- Generated a full D1 SQL export for the dedicated school database before applying the additive schema changes. Cloudflare reported the export status as `complete` and supplied a time-limited signed download URL. The URL is intentionally not committed to source control.
+- Applied migration `0002_school_auth_rate_limits.sql` to the school D1. Verified the `school_auth_rate_limits` table exists with the expected columns.
+- Applied migration `0003_school_failover_indexes.sql` to the school D1. Verified all four indexes exist:
+  - `idx_school_auth_sessions_user_active`
+  - `idx_school_auth_audit_occurred`
+  - `idx_school_change_journal_status_cursor`
+  - `idx_school_change_journal_received`
+- Verified that `school_auth_users`, `school_auth_sessions`, `school_auth_audit`, `school_change_journal`, and `school_rows` still contain zero rows. No teacher credentials or school records were added.
+- This is additive infrastructure hardening only. No Worker deployment, Pages change, Supabase write, production data import, or teacher traffic switch occurred.
+- GitHub Actions safety tests for branch commit `a41f6cdc6e694004b8b5c683c866c73a5fb47833` completed successfully (run 19).
+- The D1 schema is still not a full Postgres-compatible application schema. REST/RPC/Storage/Edge Function implementation and app integration remain gated.
