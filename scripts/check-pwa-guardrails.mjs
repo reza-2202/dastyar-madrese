@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 const manifest = JSON.parse(await readFile('manifest.webmanifest', 'utf8'));
 const sw = await readFile('sw.js', 'utf8');
+const app = await readFile('index.html', 'utf8');
 
 assert.equal(manifest.display, 'standalone', 'PWA must launch standalone');
 assert.equal(manifest.scope, 'https://reza-2202.github.io/dastyar-madrese/', 'PWA scope must remain the school URL');
@@ -19,5 +20,10 @@ assert.ok(sw.includes("if (cached) return cached;"), 'cached static assets must 
 assert.ok(sw.includes("Cache-first static assets"), 'static asset cache policy must be documented in the worker');
 assert.ok(sw.includes("return cached || caches.match(BASE);"), 'cached app shell must be preferred for launch');
 assert.ok(sw.includes("self.clients.claim()"), 'service worker must claim controlled clients');
+
+const emptyQueueGuard = app.indexOf("var queuedBeforeProbe=await allQueue();");
+const serverProbe = app.indexOf("var probe=await Promise.race([liveClient.from('sa_users')");
+assert.ok(emptyQueueGuard >= 0 && emptyQueueGuard < serverProbe, 'offline sync must inspect its local queue before probing Supabase');
+assert.ok(app.includes("if(!queuedBeforeProbe.length)return;"), 'offline sync must skip Supabase when there are no queued writes');
 
 console.log('PWA manifest and service-worker guardrails passed.');
