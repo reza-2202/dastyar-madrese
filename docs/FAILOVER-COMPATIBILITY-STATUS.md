@@ -210,3 +210,14 @@ This confirms that a corrected migration is required before any application inte
 - This is additive infrastructure hardening only. No Worker deployment, Pages change, Supabase write, production data import, or teacher traffic switch occurred.
 - GitHub Actions safety tests for branch commit `a41f6cdc6e694004b8b5c683c866c73a5fb47833` completed successfully (run 19).
 - The D1 schema is still not a full Postgres-compatible application schema. REST/RPC/Storage/Edge Function implementation and app integration remain gated.
+
+
+### Authentication hardening — 2026-12-01
+
+- The isolated Worker now uses opaque random bearer sessions (32 random bytes), stores only SHA-256 token hashes, expires sessions after 12 hours, and supports logout/session revocation.
+- Password verification uses PBKDF2-HMAC-SHA-256 with per-user salts and 310,000 iterations for newly enrolled/changed passwords. Legacy plaintext credentials are not imported.
+- Login performs a PBKDF2 derivation for unknown/disabled users as well as valid accounts to reduce username-dependent timing differences; invalid login responses remain generic.
+- Login and current-password verification attempts share a per-IP/per-username rate-limit window. Password changes require an authenticated session and a 12–256 character new password; successful changes revoke all sessions for that account.
+- Migration status and journal routes require a server-side migration token. CORS is restricted to the existing personal-school Pages origin; CORS is not treated as authentication.
+- Added automated coverage for generic unknown-user login failure and migration-route authorization. GitHub Actions run 46639479366 completed successfully after the timing-side-channel change. The subsequent password-change rate-limit patch is awaiting its own CI result.
+- These are authentication foundations only. No account-enrolment workflow, role/class-scope enforcement across application data, REST/RPC/Storage/Edge Function compatibility, or frontend token integration is complete. All data routes remain fail-closed and the Worker remains undeployed.
