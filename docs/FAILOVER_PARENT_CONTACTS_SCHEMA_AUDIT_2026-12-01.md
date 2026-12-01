@@ -57,3 +57,19 @@ It also derives `student_name` for display and uses `_offline` as a local-only s
 ## Result
 
 This resolves the investigation question: `sa_parent_contacts` is actively used and not stale dead code. The discrepancy is real at the application/schema boundary. No production changes were made.
+
+
+## Authoritative primary-database verification (read-only, 2026-12-01)
+
+The linked Supabase project `ulaxykeiusmihfvuxnxy` reported `ACTIVE_HEALTHY`. A fresh metadata-only inventory was run against the primary project:
+
+- `list_tables` for `public`: `sa_parent_contacts` absent.
+- `list_tables` across all non-system schemas: 106 objects returned; no object named `sa_parent_contacts` in any returned schema (including the project's `dastyar_private`, backup, and migration schemas).
+- `pg_policies` lookup for table names matching `%parent%contact%`: no rows.
+- Supabase migration history contains no migration named for, or indicating creation of, `sa_parent_contacts`.
+
+No row data was selected. No SQL DDL/DML, migration, policy, or configuration change was executed.
+
+### Updated conclusion
+
+This is not merely a missing entry in an earlier schema inventory: the table is absent from the current primary database's discovered schemas, has no associated RLS policies, and has no recorded migration in the project's migration history. The application feature is therefore currently relying on local cache/snapshot behavior and a remote table request that cannot succeed against this database unless the table is created elsewhere or provisioned outside tracked migrations. Do not create it automatically: first establish whether this is an abandoned/unfinished feature or a feature intended for shared persistent school records. If shared persistence is intended, design and review a complete schema plus RLS authorization and durable sync as a separate approved change.
