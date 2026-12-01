@@ -51,3 +51,30 @@ The three `poc_replication_*` tables are separate from the existing schema-lab a
 ## Reproduction
 
 Apply the SQL file only to the isolated schema-lab D1 database listed above. Do not apply it to `dastyar-school-db`, Supabase, or any commercial database.
+
+
+## Follow-up: signed sender/receiver lab implementation — 2026-12-01
+
+Added a standalone, non-production sender and receiver pair:
+
+- `cloudflare/worker/src/replication-lab-sender.js`
+- `cloudflare/worker/src/replication-lab.js`
+- `cloudflare/worker/test/replication-lab.test.js`
+- `cloudflare/d1/lab/20261201_replication_poc_add_event_hash.sql`
+- `cloudflare/d1/lab/20261201_postgres_source_fixture.sql`
+
+The receiver requires an HMAC-SHA256 signature over the exact request body and a timestamp within five minutes. It rejects invalid signatures, stale timestamps, unsupported schema versions, malformed batches, duplicate identifiers inside a batch, and reuse of an event ID with altered content. It stores a content hash, uses an idempotent inbox, applies only strictly newer row revisions, preserves delete tombstones, and advances a contiguous source sequence cursor.
+
+The sender signs and transmits batches over HTTPS. Its contract explicitly requires the caller to advance the PostgreSQL outbox checkpoint only after a successful receiver response.
+
+### Verification level
+
+- The D1 schema-lab database received the additive `event_hash` column. Verification confirmed the column exists and all POC data tables remain empty (0 inbox rows, 0 data rows, cursor 0).
+- Node automated tests exercised the sender-to-receiver request path using an in-memory D1 test double. Tests passed for signature validation, timestamp rejection, schema rejection, signed delivery, exact replay, altered replay conflict, tombstone protection, and duplicate-in-batch rejection.
+- GitHub Actions run `46649384479` for commit `dc32ff54cc0ec06212ca7a7b586c07f1d5c8887a` completed successfully.
+
+### Still not an actual deployed end-to-end run
+
+The lab Worker has **not** been deployed or exposed at a public URL. The PostgreSQL fixture has **not** been executed against a running local PostgreSQL instance, and the sender has not yet read actual rows from a PostgreSQL outbox. The receiver tests use a D1-compatible in-memory test double; the earlier SQL behavior tests were run against the real isolated D1 database.
+
+Therefore this is a code-level signed sender/receiver integration test plus real D1 SQL validation—not yet a network-level PostgreSQL-to-Cloudflare D1 replication proof. No Supabase project, production Worker, production D1, Pages app, school records, credentials, or commercial resource was changed.
