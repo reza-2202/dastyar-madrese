@@ -102,3 +102,27 @@ Do not create a replacement bucket or transfer objects without a separately revi
 ## Implementation boundary
 
 The current Worker has no production PostgREST adapter, no Storage implementation, no RPC implementation, and no Edge Function compatibility. These routes must continue to fail closed (501) until implemented. Do not solve this by opening public D1 CRUD or by forwarding the browser publishable key as authentication.
+
+
+## Authority and replication contract — mandatory
+
+### Normal operation
+
+- Supabase is the sole authoritative primary and the only write target for the live PWA.
+- The school Cloudflare D1 database is a warm standby/replica. It must follow the verified Supabase state; it must not independently invent users, classes, student records, or divergent copies.
+- Replication is one-way from Supabase to D1 while Supabase is healthy. Every replicated change must preserve stable IDs, ordering/revision metadata, deletes (tombstones), and enough provenance to detect gaps and duplicates.
+- The app must not dual-write to Supabase and D1 during normal operation. A successful response must identify which system durably accepted the write.
+
+### Controlled failover
+
+- D1 may become a temporary write authority only after an explicit, audited failover decision when the primary is unavailable or cannot accept writes.
+- Promotion must use a fencing/epoch mechanism so the old primary and standby cannot both accept conflicting writes. If exclusive-writer fencing cannot be guaranteed, remain read-only rather than risk split-brain.
+- During failover, all accepted changes must be journaled with stable change IDs, origin, epoch, server revision, and tombstones. Client retries must be idempotent.
+- Failback is a controlled reconciliation: compare replication cursors/revisions, apply missing changes in deterministic order, detect conflicting edits, and verify counts/checksums before returning write authority to Supabase.
+- Never silently overwrite either side or discard a delete. Conflicts must be surfaced for an explicit resolution policy.
+
+### Release gates
+
+- No claim of "backup sync" or "failover ready" until an automated Supabase-to-D1 replication path, gap detection, delete propagation, outage simulation, single-writer fencing, and D1-to-Supabase failback rehearsal have all passed.
+- A logical D1 backup is a backup of the current D1 state only; it is not evidence that Supabase is replicated or recoverable.
+- Until these gates pass, Supabase remains the only production data authority and the Cloudflare Worker stays disconnected/fail-closed.
