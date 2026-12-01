@@ -103,7 +103,7 @@ self.addEventListener('fetch', function (e) {
       var stamp = await cache.match(refreshKey);
       var lastRefresh = stamp ? Number(await stamp.text()) : 0;
       // Check for a new app shell at most once every five minutes.
-      if (Date.now() - lastRefresh < 300000) return null;
+      if (Date.now() - lastRefresh < 300000 && await cache.match(shellKey)) return null;
       var controller = new AbortController();
       var timeout = setTimeout(function () { controller.abort(); }, 7000);
       try {
