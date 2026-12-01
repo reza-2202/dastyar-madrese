@@ -42,4 +42,4 @@ jobs:
           test -n "$REPLICATION_LAB_HMAC_SECRET"
           test "${#REPLICATION_LAB_HMAC_SECRET}" -ge 32
       - name: Run real PostgreSQL to Cloudflare Worker delivery
-        run: node cloudflare/worker/test/postgres-replication-e2e.mjs
+        run: node cloudflare/worker/scripts/postgres-replication-e2e.mjs
