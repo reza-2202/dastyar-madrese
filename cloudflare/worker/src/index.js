@@ -156,9 +156,15 @@ async function login(request, env, origin) {
 }
 async function changePassword(request, env, auth, origin) {
   const body = await request.json().catch(() => null);
-  if (typeof body?.current_password !== "string" || typeof body?.new_password !== "string" ||
-      body.new_password.length < 12 || body.new_password.length > 256) {
+  if (typeof body?.current_password !== "string" || body.current_password.length < 1 || body.current_password.length > 256 ||
+      typeof body?.new_password !== "string" || body.new_password.length < 12 || body.new_password.length > 256) {
     return response({ ok: false, error: "password_must_be_12_to_256_chars" }, 400, origin);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const fingerprint = await requestFingerprint(request, auth.username);
+  if (await rateLimited(env.DB, fingerprint, now)) {
+    await audit(env.DB, auth.userId, "password_change_rate_limited", false);
+    return response({ ok: false, error: "too_many_attempts" }, 429, origin);
   }
   const user = await env.DB.prepare("SELECT password_hash,password_salt,password_iterations,password_kdf FROM school_auth_users WHERE user_id=?").bind(auth.userId).first();
   if (!user || user.password_kdf !== "PBKDF2-SHA256") return response({ ok: false, error: "password_change_unavailable" }, 503, origin);
