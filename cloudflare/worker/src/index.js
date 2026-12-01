@@ -196,6 +196,9 @@ export default {
         return response({ ok: true, revoked: true }, 200, origin);
       }
       if (url.pathname === "/migration/status" && request.method === "GET") {
+        if (!env.MIGRATION_TOKEN) return response({ ok: false, error: "migration_auth_not_configured" }, 503, origin);
+        const supplied = request.headers.get("Authorization") || "";
+        if (!safeEqual(supplied, "Bearer " + env.MIGRATION_TOKEN)) return response({ ok: false, error: "unauthorized" }, 401, origin);
         const state = await env.DB.prepare("SELECT * FROM school_migration_state WHERE id=1").first();
         const pending = await env.DB.prepare("SELECT COUNT(*) AS count FROM school_change_journal WHERE sync_status='pending'").first();
         const rows = await env.DB.prepare("SELECT COUNT(*) AS count FROM school_rows").first();
