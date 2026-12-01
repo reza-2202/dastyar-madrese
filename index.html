@@ -4455,6 +4455,7 @@ function getStudentPhotoRecord(id){return studentPhotoDbRequest('readonly',funct
 function putStudentPhotoRecord(id,blob,photoPath){
  if(!blob||!blob.size||blob.size>STUDENT_PHOTO_MAX_BYTES)return Promise.reject(new Error('حجم عکس برای ذخیره محلی مجاز نیست'));
  var record={key:studentPhotoCacheKey(id),owner:studentPhotoOwnerKey(),studentId:String(id),photoPath:String(photoPath||''),blob:blob,mimeType:blob.type||'image/jpeg',size:blob.size,updatedAt:Date.now()};
+ var previousUrl=studentPhotoObjectUrls[record.key];if(previousUrl){try{URL.revokeObjectURL(previousUrl);}catch(e){}delete studentPhotoObjectUrls[record.key];}
  return openStudentPhotoDb().then(function(db){return new Promise(function(resolve,reject){
   var tx=db.transaction(STUDENT_PHOTO_DB_STORE,'readwrite'),store=tx.objectStore(STUDENT_PHOTO_DB_STORE),req=store.getAll();
   req.onsuccess=function(){
@@ -4484,7 +4485,7 @@ async function getCachedStudentPhotoUrl(id,photoPath){
 async function cacheStudentPhotoFromUrl(id,photoPath,signedUrl){
  try{
   var response=await fetch(signedUrl,{cache:'default'});if(!response.ok)throw new Error('دریافت عکس ناموفق بود: '+response.status);
-  var blob=await response.blob();if(!/^image\\//i.test(blob.type)||!blob.size||blob.size>STUDENT_PHOTO_MAX_BYTES)throw new Error('نوع یا حجم عکس دریافتی مجاز نیست');
+  var blob=await response.blob();if(!/^image\//i.test(blob.type)||!blob.size||blob.size>STUDENT_PHOTO_MAX_BYTES)throw new Error('نوع یا حجم عکس دریافتی مجاز نیست');
   await putStudentPhotoRecord(id,blob,photoPath);return studentPhotoObjectUrl(id,blob);
  }catch(e){console.warn('ذخیره پایدار عکس دانش‌آموز ناموفق بود:',e);return '';}
 }
@@ -4493,6 +4494,7 @@ async function hydrateStudentPhotosFromIndexedDB(){
  if(studentPhotoHydrationPromise)return studentPhotoHydrationPromise;
  studentPhotoHydrationPromise=(async function(){
   var changed=false,students=(typeof myStudents==='function'?myStudents():(cache.students||[]));
+  if(!students.length)return;
   for(var st of students){if(!st||!st.id)continue;try{var rec=await getStudentPhotoRecord(st.id);if(rec&&rec.owner===owner&&rec.blob&&rec.size<=STUDENT_PHOTO_MAX_BYTES){var url=studentPhotoObjectUrl(st.id,rec.blob);if(url&&st.photo!==url){st.photo=url;st.photo_path=rec.photoPath||st.photo_path||'';changed=true;}}}catch(e){}}
   studentPhotoHydrationUser=owner;if(changed){try{renderStudents();}catch(e){}}
  })().catch(function(e){console.warn('بازیابی عکس‌های محلی ناموفق بود:',e);}).finally(function(){studentPhotoHydrationPromise=null;});
