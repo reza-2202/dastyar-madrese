@@ -66,3 +66,44 @@ test("unknown routes do not expose internal exception details", async () => {
   assert.equal(res.status, 404);
   assert.equal((await res.json()).error, "not_found");
 });
+
+
+test("protected auth endpoints reject requests without a bearer session", async () => {
+  const DB = fakeDb();
+  for (const [path, method] of [["/auth/me", "GET"], ["/auth/password", "POST"]]) {
+    const res = await worker.fetch(new Request("https://worker.test" + path, { method, body: method === "POST" ? "{}" : undefined }), { DB });
+    assert.equal(res.status, 401, path);
+    assert.equal((await res.json()).error, "unauthorized");
+  }
+});
+
+test("logout without a session is idempotent and does not claim revocation", async () => {
+  const DB = fakeDb();
+  const res = await worker.fetch(new Request("https://worker.test/auth/logout", { method: "POST" }), { DB });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, revoked: false });
+});
+
+test("CORS preflight allows only the personal school Pages origin", async () => {
+  const DB = fakeDb();
+  const allowed = await worker.fetch(new Request("https://worker.test/health", {
+    method: "OPTIONS", headers: { Origin: "https://reza-2202.github.io" }
+  }), { DB });
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("Access-Control-Allow-Origin"), "https://reza-2202.github.io");
+
+  const denied = await worker.fetch(new Request("https://worker.test/health", {
+    method: "OPTIONS", headers: { Origin: "https://attacker.example" }
+  }), { DB });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.get("Access-Control-Allow-Origin"), null);
+});
+
+test("health does not grant CORS access to an untrusted origin", async () => {
+  const DB = fakeDb();
+  const res = await worker.fetch(new Request("https://worker.test/health", {
+    headers: { Origin: "https://attacker.example" }
+  }), { DB });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
+});
