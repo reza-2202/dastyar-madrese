@@ -21,23 +21,27 @@ This directory is the source-controlled implementation for the **personal school
 - role and class-scope fields in the authenticated principal;
 - login attempt throttling backed by D1;
 - security audit events;
-- fail-closed 501 responses for REST, Storage, RPC and Edge Function routes not yet implemented.
+- fail-closed 501 responses for REST, Storage, RPC and Functions routes not yet implemented.
 
-It deliberately has **no public sign-up or account creation endpoint**. Users must be provisioned through a reviewed administrative process; no legacy plaintext password is copied. The auth table schema already exists in the school D1 bootstrap migration. Migration `0002_school_auth_rate_limits.sql` adds only the rate-limit table.
+It deliberately has **no public sign-up or account creation endpoint**. Users must be provisioned through a reviewed administrative process. Do not copy the legacy `sa_users.password` field into the new password store: inspect the legacy format and require a secure reset/provisioning flow.
+
+## Verified compatibility audit
+
+See [FAILOVER_READINESS_AUDIT_2026-12-01.md](../../docs/FAILOVER_READINESS_AUDIT_2026-12-01.md) for the read-only comparison against the live school Supabase schema, including the 27 tables, 23 public functions, 37 RLS policies, three Storage buckets, D1 differences, and release gates.
 
 ## Not ready for teacher use
 
-This stage does not implement:
-- a verified teacher/manager enrolment and recovery process;
-- table-specific REST compatibility and authorization;
-- schema parity / missing `sa_parent_contacts` resolution;
-- the ten RPC contracts;
-- Storage and the three Edge Function equivalents;
-- Realtime replacement / measured polling;
-- durable offline queue, conflict resolution, tombstones and return sync;
-- full browser, security, load, backup and rollback acceptance tests.
+The authentication foundation is not a production replacement. Still required:
+- complete exact schema parity (types, nullability, defaults, constraints, indexes and relations);
+- a secure, reviewed account provisioning and recovery process;
+- table-specific REST compatibility and server-side manager/teacher/class authorization;
+- implementation and tests for all relevant production database functions and trigger behavior;
+- Storage compatibility for all three buckets and verified file transfer;
+- replacement strategy for Supabase Realtime;
+- durable offline queue, cursoring, idempotency, deletes/tombstones, conflict resolution and return sync;
+- D1-backed integration, security, load, backup and rollback acceptance tests.
 
-Do not deploy this Worker or direct teacher traffic to it until every item is completed and accepted in the compatibility checklist.
+Do not deploy this Worker or direct teacher traffic to it until every release gate in the audit is closed and the end-to-end rehearsal passes.
 
 ## Local checks
 
@@ -47,4 +51,4 @@ Requires Node.js 20+:
 npm test
 ```
 
-The test suite is a first safety-contract suite, not a production acceptance suite.
+The current suite is a first safety-contract suite, not a production acceptance suite.
