@@ -195,6 +195,44 @@ export default {
         await audit(env.DB, auth.userId, "logout", true);
         return response({ ok: true, revoked: true }, 200, origin);
       }
+      if (url.pathname === "/migration/status" && request.method === "GET") {
+        const state = await env.DB.prepare("SELECT * FROM school_migration_state WHERE id=1").first();
+        const pending = await env.DB.prepare("SELECT COUNT(*) AS count FROM school_change_journal WHERE sync_status='pending'").first();
+        const rows = await env.DB.prepare("SELECT COUNT(*) AS count FROM school_rows").first();
+        return response({ ok: true, state, pending_changes: Number(pending?.count || 0), baseline_rows: Number(rows?.count || 0) }, 200, origin);
+      }
+      if (url.pathname === "/migration/changes") {
+        if (!env.MIGRATION_TOKEN) return response({ ok: false, error: "migration_auth_not_configured" }, 503, origin);
+        const supplied = request.headers.get("Authorization") || "";
+        if (!safeEqual(supplied, "Bearer " + env.MIGRATION_TOKEN)) return response({ ok: false, error: "unauthorized" }, 401, origin);
+        if (request.method === "GET") {
+          const after = url.searchParams.get("after") || "";
+          const q = await env.DB.prepare("SELECT * FROM school_change_journal WHERE sync_status='pending' AND change_id>? ORDER BY received_at LIMIT 100").bind(after).all();
+          return response({ ok: true, changes: q.results || [] }, 200, origin);
+        }
+        if (request.method === "POST") {
+          const body = await request.json().catch(() => null);
+          if (!Array.isArray(body?.changes) || body.changes.length < 1 || body.changes.length > 100) {
+            return response({ ok: false, error: "changes_must_be_1_to_100" }, 400, origin);
+          }
+          const allowed = new Set(["sa_classes","sa_students","sa_attendance","sa_scores","sa_competencies","sa_activities","sa_evaluations","sa_discipline","sa_finance","sa_parent_portal_packages","sa_weekly_schedules","sa_achievements","sa_student_guidance","sa_homework_tasks","sa_homework_feedback","sa_class_homework","sa_class_homework_feedback","sa_teacher_parent_link_permission"]);
+          const statements = [];
+          for (const change of body.changes) {
+            if (!change || typeof change.change_id !== "string" || change.change_id.length > 128 ||
+                typeof change.source_device !== "string" || change.source_device.length > 128 ||
+                typeof change.row_id !== "string" || change.row_id.length > 256 ||
+                !allowed.has(change.table_name) || !["insert","update","delete"].includes(change.operation) ||
+                typeof change.occurred_at !== "string" || JSON.stringify(change.payload ?? null).length > 50000) {
+              return response({ ok: false, error: "invalid_change" }, 400, origin);
+            }
+            statements.push(env.DB.prepare("INSERT OR IGNORE INTO school_change_journal(change_id,source_device,table_name,row_id,operation,payload,occurred_at,sync_status) VALUES(?,?,?,?,?,?,?,'pending')")
+              .bind(change.change_id, change.source_device, change.table_name, change.row_id, change.operation, JSON.stringify(change.payload ?? null), change.occurred_at));
+          }
+          await env.DB.batch(statements);
+          return response({ ok: true, accepted: statements.length }, 200, origin);
+        }
+        return response({ ok: false, error: "method_not_allowed" }, 405, origin);
+      }
       // School data routes intentionally fail closed until schema, role scope and CRUD tests pass.
       if (url.pathname.startsWith("/rest/") || url.pathname.startsWith("/storage/") || url.pathname.startsWith("/rpc/") || url.pathname.startsWith("/functions/")) {
         return response({ ok: false, error: "service_not_implemented", retryable: false }, 501, origin);
