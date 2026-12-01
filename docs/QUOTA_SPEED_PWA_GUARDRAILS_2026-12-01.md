@@ -23,6 +23,18 @@ This document records a source inspection of `failover-hardening-20261201`. It i
 - The PWA guardrail test now checks the cache version, five-minute HTML refresh throttle, and cache-first static asset path.
 - These are branch-only changes. They have not been deployed to GitHub Pages and have not changed teacher traffic.
 
+## Supabase request-log evidence (rolling 24-hour view on 2026-12-01)
+
+A read-only aggregation of the Supabase edge logs found repeated requests to a small set of endpoints. The recorded responses below were HTTP 402 after the project's egress quota had been exceeded; these counts show request frequency, **not successful response bytes or egress volume**.
+
+- `GET /rest/v1/sa_users?limit=1&select=id`: 335 requests, all 402. This is a tiny server-probe pattern and should be consolidated so the app does not repeatedly test the same unavailable service.
+- `GET /rest/v1/sa_documents?limit=6000&select=id,file_name`: 263 requests, all 402. This appears to be the dashboard document-counter read and is a high-priority candidate for a slower, visible-dashboard-only fallback once a safe event-driven replacement is verified.
+- `GET /rest/v1/sa_documents?order=uploaded_at.desc&limit=6000&select=*`: 77 requests, all 402; another 52 requests used `offset=0&limit=200&select=*`.
+- `GET /rest/v1/sa_messages` for urgent notices: 164 requests, all 402.
+- Other frequent endpoints include finance writes (277 POSTs), evaluation writes (76 POSTs), activity writes (56 POSTs), and birthday reminder RPCs (56 POSTs). These write attempts must be audited for offline-queue retry behavior; do not suppress legitimate user changes.
+
+Because the project is already returning 402, these logs cannot establish the exact bytes that each successful response would have transferred. Before production changes, repeat measurements after access is restored or against a synthetic staging backend and compare request counts, response bytes, and write acknowledgements.
+
 ## Additional source-level findings
 
 - The main 45-second background sync loop invokes the offline queue and pending document synchronization. It must not be lengthened blindly: teacher/manager synchronization and file delivery depend on it. Before changing its cadence, add synthetic tests for queued writes, document upload/delete, offline recovery and duplicate prevention.
