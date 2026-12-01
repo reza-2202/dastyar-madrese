@@ -108,3 +108,28 @@ No Supabase project, production school D1, existing school Worker, Pages app, te
 
 
 The GitHub Actions run for the isolated Worker deployment/report commit `38b0021b8c36b3a06ebc7c3c635c9ce327607809` completed with conclusion `success` (run `46650077532`). Draft PR #214 remains open and unmerged.
+
+
+## PostgreSQL-to-Worker network test harness prepared — 2026-12-01
+
+A real-network end-to-end harness has now been added on the isolated hardening branch:
+
+- `cloudflare/worker/test/postgres-replication-e2e.mjs`
+- `.github/workflows/postgres-replication-e2e.yml`
+- `cloudflare/worker/POSTGRES_REPLICATION_E2E.md`
+
+The workflow provisions a disposable PostgreSQL 16 service on a GitHub-hosted runner, applies only the synthetic PostgreSQL fixture, reads the transactional outbox, signs the exact event batch, and posts it over HTTPS to the separate lab Worker. It checks insert/update/delete ordering, receiver cursor advancement, exact replay idempotency, and rejection of altered content under a reused event ID.
+
+The isolated lab D1 was checked immediately before preparing this harness: inbox rows = 0, replicated rows = 0, cursor = 0. No lab test data has been inserted by this preparation.
+
+### One-time owner action still required
+
+The GitHub integration available to this session cannot create repository Actions secrets, and the Worker secret value is intentionally not readable back. Before running the workflow, the repository owner must set a fresh matching value in both places:
+
+1. Cloudflare Dashboard → Workers & Pages → `dastyar-school-replication-lab-20261201` → Settings → Variables and Secrets: set the secret binding `REPLICATION_HMAC_SECRET`.
+2. GitHub repository → Settings → Secrets and variables → Actions: create repository secret `REPLICATION_LAB_HMAC_SECRET` with the exact same value.
+3. In GitHub Actions, choose workflow **Isolated PostgreSQL to D1 replication E2E**, select branch `failover-hardening-20261201`, and run it manually.
+
+Use a newly generated random value of at least 32 characters. Do not put it in code, commits, issues, or chat. This replaces the existing lab-only Worker key and does not affect any school or commercial service.
+
+The workflow is intentionally manual and targets only the isolated lab Worker/D1. It is a one-shot test against the currently empty lab D1; reset the lab-only POC tables and cursor before a second run. A successful result would validate only this synthetic network path, not production schema parity, app authentication, file replication, or failover readiness.
