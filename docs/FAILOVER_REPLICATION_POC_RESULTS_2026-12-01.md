@@ -114,7 +114,7 @@ The GitHub Actions run for the isolated Worker deployment/report commit `38b0021
 
 A real-network end-to-end harness has now been added on the isolated hardening branch:
 
-- `cloudflare/worker/test/postgres-replication-e2e.mjs`
+- `cloudflare/worker/scripts/postgres-replication-e2e.mjs`
 - `.github/workflows/postgres-replication-e2e.yml`
 - `cloudflare/worker/POSTGRES_REPLICATION_E2E.md`
 
