@@ -73,3 +73,31 @@ No row data was selected. No SQL DDL/DML, migration, policy, or configuration ch
 ### Updated conclusion
 
 This is not merely a missing entry in an earlier schema inventory: the table is absent from the current primary database's discovered schemas, has no associated RLS policies, and has no recorded migration in the project's migration history. The application feature is therefore currently relying on local cache/snapshot behavior and a remote table request that cannot succeed against this database unless the table is created elsewhere or provisioned outside tracked migrations. Do not create it automatically: first establish whether this is an abandoned/unfinished feature or a feature intended for shared persistent school records. If shared persistence is intended, design and review a complete schema plus RLS authorization and durable sync as a separate approved change.
+
+
+## Engineering recommendation after follow-up review (2026-12-01)
+
+### Decision
+
+Treat parent-contact history as an **intended but currently incomplete feature**, not as a safe local-only feature and not as a feature ready for database provisioning. The form, cache integration, save/delete handlers, and parent/student dossier context show product intent; however, the primary database has no backing table or RLS policy, and the current handlers can give misleading success feedback.
+
+### Why this is the safest choice
+
+- Creating a table now would turn an unverified frontend payload into a production data contract and would require inventing role/class permissions.
+- Disabling or deleting the UI now could hide locally cached historical notes on teachers' devices and risk losing access to them.
+- Leaving the current implementation described as fully synchronized would be misleading because remote writes/deletes are not verified and there is no durable retry queue.
+
+### Recommended handling
+
+1. Keep this as a documented failover blocker. Do not include it in any D1 cutover or claim parity.
+2. Do not alter the current live UI in this staging task. In particular, do not clear local cache or delete any parent-contact records.
+3. Before any implementation, decide the intended audience and access rules: which teacher(s) can view/edit a student's contact history, whether the manager has school-wide access, and whether records are retained across school years.
+4. Then design the table and RLS together, including foreign keys to the real student/class/user records, audit fields, and indexes. Validate that design in the isolated schema lab and D1 only.
+5. Repair the client contract so failed remote writes/deletes are visibly pending or failed, with durable retry and server-confirmed reconciliation. Do not show a server-success message before confirmation.
+6. Only after tests cover teacher class boundaries, manager access, offline retry, duplicate prevention, and deletion reconciliation should a separate production migration be considered.
+
+### Verification status
+
+- The failover worker safety-test workflow for head commit `e2cd3223dc58a4aec74883c573d7238e74d538c9` completed successfully (run `46646560793`).
+- PR #214 remains open, draft, and unmerged.
+- No production app, Supabase primary database, school Worker, school Pages deployment, or commercial resource was changed by this follow-up review.
