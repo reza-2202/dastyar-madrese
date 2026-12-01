@@ -4442,9 +4442,12 @@ function openStudentPhotoDb(){
 }
 function studentPhotoDbRequest(mode,operation){
  return openStudentPhotoDb().then(function(db){return new Promise(function(resolve,reject){
-  var tx=db.transaction(STUDENT_PHOTO_DB_STORE,mode),store=tx.objectStore(STUDENT_PHOTO_DB_STORE),req;
+  var tx=db.transaction(STUDENT_PHOTO_DB_STORE,mode),store=tx.objectStore(STUDENT_PHOTO_DB_STORE),req,result;
   try{req=operation(store);}catch(e){reject(e);return;}
-  req.onsuccess=function(){resolve(req.result);};req.onerror=function(){reject(req.error||new Error('عملیات حافظه عکس ناموفق بود'));};
+  req.onsuccess=function(){result=req.result;};
+  req.onerror=function(){reject(req.error||new Error('عملیات حافظه عکس ناموفق بود'));};
+  tx.oncomplete=function(){resolve(result);};
+  tx.onerror=function(){reject(tx.error||new Error('تراکنش حافظه عکس ناموفق بود'));};
   tx.onabort=function(){reject(tx.error||new Error('ذخیره عکس لغو شد'));};
  });});
 }
@@ -4452,7 +4455,16 @@ function getStudentPhotoRecord(id){return studentPhotoDbRequest('readonly',funct
 function putStudentPhotoRecord(id,blob,photoPath){
  if(!blob||!blob.size||blob.size>STUDENT_PHOTO_MAX_BYTES)return Promise.reject(new Error('حجم عکس برای ذخیره محلی مجاز نیست'));
  var record={key:studentPhotoCacheKey(id),owner:studentPhotoOwnerKey(),studentId:String(id),photoPath:String(photoPath||''),blob:blob,mimeType:blob.type||'image/jpeg',size:blob.size,updatedAt:Date.now()};
- return studentPhotoDbRequest('readwrite',function(store){return store.put(record);}).then(function(){return record;});
+ return studentPhotoDbRequest('readwrite',function(store){
+  var req=store.getAll();
+  req.onsuccess=function(){
+   var rows=(req.result||[]).filter(function(x){return x&&x.owner===record.owner&&x.key!==record.key;});
+   rows.sort(function(a,b){return Number(a.updatedAt||0)-Number(b.updatedAt||0);});
+   while(rows.length>=400){var stale=rows.shift();if(stale)store.delete(stale.key);}
+   store.put(record);
+  };
+  return req;
+ }).then(function(){return record;});
 }
 function deleteStudentPhotoRecord(id){
  var key=studentPhotoCacheKey(id),old=studentPhotoObjectUrls[key];if(old){try{URL.revokeObjectURL(old);}catch(e){}delete studentPhotoObjectUrls[key];}
