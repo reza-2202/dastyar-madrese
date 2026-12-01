@@ -67,9 +67,11 @@ async function rateLimited(db, fingerprint, now) {
     INSERT INTO school_auth_rate_limits(fingerprint,window_started_at,attempts,updated_at)
     VALUES(?,?,1,?)
     ON CONFLICT(fingerprint) DO UPDATE SET
-      attempts = CASE WHEN excluded.window_started_at - school_auth_rate_limits.window_started_at >= ?
+      attempts = CASE WHEN excluded.window_started_at < school_auth_rate_limits.window_started_at
+        OR excluded.window_started_at - school_auth_rate_limits.window_started_at >= ?
         THEN 1 ELSE school_auth_rate_limits.attempts + 1 END,
-      window_started_at = CASE WHEN excluded.window_started_at - school_auth_rate_limits.window_started_at >= ?
+      window_started_at = CASE WHEN excluded.window_started_at < school_auth_rate_limits.window_started_at
+        OR excluded.window_started_at - school_auth_rate_limits.window_started_at >= ?
         THEN excluded.window_started_at ELSE school_auth_rate_limits.window_started_at END,
       updated_at = excluded.updated_at
   `).bind(fingerprint, now, now, RATE_WINDOW_SECONDS, RATE_WINDOW_SECONDS).run();
@@ -167,8 +169,23 @@ async function changePassword(request, env, auth, origin) {
     return response({ ok: false, error: "too_many_attempts" }, 429, origin);
   }
   const user = await env.DB.prepare("SELECT password_hash,password_salt,password_iterations,password_kdf FROM school_auth_users WHERE user_id=?").bind(auth.userId).first();
-  if (!user || user.password_kdf !== "PBKDF2-SHA256") return response({ ok: false, error: "password_change_unavailable" }, 503, origin);
-  const current = await derivePassword(body.current_password, fromB64url(user.password_salt), Number(user.password_iterations));
+  if (!user || user.password_kdf !== "PBKDF2-SHA256" ||
+      typeof user.password_hash !== "string" ||
+      !Number.isInteger(Number(user.password_iterations)) ||
+      Number(user.password_iterations) < 100000 || Number(user.password_iterations) > 1000000 ||
+      typeof user.password_salt !== "string") {
+    return response({ ok: false, error: "password_change_unavailable" }, 503, origin);
+  }
+  let currentSalt;
+  try {
+    currentSalt = fromB64url(user.password_salt);
+  } catch {
+    return response({ ok: false, error: "password_change_unavailable" }, 503, origin);
+  }
+  if (currentSalt.length < 16 || currentSalt.length > 64) {
+    return response({ ok: false, error: "password_change_unavailable" }, 503, origin);
+  }
+  const current = await derivePassword(body.current_password, currentSalt, Number(user.password_iterations));
   if (!safeEqual(current, user.password_hash)) {
     await audit(env.DB, auth.userId, "password_change_failed", false);
     return response({ ok: false, error: "invalid_credentials" }, 401, origin);
