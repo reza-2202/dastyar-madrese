@@ -83,3 +83,18 @@ test("receiver rejects duplicate sequence or event IDs inside one batch",async()
  const res=await receiver.fetch(await signedRequest({schema_version:1,events:[a,b]}),env);
  assert.equal(res.status,400); assert.equal(DB.inbox.size,0);
 });
+
+import { sendReplicationBatch } from "../src/replication-lab-sender.js";
+
+test("sender signs and delivers a synthetic outbox batch end-to-end to the receiver",async()=>{
+ const DB=fakeDb(),env={DB,REPLICATION_HMAC_SECRET:SECRET};
+ const response=await sendReplicationBatch({
+  endpoint:"https://lab.test/lab/replication/events",
+  secret:SECRET,
+  events:[ev()],
+  fetchImpl:(url,init)=>receiver.fetch(new Request(url,init),env)
+ });
+ assert.equal(response.ok,true);
+ assert.equal(response.accepted,1);
+ assert.equal(DB.rows.get("synthetic-1").is_deleted,0);
+});
