@@ -44,6 +44,17 @@ test("login rejects malformed credentials without database auth writes", async (
   assert.equal((await res.json()).error, "invalid_credentials");
 });
 
+test("unknown usernames receive the same generic login failure", async () => {
+  const DB = fakeDb();
+  const res = await worker.fetch(new Request("https://worker.test/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "missing-user", password: "not-the-password" })
+  }), { DB });
+  assert.equal(res.status, 401);
+  assert.deepEqual(await res.json(), { ok: false, error: "invalid_credentials" });
+});
+
 test("migration status refuses requests without a server-side token", async () => {
   const DB = fakeDb();
   const missing = await worker.fetch(new Request("https://worker.test/migration/status"), { DB });
