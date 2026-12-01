@@ -2819,6 +2819,7 @@ async function reloadAll(){
       if(localOnly.length) serverList=dedupeStudents(serverList.concat(localOnly.filter(function(x){return !deletedIds.has(String(x.id));})));
     }catch(e){}
     cache.students=serverList;
+    try{if(typeof hydrateStudentPhotosFromIndexedDB==='function')hydrateStudentPhotosFromIndexedDB();}catch(photoHydrationError){}
   }
   const beforeStu=(cache.students||[]).length;
   applyCacheDedupe();
