@@ -248,3 +248,14 @@ This confirms that a corrected migration is required before any application inte
 - This snapshot contains no table rows, secrets, credentials, tokens, file contents or internal D1 state. It is a schema rollback reference only, not a complete database backup.
 - Cloudflare's export endpoint reported `complete`, but its temporary signed URL could not be downloaded through the available connector path. No full SQL dump has been retained and no restore test has passed.
 - The full-backup/restore gate remains open. Do not perform destructive rebuilds or production cutover until a retained full export has been restored successfully in a separate test database.
+
+
+### D1 logical backup and restore rehearsal — 2026-12-01
+
+- Retained logical SQL backup: `cloudflare/d1/backups/20261201_school_d1_logical_full_backup.sql`.
+- It includes all 39 user/application/infrastructure table definitions, 19 explicit indexes, and all 21 rows returned across every user table (20 schema-registry rows + 1 migration-state row). The other 37 user tables were each verified empty. No credentials, sessions, tokens, file bytes, or storage objects were copied.
+- The Cloudflare signed export URL still could not be downloaded. Instead, the retained SQL was assembled from read-only `sqlite_master` and per-table `SELECT *` queries. It is a logical SQL backup, not a byte-for-byte Cloudflare physical export; Cloudflare internal `_cf_KV` and storage object bytes are excluded.
+- Restore rehearsal completed in a separate isolated EU/EEUR D1 database `dastyar-school-backup-restore-test-20261201` (ID `09a30970-b144-4396-8802-1571af67c45e`), not bound to the school Worker or Pages.
+- Validation: 39/39 tables, 19/19 indexes, all 58 table/index SQL definitions identical, all 39 table row counts identical, and all 21 populated metadata rows identical field-for-field. `PRAGMA foreign_key_check` returned no violations in source or restored D1.
+- Detailed report: `docs/FAILOVER_D1_BACKUP_RESTORE_VALIDATION_2026-12-01.md`.
+- This closes the D1 logical backup/restore rehearsal gate only. Storage-object backup and all application/auth/API integration blockers remain open. No production D1 data/schema, Worker deployment, Pages deployment, merge, or teacher traffic was changed.
