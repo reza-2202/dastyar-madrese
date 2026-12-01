@@ -131,3 +131,54 @@ test("health does not grant CORS access to an untrusted origin", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
 });
+
+test("password change fails closed for malformed stored KDF parameters", async () => {
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          return {
+            first: async () => {
+              if (sql.includes("FROM school_auth_sessions")) {
+                return {
+                  session_id: "session-1", user_id: "user-1",
+                  expires_at: new Date(Date.now() + 60_000).toISOString(),
+                  username_norm: "teacher", role: "teacher",
+                  class_scope_json: "[]", enabled: 1, must_reset_password: 0
+                };
+              }
+              if (sql.includes("SELECT attempts,window_started_at")) {
+                return { attempts: 1, window_started_at: Math.floor(Date.now() / 1000) };
+              }
+              if (sql.includes("SELECT password_hash,password_salt")) {
+                return {
+                  password_hash: "not-a-valid-hash",
+                  password_salt: "AAAAAAAAAAAAAAAAAAAAAA",
+                  password_iterations: 999999999,
+                  password_kdf: "PBKDF2-SHA256"
+                };
+              }
+              return null;
+            },
+            run: async () => ({ meta: { changes: 1 } })
+          };
+        },
+        first: async () => null,
+        run: async () => ({ meta: { changes: 1 } })
+      };
+    }
+  };
+  const res = await worker.fetch(new Request("https://worker.test/auth/password", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + "a".repeat(43)
+    },
+    body: JSON.stringify({
+      current_password: "current-password",
+      new_password: "a-strong-new-password"
+    })
+  }), { DB });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, "password_change_unavailable");
+});
