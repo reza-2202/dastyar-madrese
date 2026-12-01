@@ -113,12 +113,27 @@ async function login(request, env, origin) {
     SELECT user_id,username_norm,password_hash,password_salt,password_kdf,password_iterations,role,class_scope_json,enabled,must_reset_password
     FROM school_auth_users WHERE username_norm=?
   `).bind(username).first();
-  let valid = false;
+  // Always perform one PBKDF2 derivation, including for unknown/disabled users.
+  // This reduces username/account-state timing differences during login.
+  let usablePasswordRecord = false;
+  let salt = new Uint8Array(16);
+  let iterations = PBKDF2_ITERATIONS;
   if (user && Number(user.enabled) === 1 && user.password_kdf === "PBKDF2-SHA256" &&
-      Number(user.password_iterations) >= 100000 && Number(user.password_iterations) <= 1000000) {
-    const candidate = await derivePassword(password, fromB64url(user.password_salt), Number(user.password_iterations));
-    valid = safeEqual(candidate, user.password_hash);
+      Number(user.password_iterations) >= 100000 && Number(user.password_iterations) <= 1000000 &&
+      typeof user.password_salt === "string" && typeof user.password_hash === "string") {
+    try {
+      const decodedSalt = fromB64url(user.password_salt);
+      if (decodedSalt.length >= 16 && decodedSalt.length <= 64) {
+        salt = decodedSalt;
+        iterations = Number(user.password_iterations);
+        usablePasswordRecord = true;
+      }
+    } catch {
+      // Treat malformed credential records like unknown accounts.
+    }
   }
+  const candidate = await derivePassword(password, salt, iterations);
+  const valid = usablePasswordRecord && safeEqual(candidate, user.password_hash);
   if (!valid) {
     await audit(env.DB, user?.user_id || null, "login_failed", false);
     return response({ ok: false, error: "invalid_credentials" }, 401, origin);
