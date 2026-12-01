@@ -18,6 +18,8 @@ jobs:
         run: node --check sw.js
       - name: Run PWA install and cache guardrails
         run: node scripts/check-pwa-guardrails.mjs
+      - name: Run student photo IndexedDB cache guardrails
+        run: node scripts/check-student-photo-cache.mjs
       - name: Run Worker safety contract tests
         working-directory: cloudflare/worker
         run: npm test
