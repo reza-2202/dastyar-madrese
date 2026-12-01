@@ -4,15 +4,17 @@ import vm from "node:vm";
 
 const listeners = {};
 const cacheEntries = new Map();
+const origin = "https://reza-2202.github.io";
+const normalizeKey = (key) => new URL(typeof key === "string" ? key : key.url, origin).href;
 let fetchCalls = 0;
 const cache = {
   async match(key) {
-    const k = typeof key === "string" ? key : key.url;
+    const k = normalizeKey(key);
     const value = cacheEntries.get(k);
     return value ? value.clone() : undefined;
   },
   async put(key, value) {
-    const k = typeof key === "string" ? key : key.url;
+    const k = normalizeKey(key);
     cacheEntries.set(k, value.clone());
   },
   async add(key) {
@@ -39,7 +41,7 @@ const context = {
     async delete() { return true; }
   },
   self: {
-    location: { origin: "https://reza-2202.github.io" },
+    location: { origin },
     addEventListener(name, fn) { listeners[name] = fn; },
     async skipWaiting() {},
     clients: { async claim() {} }
