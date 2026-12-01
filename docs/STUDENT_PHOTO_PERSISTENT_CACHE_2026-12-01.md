@@ -6,7 +6,7 @@ This change is limited to the school PWA's student-photo client code on the stag
 ## Behavior
 - Server-fetched student photo bytes are stored as Blob records in IndexedDB, not as expiring signed URLs.
 - Cache keys are scoped by the signed-in account identifier and student ID.
-- Each record stores the server photo path as its version marker. When the path changes, the client fetches the new image and replaces the cached Blob.
+- Each record stores the server photo path as its version marker. The current Edge Function creates a fresh UUID-based storage path for every upload, so a changed photo receives a new marker; the client then fetches the new image and replaces the cached Blob.
 - Cached Blob URLs are used for rendering and remain available offline after they have been hydrated from IndexedDB.
 - Deleting a photo through the existing server action also removes the local IndexedDB record and legacy localStorage entry.
 - Existing localStorage data-URL handling is retained as a compatibility and offline-upload fallback; it is not the persistent cache for server-fetched images.
