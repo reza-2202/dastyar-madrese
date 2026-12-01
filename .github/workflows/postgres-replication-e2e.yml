@@ -1,0 +1,45 @@
+name: Isolated PostgreSQL to D1 replication E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-to-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: lab-only-password
+          POSTGRES_DB: replication_lab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lab -d replication_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PG_URL: postgresql://lab:lab-only-password@localhost:5432/replication_lab
+      REPLICATION_LAB_ENDPOINT: https://dastyar-school-replication-lab-20261201.rezafalahatkar2202.workers.dev/lab/replication/events
+      REPLICATION_LAB_HMAC_SECRET: ${{ secrets.REPLICATION_LAB_HMAC_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: failover-hardening-20261201
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated PostgreSQL client
+        run: npm install --no-save pg@8
+      - name: Verify secret is configured
+        run: |
+          test -n "$REPLICATION_LAB_HMAC_SECRET"
+          test "${#REPLICATION_LAB_HMAC_SECRET}" -ge 32
+      - name: Run real PostgreSQL to Cloudflare Worker delivery
+        run: node cloudflare/worker/test/postgres-replication-e2e.mjs
