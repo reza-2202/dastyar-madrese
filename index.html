@@ -429,6 +429,10 @@
   }
 
 async function syncQueue(){if(!global.navigator.onLine)return;if(syncRunning){syncRequested=true;return;}syncRunning=true;var probeAttempted=false;try{
+      // اگر صف نوشتن خالی است، برای بررسی اتصال درخواست شبکه نفرست.
+      // این تابع فقط صف تغییرات را ارسال می‌کند؛ بررسی وضعیت کلی اتصال در مسیر ورود/اتصال انجام می‌شود.
+      var queuedBeforeProbe=await allQueue();
+      if(!queuedBeforeProbe.length)return;
       // پیش از ارسال هر مورد، اتصال واقعی به سرور را بررسی کن؛ صرفاً navigator.onLine کافی نیست.
       var liveClient=null;try{liveClient=(typeof sb!=='undefined'&&sb)?sb:global.sb||null;}catch(e){liveClient=global.sb||null;}
       if(!liveClient||typeof liveClient.from!=='function')throw new Error('کلاینت سرور هنوز آماده نیست');
