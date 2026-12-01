@@ -27,13 +27,19 @@ This document records a source inspection of `failover-hardening-20261201`. It i
 
 A read-only aggregation of the Supabase edge logs found repeated requests to a small set of endpoints. The recorded responses below were HTTP 402 after the project's egress quota had been exceeded; these counts show request frequency, **not successful response bytes or egress volume**.
 
-- `GET /rest/v1/sa_users?limit=1&select=id`: 335 requests, all 402. This is a tiny server-probe pattern and should be consolidated so the app does not repeatedly test the same unavailable service.
+- `GET /rest/v1/sa_users?limit=1&select=id`: 335 requests, all 402. This is a tiny server-probe pattern. The queue sync function was probing Supabase even when its local write queue was empty. A branch-only guard now checks IndexedDB first and skips the probe entirely when there are no queued writes; pending writes still perform the real connectivity check before transmission. This is a targeted reduction with no change to the actual write/retry path.
 - `GET /rest/v1/sa_documents?limit=6000&select=id,file_name`: 263 requests, all 402. This appears to be the dashboard document-counter read and is a high-priority candidate for a slower, visible-dashboard-only fallback once a safe event-driven replacement is verified.
 - `GET /rest/v1/sa_documents?order=uploaded_at.desc&limit=6000&select=*`: 77 requests, all 402; another 52 requests used `offset=0&limit=200&select=*`.
 - `GET /rest/v1/sa_messages` for urgent notices: 164 requests, all 402.
 - Other frequent endpoints include finance writes (277 POSTs), evaluation writes (76 POSTs), activity writes (56 POSTs), and birthday reminder RPCs (56 POSTs). These write attempts must be audited for offline-queue retry behavior; do not suppress legitimate user changes.
 
 Because the project is already returning 402, these logs cannot establish the exact bytes that each successful response would have transferred. Before production changes, repeat measurements after access is restored or against a synthetic staging backend and compare request counts, response bytes, and write acknowledgements.
+
+## Implemented low-risk Supabase request reduction
+
+- The offline queue engine now reads its local queue before issuing the `sa_users?limit=1` connectivity probe. If the queue is empty, it exits without a Supabase request. If writes are queued, it keeps the existing connectivity check and upload behavior unchanged.
+- This is designed to eliminate unnecessary probe calls during the 45-second background sync cycle when there is nothing to send. The 335 failed probe requests in the rolling 24-hour log are a baseline, not a promise of an exact percentage reduction. The effect can only be measured after a staged deployment with working API access.
+- A CI assertion checks that the local empty-queue guard remains before the network probe.
 
 ## Additional source-level findings
 
