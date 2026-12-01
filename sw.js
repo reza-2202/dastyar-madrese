@@ -98,20 +98,24 @@ self.addEventListener('fetch', function (e) {
     var cachedShell = caches.match(shellKey).then(function (cached) {
       return cached || caches.match(BASE);
     });
-    var controller = new AbortController();
-    var timeout = setTimeout(function () { controller.abort(); }, 7000);
-    var networkUpdate = fetch(e.request, { signal: controller.signal, cache: 'default' }).then(function (response) {
-      clearTimeout(timeout);
-      if (response && response.ok) {
-        var copy = response.clone();
-        return caches.open(CACHE).then(function (cache) {
-          return cache.put(shellKey, copy).then(function () { return response; });
-        });
+    var refreshKey = new Request(new URL('__sw_refresh_timestamp__', self.location.origin + BASE).href);
+    var networkUpdate = caches.open(CACHE).then(async function (cache) {
+      var stamp = await cache.match(refreshKey);
+      var lastRefresh = stamp ? Number(await stamp.text()) : 0;
+      // Check for a new app shell at most once every five minutes.
+      if (Date.now() - lastRefresh < 300000 && await cache.match(shellKey)) return null;
+      var controller = new AbortController();
+      var timeout = setTimeout(function () { controller.abort(); }, 7000);
+      try {
+        var response = await fetch(e.request, { signal: controller.signal, cache: 'default' });
+        if (response && response.ok) {
+          await cache.put(shellKey, response.clone());
+          await cache.put(refreshKey, new Response(String(Date.now())));
+        }
+        return response;
+      } finally {
+        clearTimeout(timeout);
       }
-      return response;
-    }).catch(function (error) {
-      clearTimeout(timeout);
-      throw error;
     });
 
     // Keep the service worker alive for the background refresh, but never
@@ -136,19 +140,20 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  e.respondWith(
-    fetch(e.request).then(function (res) {
-      if (res && res.ok) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) {
-          c.put(e.request, copy);
+  // Cache-first static assets: do not contact GitHub Pages again on each
+  // icon/panel open. Bump CACHE on every release to refresh these assets.
+  e.respondWith(caches.match(e.request).then(function (cached) {
+    if (cached) return cached;
+    return fetch(e.request).then(function (response) {
+      if (response && response.ok) {
+        var copy = response.clone();
+        caches.open(CACHE).then(function (cache) {
+          cache.put(e.request, copy);
         }).catch(function () {});
       }
-      return res;
+      return response;
     }).catch(function () {
-      return caches.match(e.request).then(function (r) {
-        return r || caches.match(BASE + 'index.html');
-      });
-    })
-  );
+      return caches.match(BASE + 'index.html');
+    });
+  }));
 });
