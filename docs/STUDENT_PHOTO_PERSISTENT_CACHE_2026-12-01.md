@@ -1,0 +1,27 @@
+# Student photo persistent cache — 2026-12-01
+
+## Scope
+This change is limited to the school PWA's student-photo client code on the staging branch. It does not change Supabase schema, storage policies, edge functions, production Pages, or any production Worker.
+
+## Behavior
+- Server-fetched student photo bytes are stored as Blob records in IndexedDB, not as expiring signed URLs.
+- Cache keys are scoped by the signed-in account identifier and student ID.
+- Each record stores the server photo path as its version marker. When the path changes, the client fetches the new image and replaces the cached Blob.
+- Cached Blob URLs are used for rendering and remain available offline after they have been hydrated from IndexedDB.
+- Deleting a photo through the existing server action also removes the local IndexedDB record and legacy localStorage entry.
+- Existing localStorage data-URL handling is retained as a compatibility and offline-upload fallback; it is not the persistent cache for server-fetched images.
+- Per-photo size remains capped at 256 KiB. The cache keeps at most 400 records per browser database by evicting the oldest records for the same account when necessary.
+- If IndexedDB is unavailable, full, or fails, the current signed URL/data-URL path remains as a fallback; the app should not fail to render the student list.
+
+## Network and privacy notes
+- The existing lightweight `student-photos:list` metadata request is still used to learn the current photo path. Matching cached photos do not download their image bytes again.
+- A signed URL is used only to fetch a missing or changed photo; the URL itself is not persisted.
+- Cache records are namespaced by account to prevent one logged-in account from accidentally displaying another account's cached student photo.
+- This is browser-local storage, not a server backup. Clearing browser data or uninstalling the PWA can remove it.
+- A teacher can only hydrate records for students returned by the existing `myStudents()` access filter.
+
+## Validation required before production
+- CI syntax/guardrail checks for the modified code.
+- Browser tests on Android Chrome: first online fetch, subsequent cache hit, offline rendering, changed photo path, server-side deletion, logout/login account separation, IndexedDB disabled/quota failure.
+- Confirm that the current edge function returns a stable `photo_path` for every photo entry. If it does not, cache version matching needs a server-side metadata improvement before production use.
+- Do not merge or deploy this change until the user explicitly approves after reviewing the test results.
