@@ -98,20 +98,24 @@ self.addEventListener('fetch', function (e) {
     var cachedShell = caches.match(shellKey).then(function (cached) {
       return cached || caches.match(BASE);
     });
-    var controller = new AbortController();
-    var timeout = setTimeout(function () { controller.abort(); }, 7000);
-    var networkUpdate = fetch(e.request, { signal: controller.signal, cache: 'default' }).then(function (response) {
-      clearTimeout(timeout);
-      if (response && response.ok) {
-        var copy = response.clone();
-        return caches.open(CACHE).then(function (cache) {
-          return cache.put(shellKey, copy).then(function () { return response; });
-        });
+    var refreshKey = new Request(new URL('__sw_refresh_timestamp__', self.location.origin + BASE).href);
+    var networkUpdate = caches.open(CACHE).then(async function (cache) {
+      var stamp = await cache.match(refreshKey);
+      var lastRefresh = stamp ? Number(await stamp.text()) : 0;
+      // Check for a new app shell at most once every five minutes.
+      if (Date.now() - lastRefresh < 300000) return null;
+      var controller = new AbortController();
+      var timeout = setTimeout(function () { controller.abort(); }, 7000);
+      try {
+        var response = await fetch(e.request, { signal: controller.signal, cache: 'default' });
+        if (response && response.ok) {
+          await cache.put(shellKey, response.clone());
+          await cache.put(refreshKey, new Response(String(Date.now())));
+        }
+        return response;
+      } finally {
+        clearTimeout(timeout);
       }
-      return response;
-    }).catch(function (error) {
-      clearTimeout(timeout);
-      throw error;
     });
 
     e.waitUntil(cachedShell.then(function (cached) {
