@@ -17,8 +17,19 @@ This document records a source inspection of `failover-hardening-20261201`. It i
 ## Changes made on this branch
 
 - Service-worker activation now deletes only older caches whose names start with `dastyar-shell-`. It no longer deletes unrelated same-origin app caches.
-- Navigation refresh now uses the browser's normal HTTP cache semantics (`cache: 'default'`) rather than forcing revalidation with `no-cache`. The cached shell is still returned immediately; network refresh remains background work.
+- Navigation refresh now uses the browser's normal HTTP cache semantics (`cache: 'default'`) rather than forcing revalidation with `no-cache`. The cached shell is still returned immediately.
+- Background checks for a newer HTML shell are throttled to at most once every five minutes per installed cache version. A missing cached shell still forces a network fetch, so first-load fallback remains available.
+- Same-origin static assets now use cache-first behavior. A cache hit is returned without another GitHub Pages request; only a cache miss reaches the network. The cache key is versioned as `dastyar-shell-v55-20261201-quota-speed`, so a later release must bump the version to refresh cached assets.
+- The PWA guardrail test now checks the cache version, five-minute HTML refresh throttle, and cache-first static asset path.
 - These are branch-only changes. They have not been deployed to GitHub Pages and have not changed teacher traffic.
+
+## Additional source-level findings
+
+- The main 45-second background sync loop invokes the offline queue and pending document synchronization. It must not be lengthened blindly: teacher/manager synchronization and file delivery depend on it. Before changing its cadence, add synthetic tests for queued writes, document upload/delete, offline recovery and duplicate prevention.
+- The 90-second active-section refresh and the separate 90-second dashboard attendance refresh are distinct timers. Their overlap is a candidate for a shared visible-screen scheduler, but the current Realtime client path is not yet proven, so this remains an investigation item rather than a safe deletion.
+- Weekly schedule recovery has explicit retries at 1.2 and 5.5 seconds after an online event and a refresh on app visibility. These protect the previously reported weekly schedule issue; do not remove until the missing Realtime behavior and manager/teacher visibility are verified.
+- A 180-second dashboard document-counter fallback is already visibility- and page-gated. Preserve it until Realtime delivery is verified.
+- Several large reads still use `select('*')` and some request up to thousands of rows. These should be converted to explicit field projections and server-side filters only after each consuming UI and mutation path is mapped. This is a higher-priority Supabase egress reduction than merely changing polling intervals.
 
 ## Required server-consumption policy
 
