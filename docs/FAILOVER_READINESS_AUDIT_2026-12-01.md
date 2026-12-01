@@ -65,3 +65,31 @@ The branch includes an initial password/session foundation, rate-limit migration
 ## Explicit non-deployment statement
 
 As of this audit, the production Supabase project is unchanged, D1 has no real school data, the new Worker source is not deployed, D1 migrations are not applied, GitHub Pages/main are unchanged, and teacher traffic is not switched. The failover is not ready for publication or connection.
+
+
+## Frontend integration findings (actual `main/index.html` inspected via Git blob)
+
+The live app source is a 1.8 MB single-page HTML file. The relevant integration is not a standard full Supabase Auth flow:
+
+- It defines `SB_URL` as the current Supabase project URL and uses a publishable key in browser code.
+- The inline client wrapper constructs PostgREST-style requests under `/rest/v1` and Storage requests under `/storage/v1`. Its query-builder surface includes select, eq, in, limit, range, order, maybeSingle, insert, upsert/on_conflict, update and delete.
+- The current `doLogin()` downloads up to 500 `sa_users` rows, compares the entered password in browser JavaScript against the returned `password` field, then stores the selected user object and password in browser state. The remembered-login feature can store the password in localStorage.
+- The offline queue stores table/method/payload/filter/URL/header metadata and replays queued requests when online. A new backend must preserve the queue protocol or safely migrate its stored entries; simply changing the base URL is not sufficient.
+- The app directly uses 19 distinct table names through `.from()`, including `sa_parent_contacts`. That table does not exist in the inspected live Supabase public schema. It is an existing application/schema drift issue and must be resolved explicitly; a fallback must not silently invent or drop the data.
+- The app invokes 10 distinct RPC names and three distinct Edge Function routes: `award-certificate`, `student-photos`, and `teacher-shared-inbox`.
+- The app directly uses the `teacher-documents` Storage bucket. It also has app features that refer to private student-photo and teacher-shared-inbox storage behavior through Edge Functions/tokens.
+
+### Consequence for the same-link requirement
+
+The existing frontend does not send the new Worker session token with normal table operations. Its current `Authorization` header is the publishable key. The new Worker authentication foundation therefore cannot be switched on by changing only `SB_URL`. A coordinated frontend change is required: login must obtain a Worker session, every online REST/Storage/function request must attach that session, logout/password reset must revoke/rotate it, and offline queue replay must use the current valid session without exposing credentials in queued payloads. This must be tested before the Pages entry file is changed.
+
+The browser-side legacy password comparison and localStorage remembered-password behavior also need to be removed or redesigned. A direct D1 mirror that leaves the same public table access pattern would preserve a serious credential/data exposure risk.
+
+### Confirmed feature compatibility surface
+
+- 19 direct `.from()` table names (not counting internal RPC-managed tables).
+- 10 distinct RPC names: `get_parent_portal_package_mode`, `get_teacher_parent_link_permission`, `issue_sa_student_photo_token`, `publish_parent_portal_package`, `refresh_parent_portal_package`, `sa_achievements_save`, `sa_birthday_reminders_dismiss`, `sa_birthday_reminders_list`, `set_parent_portal_access`, `set_teacher_parent_link_permission`.
+- 3 distinct Edge Function routes: `award-certificate`, `student-photos`, `teacher-shared-inbox`.
+- 1 directly used Storage bucket: `teacher-documents`; the other two production buckets still need a decision because tokenized Edge Function paths use their own storage operations.
+
+Do not switch the frontend URL until the compatibility adapter and auth changes pass a synthetic end-to-end test with offline replay.
