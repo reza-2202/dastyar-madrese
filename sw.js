@@ -114,8 +114,6 @@ self.addEventListener('fetch', function (e) {
       throw error;
     });
 
-    // Keep the service worker alive for the background refresh, but never
-    // make a cached launch wait for that refresh.
     e.waitUntil(cachedShell.then(function (cached) {
       if (!cached) return;
       return networkUpdate.then(function () {}).catch(function () {});
@@ -136,19 +134,24 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  e.respondWith(
-    fetch(e.request).then(function (res) {
-      if (res && res.ok) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) {
-          c.put(e.request, copy);
-        }).catch(function () {});
-      }
-      return res;
-    }).catch(function () {
-      return caches.match(e.request).then(function (r) {
-        return r || caches.match(BASE + 'index.html');
+  // Same-origin app assets are cache-first: icon, style and script requests
+  // should not consume a network round trip on every panel open or app launch.
+  // Refresh cached copies in the background so the next launch gets updates.
+  var cachedAsset = caches.match(e.request);
+  var assetUpdate = fetch(e.request).then(function (response) {
+    if (response && response.ok) {
+      var copy = response.clone();
+      return caches.open(CACHE).then(function (cache) {
+        return cache.put(e.request, copy).then(function () { return response; });
       });
-    })
-  );
+    }
+    return response;
+  });
+  e.waitUntil(assetUpdate.then(function () {}).catch(function () {}));
+  e.respondWith(cachedAsset.then(function (cached) {
+    if (cached) return cached;
+    return assetUpdate.catch(function () {
+      return caches.match(BASE + 'index.html');
+    });
+  }));
 });
