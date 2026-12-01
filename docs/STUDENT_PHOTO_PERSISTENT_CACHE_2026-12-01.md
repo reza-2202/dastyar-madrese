@@ -15,6 +15,7 @@ This change is limited to the school PWA's student-photo client code on the stag
 
 ## Network and privacy notes
 - The existing lightweight `student-photos:list` metadata request is still used to learn the current photo path. Matching cached photos do not download their image bytes again.
+- Important remaining optimization: the currently deployed Edge Function still includes a signed URL for every photo in the list response. This change avoids re-downloading image bytes, but does not yet remove those URLs from the list payload. Reducing that response further requires a separately staged Edge Function contract (metadata-only list plus single-photo fetch) and must not be deployed to the live Supabase project without explicit approval.
 - A signed URL is used only to fetch a missing or changed photo; the URL itself is not persisted.
 - Cache records are namespaced by account to prevent one logged-in account from accidentally displaying another account's cached student photo.
 - This is browser-local storage, not a server backup. Clearing browser data or uninstalling the PWA can remove it.
