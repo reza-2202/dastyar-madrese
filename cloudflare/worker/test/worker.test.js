@@ -185,7 +185,7 @@ test("CORS preflight covers the PWA REST verbs and headers without enabling data
     assert.match(preflight.headers.get("Access-Control-Allow-Methods") || "", /PATCH/);
     assert.match(preflight.headers.get("Access-Control-Allow-Methods") || "", /DELETE/);
     const allowedHeaders = (preflight.headers.get("Access-Control-Allow-Headers") || "").toLowerCase();
-    for (const header of ["apikey", "authorization", "content-type", "prefer", "range", "x-upsert"]) {
+    for (const header of ["accept-profile", "apikey", "authorization", "cache-control", "content-profile", "content-type", "prefer", "range", "x-client-info", "x-upsert"]) {
       assert.ok(allowedHeaders.includes(header), header);
     }
   }
