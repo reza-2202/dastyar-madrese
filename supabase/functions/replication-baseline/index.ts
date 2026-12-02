@@ -204,7 +204,7 @@ Deno.serve(async (req: Request) => {
     for (const tableName of TABLES) {
       manifest.push(await transferTable(baselineId, tableName));
     }
-    manifest.sort((a,b) => a.table_name.localeCompare(b.table_name));
+    manifest.sort((a,b) => a.table_name < b.table_name ? -1 : a.table_name > b.table_name ? 1 : 0);
     const manifestHash = await sha256(stableJson(manifest));
 
     await postSigned("/replication/baseline/manifest", {
