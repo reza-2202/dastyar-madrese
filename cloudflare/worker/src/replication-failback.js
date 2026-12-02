@@ -40,6 +40,9 @@ async function authenticate(request, env, origin) {
 }
 
 async function startFailback(body, state, env, origin) {
+  if (state.authority_mode === "failback") {
+    return json({ ok: true, authority_mode: "failback", authority_epoch: body.authority_epoch, idempotent: true }, 200, origin);
+  }
   if (state.authority_mode !== "backup_active" || Number(state.baseline_complete) !== 1) {
     return json({ ok: false, error: "backup_not_active_or_baseline_incomplete" }, 409, origin);
   }
@@ -114,14 +117,21 @@ async function claimFailback(body, state, env, origin) {
     return json({ ok: false, error: "corrupt_failback_journal_payload" }, 500, origin);
   }
 
-  const remaining = await env.DB.prepare(
-    "SELECT COUNT(*) AS count FROM school_change_journal " +
-    "WHERE direction='backup_to_primary' AND sync_status<>'applied'"
-  ).first();
+  const [remaining, total] = await Promise.all([
+    env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM school_change_journal " +
+      "WHERE direction='backup_to_primary' AND sync_status<>'applied'"
+    ).first(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM school_change_journal " +
+      "WHERE direction='backup_to_primary' AND authority_epoch=?"
+    ).bind(body.authority_epoch).first(),
+  ]);
   return json({
     ok: true,
     claimed: events.length,
     remaining: Number(remaining?.count || 0),
+    total_events: Number(total?.count || 0),
     events,
   }, 200, origin);
 }
@@ -168,6 +178,10 @@ async function acknowledgeFailback(body, state, env, origin) {
 
 async function completeFailback(body, state, env, origin) {
   const newEpoch = body.new_authority_epoch;
+  if (Number.isSafeInteger(newEpoch) && newEpoch === body.authority_epoch + 1 &&
+      state.authority_mode === "standby" && Number(state.authority_epoch) === newEpoch) {
+    return json({ ok: true, authority_mode: "standby", authority_epoch: newEpoch, idempotent: true }, 200, origin);
+  }
   if (state.authority_mode !== "failback" || !Number.isSafeInteger(newEpoch) ||
       newEpoch !== body.authority_epoch + 1) {
     return json({ ok: false, error: "invalid_failback_completion" }, 409, origin);
