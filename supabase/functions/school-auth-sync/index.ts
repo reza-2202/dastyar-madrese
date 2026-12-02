@@ -1,4 +1,4 @@
-import { parseAssignedClassIds, validateTeacherClassAssignments } from "./class-assignment-audit.ts";
+import { validateTeacherClassAssignments } from "./class-assignment-audit.ts";
 import { assertAuthRevisionProbe } from "./source-schema-preflight.ts";
 import { transformAuthSourceUser } from "./auth-user-transform.ts";
 const PAGE_SIZE = 50;
