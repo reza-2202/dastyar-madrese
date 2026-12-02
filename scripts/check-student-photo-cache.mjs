@@ -23,6 +23,8 @@ assert.match(helpers, /while\(rows\.length>=400\)/);
 assert.match(helpers, /owner:owner/);
 assert.match(helpers, /studentPhotoHydrationGeneration/);
 assert.match(helpers, /studentPhotoHydrationKey/);
+assert.match(helpers, /rec\.photoPath===String\(st\.photo_path\|\|''\)/);
+assert.match(helpers, /String\(st\.photo_path\|\|''\)/);
 assert.match(html, /studentPhotoSessionOwner/);
 assert.ok(helpers.includes("!/^image\\//i.test(blob.type)"), 'server photo MIME validation must accept image/* types');
 assert.match(helpers, /owner!==studentPhotoOwnerKey\(\)/);
