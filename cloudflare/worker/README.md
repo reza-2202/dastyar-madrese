@@ -1,0 +1,130 @@
+# School failover Worker — staged implementation
+
+This directory is the source-controlled implementation for the **personal school** failover Worker only.
+
+## Safety boundary
+
+- Target Worker: `dastyar-school-sync-server`.
+- Target D1: `dastyar-school-db`.
+- Never use `dastyar-secondary-server` or `dastyar-secondary-db` here.
+- This branch is not deployed to Cloudflare and is not connected to the public Pages app.
+- Supabase remains the source of truth.
+- No production records, teacher passwords, student data, or Storage objects are imported by these files.
+
+## Current stage: authentication foundation only
+
+`src/index.js` implements:
+- health check;
+- PBKDF2-SHA256 password verification (salted, per-user iteration count);
+- opaque random bearer sessions stored as SHA-256 token hashes;
+- session expiry, revocation, logout and password change;
+- role and class-scope fields in the authenticated principal;
+- login attempt throttling backed by D1;
+- security audit events;
+- fail-closed 501 responses for REST, Storage, RPC and Functions routes not yet implemented.
+
+It deliberately has **no public sign-up or account creation endpoint**. Users must be provisioned through a reviewed administrative process. Do not copy the legacy `sa_users.password` field into the new password store: inspect the legacy format and require a secure reset/provisioning flow.
+
+## Verified compatibility audit
+
+See [FAILOVER_READINESS_AUDIT_2026-12-01.md](../../docs/FAILOVER_READINESS_AUDIT_2026-12-01.md) for the read-only comparison against the live school Supabase schema, including the 27 tables, 23 public functions, 37 RLS policies, three Storage buckets, D1 differences, and release gates.
+
+## Production security blocker confirmed (2026-12-02)
+
+A read-only audit of the connected school Supabase project confirmed broad `anon` table grants, permissive `public`/`anon` RLS policies, anonymous execution of multiple public functions, and legacy browser-side password comparison against `sa_users.password`. The current PWA is still dependent on anonymous direct Supabase requests, so revoking `anon` now would break the school app. Do not apply a blanket revoke or change production policies until the PWA is migrated to an authenticated gateway and all manager/teacher/class authorization, realtime, offline queue, Storage and rollback tests pass. See [production Supabase security audit and safe cutover plan](../../docs/PRODUCTION_SUPABASE_SECURITY_AUDIT_2026-12-02.md). No production changes were made.
+
+## Additional isolated test coverage (2026-12-02)
+
+- Added runtime tests for successful PBKDF2 login, opaque hashed bearer-session storage, generic invalid-password response, session authentication, logout revocation/replay denial, rate limiting, and disallowed-origin CORS behavior. These use a deterministic in-memory D1 test double; they are unit tests, not a live D1 integration or production acceptance test.
+- Added runtime tests for teacher homework class scoping, zero-class no-request behavior, manager read compatibility, offline no-request behavior, and classwide homework query projections.
+- Latest GitHub Actions run 197 passed all workflow steps. This does not close the production identity/data-gateway blockers.
+
+## Additional authentication hardening (2026-12-02)
+
+- Invalid, unparsable, expired session timestamps now fail closed; authenticated sessions also reject unknown roles and normalize malformed class-scope JSON to an empty list.
+- Login rejects usernames longer than 128 characters before database authentication work.
+- Password changes now use a single D1 `batch()` transaction for password-hash update, revocation of all active sessions, and the audit event. This prevents a partially committed password change from leaving old sessions valid.
+- Runtime tests cover malformed expiry, disabled users, invalid roles, successful password change, revocation/replay denial, and old/new password behavior. The full Worker safety workflow passed 29/29 tests on commit `1cf85c07255e1a7cb333dfa08152688ae040c7cb`.
+
+These are isolated code/test improvements only. They do not integrate this auth foundation into the PWA or make the Worker ready for teacher traffic.
+
+## Student photo cache quota hardening (2026-12-02)
+
+- IndexedDB now uses schema version 2 with an account-owner index, preserving existing records while allowing per-account lookups and eviction.
+- Cache insertion reads only the current account's records and enforces both a 400-record cap and a byte budget derived from available origin quota (half of reported free quota, capped at 80 MiB; 48 MiB fallback when quota estimates are unavailable).
+- Per-photo size remains capped at 256 KiB. If there is not enough safe space, the transaction aborts and the app retains its existing signed-URL/data-URL fallback rather than blocking student-list rendering.
+- CI run 222 passed all workflow steps, including PWA, photo-cache, homework-scope and Worker safety guardrails. Real Android quota/offline/account-switch tests remain required.
+
+## PWA CORS contract alignment (2026-12-02)
+
+- The allowlist now includes the PWA's observed REST verbs (GET, POST, PATCH, DELETE) and required request headers (apikey, authorization, cache-control, content-type, Prefer, Range, x-client-info, x-upsert, and PostgREST profile headers), while still allowing only the exact personal-school Pages origin.
+- This is preflight compatibility only. REST, Storage, RPC and Functions data routes remain fail-closed with 501 and health still reports `api_ready: false`; widening preflight does not authorize or implement data access.
+- Runtime tests verify all four preflight methods, required headers, and that actual unimplemented REST requests still fail closed.
+
+## Primary-to-backup replication receiver — implementation phase 1
+
+The preparation branch now includes an authenticated `POST /replication/ingest` receiver and additive D1 migration `0004_school_replication_core.sql`.
+
+- HMAC-SHA256 authenticates the exact request body with a five-minute timestamp window.
+- Only the reviewed school operational-table allowlist is accepted. `sa_users` events must omit password material; token/secret-bearing payload keys are rejected.
+- Events carry stable UUIDs, per-row revisions, schema version and authority epoch. Exact replays are idempotent; altered event IDs, duplicate row revisions and stale epochs are rejected.
+- Deletes are retained as tombstones in `school_rows`; older revisions cannot overwrite newer rows or resurrect deleted rows.
+- The receiver accepts primary-to-backup events only while D1 authority mode is `standby` and the configured source ID and epoch match.
+- The endpoint does not mark the baseline complete, enable REST/Storage/RPC, promote D1, or route teacher traffic.
+
+The source-side Supabase transactional outbox, leased dispatcher/retry process, consistent baseline snapshot, storage-object replication, full teacher API, and verified failback are still outstanding. The D1 migration has not been applied to any deployed database, the Worker source has not been deployed, and the PWA is not connected to this endpoint.
+
+## Supabase transactional outbox and staged baseline — implementation phase 2
+
+The preparation branch now also contains:
+
+- A Supabase private-schema transactional outbox migration. Triggers cover the 21 approved operational tables and write a monotonically increasing per-row revision in the same PostgreSQL transaction as the business change.
+- Recursive redaction of password/token/secret-like keys before a row enters the outbox. The legacy `sa_users.password` field is not replicated.
+- Service-role-only batch claim/ack RPCs with `FOR UPDATE SKIP LOCKED`, lease tokens and exponential retry.
+- A Supabase Edge Function dispatcher that signs each batch with HMAC-SHA256 and sends it to the Worker. A separate Cloudflare Cron Worker source is configured to invoke the dispatcher once per minute.
+- A staged baseline exporter and D1 receiver. It transfers keyset-paginated table data into staging rows, calculates per-row hashes, verifies table row counts and canonical hashes, and only then merges baseline rows into the mirror. Rows with a newer change-journal revision or delete tombstone cannot be overwritten by the baseline.
+- D1 migrations `0004_school_replication_core.sql` and `0005_school_replication_baseline.sql`.
+
+These are source-code and isolated-test implementations only. Neither Supabase migration has been applied to the live project; the Edge Functions and Cron Worker have not been deployed; D1 migrations have not been applied to the school database; no baseline has been transferred from real school data.
+
+### Important remaining release gates
+
+- The Worker now has a signed receiver for PBKDF2-hashed manager/teacher credentials and D1 tracks their source revision. The Supabase-side password-to-PBKDF2 sender, initial auth baseline, password-change synchronization, and PWA session transition are not yet wired. The legacy PWA login still reads `sa_users.password`; plaintext passwords remain excluded from replication.
+- The Worker still does not implement the complete PostgREST table CRUD, RPC, Storage and Edge Function compatibility required by the PWA.
+- R2 is not enabled on the Cloudflare account, so binary Storage objects (student photos, teacher documents and shared-inbox files) are not yet mirrored.
+- The D1-to-Supabase reverse journal, idempotent failback applier, conflict policy and final authority handoff are not yet implemented.
+- The PWA still points to Supabase and has no automatic failover/failback transport integration.
+
+Until all of these are implemented and verified end-to-end, the release flags must remain `api_ready=false`, `baseline_complete=false` on any live standby, and `teacher_traffic_enabled=false`.
+
+## Not ready for teacher use
+
+The authentication foundation is not a production replacement. Still required:
+- complete exact schema parity (types, nullability, defaults, constraints, indexes and relations);
+- a secure, reviewed account provisioning and recovery process;
+- table-specific REST compatibility and server-side manager/teacher/class authorization;
+- implementation and tests for all relevant production database functions and trigger behavior;
+- Storage compatibility for all three buckets and verified file transfer;
+- replacement strategy for Supabase Realtime;
+- durable offline queue, cursoring, idempotency, deletes/tombstones, conflict resolution and return sync;
+- D1-backed integration, security, load, backup and rollback acceptance tests.
+
+Do not deploy this Worker or direct teacher traffic to it until every release gate in the audit is closed and the end-to-end rehearsal passes.
+
+## Local checks
+
+Requires Node.js 20+:
+
+```sh
+npm test
+```
+
+The current suite is a first safety-contract suite, not a production acceptance suite.
+
+
+## Exact Toman amount contract (lab-only follow-up, 2026-12-02)
+
+- The isolated D1 schema lab now stores `sa_finance.amount` as a positive SQLite INTEGER, not REAL.
+- `src/index.js` exports `parseTomanAmount()`, which accepts only positive safe-integer JSON numbers. Finance REST writes must call this validator before binding values.
+- Test file: `test/finance.test.js`. This is a validation primitive only; the finance REST route remains fail-closed 501 and is not connected to the PWA.
+- Reproducible lab migration: `../../cloudflare/d1/lab/004_finance_integer_toman.sql`. The migration must not be applied to a production database without a separate approved migration and backup/rollback plan.
