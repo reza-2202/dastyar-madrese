@@ -127,6 +127,7 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
     const role = user.role === "admin" ? "manager" : user.role;
     const classScope = Array.isArray(user.class_scope) ? user.class_scope.map(String) : null;
     if (!username || !USERNAME_RE.test(username) ||
+        typeof user.display_name !== "string" || user.display_name.length > 160 ||
         !["manager", "teacher"].includes(role) ||
         !HASH_RE.test(user.password_hash || "") || !SALT_RE.test(user.password_salt || "") ||
         user.password_kdf !== "PBKDF2-SHA256" || user.password_iterations !== 310000 ||
@@ -151,14 +152,15 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
 
     statements.push(env.DB.prepare(`
       INSERT INTO school_auth_users
-        (user_id,username_norm,password_hash,password_salt,password_kdf,password_iterations,
+        (user_id,username_norm,display_name,password_hash,password_salt,password_kdf,password_iterations,
          role,class_scope_json,enabled,must_reset_password,source_revision,last_seen_sync_id,updated_at)
-      SELECT ?,?,?,?,?,?,?,?,1,0,?,?,CURRENT_TIMESTAMP
+      SELECT ?,?,?,?,?,?,?,?,?,1,0,?,?,CURRENT_TIMESTAMP
       WHERE EXISTS (
         SELECT 1 FROM school_auth_sync_state WHERE id=1 AND generation=? AND active_sync_id=?
       )
       ON CONFLICT(user_id) DO UPDATE SET
         username_norm=excluded.username_norm,
+        display_name=excluded.display_name,
         password_hash=excluded.password_hash,
         password_salt=excluded.password_salt,
         password_kdf=excluded.password_kdf,
@@ -173,7 +175,7 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
       WHERE excluded.source_revision > school_auth_users.source_revision
          OR excluded.last_seen_sync_id IS NOT school_auth_users.last_seen_sync_id
     `).bind(
-      user.user_id, username, user.password_hash, user.password_salt, user.password_kdf,
+      user.user_id, username, user.display_name, user.password_hash, user.password_salt, user.password_kdf,
       user.password_iterations, role, JSON.stringify(classScope), user.source_revision, body.sync_id,
       body.sync_generation, body.sync_id
     ));
