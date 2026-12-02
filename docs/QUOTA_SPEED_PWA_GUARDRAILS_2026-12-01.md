@@ -52,6 +52,14 @@ Because the project is already returning 402, these logs cannot establish the ex
 - Weekly schedule loading may issue a second full class-scoped SELECT immediately after an upsert to verify it. This is a duplicate-read candidate, but it should be replaced only after confirming the custom query builder's returned-row behavior and testing the weekly schedule restore path.
 - These source findings are not yet changed in this branch. Convert broad reads to explicit field projections and server-side filters only after each consuming UI and mutation path is mapped. This is a higher-priority Supabase egress reduction than merely changing polling intervals.
 
+## Additional staged query reduction — 2026-12-02
+
+- The homework center previously downloaded up to 3,000 task rows and 5,000 feedback rows before applying the teacher's assigned-class filter in the browser.
+- The teacher path now passes the current assigned class IDs into both PostgREST queries, so the server filters task and feedback rows before transfer. A teacher with no assigned classes receives an empty local result without requesting the full tables.
+- The manager path is unchanged and continues to support all classes. No polling interval or write/acknowledgement path was changed.
+- CI guardrails assert that both teacher homework queries receive the class filter and that the loader passes the authenticated teacher's class list.
+- This is a source-level reduction; actual transferred-byte savings still require a staged browser/network measurement with successful API access.
+
 ## Required server-consumption policy
 
 1. **No blind frequent polling.** Every poll must be tied to a visible, relevant screen and stop when the app is hidden, logged out, or offline.
