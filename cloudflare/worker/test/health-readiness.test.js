@@ -38,7 +38,8 @@ test("school data routes remain fail-closed while readiness gates are closed", a
     "/rest/v1/sa_classes",
     "/rpc/sa_birthday_reminders_list",
     "/storage/v1/object/teacher-documents/example.pdf",
-    "/functions/v1/student-photos"
+    "/functions/v1/student-photos",
+    "/replication/storage/put"
   ]) {
     const response = await worker.fetch(new Request("https://backup.test" + path), env());
     assert.equal(response.status, 501, path);
