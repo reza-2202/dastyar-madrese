@@ -4,6 +4,7 @@ const RATE_WINDOW_SECONDS = 15 * 60;
 const RATE_LIMIT = 8;
 const PBKDF2_ITERATIONS = 310000;
 const MAX_MIGRATION_BODY_BYTES = 256 * 1024;
+const MAX_AUTH_BODY_BYTES = 4 * 1024;
 
 function response(data, status = 200, origin = "") {
   const headers = {
@@ -129,7 +130,9 @@ async function authenticate(request, env) {
   };
 }
 async function login(request, env, origin) {
-  const body = await request.json().catch(() => null);
+  const raw = await readLimitedText(request, MAX_AUTH_BODY_BYTES);
+  if (raw === null) return response({ ok: false, error: "payload_too_large" }, 413, origin);
+  const body = jsonParse(raw, null);
   const username = normalizeUsername(body?.username);
   const password = body?.password;
   if (!username || username.length > 128 || typeof password !== "string" || password.length < 1 || password.length > 256) {
@@ -187,7 +190,9 @@ async function login(request, env, origin) {
   }, 200, origin);
 }
 async function changePassword(request, env, auth, origin) {
-  const body = await request.json().catch(() => null);
+  const raw = await readLimitedText(request, MAX_AUTH_BODY_BYTES);
+  if (raw === null) return response({ ok: false, error: "payload_too_large" }, 413, origin);
+  const body = jsonParse(raw, null);
   if (typeof body?.current_password !== "string" || body.current_password.length < 1 || body.current_password.length > 256 ||
       typeof body?.new_password !== "string" || body.new_password.length < 12 || body.new_password.length > 256) {
     return response({ ok: false, error: "password_must_be_12_to_256_chars" }, 400, origin);
