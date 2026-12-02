@@ -34,7 +34,10 @@ function hex(bytes: ArrayBuffer | Uint8Array) {
 }
 async function sha256(bytes: Uint8Array | string) {
   const input = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;
-  return hex(await crypto.subtle.digest("SHA-256", input));
+  // Copy into a fresh ArrayBuffer-backed view for current Deno WebCrypto types.
+  const digestInput = new Uint8Array(input.byteLength);
+  digestInput.set(input);
+  return hex(await crypto.subtle.digest("SHA-256", digestInput.buffer));
 }
 function uuidFromHex(value: string) {
   const chars = value.slice(0, 32).split("");
