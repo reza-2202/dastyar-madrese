@@ -143,7 +143,9 @@ RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, school_private
-AS $$
+AS $
+DECLARE
+  v_updated boolean;
 BEGIN
   IF p_success THEN
     UPDATE school_private.replication_baselines
@@ -154,10 +156,11 @@ BEGIN
     SET status='discarded',completed_at=clock_timestamp()
     WHERE baseline_id=p_baseline_id AND status='loading';
   END IF;
+  v_updated := FOUND;
   DELETE FROM school_private.replication_baseline_rows WHERE baseline_id=p_baseline_id;
-  RETURN FOUND;
+  RETURN v_updated;
 END;
-$$;
+$;
 
 REVOKE ALL ON FUNCTION public.sa_replication_create_baseline_snapshot() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.sa_replication_read_baseline_chunk(uuid,text,text,integer) FROM PUBLIC, anon, authenticated;
