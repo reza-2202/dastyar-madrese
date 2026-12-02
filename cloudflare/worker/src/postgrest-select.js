@@ -54,7 +54,7 @@ export function buildPostgrestSelect(query) {
   for (const item of query.order) {
     if (!item || !IDENTIFIER.test(item.column) || !["asc","desc"].includes(item.direction) ||
         !["nullsfirst","nullslast"].includes(item.nulls)) fail("invalid_order");
-    orderSql.push("json_extract(row_json, ?) " + item.direction.toUpperCase() + " " + item.nulls === "nullsfirst" ? "NULLS FIRST" : "NULLS LAST");
+    orderSql.push("json_extract(row_json, ?) " + item.direction.toUpperCase() + " " + (item.nulls === "nullsfirst" ? "NULLS FIRST" : "NULLS LAST"));
     bindings.push(jsonPath(item.column));
   }
   const limit = Number(query.limit), offset = Number(query.offset);
