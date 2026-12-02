@@ -38,6 +38,7 @@ export function parsePostgrestReadRequest(urlLike, { maxLimit = 500 } = {}) {
   const segments = url.pathname.split("/");
   const table = segments.length === 4 && segments[1] === "rest" && segments[2] === "v1" ? segments[3] : "";
   if (!/^[a-z][a-z0-9_]*$/.test(table) || !TABLES.has(table)) return invalid("table_not_allowlisted");
+  const params = url.searchParams, select = params.get("select") || "*";
   if (select.length > 2000) return invalid("select_too_long");
   const columns = select.split(",").map(value => value.trim());
   if (!columns.length || columns.some(value => value !== "*" && !IDENTIFIER.test(value))) return invalid("unsupported_select_expression");
