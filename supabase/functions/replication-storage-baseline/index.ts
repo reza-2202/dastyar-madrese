@@ -82,14 +82,14 @@ async function listBucket(bucket: string) {
   await visit("");
   return output.sort((a,b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 }
-async function uploadObject(bucket: string, key: string, baselineId: string, revision: number) {
+async function uploadObject(bucket: string, key: string, metadata: Record<string, unknown> | null, baselineId: string, revision: number) {
   const { data, error } = await admin.storage.from(bucket).download(key);
   if (error || !data) throw new Error("storage_download_failed:" + bucket + "/" + key);
   const bytes = new Uint8Array(await data.arrayBuffer());
   if (!bytes.byteLength || bytes.byteLength > MAX_OBJECT_BYTES) {
     throw new Error("storage_object_size_rejected:" + bucket + "/" + key);
   }
-  const contentType = contentTypeFor(key, null);
+  const contentType = contentTypeFor(key, metadata);
   const hash = await sha256(bytes);
   const eventId = uuidFromHex(await sha256(baselineId + "\n" + bucket + "\n" + key + "\n" + hash));
   const fields = [String(AUTHORITY_EPOCH), "put", baselineId, bucket, key, eventId,
@@ -159,7 +159,7 @@ Deno.serve(async (req: Request) => {
   try {
     for (const bucket of BUCKETS) {
       const listed = await listBucket(bucket);
-      for (const object of listed) transferred.push(await uploadObject(bucket, object.key, baselineId, revision));
+      for (const object of listed) transferred.push(await uploadObject(bucket, object.key, object.metadata, baselineId, revision));
     }
     const result = await completeBaseline(baselineId, transferred);
     return reply({ ok: true, baseline_id: baselineId, objects: transferred.length,
