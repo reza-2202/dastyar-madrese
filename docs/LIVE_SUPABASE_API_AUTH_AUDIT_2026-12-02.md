@@ -93,3 +93,32 @@ Do not turn on the current generic `school_rows` journal as a PostgREST database
 7. No generic route can read password/token/bootstrap/secret fields.
 
 Until all of these are true, data routes remain fail-closed and teacher traffic stays on Supabase.
+
+## Critical client/server authentication incompatibility
+
+A source-level inspection of the current PWA confirms that it does **not** use Supabase Auth sessions for teacher login. Its custom client currently:
+- sends the public publishable key as both `apikey` and `Authorization: Bearer <publishable-key>`;
+- fetches `sa_users.select('*')` and compares the supplied password in browser JavaScript against `user.password`;
+- stores the resulting user object in the app's local state/cache;
+- performs ordinary table reads and writes with the publishable key, without a per-teacher Worker session token.
+
+The backup Worker instead authenticates through `POST /auth/login`, PBKDF2 password hashes, and an opaque bearer session token. Its replication receiver explicitly rejects plaintext `password` values and stores only PBKDF2 hashes. This is the correct security direction, but it is **not wire-compatible with the current PWA login/client yet**.
+
+Therefore it is unsafe to expose `sa_users.password` from the Worker merely to make the current client appear compatible. A complete stage-one cutover requires a coordinated PWA adapter on the experimental branch that:
+1. calls Worker `/auth/login` for manager/teacher login and stores the opaque session token safely;
+2. sends that token on every REST/RPC/Storage/Function request to the Worker;
+3. changes user-list reads to a non-secret profile projection (never password);
+4. keeps offline login behavior explicit and does not silently authenticate from a stale password snapshot;
+5. supports session expiry, logout, password changes and session revocation;
+6. preserves the existing Supabase path as primary and switches only after health/readiness proof.
+
+The D1 auth mirror currently accepts PBKDF2 hashes only. A trusted source-side credential bridge is still required to convert the legacy `sa_users.password` values to PBKDF2 hashes server-side and deliver them through the signed auth replication endpoint. This must not be done in browser JavaScript, in public API responses, or by reading/printing credential rows in an audit.
+
+## Exact status of stage one
+
+Completed groundwork: live schema/RPC/Realtime inventory, column allowlist for the 18 existing direct PWA tables, explicit exclusion of the legacy password and sensitive token tables, parser validation contract/tests, and detailed health blockers.
+
+Not completed: authenticated PostgREST execution, POST/upsert/PATCH/DELETE semantics and transactional journaling, actual per-role/per-class authorization, the PWA credential adapter and trusted credential-hash feed, the missing `sa_parent_contacts` schema resolution, the 10 RPC implementations, three Edge Function equivalents, and a tested Realtime replacement.
+
+No production data, credentials, Supabase policies, Worker deployment, D1 production database, or teacher traffic were changed. Do not mark `api_ready` true until every item above has passing end-to-end tests.
+
