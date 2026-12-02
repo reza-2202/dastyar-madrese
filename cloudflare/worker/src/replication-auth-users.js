@@ -69,14 +69,22 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
     }
 
     if (user.action === "disable") {
+      // Revoke only when this disable event advances the mirrored revision.
+      // Place this statement before the revision update so stale retries cannot
+      // revoke sessions for a newer, still-enabled account.
+      statements.push(env.DB.prepare(`
+        UPDATE school_auth_sessions
+        SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP)
+        WHERE user_id=? AND EXISTS (
+          SELECT 1 FROM school_auth_users
+          WHERE user_id=? AND source_revision < ?
+        )
+      `).bind(user.user_id, user.user_id, user.source_revision));
       statements.push(env.DB.prepare(`
         UPDATE school_auth_users
         SET enabled=0,source_revision=?
         WHERE user_id=? AND source_revision < ?
       `).bind(user.source_revision, user.user_id, user.source_revision));
-      statements.push(env.DB.prepare(
-        "UPDATE school_auth_sessions SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP) WHERE user_id=?"
-      ).bind(user.user_id));
       continue;
     }
 
@@ -91,6 +99,18 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
         user.enabled !== true) {
       return json({ ok: false, error: "invalid_or_unsafe_auth_user" }, 400, origin);
     }
+
+    // Revoke sessions only when this is a genuinely newer auth revision.
+    // The predicate is evaluated before the following upsert in the same D1
+    // batch; equal/stale retries must not log teachers out.
+    statements.push(env.DB.prepare(`
+      UPDATE school_auth_sessions
+      SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP)
+      WHERE user_id=? AND EXISTS (
+        SELECT 1 FROM school_auth_users
+        WHERE user_id=? AND source_revision < ?
+      )
+    `).bind(user.user_id, user.user_id, user.source_revision));
 
     statements.push(env.DB.prepare(`
       INSERT INTO school_auth_users
@@ -114,9 +134,6 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
       user.user_id, username, user.password_hash, user.password_salt, user.password_kdf,
       user.password_iterations, role, JSON.stringify(classScope), user.source_revision
     ));
-    statements.push(env.DB.prepare(
-      "UPDATE school_auth_sessions SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP) WHERE user_id=?"
-    ).bind(user.user_id));
   }
 
   const results = await env.DB.batch(statements);
