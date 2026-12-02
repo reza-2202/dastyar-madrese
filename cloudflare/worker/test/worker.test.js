@@ -39,6 +39,39 @@ test("unknown data routes fail closed instead of accepting writes", async () => 
   }
 });
 
+test("all PWA REST verbs remain fail-closed until authenticated CRUD is implemented", async () => {
+  const DB = fakeDb();
+  for (const method of ["GET", "POST", "PATCH", "DELETE"]) {
+    const res = await worker.fetch(new Request("https://worker.test/rest/v1/sa_users", {
+      method,
+      headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+      body: method === "GET" ? undefined : JSON.stringify({ username: "teacher" })
+    }), { DB });
+    assert.equal(res.status, 501, method);
+    assert.deepEqual(await res.json(), {
+      ok: false, error: "service_not_implemented", retryable: false
+    });
+  }
+});
+
+test("PostgREST RPC and Storage endpoints remain fail-closed for every access method", async () => {
+  const DB = fakeDb();
+  for (const [path, methods] of [
+    ["/rpc/sa_birthday_reminders_list", ["GET", "POST"]],
+    ["/storage/v1/object/teacher-documents/report.pdf", ["GET", "POST", "DELETE"]],
+    ["/functions/v1/student-photos", ["GET", "POST", "DELETE"]]
+  ]) {
+    for (const method of methods) {
+      const res = await worker.fetch(new Request("https://worker.test" + path, {
+        method, headers: { "Content-Type": "application/json" },
+        body: method === "GET" ? undefined : "{}"
+      }), { DB });
+      assert.equal(res.status, 501, method + " " + path);
+      assert.equal((await res.json()).retryable, false);
+    }
+  }
+});
+
 test("login rejects malformed credentials without database auth writes", async () => {
   const DB = fakeDb();
   const res = await worker.fetch(new Request("https://worker.test/auth/login", {
