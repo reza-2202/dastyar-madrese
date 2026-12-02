@@ -120,6 +120,14 @@ A read-only inventory of the connected school Supabase project found three Stora
 
 Cloudflare currently reports that R2 is not enabled for this account (the R2 bucket-list API returns the explicit "Please enable R2 through the Cloudflare Dashboard" response). Until an R2 bucket exists and every object is copied and hash-verified, storage_complete must remain false. The failover policy now requires both storage_complete=true and reverse_sync_ready=true in addition to API/baseline readiness before allowing promotion.
 
+
+## Signed binary Storage mirror — isolated implementation stage
+
+- Added `src/storage-replication.js` with signed PUT/DELETE receivers for the three inventoried school buckets. The receiver checks the authority epoch, restricts bucket names and object paths, enforces per-bucket MIME allowlists, caps objects at 15 MiB, verifies SHA-256 before writing, and records source revisions/tombstones in D1.
+- Added D1 migration `0009_school_storage_mirror_manifest.sql` and unit tests for signed upload, hash mismatch, path traversal, idempotent revisions, delete tombstones and unavailable R2.
+- Routes are guarded by `STORAGE_REPLICATION_ENABLED=true` and still require an actual `BACKUP_BUCKET` R2 binding. The feature is disabled by default; no R2 bucket was provisioned and no production object was copied or changed.
+- This is the receiving side only. A trusted Supabase-side exporter, object enumeration/download, signed upload client, full 70-object checksum reconciliation and R2 restore test are still required. Therefore `storage_complete` remains false and failover remains blocked.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
