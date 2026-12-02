@@ -25,6 +25,9 @@ ALTER TABLE school_rows
 ALTER TABLE school_rows
   ADD COLUMN last_event_id TEXT;
 
+ALTER TABLE school_rows
+  ADD COLUMN row_hash TEXT NOT NULL DEFAULT '';
+
 ALTER TABLE school_migration_state
   ADD COLUMN authority_epoch INTEGER NOT NULL DEFAULT 1;
 
