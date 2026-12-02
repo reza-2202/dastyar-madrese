@@ -188,6 +188,18 @@ async function login(request, env, origin) {
     await audit(env.DB, user?.user_id || null, "login_failed", false);
     return response({ ok: false, error: "invalid_credentials" }, 401, origin);
   }
+
+  // Never issue a session for an unsupported role or malformed class scope.
+  // This is a second fail-closed boundary even though the replication receiver
+  // already validates mirrored account records.
+  const classScope = jsonParse(user.class_scope_json, null);
+  const validClassScope = Array.isArray(classScope) && classScope.length <= 100 &&
+    classScope.every(value => typeof value === "string" && value.length > 0 && value.length <= 128);
+  if (!["manager", "teacher"].includes(user.role) || !validClassScope) {
+    await audit(env.DB, user.user_id, "login_rejected_invalid_account_scope", false);
+    return response({ ok: false, error: "invalid_credentials" }, 401, origin);
+  }
+
   const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
   const token = b64url(tokenBytes);
   const tokenHash = b64url(await sha256(token));
@@ -201,7 +213,7 @@ async function login(request, env, origin) {
   return response({
     ok: true, token, expires_at: expiresAt,
     user: { id: user.user_id, username: user.username_norm, role: user.role,
-      class_scope: jsonParse(user.class_scope_json, []), must_reset_password: Number(user.must_reset_password) === 1 }
+      class_scope: classScope, must_reset_password: Number(user.must_reset_password) === 1 }
   }, 200, origin);
 }
 async function changePassword(request, env, auth, origin) {
