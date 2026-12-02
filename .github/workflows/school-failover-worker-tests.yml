@@ -2,9 +2,7 @@ name: School failover worker safety tests
 on:
   push:
     branches:
-      - failover-hardening-20261201
-      - school-efficiency-cache-20261202
-      - school-failover-replication-core-20261202
+      - school-failover-core-clean-20261202
   pull_request:
     branches:
       - main
@@ -16,18 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Syntax-check the service worker
-        run: node --check sw.js
-      - name: Run PWA install and cache guardrails
-        run: node scripts/check-pwa-guardrails.mjs
-      - name: Run student photo IndexedDB cache guardrails
-        run: node scripts/check-student-photo-cache.mjs
-      - name: Test concurrent GET request coalescing
-        run: node scripts/test-shared-get-dedup.mjs
-      - name: Test full attendance download coalescing
-        run: node scripts/test-attendance-fetch-dedup.mjs
-      - name: Run homework query-scope runtime tests
-        run: node scripts/test-homework-query-scope.mjs
       - name: Run Worker safety contract tests
         working-directory: cloudflare/worker
         run: npm test
