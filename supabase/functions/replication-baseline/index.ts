@@ -138,19 +138,24 @@ async function transferTable(baselineId: string, tableName: string) {
   const tableHashEntries: Array<{ row_id: string; row_hash: string }> = [];
 
   while (true) {
-    let query = admin.from(tableName).select(SELECTS[tableName] || "*")
-      .order("id", { ascending: true }).limit(PAGE_SIZE);
-    if (lastId !== null) query = query.gt("id", lastId);
-    const result: any = await query;
-    if (result.error) throw new Error("could not read baseline table " + tableName);
-    const page: any[] = result.data || [];
+    const { data, error } = await admin.rpc("sa_replication_read_baseline_chunk", {
+      p_baseline_id: baselineId,
+      p_table_name: tableName,
+      p_after_id: lastId,
+      p_limit: PAGE_SIZE,
+    });
+    if (error) throw new Error("could_not_read_consistent_baseline_table:" + tableName);
+    const page: any[] = data || [];
     if (!page.length) break;
 
     for (let offset = 0; offset < page.length; offset += CHUNK_ROWS) {
       const slice = page.slice(offset, offset + CHUNK_ROWS);
       const rows = slice.map((sourceRow: any) => {
-        const payload = stripSensitive(sourceRow);
-        const rowId = String(payload.id);
+        const payload = stripSensitive(sourceRow.payload);
+        const rowId = String(sourceRow.row_id);
+        if (!payload || String(payload.id) !== rowId) {
+          throw new Error("baseline_snapshot_row_key_mismatch:" + tableName);
+        }
         return { row_id: rowId, payload };
       });
       const rowHashes = await Promise.all(rows.map(row => sha256(stableJson(row.payload))));
@@ -171,12 +176,74 @@ async function transferTable(baselineId: string, tableName: string) {
       totalRows += rows.length;
     }
 
-    lastId = String(page[page.length - 1].id);
+    lastId = String(page[page.length - 1].row_id);
     pageNumber++;
     if (page.length < PAGE_SIZE) break;
   }
 
-  return { table_name: tableName, expected_rows: totalRows, expected_hash: await sha256(tableHashEntries.sort((a,b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0).map(x => x.row_id + ":" + x.row_hash).join("\n") + (tableHashEntries.length ? "\n" : "")) };
+  return {
+    table_name: tableName,
+    expected_rows: totalRows,
+    expected_hash: await sha256(
+      tableHashEntries.sort((a,b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0)
+        .map(x => x.row_id + ":" + x.row_hash).join("\n") + (tableHashEntries.length ? "\n" : "")
+    ),
+  };
+}
+
+async function deriveWorkerCredential(password: string) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000,
+  }, key, 256);
+  return {
+    password_hash: base64url(bits),
+    password_salt: base64url(salt.buffer),
+    password_kdf: "PBKDF2-SHA256",
+    password_iterations: 310000,
+  };
+}
+
+async function mirrorBaselineAuthUsers() {
+  const { data, error } = await admin.from("sa_users")
+    .select("id,username,password,role,class_ids")
+    .order("id", { ascending: true });
+  if (error) throw new Error("could_not_read_baseline_auth_users");
+  const rows: any[] = data || [];
+  for (let offset = 0; offset < rows.length; offset += 50) {
+    const users = [];
+    for (const row of rows.slice(offset, offset + 50)) {
+      const username = typeof row.username === "string" ? row.username.trim() : "";
+      const password = typeof row.password === "string" ? row.password : "";
+      const role = row.role === "admin" ? "manager" : row.role;
+      const classScope = Array.isArray(row.class_ids) ? row.class_ids.map(String) : [];
+      if (!username || !password || !["manager", "teacher"].includes(role) ||
+          classScope.length > 100 || classScope.some((value: string) => !value || value.length > 128)) {
+        throw new Error("baseline_auth_user_not_eligible");
+      }
+      users.push({
+        user_id: String(row.id),
+        action: "upsert",
+        source_revision: 0,
+        username,
+        role,
+        class_scope: classScope,
+        enabled: true,
+        ...(await deriveWorkerCredential(password)),
+      });
+    }
+    if (users.length) {
+      await postSigned("/replication/auth-users", {
+        schema_version: 1,
+        source_id: SOURCE_ID,
+        authority_epoch: AUTHORITY_EPOCH,
+        users,
+      });
+    }
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -190,8 +257,14 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "unauthorized" }, 401);
   }
 
-  const baselineId = crypto.randomUUID();
+  let baselineId = "";
   try {
+    const snapshot = await admin.rpc("sa_replication_create_baseline_snapshot");
+    if (snapshot.error || typeof snapshot.data !== "string") {
+      throw new Error("could_not_create_consistent_baseline_snapshot");
+    }
+    baselineId = snapshot.data;
+
     await postSigned("/replication/baseline/begin", {
       schema_version: 1,
       source_id: SOURCE_ID,
@@ -215,12 +288,22 @@ Deno.serve(async (req: Request) => {
       tables: manifest,
       manifest_hash: manifestHash,
     });
+
+    // Passwords are never included in the baseline row payloads. Build
+    // PBKDF2 credential mirrors separately and complete this before readiness.
+    await mirrorBaselineAuthUsers();
+
     const completed = await postSigned("/replication/baseline/complete", {
       schema_version: 1,
       source_id: SOURCE_ID,
       authority_epoch: AUTHORITY_EPOCH,
       baseline_id: baselineId,
     });
+    const finish = await admin.rpc("sa_replication_finish_baseline_snapshot", {
+      p_baseline_id: baselineId,
+      p_success: true,
+    });
+    if (finish.error) throw new Error("could_not_finalize_source_baseline_snapshot");
 
     return reply({
       ok: true,
@@ -232,7 +315,13 @@ Deno.serve(async (req: Request) => {
       teacher_traffic_enabled: false,
     });
   } catch (error) {
+    if (baselineId) {
+      await admin.rpc("sa_replication_finish_baseline_snapshot", {
+        p_baseline_id: baselineId,
+        p_success: false,
+      }).catch(() => undefined);
+    }
     console.error("replication-baseline", error instanceof Error ? error.message : "unknown");
-    return reply({ ok: false, baseline_id: baselineId, error: "baseline_transfer_failed" }, 502);
+    return reply({ ok: false, baseline_id: baselineId || null, error: "baseline_transfer_failed" }, 502);
   }
 });
