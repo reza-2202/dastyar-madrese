@@ -299,7 +299,8 @@ export default {
           reverse_sync_ready: false,
           teacher_traffic_enabled: false,
           readiness_blockers: [
-            "postgrest_api_not_implemented",
+            "postgrest_write_api_not_implemented",
+            "postgrest_read_api_requires_verified_baseline_and_resource_enablement",
             "rpc_compatibility_not_implemented",
             "edge_functions_not_implemented",
             "realtime_replacement_not_implemented",
