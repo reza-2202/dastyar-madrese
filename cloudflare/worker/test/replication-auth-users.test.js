@@ -82,6 +82,8 @@ test("accepts signed hashed auth mirrors with a monotonic snapshot fence", async
   assert.deepEqual(DB.calls[0].args, [1, SYNC_A]);
   assert.match(DB.calls[1].sql, /UPDATE school_auth_sessions/);
   assert.match(DB.calls[1].sql, /source_revision < \?/);
+  assert.match(DB.calls[2].sql, /display_name/);
+  assert.equal(DB.calls[2].args[2], "معلم نمونه");
   assert.match(DB.calls[2].sql, /password_kdf/);
   assert.equal(DB.calls[2].args[5], "PBKDF2-SHA256");
   assert.match(DB.calls[2].sql, /excluded.source_revision > school_auth_users.source_revision/);
