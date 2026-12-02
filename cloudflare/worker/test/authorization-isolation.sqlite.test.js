@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
+let DatabaseSync = null;
+try { ({ DatabaseSync } = await import("node:sqlite")); } catch { /* Node 20 compatibility: SQLite integration tests are skipped. */ }
 import { parsePostgrestReadRequest } from "../src/postgrest-query.js";
 import { buildPostgrestReadQuery } from "../src/postgrest-read.js";
 
@@ -62,7 +63,7 @@ const teacherA = { role: "teacher", username: "teacher.a", classScope: ["class-A
 const teacherB = { role: "teacher", username: "teacher.z", classScope: ["class-B"] };
 const manager = { role: "manager", username: "manager", classScope: [] };
 
-test("SQLite execution proves disjoint teachers cannot read each other's student or score rows", () => {
+test("SQLite execution proves disjoint teachers cannot read each other's student or score rows", { skip: !DatabaseSync }, () => {
   const db = fixture();
   try {
     assert.deepEqual(read(db, "sa_students", teacherA).map(x => x.id), ["s-a1", "s-a2"]);
@@ -72,7 +73,7 @@ test("SQLite execution proves disjoint teachers cannot read each other's student
   } finally { db.close(); }
 });
 
-test("client filters cannot widen class scope even when they request another teacher's class", () => {
+test("client filters cannot widen class scope even when they request another teacher's class", { skip: !DatabaseSync }, () => {
   const db = fixture();
   try {
     const rows = read(db, "sa_students", teacherA, "&class_id=in.(class-A,class-B,class-C)");
@@ -80,7 +81,7 @@ test("client filters cannot widen class scope even when they request another tea
   } finally { db.close(); }
 });
 
-test("teacher finance is denied while manager can read all school finance rows", () => {
+test("teacher finance is denied while manager can read all school finance rows", { skip: !DatabaseSync }, () => {
   const db = fixture();
   try {
     assert.deepEqual(read(db, "sa_finance", teacherA), []);
@@ -88,7 +89,7 @@ test("teacher finance is denied while manager can read all school finance rows",
   } finally { db.close(); }
 });
 
-test("teacher profile access is self-only and does not project the legacy password column", () => {
+test("teacher profile access is self-only and does not project the legacy password column", { skip: !DatabaseSync }, () => {
   const db = fixture();
   try {
     const rows = read(db, "sa_users", teacherA);
@@ -97,7 +98,7 @@ test("teacher profile access is self-only and does not project the legacy passwo
   } finally { db.close(); }
 });
 
-test("documents and schedules permit class rows or the same teacher's owned rows only", () => {
+test("documents and schedules permit class rows or the same teacher's owned rows only", { skip: !DatabaseSync }, () => {
   const db = fixture();
   try {
     assert.deepEqual(read(db, "sa_documents", teacherA).map(x => x.id).sort(), ["doc-a", "doc-b"]);
@@ -105,7 +106,7 @@ test("documents and schedules permit class rows or the same teacher's owned rows
   } finally { db.close(); }
 });
 
-test("message access is limited to sender, direct recipient, explicit recipient list, or assigned class", () => {
+test("message access is limited to sender, direct recipient, explicit recipient list, or assigned class", { skip: !DatabaseSync }, () => {
   const db = fixture();
   try {
     assert.deepEqual(
