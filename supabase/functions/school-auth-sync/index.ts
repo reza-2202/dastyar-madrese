@@ -16,6 +16,11 @@ function base64url(bytes: Uint8Array): string {
   return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
 }
 
+function trimTrailingSlashes(value: string): string {
+  while (value.endsWith("/")) value = value.slice(0, -1);
+  return value;
+}
+
 function safeEqual(a: string, b: string): boolean {
   const left = new TextEncoder().encode(a);
   const right = new TextEncoder().encode(b);
