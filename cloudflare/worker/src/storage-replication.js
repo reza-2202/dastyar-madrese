@@ -61,9 +61,28 @@ async function currentAuthority(DB, epoch, source) {
 async function readBounded(request) {
   const length = Number(request.headers.get("Content-Length") || 0);
   if (!Number.isSafeInteger(length) || length < 0 || length > MAX_OBJECT_BYTES) return null;
-  const bytes = await request.arrayBuffer();
-  if (bytes.byteLength > MAX_OBJECT_BYTES || (length && bytes.byteLength !== length)) return null;
-  return new Uint8Array(bytes);
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_OBJECT_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  if (length && total !== length) return null;
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }
 
 export async function handleStorageReplication(request, env, origin = "", action = "") {
