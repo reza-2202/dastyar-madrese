@@ -141,9 +141,9 @@ async function transferTable(baselineId: string, tableName: string) {
     let query = admin.from(tableName).select(SELECTS[tableName] || "*")
       .order("id", { ascending: true }).limit(PAGE_SIZE);
     if (lastId !== null) query = query.gt("id", lastId);
-    const result = await query;
+    const result: any = await query;
     if (result.error) throw new Error("could not read baseline table " + tableName);
-    const page = result.data || [];
+    const page: any[] = result.data || [];
     if (!page.length) break;
 
     for (let offset = 0; offset < page.length; offset += CHUNK_ROWS) {
@@ -155,7 +155,7 @@ async function transferTable(baselineId: string, tableName: string) {
       });
       const rowHashes = await Promise.all(rows.map(row => sha256(stableJson(row.payload))));
       for (let i = 0; i < rows.length; i++) {
-        tableHashInput += rows[i].row_id + ":" + rowHashes[i] + "\n";
+        tableHashEntries.push({ row_id: rows[i].row_id, row_hash: rowHashes[i] });
       }
       const chunkId = "chunk-" + String(pageNumber).padStart(8, "0") + "-" +
         String(Math.floor(offset / CHUNK_ROWS)).padStart(4, "0");
