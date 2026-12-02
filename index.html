@@ -2620,7 +2620,7 @@ async async function fetchAllAttendanceRowsUnshared(){
       if(remaining<=0) throw new Error('مهلت دریافت سوابق حضور و غیاب در اینترنت ضعیف تمام شد.');
       const controller=typeof AbortController!=='undefined'?new AbortController():null;
       let timer=null;
-      const request=fetch(base,{method:'GET',headers:Object.assign({},headers,{'Range':offset+'-'+(offset+pageSize-1),'Prefer':'count=exact'}),signal:controller?controller.signal:undefined});
+      const request=fetch(base,{method:'GET',headers:Object.assign({},headers,{'Range':offset+'-'+(offset+pageSize-1)}),signal:controller?controller.signal:undefined});
       const result=await new Promise(function(resolve,reject){
         timer=setTimeout(function(){
           try{if(controller)controller.abort();}catch(e){}
