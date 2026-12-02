@@ -179,6 +179,18 @@ test("expired or malformed session expiry is rejected fail closed", async () => 
   assert.deepEqual(await me.json(), { ok: false, error: "unauthorized" });
 });
 
+test("sessions with an invalid role are rejected", async () => {
+  const { DB, user } = await makeDb();
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  user.role = "unknown";
+  const me = await worker.fetch(request("/auth/me", { token }), { DB });
+  assert.equal(me.status, 401);
+});
+
 test("disabled accounts cannot continue using an otherwise valid session", async () => {
   const { DB, user } = await makeDb();
   const login = await worker.fetch(request("/auth/login", {
