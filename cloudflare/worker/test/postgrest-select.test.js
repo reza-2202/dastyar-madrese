@@ -27,7 +27,7 @@ test("supports IN and null/boolean IS predicates", () => {
  assert.match(q.sql,/ IS NULL/);
  assert.deepEqual(q.bindings.slice(2),['$."id"',"a","b",'$."active"',1,'$."deleted_at"']);
 });
-test("uses fixed SQL operators and validates identifiers", () => {
+test("emits valid explicit NULLS FIRST/LAST ordering", () => {\n const q=buildPostgrestSelect({...base,order:[{column:"created_at",direction:"desc",nulls:"nullslast"}]});\n assert.match(q.sql,/DESC NULLS LAST/);\n});\ntest("uses fixed SQL operators and validates identifiers", () => {
  assert.throws(()=>buildPostgrestSelect({...base,filters:[{column:"id;drop",operator:"eq",value:"1"}]}),/invalid_column/);
  assert.throws(()=>buildPostgrestSelect({...base,filters:[{column:"id",operator:"raw",value:"1"}]}),/invalid_filter/);
  assert.throws(()=>buildPostgrestSelect({...base,order:[{column:"id",direction:"desc;drop",nulls:"nullslast"}]}),/invalid_order/);
