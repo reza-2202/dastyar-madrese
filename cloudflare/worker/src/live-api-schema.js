@@ -266,6 +266,26 @@ export const PWA_API_SCHEMA = Object.freeze({
     ],
     "excludedColumns": []
   },
+  "sa_parent_contacts": {
+    "primaryKey": "id",
+    "columns": [
+      "id",
+      "student_id",
+      "class_id",
+      "student_name",
+      "phone",
+      "date",
+      "weekday",
+      "contact_type",
+      "subject",
+      "result",
+      "follow_up_date",
+      "notes",
+      "recorded_by",
+      "created_at"
+    ],
+    "excludedColumns": []
+  },
   "sa_scores": {
     "primaryKey": "id",
     "columns": [
@@ -346,9 +366,7 @@ export const PWA_API_SCHEMA = Object.freeze({
     "excludedColumns": []
   }
 });
-export const BLOCKED_PWA_TABLES = Object.freeze({
-  sa_parent_contacts: "relation_missing_from_live_public_schema",
-});
+export const BLOCKED_PWA_TABLES = Object.freeze({});
 export const FORBIDDEN_GENERIC_COLUMNS = Object.freeze({
   sa_users: Object.freeze(["password"]),
 });
