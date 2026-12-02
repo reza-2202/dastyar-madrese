@@ -63,6 +63,21 @@ async function beginBaseline(body, env, origin) {
     return json({ ok: false, error: "baseline_table_manifest_mismatch" }, 400, origin);
   }
   const manifestHash = await sha256(stableJson(allowedTableNames()));
+  const existingBaseline = await env.DB.prepare(
+    "SELECT source_id,authority_epoch,schema_version,status,manifest_hash " +
+    "FROM school_replication_baselines WHERE baseline_id=?"
+  ).bind(body.baseline_id).first();
+  if (existingBaseline) {
+    if (existingBaseline.source_id !== body.source_id ||
+        Number(existingBaseline.authority_epoch) !== body.authority_epoch ||
+        Number(existingBaseline.schema_version) !== body.schema_version ||
+        existingBaseline.manifest_hash !== manifestHash) {
+      return json({ ok: false, error: "baseline_id_conflict" }, 409, origin);
+    }
+    if (existingBaseline.status === "complete") {
+      return json({ ok: true, baseline_id: body.baseline_id, status: "complete", idempotent: true }, 200, origin);
+    }
+  }
   await env.DB.batch([
     env.DB.prepare(`
       INSERT OR IGNORE INTO school_replication_baselines
@@ -176,7 +191,7 @@ async function setManifest(body, env, origin) {
   if (!Array.isArray(body.tables) || body.tables.length !== SOURCE_TABLES.size) {
     return json({ ok: false, error: "invalid_baseline_manifest" }, 400, origin);
   }
-  const tables = [...body.tables].sort((a,b) => String(a.table_name).localeCompare(String(b.table_name)));
+  const tables = [...body.tables].sort((a,b) => String(a.table_name) < String(b.table_name) ? -1 : String(a.table_name) > String(b.table_name) ? 1 : 0);
   if (stableJson(tables.map(x => x.table_name)) !== stableJson(allowedTableNames()) ||
       tables.some(x => !Number.isSafeInteger(x.expected_rows) || x.expected_rows < 0 ||
         typeof x.expected_hash !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(x.expected_hash))) {
