@@ -86,7 +86,7 @@ async function uploadObject(bucket: string, key: string, metadata: Record<string
   const { data, error } = await admin.storage.from(bucket).download(key);
   if (error || !data) throw new Error("storage_download_failed:" + bucket + "/" + key);
   const bytes = new Uint8Array(await data.arrayBuffer());
-  if (!bytes.byteLength || bytes.byteLength > MAX_OBJECT_BYTES) {
+  if (bytes.byteLength > MAX_OBJECT_BYTES) {
     throw new Error("storage_object_size_rejected:" + bucket + "/" + key);
   }
   const contentType = contentTypeFor(key, metadata);
@@ -154,7 +154,7 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "unauthorized" }, 401);
   }
   const baselineId = crypto.randomUUID();
-  const revision = Math.floor(Date.now() / 1000);
+  const revision = Date.now();
   const transferred: Array<{bucket:string;key:string;hash:string;size:number}> = [];
   try {
     for (const bucket of BUCKETS) {
