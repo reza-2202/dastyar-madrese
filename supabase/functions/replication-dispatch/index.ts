@@ -64,8 +64,8 @@ function encodeEvent(row: any) {
 
 function targetBaseUrl() {
   const configured = Deno.env.get("REPLICATION_TARGET_BASE_URL") || "";
-  if (configured) return configured.replace(/\\/$/, "");
-  return TARGET_URL.replace(/\\/replication\\/ingest\\/?$/, "").replace(/\\/$/, "");
+  if (configured) return configured.replace(/\/$/, "");
+  return TARGET_URL.replace(/\/replication\/ingest\/?$/, "").replace(/\/$/, "");
 }
 
 async function postSigned(path: string, envelope: unknown) {
