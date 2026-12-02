@@ -74,6 +74,29 @@ The preparation branch now includes an authenticated `POST /replication/ingest` 
 
 The source-side Supabase transactional outbox, leased dispatcher/retry process, consistent baseline snapshot, storage-object replication, full teacher API, and verified failback are still outstanding. The D1 migration has not been applied to any deployed database, the Worker source has not been deployed, and the PWA is not connected to this endpoint.
 
+## Supabase transactional outbox and staged baseline — implementation phase 2
+
+The preparation branch now also contains:
+
+- A Supabase private-schema transactional outbox migration. Triggers cover the 21 approved operational tables and write a monotonically increasing per-row revision in the same PostgreSQL transaction as the business change.
+- Recursive redaction of password/token/secret-like keys before a row enters the outbox. The legacy `sa_users.password` field is not replicated.
+- Service-role-only batch claim/ack RPCs with `FOR UPDATE SKIP LOCKED`, lease tokens and exponential retry.
+- A Supabase Edge Function dispatcher that signs each batch with HMAC-SHA256 and sends it to the Worker. A separate Cloudflare Cron Worker source is configured to invoke the dispatcher once per minute.
+- A staged baseline exporter and D1 receiver. It transfers keyset-paginated table data into staging rows, calculates per-row hashes, verifies table row counts and canonical hashes, and only then merges baseline rows into the mirror. Rows with a newer change-journal revision or delete tombstone cannot be overwritten by the baseline.
+- D1 migrations `0004_school_replication_core.sql` and `0005_school_replication_baseline.sql`.
+
+These are source-code and isolated-test implementations only. Neither Supabase migration has been applied to the live project; the Edge Functions and Cron Worker have not been deployed; D1 migrations have not been applied to the school database; no baseline has been transferred from real school data.
+
+### Important remaining release gates
+
+- The legacy PWA login still reads `sa_users.password`; the backup auth mirror needs a secure credential synchronization and a tested session transition before teachers can authenticate during an outage. Passwords are intentionally excluded from replication.
+- The Worker still does not implement the complete PostgREST table CRUD, RPC, Storage and Edge Function compatibility required by the PWA.
+- R2 is not enabled on the Cloudflare account, so binary Storage objects (student photos, teacher documents and shared-inbox files) are not yet mirrored.
+- The D1-to-Supabase reverse journal, idempotent failback applier, conflict policy and final authority handoff are not yet implemented.
+- The PWA still points to Supabase and has no automatic failover/failback transport integration.
+
+Until all of these are implemented and verified end-to-end, the release flags must remain `api_ready=false`, `baseline_complete=false` on any live standby, and `teacher_traffic_enabled=false`.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
