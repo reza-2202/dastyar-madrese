@@ -54,7 +54,7 @@ async function request(body, signatureOverride, path = "/replication/auth-users"
   const bytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(timestamp + "." + raw));
   let binary = "";
   for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
-  const signature = signatureOverride || "v1=" + btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  const signature = signatureOverride || "v1=" + btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
   return new Request("https://backup.test" + path, {
     method: "POST",
     headers: { "X-Replication-Timestamp": timestamp, "X-Replication-Signature": signature },
