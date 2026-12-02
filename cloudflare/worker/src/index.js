@@ -12,7 +12,7 @@ const PBKDF2_ITERATIONS = 310000;
 const MAX_MIGRATION_BODY_BYTES = 256 * 1024;
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
 const CORS_ALLOWED_METHODS = "GET,POST,PATCH,DELETE,OPTIONS";
-const CORS_ALLOWED_HEADERS = "accept-profile,apikey,authorization,cache-control,content-profile,content-type,prefer,range,x-client-info,x-upsert,x-storage-bucket,x-storage-key,x-storage-event-id,x-storage-revision,x-storage-sha256,x-authority-epoch";
+const CORS_ALLOWED_HEADERS = "accept-profile,apikey,authorization,cache-control,content-profile,content-type,prefer,range,x-client-info,x-upsert,x-storage-bucket,x-storage-key,x-storage-event-id,x-storage-revision,x-storage-sha256,x-storage-baseline-id,x-authority-epoch";
 
 function response(data, status = 200, origin = "") {
   const headers = {
