@@ -95,3 +95,16 @@ Required tests:
 ## Release decision
 
 **NOT READY FOR PRODUCTION CUTOVER.** This review found concrete hardening gaps in the current function source, particularly fail-open role branching in list actions for unexpected roles and unbounded request parsing before file-size checks. No production changes were made. PR #214 must remain Draft and unmerged until the fixes are implemented in a compatible, isolated test path and independently reviewed.
+
+
+## Related SECURITY DEFINER RPC review (read-only catalog and source inspection)
+
+The following functions were inspected in addition to the Edge Function files:
+
+- `consume_sa_shared_inbox_bootstrap`: EXECUTE is limited to `postgres` and `service_role`; the function atomically marks the singleton bootstrap row used and inserts the manager token hash. It does not itself check an expiry timestamp or attempt counter; the table currently has `created_at` and `used`, but no expiry column. Because the RPC is not executable by anon/authenticated, the Edge Function remains the intended gate. Add explicit expiry, rate limiting and operational bootstrap rotation before production reliance.
+- `rotate_sa_shared_inbox_teacher_token`: EXECUTE is limited to `postgres` and `service_role`; it revokes an active token for a username and inserts a replacement hash. It does not independently verify manager identity, so the service-role Edge Function's manager check is a critical trust boundary. Keep this RPC non-public and test the Edge Function authorization before any refactor.
+- `sa_achievements_auth`: EXECUTE is limited to `postgres` and `service_role`, not anon/authenticated. It compares legacy plaintext passwords and returns the full `sa_users` row to the service-role caller. Do not expose this RPC to browser roles or reuse it as the new authentication design.
+- `issue_sa_student_photo_token`: EXECUTE is granted to `anon` and `authenticated`; it is SECURITY DEFINER, compares the supplied password against the plaintext `sa_users.password`, accepts username or full name, and inserts the generated bearer token directly into `sa_student_photo_tokens.token`. The table stores the raw token rather than a hash. The function has no explicit per-account/IP rate limiter or lockout in its body. This is a high-priority legacy credential/token hardening item. Do not revoke it abruptly while the existing PWA depends on it; first trace callers, design a compatible replacement, and test a staged transition.
+- `is_manager`: EXECUTE is granted to anon/authenticated, but its body derives manager status from `auth.uid()` and the `profiles` table. Verify grants and caller expectations as part of the wider RLS review; do not assume it substitutes for the custom `sa_users` manager identity.
+
+These findings are based on the live catalog and function definitions read-only. No function grants, code, credentials, token rows or policies were changed.
