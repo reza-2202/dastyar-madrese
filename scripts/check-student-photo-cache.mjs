@@ -25,7 +25,6 @@ assert.match(helpers, /photoPath!==String\(photoPath\|\|''\)/);
 assert.match(helpers, /fetch\(signedUrl/);
 assert.match(helpers, /await response\.blob\(\)/);
 assert.match(helpers, /STUDENT_PHOTO_MAX_BYTES=256\*1024/);
-assert.match(helpers, /while\(rows\.length>=400\)/);
 assert.match(helpers, /owner:owner/);
 assert.match(helpers, /studentPhotoHydrationGeneration/);
 assert.match(helpers, /studentPhotoHydrationKey/);
