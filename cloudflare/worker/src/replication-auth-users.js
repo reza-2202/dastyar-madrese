@@ -62,6 +62,11 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
       return json({ ok: false, error: "invalid_auth_replication_user" }, 400, origin);
     }
     seen.add(user.user_id);
+    if (Object.prototype.hasOwnProperty.call(user, "password") ||
+        Object.prototype.hasOwnProperty.call(user, "token") ||
+        Object.prototype.hasOwnProperty.call(user, "secret")) {
+      return json({ ok: false, error: "plaintext_credentials_forbidden" }, 400, origin);
+    }
 
     if (user.action === "disable") {
       statements.push(env.DB.prepare(`
