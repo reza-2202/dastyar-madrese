@@ -39,7 +39,7 @@ An empty class scope no longer blocks a teacher from their own profile, direct m
 
 ## Validation
 
-The Worker safety workflow passed on commit `10008fe16058f5eb17f295d370a4a73b9cc58e72`; the log reports 137 tests passed and 0 failed, including the new authorization tests. The subsequent cleanup commit `7ce5ecb67ba9071522989c586d595c30044a8e67` only removes unused policy metadata; CI for that final head must still be checked before calling the final branch state green.
+The Worker safety workflow passed on the final branch head `74fef061fd95b8149e4fda2ac03dbcd805c43ad8`. Its test log reports 137 tests passed and 0 failed, including the new authorization tests. The replication outbox PostgreSQL workflow also completed successfully on the same final head.
 
 ## Remaining security gates — not yet verified
 
