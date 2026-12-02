@@ -128,3 +128,15 @@ No production grants, RLS policies, Supabase schema/data, Pages deployment, prod
 - Corrected the D1 contract inventory to reflect that the two homework synchronization triggers are now present and synthetically tested in the isolated D1 schema lab; the earlier statement that they were absent is superseded.
 
 These passing CI runs validate the isolated code and static/source guardrails only. They do not prove D1-backed end-to-end integration, live Edge Function hardening, full schema semantics, production authorization, Storage parity, Android offline behavior, or a safe failover cutover. All release blockers remain in force; keep PR #214 Draft and do not deploy or merge.
+
+
+## Exact finance amount follow-up — 2026-12-02
+
+- Fresh structural comparison: all 27 Supabase source table names and all 303 source column names are present in the D1 schema lab; column-level nullability and primary-key flags matched. The remaining known affinity mismatch `sa_finance.amount` has now been corrected in the isolated lab.
+- Source finance amount is PostgreSQL NUMERIC; the current UI labels the field Toman and uses whole-number step=1. A read-only aggregate found 44 source rows and zero fractional amounts; no individual finance rows were selected or copied.
+- Added lab migration `cloudflare/d1/lab/004_finance_integer_toman.sql`: amount is INTEGER with positive-integer CHECK; copy fails closed if any legacy fractional value exists.
+- Applied only to D1 schema lab. Synthetic whole amount stored as SQLite integer and exact addition verified; fractional and zero values rejected; synthetic row cleaned and final lab finance count is zero.
+- Added Worker `parseTomanAmount()` validator and tests. The last completed Worker CI run (#278, run ID `46889000859`) passed all workflow steps with 37 tests, 0 failures. A later documentation-only commit has a new CI run pending verification.
+- Defaults audit: source has 85 columns with explicit defaults; 52 corresponding D1 columns lack a default. These must be handled in a reviewed schema/gateway implementation. Full CHECK/FK/index semantic parity remains open.
+
+This closes only the isolated finance storage-affinity issue. The Worker still has no finance REST route, so the helper is not yet wired into live traffic. No Supabase, Pages, school Worker or production D1 resource was changed.
