@@ -23,12 +23,14 @@ test("health exposes every failover readiness gate as explicitly closed", async 
   assert.equal(body.api_ready, false);
   assert.equal(body.baseline_complete, false);
   assert.equal(body.storage_complete, false);
+  assert.equal(body.storage_change_sync_ready, false);
   assert.equal(body.reverse_sync_ready, false);
   assert.equal(body.teacher_traffic_enabled, false);
   assert.deepEqual(body.readiness_blockers, [
     "school_api_contract_incomplete",
     "baseline_not_verified",
     "storage_replication_not_verified",
+    "storage_change_sync_not_enabled",
     "reverse_sync_not_enabled"
   ]);
 });
