@@ -52,7 +52,7 @@ async function makeRequest(action, options = {}) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const fields = ["7", action, BASELINE, options.bucket || "teacher-documents",
     options.key || "folder/report.pdf", options.eventId || EVENT,
-    String(options.revision || 1), action === "put" ? (options.hash || hash) : "-",
+    String(options.revision ?? 1), action === "put" ? (options.hash || hash) : "-",
     action === "put" ? (options.type || "application/pdf") : "-"];
   const canonical = [timestamp, SOURCE, ...fields].join("\n");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET),
