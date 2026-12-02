@@ -193,6 +193,7 @@ export async function handleReplicationIngest(request, env, origin = "") {
     const digest = await sha256(canonical);
     const payloadJson = event.operation === "delete" ? null : stableJson(event.payload);
     const rowJson = payloadJson === null ? "null" : payloadJson;
+    const rowDigest = await sha256(rowJson);
 
     statements.push(env.DB.prepare(`
       INSERT OR IGNORE INTO school_change_journal
@@ -212,8 +213,8 @@ export async function handleReplicationIngest(request, env, origin = "") {
 
     statements.push(env.DB.prepare(`
       INSERT INTO school_rows
-        (table_name,row_id,row_json,source_updated_at,row_revision,is_deleted,last_event_id)
-      SELECT ?,?,?,?,?,?,?
+        (table_name,row_id,row_json,source_updated_at,row_revision,is_deleted,last_event_id,row_hash)
+      SELECT ?,?,?,?,?,?,?,?
       WHERE EXISTS (
         SELECT 1 FROM school_change_journal
         WHERE change_id=? AND payload_hash=? AND direction='primary_to_backup'
@@ -223,11 +224,12 @@ export async function handleReplicationIngest(request, env, origin = "") {
         source_updated_at=excluded.source_updated_at,
         row_revision=excluded.row_revision,
         is_deleted=excluded.is_deleted,
-        last_event_id=excluded.last_event_id
+        last_event_id=excluded.last_event_id,
+        row_hash=excluded.row_hash
       WHERE excluded.row_revision > school_rows.row_revision
     `).bind(
       event.table_name, event.row_id, rowJson, event.occurred_at, event.row_revision,
-      event.operation === "delete" ? 1 : 0, event.event_id, event.event_id, digest
+      event.operation === "delete" ? 1 : 0, event.event_id, rowDigest, event.event_id, digest
     ));
   }
 
