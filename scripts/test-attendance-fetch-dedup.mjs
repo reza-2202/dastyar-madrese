@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const start = html.indexOf('var __dastyarAttendanceFullFetchPromise=null;');
-const end = html.indexOf('\\nasync function reloadAll(', start);
+const end = html.indexOf('\nasync function reloadAll(', start);
 assert.ok(start >= 0 && end > start, 'attendance single-flight wrapper must exist');
 
 const source = html.slice(start, end);
@@ -15,7 +15,7 @@ const sandbox = {
     return new Promise((resolve) => setTimeout(() => resolve({ data: [] }), 10));
   }
 };
-vm.runInNewContext(source + '\\nglobalThis.fetchAllAttendanceRows=fetchAllAttendanceRows;', sandbox);
+vm.runInNewContext(source + '\nglobalThis.fetchAllAttendanceRows=fetchAllAttendanceRows;', sandbox);
 
 const pair = await Promise.all([
   sandbox.fetchAllAttendanceRows(),
