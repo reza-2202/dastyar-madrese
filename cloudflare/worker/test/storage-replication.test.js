@@ -129,10 +129,15 @@ test("refuses operation when R2 is unavailable", async () => {
 
 async function makeCompletionRequest(objects, options = {}) {
   const baselineId = BASELINE;
-  const canonical = [...objects].sort((a,b) => a.bucket_name === b.bucket_name
-    ? (a.object_key < b.object_key ? -1 : a.object_key > b.object_key ? 1 : 0)
-    : (a.bucket_name < b.bucket_name ? -1 : 1))
-    .map(x => x.bucket_name + "\n" + x.object_key + "\n" + x.content_sha256 + "\n" + String(x.byte_size) + "\n").join("");
+  const ordered = await Promise.all(objects.map(async item => ({
+    item,
+    orderKey: [...new Uint8Array(await crypto.subtle.digest("SHA-256",
+      new TextEncoder().encode(item.bucket_name + "\n" + item.object_key)))]
+      .map(x => x.toString(16).padStart(2, "0")).join("")
+  })));
+  ordered.sort((a,b) => a.orderKey < b.orderKey ? -1 : a.orderKey > b.orderKey ? 1 : 0);
+  const canonical = ordered.map(({item:x}) =>
+    x.bucket_name + "\n" + x.object_key + "\n" + x.content_sha256 + "\n" + String(x.byte_size) + "\n").join("");
   const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   const hash = [...new Uint8Array(hashBuffer)].map(x => x.toString(16).padStart(2, "0")).join("");
   const body = { baseline_id: baselineId, authority_epoch: 7, expected_count: objects.length,
