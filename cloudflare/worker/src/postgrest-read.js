@@ -2,7 +2,28 @@ import { parsePostgrestReadRequest } from "./postgrest-query.js";
 import { json } from "./replication-ingest.js";
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+// Explicit per-resource authorization policy. Never infer teacher access merely
+// because a newly added table happens to contain a class_id column.
 const MANAGER_ONLY = new Set(["sa_finance"]);
+const SELF_ONLY = new Set(["sa_users"]);
+const CLASS_ID_SCOPED = new Set([
+  "sa_activities", "sa_attendance", "sa_class_homework",
+  "sa_class_homework_feedback", "sa_discipline", "sa_evaluations",
+  "sa_homework_feedback", "sa_homework_tasks", "sa_parent_contacts",
+  "sa_student_guidance", "sa_students",
+]);
+const STUDENT_RELATION_SCOPED = new Set(["sa_scores", "sa_competencies"]);
+const TEACHER_OWNED_OR_CLASS_SCOPED = new Set(["sa_documents", "sa_weekly_schedules"]);
+const MESSAGE_SCOPED = new Set(["sa_messages"]);
+const CLASS_ID_LIST = new Set([
+  "sa_activities", "sa_attendance", "sa_class_homework",
+  "sa_class_homework_feedback", "sa_discipline", "sa_evaluations",
+  "sa_homework_feedback", "sa_homework_tasks", "sa_parent_contacts",
+  "sa_student_guidance", "sa_students",
+  "sa_scores", "sa_competencies", "sa_classes",
+  "sa_documents", "sa_weekly_schedules", "sa_messages",
+]);
 
 function quote(identifier) {
   if (!IDENTIFIER.test(identifier)) throw new TypeError("invalid_sql_identifier");
@@ -10,37 +31,64 @@ function quote(identifier) {
 }
 
 function classScopeClause(table, auth) {
-  if (auth.role === "manager") return { sql: "", params: [] };
-  if (auth.role !== "teacher") throw new TypeError("invalid_role");
-  const scope = Array.isArray(auth.classScope) ? auth.classScope.filter(x => typeof x === "string" && x.length > 0) : [];
-  if (MANAGER_ONLY.has(table) || scope.length === 0) return { sql: "0=1", params: [] };
-  const marks = scope.map(() => "?").join(",");
-  if (table === "sa_users") return { sql: '"username" = ?', params: [auth.username] };
-  if (table === "sa_classes") return { sql: '"id" IN (' + marks + ")", params: scope };
-  if (table === "sa_scores" || table === "sa_competencies") {
-    return { sql: '"student_id" IN (SELECT "id" FROM "sa_students" WHERE "class_id" IN (' + marks + "))", params: scope };
+  if (auth?.role === "manager") return { sql: "", params: [] };
+  if (auth?.role !== "teacher") throw new TypeError("invalid_role");
+
+  const scope = Array.isArray(auth.classScope)
+    ? [...new Set(auth.classScope.filter(x => typeof x === "string" && x.length > 0 && x.length <= 128))]
+    : [];
+  const username = typeof auth.username === "string" ? auth.username : "";
+
+  if (MANAGER_ONLY.has(table)) return { sql: "0=1", params: [] };
+  if (SELF_ONLY.has(table)) {
+    return username
+      ? { sql: '"username" = ?', params: [username] }
+      : { sql: "0=1", params: [] };
   }
-  if (table === "sa_documents") {
-    return { sql: '("class_id" IN (' + marks + ') OR "teacher_username" = ?)', params: [...scope, auth.username] };
-  }
-  if (table === "sa_weekly_schedules") {
-    return { sql: '("class_id" IN (' + marks + ') OR "owner" = ?)', params: [...scope, auth.username] };
-  }
-  if (table === "sa_messages") {
+  if (MESSAGE_SCOPED.has(table)) {
+    const classClause = scope.length
+      ? 'EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid("class_ids") THEN "class_ids" ELSE \'[]\' END) WHERE value IN (' + scope.map(() => "?").join(",") + "))"
+      : "0=1";
     return {
       sql: '("sender_username" = ? OR "from_user" = ? OR "to_user" = ? OR ' +
         'EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid("recipient_usernames") THEN "recipient_usernames" ELSE \'[]\' END) WHERE value = ?) OR ' +
-        'EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid("class_ids") THEN "class_ids" ELSE \'[]\' END) WHERE value IN (' + marks + ')))',
-      params: [auth.username, auth.username, auth.username, auth.username, ...scope],
+        classClause + ")",
+      params: [username, username, username, username, ...scope],
     };
   }
-  const classColumnTables = new Set([
-    "sa_activities","sa_attendance","sa_class_homework","sa_class_homework_feedback",
-    "sa_discipline","sa_evaluations","sa_finance","sa_homework_feedback","sa_homework_tasks",
-    "sa_parent_contacts","sa_student_guidance","sa_students","sa_weekly_schedules",
-  ]);
-  if (classColumnTables.has(table)) return { sql: '"class_id" IN (' + marks + ")", params: scope };
-  return { sql: '"class_id" IN (' + marks + ")", params: scope };
+  if (TEACHER_OWNED_OR_CLASS_SCOPED.has(table)) {
+    const ownerColumn = table === "sa_documents" ? "teacher_username" : "owner";
+    const ownClause = username ? quote(ownerColumn) + " = ?" : "0=1";
+    if (!scope.length) return { sql: ownClause, params: username ? [username] : [] };
+    return {
+      sql: "(" + quote("class_id") + " IN (" + scope.map(() => "?").join(",") + ") OR " + ownClause + ")",
+      params: username ? [...scope, username] : scope,
+    };
+  }
+  if (!scope.length) return { sql: "0=1", params: [] };
+  if (table === "sa_classes") return { sql: '"id" IN (' + scope.map(() => "?").join(",") + ")", params: scope };
+  if (STUDENT_RELATION_SCOPED.has(table)) {
+    return {
+      sql: '"student_id" IN (SELECT "id" FROM "sa_students" WHERE "class_id" IN (' + scope.map(() => "?").join(",") + "))",
+      params: scope,
+    };
+  }
+  if (CLASS_ID_SCOPED.has(table)) {
+    return { sql: '"class_id" IN (' + scope.map(() => "?").join(",") + ")", params: scope };
+  }
+
+  // Unknown/new resources must be explicitly classified before teacher access.
+  return { sql: "0=1", params: [] };
+}
+
+export function getTeacherAuthorizationPolicy(table) {
+  if (MANAGER_ONLY.has(table)) return "manager_only";
+  if (SELF_ONLY.has(table)) return "self_only";
+  if (MESSAGE_SCOPED.has(table)) return "message_participant_or_class";
+  if (TEACHER_OWNED_OR_CLASS_SCOPED.has(table)) return "owner_or_class";
+  if (STUDENT_RELATION_SCOPED.has(table)) return "student_class";
+  if (CLASS_ID_SCOPED.has(table) || table === "sa_classes") return "class_scope";
+  return "deny";
 }
 
 function filterSql(filter) {
