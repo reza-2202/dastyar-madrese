@@ -62,7 +62,7 @@ function fakeDb(overrides = {}) {
 
         const upsert = statements[i + 1];
         const b = upsert.args;
-        const [table, id, rowJson, updatedAt, revision, deleted, lastEventId, checkEventId, checkHash] = b;
+        const [table, id, rowJson, updatedAt, revision, deleted, lastEventId, rowHash, checkEventId, checkHash] = b;
         const accepted = journal.get(checkEventId);
         let changed = 0;
         if (accepted && accepted.payload_hash === checkHash && accepted.direction === "primary_to_backup") {
@@ -71,7 +71,7 @@ function fakeDb(overrides = {}) {
           if (!previous || revision > previous.row_revision) {
             rows.set(key, {
               table_name: table, row_id: id, row_json: rowJson, source_updated_at: updatedAt,
-              row_revision: revision, is_deleted: deleted, last_event_id: lastEventId
+              row_revision: revision, is_deleted: deleted, last_event_id: lastEventId, row_hash: rowHash
             });
             changed = 1;
           }
