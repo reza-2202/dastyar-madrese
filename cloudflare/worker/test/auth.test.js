@@ -299,3 +299,31 @@ test("password change rejects oversized bodies without revoking the current sess
   }), { DB });
   assert.equal(oldPassword.status, 200);
 });
+
+
+test("login rejects unsupported roles before issuing a session", async () => {
+  const { DB, user } = await makeDb();
+  user.role = "student";
+  const res = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  assert.equal(res.status, 401);
+  assert.deepEqual(await res.json(), { ok: false, error: "invalid_credentials" });
+  assert.equal(DB.sessions.size, 0);
+  assert.equal(DB.audits.at(-1).event_type, "login_rejected_invalid_account_scope");
+});
+
+test("login rejects malformed or oversized class scopes before issuing a session", async () => {
+  for (const classScope of ["not-json", "{}", JSON.stringify(Array.from({ length: 101 }, (_, i) => "class-" + i))]) {
+    const { DB, user } = await makeDb();
+    user.class_scope_json = classScope;
+    const res = await worker.fetch(request("/auth/login", {
+      method: "POST",
+      body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+    }), { DB });
+    assert.equal(res.status, 401);
+    assert.deepEqual(await res.json(), { ok: false, error: "invalid_credentials" });
+    assert.equal(DB.sessions.size, 0);
+  }
+});
