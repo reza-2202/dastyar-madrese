@@ -34,6 +34,7 @@ This change is limited to the school PWA's student-photo client code on the stag
 - A session-generation guard prevents an in-flight list, upload, download, or hydration started by one account from writing into another account's cache after an account switch.
 - IndexedDB reads/writes/object URLs accept an explicit captured owner key rather than relying only on whichever account happens to be current after an asynchronous wait.
 - Hydration is keyed by both account and the current authorized student roster, so logging out and back in or refreshing the roster can hydrate again.
+- The hydration key also includes each student's current photo-path version. A cached Blob with an older path is not allowed to overwrite newer server metadata; stale object URLs are cleared while the current version is fetched.
 - Logout revokes in-memory Blob URLs and clears photo references from the in-memory roster without deleting IndexedDB records; the next authorized login can hydrate its own records again.
 - Legacy localStorage photos are applied only to students in the current account's authorized roster.
 - The CI guardrail checks now cover these source contracts and MIME validation. GitHub Actions run 154 completed successfully on the updated branch head.
