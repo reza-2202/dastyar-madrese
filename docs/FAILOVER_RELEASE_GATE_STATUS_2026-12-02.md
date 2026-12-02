@@ -114,3 +114,17 @@ Additional hard blockers now explicitly documented:
 - Three Storage bucket contracts are inventoried; none is yet implemented by the Worker.
 
 No production grants, RLS policies, Supabase schema/data, Pages deployment, production Worker, or production D1 were changed. PR #214 remains Draft and unmerged.
+
+
+## Verification refresh — latest isolated branch head
+
+- Branch head after the review additions: `4325105f8ab086bbfde3734d10a544f52f3d8a6b`.
+- PR #214 remains open, Draft, unmerged; it now has no commits behind `main` and GitHub reports it mergeable. This is repository mergeability only, not production readiness.
+- The one new `main` commit was incorporated into the isolated branch using a merge commit after verifying that its only changed workflow file had the exact same blob on both branches. No application file or production branch was changed.
+- Latest push CI run #269 (`46887800801`) and matching PR run #270 (`46887814923`) both completed successfully on the exact latest head. All workflow steps passed: Service Worker syntax, PWA/cache guardrails, student-photo cache guardrails, homework query-scope tests, and Worker safety tests. Worker test suite: **35 passed, 0 failed**.
+- Added `docs/SUPABASE_EDGE_FUNCTION_SECURITY_REVIEW_2026-12-02.md`, based on read-only review of all three active Edge Function sources and selected SECURITY DEFINER RPC definitions/grants.
+- The review identified high-priority compatibility/security work: fail-open role branches in list actions for unexpected roles in `student-photos` and `teacher-shared-inbox`; multipart/JSON body parsing before an overall streaming size cap; unbounded concurrent signed-URL creation for photo listing; MIME/extension/content-signature validation gaps; legacy plaintext password authentication and raw student-photo token storage; and bootstrap lifecycle hardening.
+- Function/RPC grants were checked individually: `issue_sa_student_photo_token` is executable by anon/authenticated and stores a raw generated token after comparing the legacy plaintext password; `sa_achievements_auth`, `consume_sa_shared_inbox_bootstrap`, and `rotate_sa_shared_inbox_teacher_token` are limited to postgres/service_role. No grants, functions, token rows, policies, Storage objects, or production schema were changed.
+- Corrected the D1 contract inventory to reflect that the two homework synchronization triggers are now present and synthetically tested in the isolated D1 schema lab; the earlier statement that they were absent is superseded.
+
+These passing CI runs validate the isolated code and static/source guardrails only. They do not prove D1-backed end-to-end integration, live Edge Function hardening, full schema semantics, production authorization, Storage parity, Android offline behavior, or a safe failover cutover. All release blockers remain in force; keep PR #214 Draft and do not deploy or merge.
