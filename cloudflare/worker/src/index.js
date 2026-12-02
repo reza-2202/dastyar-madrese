@@ -3,6 +3,7 @@ import { handleReplicationBaseline } from "./replication-baseline.js";
 import { handleReplicationAuthUsers } from "./replication-auth-users.js";
 import { handleReplicationFailback } from "./replication-failback.js";
 import { handleStorageReplication, handleStorageBaselineComplete } from "./storage-replication.js";
+import { handlePostgrestRead } from "./postgrest-read.js";
 
 const ALLOWED_ORIGINS = new Set(["https://reza-2202.github.io"]);
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -401,6 +402,11 @@ export default {
           return response({ ok: true, accepted, duplicates: statements.length - accepted }, 200, origin);
         }
         return response({ ok: false, error: "method_not_allowed" }, 405, origin);
+      }
+      if (url.pathname.startsWith("/rest/v1/")) {
+        const auth = await authenticate(request, env);
+        if (!auth) return response({ ok: false, error: "unauthorized" }, 401, origin);
+        return await handlePostgrestRead(request, env, auth, origin);
       }
       // School data routes intentionally fail closed until schema, role scope and CRUD tests pass.
       if (url.pathname.startsWith("/rest/") || url.pathname.startsWith("/storage/") || url.pathname.startsWith("/rpc/") || url.pathname.startsWith("/functions/")) {
