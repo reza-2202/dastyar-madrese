@@ -259,7 +259,19 @@ export default {
     try {
       if (url.pathname === "/health" && request.method === "GET") {
         await env.DB.prepare("SELECT 1").first();
-        return response({ ok: true, server: "dastyar-school-sync-server", database: "connected", mode: "school-failover-auth-phase", supabase_preserved: true }, 200, origin);
+        // Infrastructure health is not the same as school API readiness.
+        // Keep teacher failover disabled until the complete baseline and API are verified.
+        return response({
+          ok: true,
+          server: "dastyar-school-sync-server",
+          database: "connected",
+          mode: "school-failover-auth-phase",
+          supabase_preserved: true,
+          api_ready: false,
+          baseline_complete: false,
+          teacher_traffic_enabled: false,
+          readiness_reason: "school_api_and_baseline_not_enabled"
+        }, 200, origin);
       }
       if (url.pathname === "/auth/login" && request.method === "POST") return await login(request, env, origin);
       if (url.pathname === "/auth/me" && request.method === "GET") {
