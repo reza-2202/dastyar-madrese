@@ -55,6 +55,12 @@ These are isolated code/test improvements only. They do not integrate this auth 
 - Per-photo size remains capped at 256 KiB. If there is not enough safe space, the transaction aborts and the app retains its existing signed-URL/data-URL fallback rather than blocking student-list rendering.
 - CI run 222 passed all workflow steps, including PWA, photo-cache, homework-scope and Worker safety guardrails. Real Android quota/offline/account-switch tests remain required.
 
+## PWA CORS contract alignment (2026-12-02)
+
+- The allowlist now includes the PWA's observed REST verbs (GET, POST, PATCH, DELETE) and required request headers (apikey, authorization, content-type, Prefer, Range and x-upsert), while still allowing only the exact personal-school Pages origin.
+- This is preflight compatibility only. REST, Storage, RPC and Functions data routes remain fail-closed with 501 and health still reports `api_ready: false`; widening preflight does not authorize or implement data access.
+- Runtime tests verify all four preflight methods, required headers, and that actual unimplemented REST requests still fail closed.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
