@@ -1,4 +1,5 @@
 import { handleReplicationIngest } from "./replication-ingest.js";
+import { handleReplicationBaseline } from "./replication-baseline.js";
 
 const ALLOWED_ORIGINS = new Set(["https://reza-2202.github.io"]);
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -288,6 +289,10 @@ export default {
       }
       if (url.pathname === "/replication/ingest" && request.method === "POST") {
         return await handleReplicationIngest(request, env, origin);
+      }
+      if (request.method === "POST" && url.pathname.startsWith("/replication/baseline/")) {
+        const action = url.pathname.slice("/replication/baseline/".length);
+        return await handleReplicationBaseline(request, env, origin, action);
       }
       if (url.pathname === "/auth/login" && request.method === "POST") return await login(request, env, origin);
       if (url.pathname === "/auth/me" && request.method === "GET") {
