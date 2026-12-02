@@ -11,6 +11,11 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/functions/replication-dispatch/**'
       - 'supabase/functions/replication-baseline/**'
+      - 'supabase/functions/replication-storage-baseline/**'
+      - 'cloudflare/worker/src/storage-replication.js'
+      - 'cloudflare/d1/migrations/0009_school_storage_mirror_manifest.sql'
+      - 'cloudflare/d1/migrations/0010_school_storage_baseline_completion.sql'
+      - 'cloudflare/worker/test/storage-replication.test.js'
       - 'cloudflare/worker/test/replication-outbox-postgres-*'
       - '.github/workflows/school-replication-outbox-postgres-tests.yml'
 
