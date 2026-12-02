@@ -45,8 +45,14 @@ function fixture() {
 }
 
 function read(db, table, auth, query = "") {
+  const projection = {
+    sa_students: "id,class_id", sa_scores: "id,student_id", sa_finance: "id",
+    sa_users: "id,username", sa_documents: "id,class_id,teacher_username",
+    sa_weekly_schedules: "id,class_id,owner",
+    sa_messages: "id,sender_username,from_user,to_user,recipient_usernames,class_ids",
+  }[table];
   const parsed = parsePostgrestReadRequest(
-    "https://worker.test/rest/v1/" + table + "?select=*" + query
+    "https://worker.test/rest/v1/" + table + "?select=" + projection + query
   );
   const statement = buildPostgrestReadQuery(parsed, auth);
   return db.prepare(statement.sql).all(...statement.params);
