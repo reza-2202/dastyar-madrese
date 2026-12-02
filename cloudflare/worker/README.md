@@ -151,3 +151,12 @@ The current suite is a first safety-contract suite, not a production acceptance 
 - `src/index.js` exports `parseTomanAmount()`, which accepts only positive safe-integer JSON numbers. Finance REST writes must call this validator before binding values.
 - Test file: `test/finance.test.js`. This is a validation primitive only; the finance REST route remains fail-closed 501 and is not connected to the PWA.
 - Reproducible lab migration: `../../cloudflare/d1/lab/004_finance_integer_toman.sql`. The migration must not be applied to a production database without a separate approved migration and backup/rollback plan.
+
+
+## Read-only PostgREST query planner — isolated stage
+
+- Added `src/postgrest-select.js`, a parameterized SELECT planner over the replicated `school_rows` JSON mirror.
+- It requires an enabled `school_api_schema_registry` entry, filters out tombstones, binds all table/column paths and values, and validates every SQL operator/order clause.
+- Projection is performed on parsed JSON without mutating mirrored records.
+- Unit tests cover registry gating, SQL injection resistance, IN/IS predicates, projection and malformed mirror rows.
+- **Not connected to HTTP routes.** All registry entries remain disabled, the Worker health gate remains false, and REST continues to fail closed. This is not yet a substitute for PostgreSQL column typing, PostgREST error/return semantics, RLS or teacher/manager authorization.
