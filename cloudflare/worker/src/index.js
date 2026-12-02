@@ -2,7 +2,7 @@ import { handleReplicationIngest } from "./replication-ingest.js";
 import { handleReplicationBaseline } from "./replication-baseline.js";
 import { handleReplicationAuthUsers } from "./replication-auth-users.js";
 import { handleReplicationFailback } from "./replication-failback.js";
-import { handleStorageReplication } from "./storage-replication.js";
+import { handleStorageReplication, handleStorageBaselineComplete } from "./storage-replication.js";
 
 const ALLOWED_ORIGINS = new Set(["https://reza-2202.github.io"]);
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -318,6 +318,10 @@ export default {
       if (url.pathname === "/replication/storage/delete" && request.method === "POST") {
         if (env.STORAGE_REPLICATION_ENABLED !== "true") return response({ ok: false, error: "storage_replication_disabled" }, 503, origin);
         return await handleStorageReplication(request, env, origin, "delete");
+      }
+      if (url.pathname === "/replication/storage/complete" && request.method === "POST") {
+        if (env.STORAGE_REPLICATION_ENABLED !== "true") return response({ ok: false, error: "storage_replication_disabled" }, 503, origin);
+        return await handleStorageBaselineComplete(request, env, origin);
       }
       if (url.pathname === "/auth/login" && request.method === "POST") return await login(request, env, origin);
       if (url.pathname === "/auth/me" && request.method === "GET") {
