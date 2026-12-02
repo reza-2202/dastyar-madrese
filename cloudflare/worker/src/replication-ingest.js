@@ -18,6 +18,7 @@ const SOURCE_TABLES = new Map([
   ["sa_homework_tasks", "id"],
   ["sa_messages", "id"],
   ["sa_scores", "id"],
+  ["sa_shared_inbox_files", "id"],
   ["sa_student_guidance", "id"],
   ["sa_students", "id"],
   ["sa_users", "id"],
