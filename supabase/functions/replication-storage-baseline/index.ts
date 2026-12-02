@@ -100,7 +100,6 @@ async function uploadObject(bucket: string, key: string, metadata: Record<string
     method: "PUT",
     headers: {
       "Content-Type": contentType,
-      "Content-Length": String(bytes.byteLength),
       "X-Replication-Timestamp": timestamp,
       "X-Replication-Signature": signature,
       "X-Storage-Bucket": bucket,
