@@ -107,7 +107,9 @@ The preparation branch now includes a Supabase-side failback applier migration:
 - A final authority handoff is rejected unless the supplied expected backup-event count matches the number of unique events applied for that epoch.
 - PostgreSQL integration assertions cover insert/update/delete replay, exact duplicate replay, write fencing, password preservation, and epoch advancement.
 
-The automatic D1 event exporter/acknowledger and its Supabase Edge Function caller are not implemented yet, so this is a tested database-side foundation, not a working automatic failback path. The migration is branch-only and has not been applied to Supabase.
+The branch now also includes the D1 reverse-queue lease/retry migration, a signed Worker endpoint (`/replication/failback`) for start/claim/ack/complete, and a Supabase Edge Function orchestrator that replays claimed events through the idempotent SQL applier. The orchestrator is type-checked and the Worker queue contract has automated tests.
+
+This is still not an end-to-end automatic failback path: the backup REST/write API is not implemented, so no real teacher writes can yet be generated into the `backup_to_primary` journal; the reverse queue and orchestrator have not been connected to live traffic. The Supabase migration, D1 migration, Worker and Edge Function remain branch-only and undeployed.
 
 ## Binary Storage replication gate
 
