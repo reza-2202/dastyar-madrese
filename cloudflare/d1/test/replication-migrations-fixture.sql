@@ -49,3 +49,14 @@ CREATE TABLE school_auth_users (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   last_login_at TEXT
 );
+
+CREATE TABLE school_api_schema_registry (
+  table_name TEXT PRIMARY KEY,
+  storage_mode TEXT NOT NULL DEFAULT 'json_document',
+  schema_version INTEGER NOT NULL DEFAULT 1,
+  enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO school_api_schema_registry(table_name,enabled,notes)
+VALUES ('sa_parent_contacts',0,'Unresolved: not present in live public schema inventory');
