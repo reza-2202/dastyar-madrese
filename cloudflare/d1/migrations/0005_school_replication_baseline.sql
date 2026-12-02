@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS school_replication_baselines (
   schema_version INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('loading','complete')),
   manifest_hash TEXT,
+  expected_tables INTEGER NOT NULL DEFAULT 0,
+  expected_rows INTEGER NOT NULL DEFAULT 0,
   started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   completed_at TEXT
 );
