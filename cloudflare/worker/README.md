@@ -57,7 +57,7 @@ These are isolated code/test improvements only. They do not integrate this auth 
 
 ## PWA CORS contract alignment (2026-12-02)
 
-- The allowlist now includes the PWA's observed REST verbs (GET, POST, PATCH, DELETE) and required request headers (apikey, authorization, content-type, Prefer, Range and x-upsert), while still allowing only the exact personal-school Pages origin.
+- The allowlist now includes the PWA's observed REST verbs (GET, POST, PATCH, DELETE) and required request headers (apikey, authorization, cache-control, content-type, Prefer, Range, x-client-info, x-upsert, and PostgREST profile headers), while still allowing only the exact personal-school Pages origin.
 - This is preflight compatibility only. REST, Storage, RPC and Functions data routes remain fail-closed with 501 and health still reports `api_ready: false`; widening preflight does not authorize or implement data access.
 - Runtime tests verify all four preflight methods, required headers, and that actual unimplemented REST requests still fail closed.
 
