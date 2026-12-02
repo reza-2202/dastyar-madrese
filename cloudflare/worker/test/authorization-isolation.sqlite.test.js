@@ -8,40 +8,58 @@ import { buildPostgrestReadQuery } from "../src/postgrest-read.js";
 function fixture() {
   const db = new DatabaseSync(":memory:");
   db.exec(`
-    CREATE TABLE sa_students (id TEXT PRIMARY KEY, class_id TEXT, first_name TEXT);
-    CREATE TABLE sa_scores (id TEXT PRIMARY KEY, student_id TEXT, score INTEGER);
-    CREATE TABLE sa_finance (id TEXT PRIMARY KEY, class_id TEXT, amount INTEGER);
-    CREATE TABLE sa_users (id TEXT PRIMARY KEY, username TEXT, password TEXT);
-    CREATE TABLE sa_documents (id TEXT PRIMARY KEY, class_id TEXT, teacher_username TEXT, title TEXT);
-    CREATE TABLE sa_weekly_schedules (id TEXT PRIMARY KEY, class_id TEXT, owner TEXT, slots TEXT);
-    CREATE TABLE sa_messages (
-      id TEXT PRIMARY KEY, sender_username TEXT, from_user TEXT, to_user TEXT,
-      recipient_usernames TEXT, class_ids TEXT, message_text TEXT
+    CREATE TABLE school_rows (
+      table_name TEXT NOT NULL,
+      row_id TEXT NOT NULL,
+      row_json TEXT NOT NULL,
+      is_deleted INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (table_name,row_id)
     );
-    INSERT INTO sa_students VALUES
-      ('s-a1','class-A','A student'), ('s-a2','class-A','Another A'),
-      ('s-b1','class-B','B student'), ('s-c1','class-C','C student');
-    INSERT INTO sa_scores VALUES
-      ('score-a','s-a1',18), ('score-b','s-b1',19), ('score-c','s-c1',20);
-    INSERT INTO sa_finance VALUES
-      ('fin-a','class-A',100), ('fin-b','class-B',200);
-    INSERT INTO sa_users VALUES
-      ('u-a','teacher.a','must-not-be-selected'), ('u-b','teacher.b','secret-b'),
-      ('u-manager','manager','secret-manager');
-    INSERT INTO sa_documents VALUES
-      ('doc-a','class-A','other.teacher','Class A'), ('doc-b','class-B','teacher.a','Own B doc'),
-      ('doc-c','class-C','other.teacher','Class C');
-    INSERT INTO sa_weekly_schedules VALUES
-      ('week-a','class-A','other.teacher','[]'), ('week-b','class-B','teacher.a','[]'),
-      ('week-c','class-C','other.teacher','[]');
-    INSERT INTO sa_messages VALUES
-      ('msg-sent','teacher.a','teacher.a','teacher.b','[]','[]','sent'),
-      ('msg-to','teacher.b','teacher.b','teacher.a','[]','[]','to'),
-      ('msg-recipient','teacher.b','teacher.b','teacher.c','["teacher.a"]','[]','recipient'),
-      ('msg-class-a','other.teacher','other.teacher','other.staff','[]','["class-A"]','class A'),
-      ('msg-class-b','other.teacher','other.teacher','other.staff','[]','["class-B"]','class B'),
-      ('msg-private','teacher.c','teacher.c','teacher.d','[]','[]','private');
   `);
+  const add = db.prepare("INSERT INTO school_rows(table_name,row_id,row_json,is_deleted) VALUES(?,?,?,?)");
+  const put = (table, row, deleted = 0) => add.run(table, row.id, JSON.stringify(row), deleted);
+
+  for (const row of [
+    { id: "s-a1", class_id: "class-A", first_name: "A student" },
+    { id: "s-a2", class_id: "class-A", first_name: "Another A" },
+    { id: "s-b1", class_id: "class-B", first_name: "B student" },
+    { id: "s-c1", class_id: "class-C", first_name: "C student" },
+  ]) put("sa_students", row);
+  put("sa_students", { id: "s-deleted", class_id: "class-A", first_name: "Deleted" }, 1);
+
+  for (const row of [
+    { id: "score-a", student_id: "s-a1", score: 18 },
+    { id: "score-b", student_id: "s-b1", score: 19 },
+    { id: "score-c", student_id: "s-c1", score: 20 },
+  ]) put("sa_scores", row);
+  for (const row of [
+    { id: "fin-a", class_id: "class-A", amount: 100 },
+    { id: "fin-b", class_id: "class-B", amount: 200 },
+  ]) put("sa_finance", row);
+  for (const row of [
+    { id: "u-a", username: "teacher.a", password: "must-not-be-selected" },
+    { id: "u-b", username: "teacher.b", password: "secret-b" },
+    { id: "u-manager", username: "manager", password: "secret-manager" },
+  ]) put("sa_users", row);
+  for (const row of [
+    { id: "doc-a", class_id: "class-A", teacher_username: "other.teacher", title: "Class A" },
+    { id: "doc-b", class_id: "class-B", teacher_username: "teacher.a", title: "Own B doc" },
+    { id: "doc-c", class_id: "class-C", teacher_username: "other.teacher", title: "Class C" },
+  ]) put("sa_documents", row);
+  for (const row of [
+    { id: "week-a", class_id: "class-A", owner: "other.teacher", slots: [] },
+    { id: "week-b", class_id: "class-B", owner: "teacher.a", slots: [] },
+    { id: "week-c", class_id: "class-C", owner: "other.teacher", slots: [] },
+  ]) put("sa_weekly_schedules", row);
+  for (const row of [
+    { id: "msg-sent", sender_username: "teacher.a", from_user: "teacher.a", to_user: "teacher.b", recipient_usernames: [], class_ids: [], message_text: "sent" },
+    { id: "msg-to", sender_username: "teacher.b", from_user: "teacher.b", to_user: "teacher.a", recipient_usernames: [], class_ids: [], message_text: "to" },
+    { id: "msg-recipient", sender_username: "teacher.b", from_user: "teacher.b", to_user: "teacher.c", recipient_usernames: ["teacher.a"], class_ids: [], message_text: "recipient" },
+    { id: "msg-class-a", sender_username: "other.teacher", from_user: "other.teacher", to_user: "other.staff", recipient_usernames: [], class_ids: ["class-A"], message_text: "class A" },
+    { id: "msg-class-b", sender_username: "other.teacher", from_user: "other.teacher", to_user: "other.staff", recipient_usernames: [], class_ids: ["class-B"], message_text: "class B" },
+    { id: "msg-private", sender_username: "teacher.c", from_user: "teacher.c", to_user: "teacher.d", recipient_usernames: [], class_ids: [], message_text: "private" },
+  ]) put("sa_messages", row);
+
   return db;
 }
 
