@@ -86,3 +86,20 @@ The connected Supabase project currently reports three ACTIVE Edge Functions, al
 Security-sensitive tables involved include `sa_student_photo_tokens`, `sa_shared_inbox_tokens`, `sa_shared_inbox_bootstrap`, and `sa_shared_inbox_files`. Do not expose token tables through ordinary PostgREST table routes or copy raw bearer/bootstrap tokens into the generic replicated row API.
 
 The current Worker has no equivalent implementations for these three functions. They remain a hard blocker for `api_ready`.
+
+## Stage 1 live-schema findings (read-only audit, 2026-12-02)
+
+A fresh metadata-only inventory confirmed that 18 of the 19 direct PWA table resources exist in the live public schema. `sa_parent_contacts` is referenced by the PWA but is absent from the live schema. It remains explicitly blocked; no guessed table was created. See `docs/LIVE_SUPABASE_API_AUTH_AUDIT_2026-12-02.md` for the live table inventory, exact RPC signatures, RLS policy findings and sensitive-table boundaries.
+
+The experimental Worker now has a generated metadata validation contract at `cloudflare/worker/src/live-api-schema.js` for the 18 existing PWA resources. It excludes the legacy plaintext `sa_users.password` field, marks `sa_parent_contacts` as missing, and keeps token/bootstrap tables outside the generic resource list. Unit tests cover those safety invariants.
+
+The Worker health response now names the individual API blockers instead of collapsing them into one generic API-incomplete flag:
+- PostgREST table API not implemented
+- RPC compatibility not implemented
+- Edge Functions not implemented
+- Realtime replacement not implemented
+- manager/teacher/class-scope authorization not verified
+- `sa_parent_contacts` schema unresolved
+
+This is contract inventory and safety groundwork, **not** an implementation of the data API. All data routes still return 501; `api_ready` and teacher traffic remain false. The new schema contract must not be interpreted as permission to expose the tables.
+
