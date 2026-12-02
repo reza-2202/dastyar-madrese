@@ -37,6 +37,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Type-check Supabase school auth sync bridge
+        run: deno check supabase/functions/school-auth-sync/index.ts
       - name: Type-check Supabase replication dispatcher
         run: deno check supabase/functions/replication-dispatch/index.ts
       - name: Type-check Supabase baseline exporter
