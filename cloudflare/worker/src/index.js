@@ -1,6 +1,6 @@
 import { handleReplicationIngest } from "./replication-ingest.js";
 import { handleReplicationBaseline } from "./replication-baseline.js";
-import { handleReplicationAuthUsers } from "./replication-auth-users.js";
+import { handleReplicationAuthUsers, handleReplicationAuthSyncStart } from "./replication-auth-users.js";
 import { handleReplicationFailback } from "./replication-failback.js";
 import { handleStorageReplication, handleStorageBaselineComplete } from "./storage-replication.js";
 import { handlePostgrestRead } from "./postgrest-read.js";
@@ -321,6 +321,9 @@ export default {
       if (request.method === "POST" && url.pathname.startsWith("/replication/baseline/")) {
         const action = url.pathname.slice("/replication/baseline/".length);
         return await handleReplicationBaseline(request, env, origin, action);
+      }
+      if (url.pathname === "/replication/auth-sync/start" && request.method === "POST") {
+        return await handleReplicationAuthSyncStart(request, env, origin);
       }
       if (url.pathname === "/replication/auth-users" && request.method === "POST") {
         return await handleReplicationAuthUsers(request, env, origin);
