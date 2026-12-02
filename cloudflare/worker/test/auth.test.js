@@ -260,3 +260,42 @@ test("disallowed origin receives no cross-origin authorization headers", async (
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
 });
+
+
+test("login rejects oversized bodies before rate-limit or credential work", async () => {
+  const { DB } = await makeDb();
+  const res = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026", padding: "x".repeat(5000) }
+  }), { DB });
+  assert.equal(res.status, 413);
+  assert.deepEqual(await res.json(), { ok: false, error: "payload_too_large" });
+  assert.equal(DB.sessions.size, 0);
+  assert.equal(DB.audits.length, 0);
+});
+
+test("password change rejects oversized bodies without revoking the current session", async () => {
+  const { DB } = await makeDb();
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  const changed = await worker.fetch(request("/auth/password", {
+    method: "POST",
+    token,
+    body: {
+      current_password: "Strong-Test-Password-2026",
+      new_password: "Another-Strong-Password-2026",
+      padding: "x".repeat(5000)
+    }
+  }), { DB });
+  assert.equal(changed.status, 413);
+  assert.deepEqual(await changed.json(), { ok: false, error: "payload_too_large" });
+  assert.ok([...DB.sessions.values()].every(session => !session.revoked_at));
+  const oldPassword = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  assert.equal(oldPassword.status, 200);
+});
