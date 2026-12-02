@@ -277,7 +277,14 @@ export default {
       if (url.pathname === "/health" && request.method === "GET") {
         await env.DB.prepare("SELECT 1").first();
         // Infrastructure health is not the same as school API readiness.
-        // Keep teacher failover disabled until the complete baseline and API are verified.
+        // Binary baseline is reported only after R2 HEAD/hash reconciliation.
+        let storageComplete = false;
+        try {
+          const storageState = await env.DB.prepare(
+            "SELECT storage_complete FROM school_migration_state WHERE id=1"
+          ).first();
+          storageComplete = Number(storageState?.storage_complete) === 1;
+        } catch { /* Missing migration is a closed readiness gate. */ }
         return response({
           ok: true,
           server: "dastyar-school-sync-server",
