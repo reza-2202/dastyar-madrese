@@ -21,6 +21,6 @@ CREATE TABLE public.sa_scores (id text PRIMARY KEY, payload text);
 CREATE TABLE public.sa_shared_inbox_files (id text PRIMARY KEY, payload text);
 CREATE TABLE public.sa_student_guidance (id text PRIMARY KEY, payload text);
 CREATE TABLE public.sa_students (id text PRIMARY KEY, payload text);
-CREATE TABLE public.sa_users (id text PRIMARY KEY, payload text);
+CREATE TABLE public.sa_users (id text PRIMARY KEY, payload text, password text NOT NULL);
 CREATE TABLE public.sa_weekly_schedules (id text PRIMARY KEY, payload text);
 CREATE TABLE public.sa_teacher_parent_link_permission (id boolean PRIMARY KEY, enabled boolean NOT NULL);
