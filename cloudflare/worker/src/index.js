@@ -285,8 +285,16 @@ export default {
           supabase_preserved: true,
           api_ready: false,
           baseline_complete: false,
+          storage_complete: false,
+          reverse_sync_ready: false,
           teacher_traffic_enabled: false,
-          readiness_reason: "school_api_and_baseline_not_enabled"
+          readiness_blockers: [
+            "school_api_contract_incomplete",
+            "baseline_not_verified",
+            "storage_replication_not_verified",
+            "reverse_sync_not_enabled"
+          ],
+          readiness_reason: "school_api_baseline_storage_and_reverse_sync_not_ready"
         }, 200, origin);
       }
       if (url.pathname === "/replication/ingest" && request.method === "POST") {
