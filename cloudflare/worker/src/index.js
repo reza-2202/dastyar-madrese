@@ -127,7 +127,7 @@ async function authenticate(request, env) {
   if (!match) return null;
   const tokenHash = b64url(await sha256(match[1]));
   const row = await env.DB.prepare(`
-    SELECT s.session_id,s.user_id,s.expires_at,u.username_norm,u.role,u.class_scope_json,u.enabled,u.must_reset_password
+    SELECT s.session_id,s.user_id,s.expires_at,u.username_norm,u.display_name,u.role,u.class_scope_json,u.enabled,u.must_reset_password
     FROM school_auth_sessions s JOIN school_auth_users u ON u.user_id=s.user_id
     WHERE s.token_hash=? AND s.revoked_at IS NULL
   `).bind(tokenHash).first();
@@ -139,6 +139,7 @@ async function authenticate(request, env) {
     sessionId: row.session_id,
     userId: row.user_id,
     username: row.username_norm,
+    displayName: row.display_name || "",
     role: row.role,
     classScope: Array.isArray(parsedClassScope) ? parsedClassScope : [],
     mustResetPassword: Number(row.must_reset_password) === 1
@@ -160,7 +161,7 @@ async function login(request, env, origin) {
     return response({ ok: false, error: "too_many_attempts" }, 429, origin);
   }
   const user = await env.DB.prepare(`
-    SELECT user_id,username_norm,password_hash,password_salt,password_kdf,password_iterations,role,class_scope_json,enabled,must_reset_password
+    SELECT user_id,username_norm,display_name,password_hash,password_salt,password_kdf,password_iterations,role,class_scope_json,enabled,must_reset_password
     FROM school_auth_users WHERE username_norm=?
   `).bind(username).first();
   // Always perform one PBKDF2 derivation, including for unknown/disabled users.
@@ -212,7 +213,7 @@ async function login(request, env, origin) {
   await audit(env.DB, user.user_id, "login_succeeded", true);
   return response({
     ok: true, token, expires_at: expiresAt,
-    user: { id: user.user_id, username: user.username_norm, role: user.role,
+    user: { id: user.user_id, username: user.username_norm, full_name: user.display_name || "", role: user.role,
       class_scope: classScope, must_reset_password: Number(user.must_reset_password) === 1 }
   }, 200, origin);
 }
@@ -359,7 +360,7 @@ export default {
       if (url.pathname === "/auth/me" && request.method === "GET") {
         const auth = await authenticate(request, env);
         if (!auth) return response({ ok: false, error: "unauthorized" }, 401, origin);
-        return response({ ok: true, user: { id: auth.userId, username: auth.username, role: auth.role,
+        return response({ ok: true, user: { id: auth.userId, username: auth.username, full_name: auth.displayName, role: auth.role,
           class_scope: auth.classScope, must_reset_password: auth.mustResetPassword } }, 200, origin);
       }
       if (url.pathname === "/auth/password" && request.method === "POST") {
