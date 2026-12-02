@@ -95,6 +95,8 @@ The experimental Worker now has a generated metadata validation contract at `clo
 
 The existing side-effect-free PostgREST query parser has also been tightened to use the verified 18-table/212-column metadata allowlist: it rejects the absent `sa_parent_contacts` relation, RPC-only tables on generic REST routes, and the legacy plaintext `sa_users.password` column. Parser tests now cover those boundaries. The parser is still deliberately not connected to HTTP routes; authorization and durable CRUD are not yet implemented.
 
+A source inspection of `index.html` confirmed the current PWA login is a browser-side comparison against `sa_users.password`, with the public publishable key used as the bearer credential. The Worker uses PBKDF2-backed user records and opaque sessions. The health endpoint now explicitly blocks readiness on `pwa_password_login_bridge_not_implemented`; do not expose plaintext passwords to fake compatibility. A trusted server-side hash migration plus an experimental-branch PWA adapter is required before authenticated REST/RPC routes can be enabled.
+
 The Worker health response now names the individual API blockers instead of collapsing them into one generic API-incomplete flag:
 - PostgREST table API not implemented
 - RPC compatibility not implemented
