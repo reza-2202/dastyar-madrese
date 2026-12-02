@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleStorageReplication } from "../src/storage-replication.js";
+import { handleStorageReplication, handleStorageBaselineComplete } from "../src/storage-replication.js";
 
 const SECRET = "storage-replication-unit-test-secret-at-least-32";
 const SOURCE = "supabase-school-primary";
@@ -125,4 +125,82 @@ test("refuses operation when R2 is unavailable", async () => {
   delete state.env.BACKUP_BUCKET;
   const response = await handleStorageReplication(await makeRequest("put", { bytes: OBJECT }), state.env, "", "put");
   assert.equal(response.status, 503);
+});
+
+async function makeCompletionRequest(objects, options = {}) {
+  const baselineId = BASELINE;
+  const canonical = [...objects].sort((a,b) => a.bucket_name === b.bucket_name
+    ? (a.object_key < b.object_key ? -1 : a.object_key > b.object_key ? 1 : 0)
+    : (a.bucket_name < b.bucket_name ? -1 : 1))
+    .map(x => x.bucket_name + "\\n" + x.object_key + "\\n" + x.content_sha256 + "\\n" + String(x.byte_size) + "\\n").join("");
+  const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  const hash = [...new Uint8Array(hashBuffer)].map(x => x.toString(16).padStart(2, "0")).join("");
+  const body = { baseline_id: baselineId, authority_epoch: 7, expected_count: objects.length,
+    manifest_hash: options.hash || hash };
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const fields = ["7", "complete", baselineId, String(objects.length), body.manifest_hash];
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signatureBytes = await crypto.subtle.sign("HMAC", key,
+    new TextEncoder().encode([timestamp, SOURCE, ...fields].join("\\n")));
+  const signature = [...new Uint8Array(signatureBytes)].map(x => x.toString(16).padStart(2, "0")).join("");
+  return new Request("https://backup.test/replication/storage/complete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Replication-Timestamp": timestamp,
+      "X-Replication-Signature": signature },
+    body: JSON.stringify(body)
+  });
+}
+
+function completionEnvironment(objects) {
+  const state = { authority_epoch: 7, authority_mode: "standby",
+    replication_source_id: SOURCE, storage_complete: 0 };
+  const baselines = new Map();
+  const DB = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        async first() { return state; },
+        async all() { return { results: objects.filter(x => x.baseline_id === args[0]) }; },
+        async run() {
+          if (sql.includes("INSERT INTO school_storage_baselines")) baselines.set(args[0], args);
+          if (sql.includes("UPDATE school_migration_state SET storage_complete=1")) state.storage_complete = 1;
+          return { meta: { changes: 1 } };
+        }
+      };
+    },
+    async batch(statements) { for (const statement of statements) await statement.run(); }
+  };
+  const BACKUP_BUCKET = {
+    async head(key) {
+      const row = objects.find(x => x.bucket_name + "/" + x.object_key === key);
+      return row ? { size: row.byte_size, customMetadata: { sha256: row.content_sha256 } } : null;
+    }
+  };
+  return { env: { DB, BACKUP_BUCKET, REPLICATION_HMAC_SECRET: SECRET,
+    REPLICATION_SOURCE_ID: SOURCE }, state, baselines };
+}
+
+test("storage baseline is marked complete only after count, R2 metadata and manifest hash verify", async () => {
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", OBJECT))]
+    .map(x => x.toString(16).padStart(2, "0")).join("");
+  const objects = [{ bucket_name: "teacher-documents", object_key: "folder/report.pdf",
+    content_sha256: hash, byte_size: OBJECT.byteLength, baseline_id: BASELINE }];
+  const state = completionEnvironment(objects);
+  const response = await handleStorageBaselineComplete(await makeCompletionRequest(objects), state.env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).storage_complete, true);
+  assert.equal(state.state.storage_complete, 1);
+});
+
+test("storage baseline hash mismatch never opens the storage readiness gate", async () => {
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", OBJECT))]
+    .map(x => x.toString(16).padStart(2, "0")).join("");
+  const objects = [{ bucket_name: "teacher-documents", object_key: "folder/report.pdf",
+    content_sha256: hash, byte_size: OBJECT.byteLength, baseline_id: BASELINE }];
+  const state = completionEnvironment(objects);
+  const response = await handleStorageBaselineComplete(await makeCompletionRequest(objects, { hash: "0".repeat(64) }), state.env);
+  assert.equal(response.status, 409);
+  assert.equal(state.state.storage_complete, 0);
 });
