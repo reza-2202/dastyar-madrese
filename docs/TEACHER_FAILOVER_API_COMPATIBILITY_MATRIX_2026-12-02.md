@@ -1,0 +1,75 @@
+# Teacher failover API compatibility matrix — 2026-12-02
+
+This document records the remaining compatibility work between the existing school PWA and the isolated Cloudflare Worker. It is intentionally a readiness gate: it does not enable routing or alter production services.
+
+## Current decision
+
+**Teacher traffic must remain on the existing Supabase endpoint.** The current Worker is not a drop-in Supabase replacement. Its data routes deliberately return HTTP 501. The Worker health endpoint now explicitly reports:
+- `api_ready: false`
+- `baseline_complete: false`
+- `teacher_traffic_enabled: false`
+
+A successful `/health` response proves only that the Worker can answer a health request. It does not prove that the school API or data mirror is ready.
+
+## PWA API surface that must be supported
+
+### PostgREST table API
+
+The PWA uses these 19 table resources:
+`sa_activities`, `sa_attendance`, `sa_class_homework`, `sa_class_homework_feedback`, `sa_classes`, `sa_competencies`, `sa_discipline`, `sa_documents`, `sa_finance`, `sa_homework_feedback`, `sa_homework_tasks`, `sa_messages`, `sa_parent_contacts`, `sa_scores`, `sa_student_guidance`, `sa_students`, `sa_users`, `sa_weekly_schedules`, `sa_evaluations`.
+
+The custom PWA client sends `GET`, `POST`, `PATCH`, and `DELETE` requests under `/rest/v1/<table>`, including query filters, selection, ordering, limits, range pagination, conflict/upsert behavior and `Prefer: return=representation|minimal`. The current Worker does not implement this interface.
+
+### RPC functions
+
+The PWA calls these 10 RPC functions:
+- `get_parent_portal_package_mode`
+- `get_teacher_parent_link_permission`
+- `issue_sa_student_photo_token`
+- `publish_parent_portal_package`
+- `refresh_parent_portal_package`
+- `sa_achievements_save`
+- `sa_birthday_reminders_dismiss`
+- `sa_birthday_reminders_list`
+- `set_parent_portal_access`
+- `set_teacher_parent_link_permission`
+
+Several RPCs receive username/password values in their arguments and enforce school-specific authorization. A generic SQL-to-D1 translator is not sufficient; each function's semantics and role restrictions need an explicit implementation and tests.
+
+### Storage and Edge Functions
+
+- Supabase Storage bucket used by the PWA: `teacher-documents`.
+- Student photo handling calls `/functions/v1/student-photos` and uses the `issue_sa_student_photo_token` RPC.
+- Award certificate handling calls `/functions/v1/award-certificate`.
+- The Worker currently returns 501 for `/storage/*`, `/rpc/*`, and `/functions/*`.
+
+Private/public access rules, signed URLs, upload size/type validation, delete behavior, and file ownership must be preserved before these features can work during failover.
+
+### Realtime
+
+The manager/teacher dashboard listens on Supabase Realtime channel `dastyar-school-dashboard-live-counters` for changes across 17 tables. The current Worker has no equivalent change stream. Any fallback must provide a tested low-latency update mechanism without weakening role visibility or flooding D1 with polling.
+
+## Browser compatibility and CORS
+
+The Worker currently allows only `GET,POST,OPTIONS` and `Content-Type,Authorization` in its CORS response. The existing PWA PostgREST client needs additional methods and headers, including `PATCH`, `DELETE`, `apikey`, `Prefer`, `Range`, and related request headers. CORS must be updated only together with the actual authenticated API implementation and strict origin checks; broad wildcard CORS is not an acceptable shortcut.
+
+## Data and failback gates
+
+Before `api_ready` can ever become true:
+1. Reconcile all source tables, columns, defaults, indexes, constraints and foreign-key semantics; explicitly resolve the PWA's `sa_parent_contacts` reference.
+2. Seed a consistent baseline from the primary without copying live credentials or secrets into an unprotected location.
+3. Preserve manager and teacher role/class scope and the current login workflow. Teacher sessions must never be able to read other teachers' credentials.
+4. Implement PostgREST query semantics and per-resource authorization; do not expose unrestricted SQL.
+5. Implement and test each RPC, Storage operation and Edge Function used by the PWA.
+6. Replace Realtime with a measured, role-safe change notification mechanism.
+7. Make all writes durable and idempotent with stable event IDs; preserve deletes as tombstones and define ordering/conflict policy.
+8. Fence writes during failback, replay once, verify row counts/checksums and only then return traffic to Supabase.
+9. Demonstrate outage, recovery, duplicate replay, partial replay, stale baseline, auth failure and worker failure in isolated E2E tests.
+
+## Existing optimizations already covered by CI
+
+The current branch includes conservative coalescing for identical concurrent GETs, coalescing for full attendance fetches, removal of an unused exact-count request on attendance pagination, and IndexedDB caching of student photo Blobs keyed by user and photo path. These changes do not replace the backup API and must remain independent of failover routing.
+
+## Activation rule
+
+No client-side endpoint switch is permitted until all the gates above pass and an authenticated readiness response proves that the API contract version, schema version, baseline epoch and teacher-traffic switch are valid. A generic `ok: true` or database-connected health check is never sufficient.
