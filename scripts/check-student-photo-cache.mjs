@@ -14,7 +14,13 @@ const refreshEnd = html.indexOf('var studentPhotoRefreshPromise=', refreshStart)
 assert.ok(refreshStart >= 0 && refreshEnd > refreshStart, 'student photo refresh function must exist');
 new vm.Script(html.slice(refreshStart, refreshEnd), { filename: 'student-photo-refresh.js' });
 
-assert.match(helpers, /indexedDB\.open\(STUDENT_PHOTO_DB_NAME,1\)/);
+assert.match(helpers, /indexedDB\\.open\\(STUDENT_PHOTO_DB_NAME,2\\)/);
+assert.match(helpers, /createIndex\\('owner','owner'/);
+assert.match(helpers, /store\\.index\\('owner'\\)\\.getAll\\(owner\\)/);
+assert.match(helpers, /navigator\\.storage\\.estimate\\(\\)/);
+assert.match(helpers, /Math\\.min\\(80\\*1024\\*1024/);
+assert.match(helpers, /totalBytes\\+blob\\.size>maxBytes/);
+assert.match(helpers, /while\\(rows\\.length>=400\\|\\|totalBytes\\+blob\\.size>maxBytes\\)/);
 assert.match(helpers, /photoPath!==String\(photoPath\|\|''\)/);
 assert.match(helpers, /fetch\(signedUrl/);
 assert.match(helpers, /await response\.blob\(\)/);
