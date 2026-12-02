@@ -10,7 +10,7 @@ This change is limited to the school PWA's student-photo client code on the stag
 - Cached Blob URLs are used for rendering and remain available offline after they have been hydrated from IndexedDB.
 - Deleting a photo through the existing server action also removes the local IndexedDB record and legacy localStorage entry.
 - Existing localStorage data-URL handling is retained as a compatibility and offline-upload fallback; it is not the persistent cache for server-fetched images.
-- Per-photo size remains capped at 256 KiB. The cache keeps at most 400 records per browser database by evicting the oldest records for the same account when necessary.
+- Per-photo size remains capped at 256 KiB. The cache keeps at most 400 records per account by evicting that account's oldest records when necessary.
 - If IndexedDB is unavailable, full, or fails, the current signed URL/data-URL path remains as a fallback; the app should not fail to render the student list.
 
 ## Network and privacy notes
@@ -26,3 +26,15 @@ This change is limited to the school PWA's student-photo client code on the stag
 - Browser tests on Android Chrome: first online fetch, subsequent cache hit, offline rendering, changed photo path, server-side deletion, logout/login account separation, IndexedDB disabled/quota failure.
 - Confirm that the current edge function returns a stable `photo_path` for every photo entry. If it does not, cache version matching needs a server-side metadata improvement before production use.
 - Do not merge or deploy this change until the user explicitly approves after reviewing the test results.
+
+
+## Follow-up session-isolation hardening — 2026-12-02
+
+- Photo session tokens are now bound in memory to the currently signed-in account; logout clears the token and invalidates pending photo operations.
+- A session-generation guard prevents an in-flight list, upload, download, or hydration started by one account from writing into another account's cache after an account switch.
+- IndexedDB reads/writes/object URLs accept an explicit captured owner key rather than relying only on whichever account happens to be current after an asynchronous wait.
+- Hydration is keyed by both account and the current authorized student roster, so logging out and back in or refreshing the roster can hydrate again.
+- Logout revokes in-memory Blob URLs and clears photo references from the in-memory roster without deleting IndexedDB records; the next authorized login can hydrate its own records again.
+- Legacy localStorage photos are applied only to students in the current account's authorized roster.
+- The CI guardrail checks now cover these source contracts and MIME validation. GitHub Actions run 154 completed successfully on the updated branch head.
+- These are code/CI checks only. Android browser tests for real offline restart, storage quota exhaustion, account switching during active fetch, and server-side photo change/deletion remain required before release.
