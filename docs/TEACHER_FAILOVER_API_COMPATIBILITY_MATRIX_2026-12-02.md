@@ -132,3 +132,18 @@ Added `supabase/migrations/20261202224200_school_auth_replication_revision.sql` 
 3. Build the PWA session adapter on the isolated branch while preserving offline behavior and Supabase-primary routing.
 4. Implement authenticated, class-scoped PostgREST CRUD and the required RPC/Storage/Function contracts.
 5. Verify real baseline, live changes, failover writes, failback replay and checksums before enabling any teacher traffic.
+
+
+## Follow-up: authenticated read-only PostgREST gateway (2026-12-02)
+
+Added `cloudflare/worker/src/postgrest-read.js` and wired only `GET /rest/v1/<table>` through the existing opaque bearer-session authentication.
+
+- Manager reads are allowed only after the Worker has been promoted to `backup_active`, the baseline is complete, and that table's API registry entry is explicitly enabled.
+- Teacher reads are class-scoped. Tables without a direct `class_id` use the student-to-class relation; teacher profile reads are restricted to the authenticated username; finance is manager-only; documents and weekly schedules also enforce teacher ownership; message reads are limited to the authenticated recipient/sender or assigned class.
+- The generic schema allowlist excludes `sa_users.password` and sensitive token/bootstrap tables.
+- Range pagination and the reviewed filter/order/projection subset are supported.
+- All non-GET REST methods remain HTTP 501. RPC, Storage, Edge Functions, and Realtime remain closed. This is not yet a full PWA API.
+
+Eight focused Node tests were added for class scoping, secret-column exclusion, manager-only finance, baseline gating and disabled-resource gating. A dedicated branch workflow was added for the Worker suite; GitHub has not reported a run for the new workflow yet, so the repository CI result remains unverified.
+
+The live standby still has `authority_mode=standby`, `baseline_complete=0`, zero auth users and zero enabled API resources. Consequently, this new route cannot serve school data now; it returns 503 until the reviewed baseline, promotion and per-resource gates are satisfied. No production Worker deployment or teacher traffic change was made.
