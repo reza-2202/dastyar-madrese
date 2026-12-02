@@ -172,13 +172,15 @@ Deno.serve(async (req: Request) => {
       receiverDuplicates += Number(result.duplicates || 0);
     }
 
+    const deferred = rows.length - chunks.reduce((total, chunk) => total + chunk.length, 0);
     return reply({
-      ok: true,
+      ok: deferred === 0 && delivered === rows.length,
       claimed: rows.length,
-      delivered: rows.length,
-      receiver_accepted: Number(result.accepted || 0),
-      receiver_duplicates: Number(result.duplicates || 0),
-    });
+      delivered,
+      deferred,
+      receiver_accepted: receiverAccepted,
+      receiver_duplicates: receiverDuplicates,
+    }, deferred === 0 ? 200 : 207);
   } catch (error) {
     console.error("replication-dispatch", error instanceof Error ? error.message : "unknown");
     return reply({ error: "replication_dispatch_failed" }, 500);
