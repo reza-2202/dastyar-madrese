@@ -57,8 +57,8 @@ function harness({ online = true, tasks = [], feedback = [] } = {}) {
     assert.equal(call.filters[0].column, "class_id");
     assert.deepEqual(call.filters[0].values, ["c1", "c2"]);
   }
-  assert.deepEqual(h.state.tasks.map(x => x.id), ["t1", "t2"]);
-  assert.deepEqual(h.state.feedback.map(x => x.id), ["f1"]);
+  assert.deepEqual(Array.from(h.state.tasks, x => x.id), ["t1", "t2"]);
+  assert.deepEqual(Array.from(h.state.feedback, x => x.id), ["f1"]);
   assert.equal(h.window.__dastyarHomeworkTasks, h.state.tasks);
 }
 
@@ -66,8 +66,8 @@ function harness({ online = true, tasks = [], feedback = [] } = {}) {
   const h = harness({ tasks: [{ id: "t1", class_id: "c1" }], feedback: [{ id: "f1", class_id: "c1" }] });
   await h.query([]);
   assert.equal(h.calls.length, 0, "teacher with no assigned classes must not request either table");
-  assert.deepEqual(h.state.tasks, []);
-  assert.deepEqual(h.state.feedback, []);
+  assert.equal(h.state.tasks.length, 0);
+  assert.equal(h.state.feedback.length, 0);
   assert.equal(h.window.__dastyarHomeworkTasks, h.state.tasks);
 }
 
