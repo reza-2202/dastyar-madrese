@@ -22,6 +22,11 @@ DECLARE
   v_baseline_tables integer;
   v_baseline_password_leaks integer;
   v_finish boolean;
+  v_failback_applied integer;
+  v_failback_duplicates integer;
+  v_failback_events jsonb;
+  v_stored_password text;
+  v_authority_epoch bigint;
 BEGIN
   SELECT count(*) INTO v_count FROM school_private.replication_outbox;
   IF v_count <> 5 THEN RAISE EXCEPTION 'expected 5 outbox events, got %',v_count; END IF;
@@ -91,6 +96,73 @@ BEGIN
   SELECT count(*) INTO v_baseline_rows
   FROM school_private.replication_baseline_rows WHERE baseline_id=v_baseline;
   IF v_baseline_rows <> 0 THEN RAISE EXCEPTION 'baseline snapshot rows were not cleaned'; END IF;
+
+  -- Simulate a backup-active interval, then replay ordered D1-originated
+  -- changes into a fenced primary. All actions remain inside this rollback test.
+  UPDATE school_private.replication_control
+  SET authority_mode='backup_active',authority_epoch=1 WHERE id=1;
+  SELECT public.sa_replication_begin_failback(1) INTO v_finish;
+  IF NOT v_finish THEN RAISE EXCEPTION 'could not enter failback fence'; END IF;
+
+  BEGIN
+    INSERT INTO public.sa_attendance(id,payload) VALUES ('must-be-fenced','unsafe');
+    RAISE EXCEPTION 'primary write unexpectedly succeeded during failback';
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    NULL;
+  END;
+
+  v_failback_events := jsonb_build_array(
+    jsonb_build_object(
+      'event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b1001',
+      'authority_epoch',1,'schema_version',1,'table_name','sa_attendance',
+      'row_id','att-failback','operation','insert','row_revision',1,
+      'payload',jsonb_build_object('id','att-failback','payload','backup-v1')
+    ),
+    jsonb_build_object(
+      'event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b1002',
+      'authority_epoch',1,'schema_version',1,'table_name','sa_attendance',
+      'row_id','att-failback','operation','update','row_revision',2,
+      'payload',jsonb_build_object('id','att-failback','payload','backup-v2')
+    ),
+    jsonb_build_object(
+      'event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b1003',
+      'authority_epoch',1,'schema_version',1,'table_name','sa_users',
+      'row_id','teacher-1','operation','update','row_revision',2,
+      'payload',jsonb_build_object('id','teacher-1','payload','teacher updated',
+        'metadata',jsonb_build_object('safe','ok','nested',jsonb_build_object()))
+    ),
+    jsonb_build_object(
+      'event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b1004',
+      'authority_epoch',1,'schema_version',1,'table_name','sa_attendance',
+      'row_id','att-failback','operation','delete','row_revision',3,'payload',NULL
+    )
+  );
+
+  SELECT applied,duplicates INTO v_failback_applied,v_failback_duplicates
+  FROM public.sa_replication_apply_backup_batch(1,v_failback_events);
+  IF v_failback_applied <> 4 OR v_failback_duplicates <> 0 THEN
+    RAISE EXCEPTION 'unexpected failback apply counts: %, %',v_failback_applied,v_failback_duplicates;
+  END IF;
+
+  SELECT applied,duplicates INTO v_failback_applied,v_failback_duplicates
+  FROM public.sa_replication_apply_backup_batch(1,jsonb_build_array(v_failback_events->0));
+  IF v_failback_applied <> 0 OR v_failback_duplicates <> 1 THEN
+    RAISE EXCEPTION 'exact failback replay was not idempotent';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.sa_attendance WHERE id='att-failback') THEN
+    RAISE EXCEPTION 'failback delete was not applied';
+  END IF;
+  SELECT password INTO v_stored_password FROM public.sa_users WHERE id='teacher-1';
+  IF v_stored_password <> 'plaintext-must-not-replicate' THEN
+    RAISE EXCEPTION 'failback changed the primary legacy password';
+  END IF;
+
+  SELECT public.sa_replication_finish_failback(1,4) INTO v_finish;
+  IF NOT v_finish THEN RAISE EXCEPTION 'failback authority handoff did not complete'; END IF;
+  SELECT authority_epoch INTO v_authority_epoch
+  FROM school_private.replication_control WHERE id=1 AND authority_mode='primary';
+  IF v_authority_epoch <> 2 THEN RAISE EXCEPTION 'failback did not advance authority epoch'; END IF;
 END $assertions$;
 
 ROLLBACK;
