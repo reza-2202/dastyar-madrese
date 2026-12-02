@@ -25,6 +25,9 @@ const emptyQueueGuard = app.indexOf("var queuedBeforeProbe=await allQueue();");
 const serverProbe = app.indexOf("var probe=await Promise.race([liveClient.from('sa_users')");
 assert.ok(emptyQueueGuard >= 0 && emptyQueueGuard < serverProbe, 'offline sync must inspect its local queue before probing Supabase');
 assert.ok(app.includes("if(!queuedBeforeProbe.length)return;"), 'offline sync must skip Supabase when there are no queued writes');
+assert.ok(app.includes("setInterval(refreshDastyarActiveSection,180000)"), 'full active-section fallback polling must be limited to every three minutes');
+assert.ok(app.includes("window.addEventListener('focus',refreshDastyarActiveSection)"), 'focus refresh must remain available for prompt foreground updates');
+assert.ok(app.includes("channel.subscribe(function(status,error)"), 'Realtime subscription must remain enabled for immediate updates');
 
 assert.ok(app.includes('async function queryHomework(classIds)'), 'homework query must accept an explicit class scope');
 assert.ok(app.includes("tasksQuery=tasksQuery.in('class_id',classFilter)"), 'teacher homework tasks must be filtered by assigned classes on the server');
