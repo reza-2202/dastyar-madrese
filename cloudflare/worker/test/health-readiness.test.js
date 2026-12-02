@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
-function env() {
+function env(storageComplete = 0) {
   return {
     DB: {
-      prepare() {
-        return { async first() { return { ok: 1 }; } };
+      prepare(sql) {
+        return { async first() {
+          return sql.includes("SELECT storage_complete")
+            ? { storage_complete: storageComplete } : { ok: 1 };
+        } };
       }
     }
   };
@@ -65,4 +68,13 @@ test("storage baseline completion endpoint stays disabled until provisioned", as
   }), env());
   assert.equal(response.status, 503);
   assert.equal((await response.json()).error, "storage_replication_disabled");
+});
+
+test("verified initial file baseline is not confused with continuous storage readiness", async () => {
+  const response = await worker.fetch(new Request("https://backup.test/health"), env(1));
+  const body = await response.json();
+  assert.equal(body.storage_complete, true);
+  assert.equal(body.storage_change_sync_ready, false);
+  assert.equal(body.teacher_traffic_enabled, false);
+  assert.ok(body.readiness_blockers.includes("storage_change_sync_not_enabled"));
 });
