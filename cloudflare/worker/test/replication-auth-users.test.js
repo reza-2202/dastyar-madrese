@@ -58,7 +58,8 @@ test("accepts only signed, hashed auth-user mirrors and revokes existing session
   const response = await handleReplicationAuthUsers(await request(body), env(DB));
   assert.equal(response.status, 200);
   assert.equal(DB.calls.length, 2);
-  assert.match(DB.calls[0].sql, /PBKDF2-SHA256/);
+  assert.match(DB.calls[0].sql, /password_kdf/);
+  assert.equal(DB.calls[0].args[4], "PBKDF2-SHA256");
   assert.match(DB.calls[0].sql, /excluded.source_revision > school_auth_users.source_revision/);
   assert.match(DB.calls[1].sql, /UPDATE school_auth_sessions/);
 });
