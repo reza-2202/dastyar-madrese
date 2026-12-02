@@ -199,14 +199,20 @@ export async function handleStorageBaselineComplete(request, env, origin = "") {
   }
   const rowsResult = await env.DB.prepare(
     "SELECT bucket_name,object_key,content_sha256,byte_size FROM school_storage_mirror " +
-    "WHERE baseline_id=? AND is_deleted=0 ORDER BY bucket_name,object_key"
+    "WHERE baseline_id=? AND is_deleted=0"
   ).bind(baselineId).all();
   const rows = rowsResult.results || [];
   if (rows.length !== expectedCount) {
     return json({ ok: false, error: "storage_object_count_mismatch", expected: expectedCount, actual: rows.length }, 409, origin);
   }
+  const orderedRows = await Promise.all(rows.map(async row => ({
+    row,
+    orderKey: await digest(new TextEncoder().encode(row.bucket_name + "\n" + row.object_key))
+  })));
+  orderedRows.sort((a,b) => a.orderKey < b.orderKey ? -1 : a.orderKey > b.orderKey ? 1 : 0);
   let canonical = "";
-  for (const row of rows) {
+  for (const entry of orderedRows) {
+    const row = entry.row;
     const key = row.bucket_name + "/" + row.object_key;
     const object = await env.BACKUP_BUCKET.head(key);
     if (!object || object.customMetadata?.sha256 !== row.content_sha256 ||
