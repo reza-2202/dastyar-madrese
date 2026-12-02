@@ -303,6 +303,7 @@ export default {
             "edge_functions_not_implemented",
             "realtime_replacement_not_implemented",
             "role_and_class_scope_not_verified",
+            "pwa_password_login_bridge_not_implemented",
             "parent_contacts_schema_unresolved",
             "baseline_not_verified",
             ...(storageComplete ? [] : ["storage_replication_not_verified"]),
