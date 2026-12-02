@@ -47,10 +47,10 @@ test("all PWA REST verbs remain fail-closed until authenticated CRUD is implemen
       headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
       body: method === "GET" ? undefined : JSON.stringify({ username: "teacher" })
     }), { DB });
-    assert.equal(res.status, 501, method);
-    assert.deepEqual(await res.json(), {
-      ok: false, error: "service_not_implemented", retryable: false
-    });
+    assert.equal(res.status, method === "GET" ? 401 : 501, method);
+    assert.deepEqual(await res.json(), method === "GET"
+      ? { ok: false, error: "unauthorized" }
+      : { ok: false, error: "service_not_implemented", retryable: false });
   }
 });
 
