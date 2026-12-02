@@ -37,8 +37,8 @@ function fixture() {
       ('msg-sent','teacher.a','teacher.a','teacher.b','[]','[]','sent'),
       ('msg-to','teacher.b','teacher.b','teacher.a','[]','[]','to'),
       ('msg-recipient','teacher.b','teacher.b','teacher.c','["teacher.a"]','[]','recipient'),
-      ('msg-class-a','teacher.b','teacher.b','teacher.c','[]','["class-A"]','class A'),
-      ('msg-class-b','teacher.b','teacher.b','teacher.c','[]','["class-B"]','class B'),
+      ('msg-class-a','other.teacher','other.teacher','other.staff','[]','["class-A"]','class A'),
+      ('msg-class-b','other.teacher','other.teacher','other.staff','[]','["class-B"]','class B'),
       ('msg-private','teacher.c','teacher.c','teacher.d','[]','[]','private');
   `);
   return db;
