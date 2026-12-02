@@ -316,10 +316,14 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     if (baselineId) {
-      await admin.rpc("sa_replication_finish_baseline_snapshot", {
-        p_baseline_id: baselineId,
-        p_success: false,
-      }).catch(() => undefined);
+      try {
+        await admin.rpc("sa_replication_finish_baseline_snapshot", {
+          p_baseline_id: baselineId,
+          p_success: false,
+        });
+      } catch {
+        // Keep the original baseline failure response; cleanup is best effort.
+      }
     }
     console.error("replication-baseline", error instanceof Error ? error.message : "unknown");
     return reply({ ok: false, baseline_id: baselineId || null, error: "baseline_transfer_failed" }, 502);
