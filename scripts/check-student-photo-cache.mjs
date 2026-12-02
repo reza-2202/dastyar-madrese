@@ -23,7 +23,7 @@ assert.match(helpers, /while\(rows\.length>=400\)/);
 assert.match(helpers, /owner:owner/);
 assert.match(helpers, /studentPhotoHydrationGeneration/);
 assert.match(helpers, /studentPhotoHydrationKey/);
-assert.match(helpers, /rec\.photoPath===String\(st\.photo_path\|\|''\)/);
+assert.match(helpers, /rec\.photoPath===currentPath/);
 assert.match(helpers, /hasServerPath&&!currentPath/);
 assert.match(helpers, /await deleteStudentPhotoRecord\(st\.id,owner\)/);
 assert.match(html, /studentPhotoRenderedPaths/);
