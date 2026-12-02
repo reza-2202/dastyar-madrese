@@ -1,19 +1,17 @@
--- LOGICAL FULL BACKUP OF PERSONAL SCHOOL D1
--- Captured 2026-12-01 from the existing school D1 after the additive 0002/0003 migrations.
--- Includes all 39 user/application/infrastructure table definitions, 19 explicit indexes,
--- and all rows returned by SELECT * for every user table (21 rows total across 2 metadata tables).
--- All other 37 user tables were verified to contain zero rows.
--- No secrets, teacher passwords, authentication sessions, file bytes, or R2 objects are included;
--- the D1 itself had zero rows in the auth/session/data tables and no uploaded objects were exported.
--- This is a logical SQL backup assembled from sqlite_master + row queries because the
--- Cloudflare signed export URL could not be downloaded by the available tools.
--- It must be validated by restoring into a separate test database before being treated as recoverable.
-
--- Read-only schema snapshot of the existing personal-school D1.
--- Captured 2026-12-01 after the additive 0002/0003 school D1 hardening changes.
--- SCHEMA ONLY: no rows, credentials, tokens, file contents, or secrets included.
--- This is NOT a complete database backup and has NOT been restore-tested.
--- Do not apply this snapshot to production without a separately reviewed restore plan.
+-- LOGICAL SQL BACKUP OF PERSONAL SCHOOL D1 (isolated branch artifact)
+-- Captured 2026-12-01 after the additive 0002/0003 migrations.
+-- Contains 39 user-table definitions, 19 explicit indexes, and 21 metadata rows:
+-- 20 school_api_schema_registry rows plus 1 school_migration_state row.
+-- The other 37 user tables were verified empty at capture time.
+-- Excludes Cloudflare internal tables, R2/Storage object bytes, credentials, passwords,
+-- authentication sessions, bearer tokens, and other secret material.
+-- Assembled from read-only sqlite_master metadata and SELECT * results because the
+-- temporary Cloudflare export URL could not be retrieved. This is a logical SQL backup,
+-- not a byte-for-byte physical export; restore validation is documented separately.
+-- Backup scope: schema plus 21 metadata rows; no application/student/teacher rows.
+-- Restored and verified against a separate isolated D1 database; see
+-- docs/FAILOVER_D1_BACKUP_RESTORE_VALIDATION_2026-12-01.md.
+-- This is not a physical export and does not include Cloudflare internals or object storage.
 
 CREATE TABLE "profiles" ("id" TEXT NOT NULL, "full_name" TEXT NOT NULL, "role" TEXT NOT NULL, "class_name" TEXT, "created_at" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY ("id"));
 
