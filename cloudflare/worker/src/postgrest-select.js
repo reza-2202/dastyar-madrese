@@ -9,7 +9,9 @@ function jsonPath(column) {
   return '$."' + column + '"';
 }
 function normalizeFilter(filter) {
-  if (!filter || !IDENTIFIER.test(filter.column) || !OPS.has(filter.operator)) fail("invalid_filter");
+  if (!filter || typeof filter !== "object") fail("invalid_filter");
+  if (!IDENTIFIER.test(filter.column)) fail("invalid_column");
+  if (!OPS.has(filter.operator)) fail("unsupported_filter");
   if (filter.operator === "in") {
     if (!Array.isArray(filter.value) || !filter.value.length || filter.value.length > 100) fail("invalid_in_filter");
     return filter.value;
