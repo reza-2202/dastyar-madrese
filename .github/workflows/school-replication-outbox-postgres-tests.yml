@@ -49,4 +49,12 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-assertions.sql
       - name: Verify private outbox is not readable by anon or authenticated
         run: |
-          psql -v ON_ERROR_STOP=1 -c "DO $$ BEGIN IF has_table_privilege('anon','school_private.replication_outbox','SELECT') OR has_table_privilege('authenticated','school_private.replication_outbox','SELECT') THEN RAISE EXCEPTION 'public role can read private outbox'; END IF; END $$;"
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF has_table_privilege('anon','school_private.replication_outbox','SELECT') OR
+               has_table_privilege('authenticated','school_private.replication_outbox','SELECT') THEN
+              RAISE EXCEPTION 'public role can read private outbox';
+            END IF;
+          END $$;
+          SQL
