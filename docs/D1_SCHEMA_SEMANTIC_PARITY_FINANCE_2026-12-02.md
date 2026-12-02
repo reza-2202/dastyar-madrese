@@ -54,3 +54,10 @@ Do not attempt a blanket production migration or silently rely on D1 defaults un
 ## Release status
 
 **PARTIAL — not production-ready.** This closes the finance amount representation gap in the isolated lab and adds a strict Worker validation primitive. It does not close the remaining defaults, CHECK/FK/index semantics, REST authorization, Storage, RPC, realtime, offline replication, Android acceptance or cutover gates. PR #214 must remain Draft and unmerged.
+
+
+## Foreign-key comparison follow-up
+
+A direct `pg_constraint` inventory found six distinct source foreign keys. D1 PRAGMA inspection found six corresponding foreign keys. The five application relationships match in target columns and delete behavior; the sixth is the expected auth-boundary substitution: source `profiles.id -> auth.users.id ON DELETE CASCADE` maps in the isolated lab to `profiles.id -> school_auth_users.user_id ON DELETE CASCADE`. This substitution is intentional for the isolated Worker authentication model but still requires provisioning and transactional identity tests before it can be considered production-equivalent.
+
+No evidence of a missing source FK was found in this six-constraint comparison. Unique constraints and all index semantics still require a complete ordered-column/predicate comparison; the 14 explicitly named D1 indexes alone are not sufficient evidence.
