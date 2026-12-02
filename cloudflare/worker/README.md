@@ -89,7 +89,7 @@ These are source-code and isolated-test implementations only. Neither Supabase m
 
 ### Important remaining release gates
 
-- The legacy PWA login still reads `sa_users.password`; the backup auth mirror needs a secure credential synchronization and a tested session transition before teachers can authenticate during an outage. Passwords are intentionally excluded from replication.
+- The Worker now has a signed receiver for PBKDF2-hashed manager/teacher credentials and D1 tracks their source revision. The Supabase-side password-to-PBKDF2 sender, initial auth baseline, password-change synchronization, and PWA session transition are not yet wired. The legacy PWA login still reads `sa_users.password`; plaintext passwords remain excluded from replication.
 - The Worker still does not implement the complete PostgREST table CRUD, RPC, Storage and Edge Function compatibility required by the PWA.
 - R2 is not enabled on the Cloudflare account, so binary Storage objects (student photos, teacher documents and shared-inbox files) are not yet mirrored.
 - The D1-to-Supabase reverse journal, idempotent failback applier, conflict policy and final authority handoff are not yet implemented.
