@@ -34,7 +34,8 @@ async function authenticate(request, env, origin) {
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.sync_id || "") ||
       typeof body.final_batch !== "boolean" ||
       !Array.isArray(body.users) || body.users.length > 50 ||
-      (body.users.length === 0 && body.final_batch !== true)) {
+      (body.users.length === 0 && body.final_batch !== true && body.start_only !== true) ||
+      (body.start_only === true && (body.users.length !== 0 || body.final_batch !== false))) {
     return { response: json({ ok: false, error: "invalid_auth_replication_envelope" }, 400, origin) };
   }
   const state = await env.DB.prepare(
@@ -47,7 +48,31 @@ async function authenticate(request, env, origin) {
       Number(state.replication_schema_version) !== body.schema_version) {
     return { response: json({ ok: false, error: "auth_replication_fenced_or_source_mismatch" }, 409, origin) };
   }
+  if (body.start_only !== true && (!Number.isSafeInteger(body.sync_generation) || body.sync_generation < 1)) {
+    return { response: json({ ok: false, error: "auth_sync_generation_required" }, 400, origin) };
+  }
   return { body };
+}
+
+export async function handleReplicationAuthSyncStart(request, env, origin = "") {
+  const auth = await authenticate(request, env, origin);
+  if (auth.response) return auth.response;
+  if (auth.body.start_only !== true) return json({ ok: false, error: "auth_sync_start_required" }, 400, origin);
+  const started = await env.DB.prepare(`
+    INSERT INTO school_auth_sync_state
+      (id,generation,active_sync_id,started_at,updated_at)
+    VALUES (1,1,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+    ON CONFLICT(id) DO UPDATE SET
+      generation=school_auth_sync_state.generation+1,
+      active_sync_id=excluded.active_sync_id,
+      started_at=CURRENT_TIMESTAMP,
+      updated_at=CURRENT_TIMESTAMP
+    RETURNING generation
+  `).bind(auth.body.sync_id).first();
+  if (!started || !Number.isSafeInteger(Number(started.generation))) {
+    return json({ ok: false, error: "auth_sync_generation_unavailable" }, 503, origin);
+  }
+  return json({ ok: true, sync_id: auth.body.sync_id, sync_generation: Number(started.generation) }, 200, origin);
 }
 
 export async function handleReplicationAuthUsers(request, env, origin = "") {
@@ -55,7 +80,10 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
   if (auth.response) return auth.response;
   const body = auth.body;
   const seen = new Set();
-  const statements = [];
+  const statements = [env.DB.prepare(`
+    UPDATE school_auth_sync_state SET updated_at=CURRENT_TIMESTAMP
+    WHERE id=1 AND generation=? AND active_sync_id=?
+  `).bind(body.sync_generation, body.sync_id)];
 
   for (const user of body.users) {
     if (!user || typeof user !== "object" || Array.isArray(user) ||
@@ -79,15 +107,19 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
         UPDATE school_auth_sessions
         SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP)
         WHERE user_id=? AND EXISTS (
+          SELECT 1 FROM school_auth_sync_state WHERE id=1 AND generation=? AND active_sync_id=?
+        ) AND EXISTS (
           SELECT 1 FROM school_auth_users
           WHERE user_id=? AND source_revision < ?
         )
-      `).bind(user.user_id, user.user_id, user.source_revision));
+      `) .bind(user.user_id, body.sync_generation, body.sync_id, user.user_id, user.source_revision));
       statements.push(env.DB.prepare(`
         UPDATE school_auth_users
         SET enabled=0,source_revision=?
-        WHERE user_id=? AND source_revision < ?
-      `).bind(user.source_revision, user.user_id, user.source_revision));
+        WHERE user_id=? AND source_revision < ? AND EXISTS (
+          SELECT 1 FROM school_auth_sync_state WHERE id=1 AND generation=? AND active_sync_id=?
+        )
+      `).bind(user.source_revision, user.user_id, user.source_revision, body.sync_generation, body.sync_id));
       continue;
     }
 
@@ -110,16 +142,21 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
       UPDATE school_auth_sessions
       SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP)
       WHERE user_id=? AND EXISTS (
+        SELECT 1 FROM school_auth_sync_state WHERE id=1 AND generation=? AND active_sync_id=?
+      ) AND EXISTS (
         SELECT 1 FROM school_auth_users
         WHERE user_id=? AND source_revision < ?
       )
-    `).bind(user.user_id, user.user_id, user.source_revision));
+    `) .bind(user.user_id, body.sync_generation, body.sync_id, user.user_id, user.source_revision));
 
     statements.push(env.DB.prepare(`
       INSERT INTO school_auth_users
         (user_id,username_norm,password_hash,password_salt,password_kdf,password_iterations,
          role,class_scope_json,enabled,must_reset_password,source_revision,last_seen_sync_id,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,1,0,?,?,CURRENT_TIMESTAMP)
+      SELECT ?,?,?,?,?,?,?,?,1,0,?,?,CURRENT_TIMESTAMP
+      WHERE EXISTS (
+        SELECT 1 FROM school_auth_sync_state WHERE id=1 AND generation=? AND active_sync_id=?
+      )
       ON CONFLICT(user_id) DO UPDATE SET
         username_norm=excluded.username_norm,
         password_hash=excluded.password_hash,
@@ -137,7 +174,8 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
          OR excluded.last_seen_sync_id IS NOT school_auth_users.last_seen_sync_id
     `).bind(
       user.user_id, username, user.password_hash, user.password_salt, user.password_kdf,
-      user.password_iterations, role, JSON.stringify(classScope), user.source_revision, body.sync_id
+      user.password_iterations, role, JSON.stringify(classScope), user.source_revision, body.sync_id,
+      body.sync_generation, body.sync_id
     ));
   }
 
@@ -156,14 +194,19 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
     statements.push(env.DB.prepare(`
       UPDATE school_auth_users
       SET enabled=0,updated_at=CURRENT_TIMESTAMP
-      WHERE enabled=1 AND last_seen_sync_id IS NOT ?
-    `).bind(body.sync_id));
+      WHERE enabled=1 AND last_seen_sync_id IS NOT ? AND EXISTS (
+        SELECT 1 FROM school_auth_sync_state WHERE id=1 AND generation=? AND active_sync_id=?
+      )
+    `).bind(body.sync_id, body.sync_generation, body.sync_id));
   }
 
   const results = await env.DB.batch(statements);
-  // Each pair is [session revocation, auth-row mutation].
+  if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+    return json({ ok: false, error: "auth_sync_generation_superseded" }, 409, origin);
+  }
+  // First statement is the generation fence; subsequent statements are conditionally fenced too.
   const updated = results.reduce((sum, item, index) =>
-    index % 2 === 1 ? sum + Number(item?.meta?.changes || 0) : sum, 0);
+    index > 0 && index % 2 === 0 ? sum + Number(item?.meta?.changes || 0) : sum, 0);
   return json({
     ok: true, received: body.users.length, auth_rows_changed: updated,
     snapshot_finalized: body.final_batch,
