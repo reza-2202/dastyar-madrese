@@ -298,13 +298,18 @@ export default {
           reverse_sync_ready: false,
           teacher_traffic_enabled: false,
           readiness_blockers: [
-            "school_api_contract_incomplete",
+            "postgrest_api_not_implemented",
+            "rpc_compatibility_not_implemented",
+            "edge_functions_not_implemented",
+            "realtime_replacement_not_implemented",
+            "role_and_class_scope_not_verified",
+            "parent_contacts_schema_unresolved",
             "baseline_not_verified",
             ...(storageComplete ? [] : ["storage_replication_not_verified"]),
             "storage_change_sync_not_enabled",
             "reverse_sync_not_enabled"
           ],
-          readiness_reason: "school_api_baseline_storage_and_reverse_sync_not_ready"
+          readiness_reason: "school_api_contract_schema_authorization_baseline_storage_and_reverse_sync_not_ready"
         }, 200, origin);
       }
       if (url.pathname === "/replication/ingest" && request.method === "POST") {
