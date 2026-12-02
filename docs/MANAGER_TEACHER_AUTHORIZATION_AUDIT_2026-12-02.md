@@ -39,7 +39,15 @@ An empty class scope no longer blocks a teacher from their own profile, direct m
 
 ## Validation
 
-The Worker safety workflow passed on the final branch head `74fef061fd95b8149e4fda2ac03dbcd805c43ad8`. Its test log reports 137 tests passed and 0 failed, including the new authorization tests. The replication outbox PostgreSQL workflow also completed successfully on the same final head.
+The authorization scenario suite now executes the generated authorization SQL against an in-memory SQLite database with synthetic manager and disjoint teacher accounts. It verifies student and score isolation, resistance to client filter widening, manager-only finance access, self-only user profile reads (without the legacy password column), teacher-owned/class-scoped documents and schedules, and message sender/recipient/class visibility.
+
+On branch head `99bff49ca83727b25238d79602f979ba3e98c584`:
+- School failover Worker safety workflow: passed; 143 tests passed, 0 failed. The six SQLite-backed isolation scenarios passed.
+- Standby Worker safety workflow: passed.
+- Replication outbox PostgreSQL workflow: passed.
+- PWA cache/guardrail checks, scheduled dispatcher tests, and all five Supabase Edge Function Deno type-checks in the failover workflow passed.
+
+The SQLite-backed scenarios run on the Node 22 failover workflow. They are conditionally skipped on Node 20 runners where the built-in `node:sqlite` module is unavailable; the rest of the Worker suite remains compatible and passed there.
 
 ## Remaining security gates — not yet verified
 
