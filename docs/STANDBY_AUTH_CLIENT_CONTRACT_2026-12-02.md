@@ -12,8 +12,8 @@ This is a branch-only prototype. It does not modify the school PWA entry file, d
 ## Browser integration contract
 The adapter in `cloudflare/worker/src/standby-auth-client.js` accepts only an HTTPS Worker origin, sends credentials only to `/auth/login`, sets `cache: no-store` and `credentials: omit`, and keeps the returned token private in a closure. It exposes `login`, `restore`, `logout`, `getSession`, and `clear`. It does not intercept Supabase requests or switch the live PWA backend.
 
-## CORS correction
-The Worker already validates and accepts bearer Authorization headers on authenticated routes, but its preflight allow-header list did not include `authorization`. This branch adds it so browser calls to `/auth/me` and `/auth/logout` can pass CORS preflight. This does not change current live-site behavior because the Worker is not deployed and the PWA is not wired to it.
+## CORS compatibility
+The existing Worker CORS allow-header list already includes `authorization`, so no CORS policy change was necessary for this adapter.
 
 ## Release blockers remain
 The PWA still uses its existing Supabase login and direct Supabase REST, RPC, Storage, Edge Function, and Realtime paths. This adapter is not a drop-in replacement for those services. Do not route any teacher or manager traffic to the Worker until data API parity, authorization scopes, storage, realtime, replication, failback, migration state, and end-to-end tests are complete. No production secrets, database migrations, Worker deployment, or scheduled jobs were changed by this prototype.
