@@ -24,13 +24,15 @@ test("client, authorization and ordinary conflict errors never trigger failover"
   }
 });
 
-test("backup must be API-ready, baseline-complete and fenced before entry", () => {
+test("backup must be API-ready, baseline-complete, storage-complete and reverse-sync-ready before entry", () => {
   const outage = { status: 503 };
-  assert.deepEqual(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, epoch: "e1" }), {
+  assert.deepEqual(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, storage_complete: true, reverse_sync_ready: true, epoch: "e1" }), {
     allowed: true, reason: "upstream_5xx"
   });
   assert.equal(mayEnterBackup(outage, { ok: true, api_ready: false, baseline_complete: true, epoch: "e1" }).allowed, false);
   assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: false, epoch: "e1" }).allowed, false);
   assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, epoch: "" }).allowed, false);
+  assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, storage_complete: false, reverse_sync_ready: true, epoch: "e1" }).allowed, false);
+  assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, storage_complete: true, reverse_sync_ready: false, epoch: "e1" }).allowed, false);
   assert.equal(mayEnterBackup({ status: 401 }, { ok: true, api_ready: true, baseline_complete: true, epoch: "e1" }).allowed, false);
 });
