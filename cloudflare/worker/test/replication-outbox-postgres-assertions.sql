@@ -17,6 +17,11 @@ DECLARE
   v_password_leaks integer;
   v_deleted integer;
   v_revision bigint;
+  v_baseline uuid;
+  v_baseline_rows integer;
+  v_baseline_tables integer;
+  v_baseline_password_leaks integer;
+  v_finish boolean;
 BEGIN
   SELECT count(*) INTO v_count FROM school_private.replication_outbox;
   IF v_count <> 5 THEN RAISE EXCEPTION 'expected 5 outbox events, got %',v_count; END IF;
@@ -58,6 +63,34 @@ BEGIN
   SELECT count(*) INTO v_count
   FROM school_private.replication_outbox WHERE delivered_at IS NULL;
   IF v_count <> 0 THEN RAISE EXCEPTION 'outbox still has pending events'; END IF;
-END $$;
+
+  -- One SQL function call captures all allowlisted tables under a single
+  -- PostgreSQL statement snapshot, and never includes legacy passwords.
+  v_baseline := public.sa_replication_create_baseline_snapshot();
+  SELECT count(*) INTO v_baseline_tables
+  FROM public.sa_replication_baseline_manifest(v_baseline);
+  IF v_baseline_tables <> 21 THEN
+    RAISE EXCEPTION 'expected 21 baseline tables, got %',v_baseline_tables;
+  END IF;
+
+  SELECT count(*) INTO v_baseline_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_users',NULL,25);
+  IF v_baseline_rows <> 1 THEN
+    RAISE EXCEPTION 'expected one baseline user, got %',v_baseline_rows;
+  END IF;
+
+  SELECT count(*) INTO v_baseline_password_leaks
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_users',NULL,25) b
+  WHERE b.payload ? 'password' OR b.payload -> 'metadata' -> 'nested' ? 'token';
+  IF v_baseline_password_leaks <> 0 THEN
+    RAISE EXCEPTION 'baseline snapshot leaked password or nested token';
+  END IF;
+
+  SELECT public.sa_replication_finish_baseline_snapshot(v_baseline,true) INTO v_finish;
+  IF NOT v_finish THEN RAISE EXCEPTION 'baseline snapshot completion was not recorded'; END IF;
+  SELECT count(*) INTO v_baseline_rows
+  FROM school_private.replication_baseline_rows WHERE baseline_id=v_baseline;
+  IF v_baseline_rows <> 0 THEN RAISE EXCEPTION 'baseline snapshot rows were not cleaned'; END IF;
+END $;
 
 ROLLBACK;
