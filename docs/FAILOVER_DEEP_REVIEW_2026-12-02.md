@@ -95,3 +95,22 @@ The source `sa_finance.amount` is PostgreSQL `NUMERIC`, while the D1 lab defines
 JSONB and PostgreSQL arrays are represented as text in D1; JSON validation checks exist on several columns, but this is not full JSONB/array operator parity. Timestamps and dates are stored as text and require consistent UTC/Jalali boundary handling. These are migration-semantic concerns, not just column-name concerns.
 
 The frontend's `sa_parent_contacts` reference remains unresolved because no such table exists in the live source catalog or the current 27-table D1 reconstruction. Do not invent a schema for it.
+
+
+## 7. Mandatory compatibility contract: existing manager-controlled teacher passwords
+
+The school owner has explicitly confirmed that the current credential workflow is a required product behavior and must remain:
+
+- The manager creates/sets each teacher's password.
+- The manager can view the assigned password in the manager panel.
+- Teachers continue signing in using the existing school-app login flow and the credentials assigned by the manager.
+- A server/failover migration must not silently replace this with teacher self-service password creation, forced password reset, a new username/email identity model, or a different login screen.
+- The manager-visible credential workflow must remain available to the manager after cutover, subject to the same intended manager-only access boundary.
+
+Important distinction: "anonymous/public API access" in this audit refers to database/API requests made with the Supabase anon key without a server-verified user identity and row-level authorization. It does **not** mean that the teacher login screen is absent or that teachers do not enter a password. A login form can exist while the backend still accepts direct anon-key data requests that are not securely bound to the individual teacher's role/class.
+
+The staged Worker currently contains a separate PBKDF2/session-based authentication prototype and a password-change endpoint. This prototype is **not integrated with the school PWA**, and its forced-reset/password-change behavior is **not approved as a replacement** for the current manager-controlled password workflow. Do not deploy or connect it to teacher traffic.
+
+Before implementing any authentication gateway, first map the exact current manager-panel password lifecycle (create, display, edit/reset, disable/delete, teacher login, local/offline behavior, and role/class association). Then design a compatible server-side authorization adapter that preserves the manager's workflow and teacher experience. If safe manager-only password display requires a separate protected credential record or encrypted secret store, prove the full create/read/update/revoke lifecycle with synthetic users before proposing a production change. Never copy real teacher passwords into a lab, GitHub logs, reports, or test fixtures.
+
+**Release gate:** no authentication migration may be merged or deployed until a test proves that (1) the manager can still set and view each teacher's assigned password, (2) the teacher can still sign in using that assigned password, (3) the teacher's permitted class scope is enforced on every server-side read/write, and (4) no other teacher can view another teacher's credential.
