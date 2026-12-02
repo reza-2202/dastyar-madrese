@@ -66,3 +66,16 @@ For every listed table/RPC/storage/realtime feature, record:
 5. outage and failback integration tests using the real PWA contract.
 
 No production resource was changed while producing this inventory.
+
+
+## Verified live Edge Function inventory (read-only, 2026-12-02)
+
+The connected Supabase project currently reports three ACTIVE Edge Functions, all with platform JWT verification disabled. The Worker/PWA migration must preserve their own application-level authorization and request contracts; the mere fact that a function is active does not make it safe to proxy without an explicit equivalent.
+
+- `student-photos`: accepts a token from `sa_student_photo_tokens`; teacher class scope is checked before list/upload/delete; JPEG uploads are capped at 256 KiB and stored in `student-photos`; photo rows in `sa_students.photo_path` are updated and old objects may be removed.
+- `award-certificate`: authenticates through `sa_achievements_auth` using username/password arguments; supports save/share/delete-student/delete-award-file; writes certificate PNGs and removes files in `teacher-shared-inbox`; manager/teacher class ownership checks are applied in the function.
+- `teacher-shared-inbox`: uses hashed one-time/bootstrap and teacher tokens; manager creates teacher tokens; teachers upload files up to 15 MiB; manager lists, changes status and deletes; files are stored in `teacher-shared-inbox` and metadata is kept in `sa_shared_inbox_files`.
+
+Security-sensitive tables involved include `sa_student_photo_tokens`, `sa_shared_inbox_tokens`, `sa_shared_inbox_bootstrap`, and `sa_shared_inbox_files`. Do not expose token tables through ordinary PostgREST table routes or copy raw bearer/bootstrap tokens into the generic replicated row API.
+
+The current Worker has no equivalent implementations for these three functions. They remain a hard blocker for `api_ready`.
