@@ -57,6 +57,7 @@ test("accepts only signed, hashed auth-user mirrors and revokes existing session
   const body = { schema_version: 1, source_id: SOURCE, authority_epoch: 1, users: [user] };
   const response = await handleReplicationAuthUsers(await request(body), env(DB));
   assert.equal(response.status, 200);
+  assert.equal((await response.json()).auth_rows_changed, 1);
   assert.equal(DB.calls.length, 2);
   assert.match(DB.calls[0].sql, /UPDATE school_auth_sessions/);
   assert.match(DB.calls[0].sql, /source_revision < \?/);
