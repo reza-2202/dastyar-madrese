@@ -13,7 +13,7 @@ const MAX_USERS = 500;
 function base64url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
 }
 
 function trimTrailingSlashes(value: string): string {
@@ -85,9 +85,9 @@ Deno.serve(async (request: Request) => {
     });
   }
 
-  const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\\/$/, "");
+  const supabaseUrl = trimTrailingSlashes(Deno.env.get("SUPABASE_URL") || "");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  const workerUrl = (Deno.env.get("SCHOOL_WORKER_URL") || "").replace(/\\/$/, "");
+  const workerUrl = trimTrailingSlashes(Deno.env.get("SCHOOL_WORKER_URL") || "");
   const hmacSecret = Deno.env.get("SCHOOL_REPLICATION_HMAC_SECRET") || "";
   const sourceId = Deno.env.get("SCHOOL_REPLICATION_SOURCE_ID") || "";
   const authorityEpoch = Number(Deno.env.get("SCHOOL_AUTHORITY_EPOCH") || "1");
