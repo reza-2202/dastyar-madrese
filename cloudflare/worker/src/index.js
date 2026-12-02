@@ -77,6 +77,12 @@ async function readLimitedText(request, maxBytes) {
   return new TextDecoder().decode(bytes);
 }
 
+// Finance amounts are entered and displayed as whole Iranian Toman in the school PWA.
+ // Keep them as safe integers end-to-end; never coerce strings or fractional JSON numbers.
+export function parseTomanAmount(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
 function normalizeUsername(value) {
   return typeof value === "string" ? value.trim().normalize("NFKC").toLowerCase() : "";
 }
