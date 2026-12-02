@@ -107,3 +107,8 @@ The Worker health response now names the individual API blockers instead of coll
 
 This is contract inventory and safety groundwork, **not** an implementation of the data API. All data routes still return 501; `api_ready` and teacher traffic remain false. The new schema contract must not be interpreted as permission to expose the tables.
 
+
+
+### Follow-up: parent-contact resource parity
+
+The PWA's `sa_parent_contacts` feature has been traced to its concrete `saveParentContact()` row shape in `index.html`. It is now represented as a typed D1 table by migration `0011_school_parent_contacts_exact_pwa_shape.sql` and included in the Worker query allowlist contract. This preserves the feature on the backup side instead of treating the missing live Supabase relation as a reason to drop it. The D1 API registry remains disabled pending authenticated CRUD and class-scope authorization. Reverse failback remains blocked for this resource until an approved destination mapping exists in the primary Supabase schema; no guessed Supabase table or migration has been created.
