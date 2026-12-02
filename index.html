@@ -3450,7 +3450,7 @@ async function refreshDastyarActiveSection(force){
   try{if(pageId==='dashboard')refreshDash();else if(pageId==='students'||pageId==='studentdata')renderStudents();else if(pageId==='studentfile')searchStudentFile();else if(pageId==='attendance')loadAttendance(true);else if(pageId==='discipline'){fillDisciplineStudents();renderDisciplineList();}else if(pageId==='activity')loadActivities(true);else if(pageId==='evaluation')loadEvals(true);else if(pageId==='finance'){fillFinanceStudents();renderFinance();}else if(pageId==='absentees')loadAbsenteesReport(true);else if(pageId==='report')renderReportStudentsList();else if(pageId==='charts'){loadChartStudents();renderChartView();}else if(pageId==='teacherreport'&&typeof initTeacherReportPage==='function')initTeacherReportPage();else if(pageId==='monthlyreport'&&typeof initMonthlyReportPage==='function')initMonthlyReportPage();}catch(e){console.warn('به‌روزرسانی زنده صفحه ناموفق بود',e);}
  }catch(e){console.warn('همگام‌سازی زنده با سرور ناموفق بود',e);}finally{__dastyarLiveSyncBusy=false;}
 }
-// Realtime تغییرات را فوری می‌رساند؛ این polling فقط پشتیبان رویداد ازدست‌رفته است و هر ۳ دقیقه اجرا می‌شود.
+// Realtime تغییرات را فوری می‌رساند؛ polling سه‌دقیقه‌ای فقط پشتیبان رویداد ازدست‌رفته است و با focus/visibility نیز تازه‌سازی فوری حفظ می‌شود.
 function startDastyarLiveSync(){if(__dastyarLiveSyncTimer)return;__dastyarLiveSyncTimer=setInterval(refreshDastyarActiveSection,180000);document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshDastyarActiveSection();});window.addEventListener('focus',refreshDastyarActiveSection);}
 function fillSelects(){
   const opts=myClasses().map(c=>'<option value="'+c.id+'">'+c.label+(c.teacher_name?' — '+c.teacher_name:'')+'</option>').join('');
