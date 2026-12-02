@@ -1,0 +1,88 @@
+# School failover Worker — staged implementation
+
+This directory is the source-controlled implementation for the **personal school** failover Worker only.
+
+## Safety boundary
+
+- Target Worker: `dastyar-school-sync-server`.
+- Target D1: `dastyar-school-db`.
+- Never use `dastyar-secondary-server` or `dastyar-secondary-db` here.
+- This branch is not deployed to Cloudflare and is not connected to the public Pages app.
+- Supabase remains the source of truth.
+- No production records, teacher passwords, student data, or Storage objects are imported by these files.
+
+## Current stage: authentication foundation only
+
+`src/index.js` implements:
+- health check;
+- PBKDF2-SHA256 password verification (salted, per-user iteration count);
+- opaque random bearer sessions stored as SHA-256 token hashes;
+- session expiry, revocation, logout and password change;
+- role and class-scope fields in the authenticated principal;
+- login attempt throttling backed by D1;
+- security audit events;
+- fail-closed 501 responses for REST, Storage, RPC and Functions routes not yet implemented.
+
+It deliberately has **no public sign-up or account creation endpoint**. Users must be provisioned through a reviewed administrative process. Do not copy the legacy `sa_users.password` field into the new password store: inspect the legacy format and require a secure reset/provisioning flow.
+
+## Verified compatibility audit
+
+See [FAILOVER_READINESS_AUDIT_2026-12-01.md](../../docs/FAILOVER_READINESS_AUDIT_2026-12-01.md) for the read-only comparison against the live school Supabase schema, including the 27 tables, 23 public functions, 37 RLS policies, three Storage buckets, D1 differences, and release gates.
+
+## Production security blocker confirmed (2026-12-02)
+
+A read-only audit of the connected school Supabase project confirmed broad `anon` table grants, permissive `public`/`anon` RLS policies, anonymous execution of multiple public functions, and legacy browser-side password comparison against `sa_users.password`. The current PWA is still dependent on anonymous direct Supabase requests, so revoking `anon` now would break the school app. Do not apply a blanket revoke or change production policies until the PWA is migrated to an authenticated gateway and all manager/teacher/class authorization, realtime, offline queue, Storage and rollback tests pass. See [production Supabase security audit and safe cutover plan](../../docs/PRODUCTION_SUPABASE_SECURITY_AUDIT_2026-12-02.md). No production changes were made.
+
+## Additional isolated test coverage (2026-12-02)
+
+- Added runtime tests for successful PBKDF2 login, opaque hashed bearer-session storage, generic invalid-password response, session authentication, logout revocation/replay denial, rate limiting, and disallowed-origin CORS behavior. These use a deterministic in-memory D1 test double; they are unit tests, not a live D1 integration or production acceptance test.
+- Added runtime tests for teacher homework class scoping, zero-class no-request behavior, manager read compatibility, offline no-request behavior, and classwide homework query projections.
+- Latest GitHub Actions run 197 passed all workflow steps. This does not close the production identity/data-gateway blockers.
+
+## Additional authentication hardening (2026-12-02)
+
+- Invalid, unparsable, expired session timestamps now fail closed; authenticated sessions also reject unknown roles and normalize malformed class-scope JSON to an empty list.
+- Login rejects usernames longer than 128 characters before database authentication work.
+- Password changes now use a single D1 `batch()` transaction for password-hash update, revocation of all active sessions, and the audit event. This prevents a partially committed password change from leaving old sessions valid.
+- Runtime tests cover malformed expiry, disabled users, invalid roles, successful password change, revocation/replay denial, and old/new password behavior. The full Worker safety workflow passed 29/29 tests on commit `1cf85c07255e1a7cb333dfa08152688ae040c7cb`.
+
+These are isolated code/test improvements only. They do not integrate this auth foundation into the PWA or make the Worker ready for teacher traffic.
+
+## Student photo cache quota hardening (2026-12-02)
+
+- IndexedDB now uses schema version 2 with an account-owner index, preserving existing records while allowing per-account lookups and eviction.
+- Cache insertion reads only the current account's records and enforces both a 400-record cap and a byte budget derived from available origin quota (half of reported free quota, capped at 80 MiB; 48 MiB fallback when quota estimates are unavailable).
+- Per-photo size remains capped at 256 KiB. If there is not enough safe space, the transaction aborts and the app retains its existing signed-URL/data-URL fallback rather than blocking student-list rendering.
+- CI run 222 passed all workflow steps, including PWA, photo-cache, homework-scope and Worker safety guardrails. Real Android quota/offline/account-switch tests remain required.
+
+## Not ready for teacher use
+
+The authentication foundation is not a production replacement. Still required:
+- complete exact schema parity (types, nullability, defaults, constraints, indexes and relations);
+- a secure, reviewed account provisioning and recovery process;
+- table-specific REST compatibility and server-side manager/teacher/class authorization;
+- implementation and tests for all relevant production database functions and trigger behavior;
+- Storage compatibility for all three buckets and verified file transfer;
+- replacement strategy for Supabase Realtime;
+- durable offline queue, cursoring, idempotency, deletes/tombstones, conflict resolution and return sync;
+- D1-backed integration, security, load, backup and rollback acceptance tests.
+
+Do not deploy this Worker or direct teacher traffic to it until every release gate in the audit is closed and the end-to-end rehearsal passes.
+
+## Local checks
+
+Requires Node.js 20+:
+
+```sh
+npm test
+```
+
+The current suite is a first safety-contract suite, not a production acceptance suite.
+
+
+## Exact Toman amount contract (lab-only follow-up, 2026-12-02)
+
+- The isolated D1 schema lab now stores `sa_finance.amount` as a positive SQLite INTEGER, not REAL.
+- `src/index.js` exports `parseTomanAmount()`, which accepts only positive safe-integer JSON numbers. Finance REST writes must call this validator before binding values.
+- Test file: `test/finance.test.js`. This is a validation primitive only; the finance REST route remains fail-closed 501 and is not connected to the PWA.
+- Reproducible lab migration: `../../cloudflare/d1/lab/004_finance_integer_toman.sql`. The migration must not be applied to a production database without a separate approved migration and backup/rollback plan.

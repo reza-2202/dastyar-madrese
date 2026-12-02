@@ -1,0 +1,27 @@
+name: School failover worker safety tests
+on:
+  push:
+    branches:
+      - failover-hardening-20261201
+  pull_request:
+    branches:
+      - main
+jobs:
+  worker-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax-check the service worker
+        run: node --check sw.js
+      - name: Run PWA install and cache guardrails
+        run: node scripts/check-pwa-guardrails.mjs
+      - name: Run student photo IndexedDB cache guardrails
+        run: node scripts/check-student-photo-cache.mjs
+      - name: Run homework query-scope runtime tests
+        run: node scripts/test-homework-query-scope.mjs
+      - name: Run Worker safety contract tests
+        working-directory: cloudflare/worker
+        run: npm test
