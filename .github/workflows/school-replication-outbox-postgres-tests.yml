@@ -56,8 +56,14 @@ jobs:
           DO $do$
           BEGIN
             IF has_table_privilege('anon','school_private.replication_outbox','SELECT') OR
-               has_table_privilege('authenticated','school_private.replication_outbox','SELECT') THEN
-              RAISE EXCEPTION 'public role can read private outbox';
+               has_table_privilege('authenticated','school_private.replication_outbox','SELECT') OR
+               has_table_privilege('anon','school_private.replication_baseline_rows','SELECT') OR
+               has_table_privilege('authenticated','school_private.replication_baseline_rows','SELECT') OR
+               has_function_privilege('anon','public.sa_replication_create_baseline_snapshot()','EXECUTE') OR
+               has_function_privilege('authenticated','public.sa_replication_create_baseline_snapshot()','EXECUTE') OR
+               has_function_privilege('anon','public.sa_replication_read_baseline_chunk(uuid,text,text,integer)','EXECUTE') OR
+               has_function_privilege('authenticated','public.sa_replication_read_baseline_chunk(uuid,text,text,integer)','EXECUTE') THEN
+              RAISE EXCEPTION 'public role can access private replication state or baseline functions';
             END IF;
           END $do$;
           SQL
