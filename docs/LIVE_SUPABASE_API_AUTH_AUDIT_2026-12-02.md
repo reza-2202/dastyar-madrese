@@ -122,3 +122,10 @@ Not completed: authenticated PostgREST execution, POST/upsert/PATCH/DELETE seman
 
 No production data, credentials, Supabase policies, Worker deployment, D1 production database, or teacher traffic were changed. Do not mark `api_ready` true until every item above has passing end-to-end tests.
 
+
+
+## Parent-contact compatibility decision (2026-12-02 follow-up)
+
+The PWA source was inspected directly. `sa_parent_contacts` is a real feature used by the school app to record teacher-to-parent contact history (student/class, phone, Jalali date/weekday, contact type, subject, result, follow-up date, notes, recorder, and creation timestamp). It is not a disposable or optional table. The live Supabase public-schema inventory did not contain this relation, but that absence must not cause the backup to drop the feature.
+
+A D1-native typed relation was therefore added in migration `0011_school_parent_contacts_exact_pwa_shape.sql`, matching the exact row shape constructed by `saveParentContact()` in the PWA. The Worker read-query schema now includes this relation and its exact column allowlist. The registry remains `enabled=0`: this is a compatibility/schema step only, not a claim that the authenticated CRUD API is ready. Because the live Supabase destination relation is absent, reverse failback for these rows remains explicitly unresolved and must be blocked or handled by an approved schema mapping before primary authority can be restored. No Supabase migration or production data change was made.
