@@ -9,7 +9,7 @@ DELETE FROM public.sa_attendance WHERE id='att-1';
 INSERT INTO public.sa_users(id,payload,password,metadata) VALUES ('teacher-1','teacher row','plaintext-must-not-replicate','{"safe":"ok","nested":{"token":"do-not-copy"}}');
 INSERT INTO public.sa_teacher_parent_link_permission(id,enabled) VALUES (true,true);
 
-DO $$
+DO $assertions$
 DECLARE
   v_count integer;
   v_ids uuid[];
@@ -91,6 +91,6 @@ BEGIN
   SELECT count(*) INTO v_baseline_rows
   FROM school_private.replication_baseline_rows WHERE baseline_id=v_baseline;
   IF v_baseline_rows <> 0 THEN RAISE EXCEPTION 'baseline snapshot rows were not cleaned'; END IF;
-END $;
+END $assertions$;
 
 ROLLBACK;
