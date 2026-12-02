@@ -5,6 +5,8 @@ const RATE_LIMIT = 8;
 const PBKDF2_ITERATIONS = 310000;
 const MAX_MIGRATION_BODY_BYTES = 256 * 1024;
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
+const CORS_ALLOWED_METHODS = "GET,POST,PATCH,DELETE,OPTIONS";
+const CORS_ALLOWED_HEADERS = "apikey,authorization,content-type,prefer,range,x-upsert";
 
 function response(data, status = 200, origin = "") {
   const headers = {
@@ -16,8 +18,8 @@ function response(data, status = 200, origin = "") {
   };
   if (ALLOWED_ORIGINS.has(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS";
-    headers["Access-Control-Allow-Headers"] = "Content-Type,Authorization";
+    headers["Access-Control-Allow-Methods"] = CORS_ALLOWED_METHODS;
+    headers["Access-Control-Allow-Headers"] = CORS_ALLOWED_HEADERS;
   }
   return new Response(JSON.stringify(data), { status, headers });
 }
@@ -252,8 +254,8 @@ export default {
     if (request.method === "OPTIONS") {
       if (!ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: {
-        "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type,Authorization", "Access-Control-Max-Age": "600", Vary: "Origin"
+        "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": CORS_ALLOWED_METHODS,
+        "Access-Control-Allow-Headers": CORS_ALLOWED_HEADERS, "Access-Control-Max-Age": "600", Vary: "Origin"
       }});
     }
     try {
