@@ -176,7 +176,7 @@ async function transferTable(baselineId: string, tableName: string) {
     if (page.length < PAGE_SIZE) break;
   }
 
-  return { table_name: tableName, expected_rows: totalRows, expected_hash: await sha256(tableHashEntries.sort((a,b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0).map(x => x.row_id + ":" + x.row_hash).join("\\n") + (tableHashEntries.length ? "\\n" : "")) };
+  return { table_name: tableName, expected_rows: totalRows, expected_hash: await sha256(tableHashEntries.sort((a,b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0).map(x => x.row_id + ":" + x.row_hash).join("\n") + (tableHashEntries.length ? "\n" : "")) };
 }
 
 Deno.serve(async (req: Request) => {
