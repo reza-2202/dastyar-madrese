@@ -92,3 +92,25 @@ The target design must retain the existing manager workflow: the manager can ass
 8. Obtain separate explicit approval for any production cutover.
 
 **No production action is authorized by this refresh. Keep PR #214 Draft and unmerged; do not deploy the staged Worker.**
+
+
+## Additional engineering work completed in this continuation
+
+- Added `docs/SUPABASE_D1_CONTRACT_INVENTORY_2026-12-02.md`: read-only inventory of 44 declared non-CHECK constraints, 52 source indexes, 23 public functions (21 SECURITY DEFINER), the homework trigger and all three Storage bucket contracts.
+- Added `docs/SUPABASE_SECURITY_GRANTS_RLS_AUDIT_2026-12-02.md`: read-only confirmation of 121 anon table privilege entries across 20 tables, 37 RLS policies and 33 anon/authenticated function EXECUTE grants. Production permissions remain unchanged.
+- Added a LAB ONLY D1 trigger implementation at `cloudflare/d1/lab/003_homework_guidance_sync_triggers.sql` and proof at `docs/D1_HOMEWORK_TRIGGER_LAB_PROOF_2026-12-02.md`.
+- Applied the two homework synchronization triggers only to the isolated D1 schema lab. Synthetic insert/update/Tehran due-date/completion-preservation/deactivation checks passed, and both synthetic rows were removed. The lab was re-read afterward: both triggers exist and both related tables contain zero rows.
+- The lab trigger test closed one narrow subtask only. It does not close the overall trigger/function parity gate.
+
+## Current exact status after this continuation
+
+The most recent branch head is `fba3a333b44612af27e32f825a51696274656c57`. The two latest CI runs for the immediately preceding documentation/SQL commit were successful; CI for the latest security-audit document commit is pending/needs refresh. The Worker/PWA code was not changed in this continuation.
+
+Additional hard blockers now explicitly documented:
+- 21 SECURITY DEFINER functions require per-function review; 33 EXECUTE grants are exposed to anon/authenticated.
+- 121 anon table privilege entries and 37 policies include broad permissive access.
+- The current Worker still fails closed with 501 for REST, Storage, RPC and Functions routes.
+- The source homework trigger is now represented and synthetically exercised in D1 lab, but the other 22 functions and other source behaviors remain unimplemented/unverified.
+- Three Storage bucket contracts are inventoried; none is yet implemented by the Worker.
+
+No production grants, RLS policies, Supabase schema/data, Pages deployment, production Worker, or production D1 were changed. PR #214 remains Draft and unmerged.
