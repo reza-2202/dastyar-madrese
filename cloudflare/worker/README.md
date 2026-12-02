@@ -61,6 +61,19 @@ These are isolated code/test improvements only. They do not integrate this auth 
 - This is preflight compatibility only. REST, Storage, RPC and Functions data routes remain fail-closed with 501 and health still reports `api_ready: false`; widening preflight does not authorize or implement data access.
 - Runtime tests verify all four preflight methods, required headers, and that actual unimplemented REST requests still fail closed.
 
+## Primary-to-backup replication receiver — implementation phase 1
+
+The preparation branch now includes an authenticated `POST /replication/ingest` receiver and additive D1 migration `0004_school_replication_core.sql`.
+
+- HMAC-SHA256 authenticates the exact request body with a five-minute timestamp window.
+- Only the reviewed school operational-table allowlist is accepted. `sa_users` events must omit password material; token/secret-bearing payload keys are rejected.
+- Events carry stable UUIDs, per-row revisions, schema version and authority epoch. Exact replays are idempotent; altered event IDs, duplicate row revisions and stale epochs are rejected.
+- Deletes are retained as tombstones in `school_rows`; older revisions cannot overwrite newer rows or resurrect deleted rows.
+- The receiver accepts primary-to-backup events only while D1 authority mode is `standby` and the configured source ID and epoch match.
+- The endpoint does not mark the baseline complete, enable REST/Storage/RPC, promote D1, or route teacher traffic.
+
+The source-side Supabase transactional outbox, leased dispatcher/retry process, consistent baseline snapshot, storage-object replication, full teacher API, and verified failback are still outstanding. The D1 migration has not been applied to any deployed database, the Worker source has not been deployed, and the PWA is not connected to this endpoint.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
