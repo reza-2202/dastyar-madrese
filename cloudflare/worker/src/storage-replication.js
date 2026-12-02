@@ -80,14 +80,16 @@ export async function handleStorageReplication(request, env, origin = "", action
   const epoch = Number(request.headers.get("X-Authority-Epoch"));
   const contentType = (request.headers.get("Content-Type") || "application/octet-stream").split(";")[0].trim().toLowerCase();
   const expectedHash = (request.headers.get("X-Storage-SHA256") || "").toLowerCase();
+  const baselineId = request.headers.get("X-Storage-Baseline-Id") || "";
   if (!ALLOWED_BUCKETS.has(bucket) || !validObjectKey(objectKey) ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(eventId) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(baselineId) ||
       !Number.isSafeInteger(revision) || revision < 1 ||
       !Number.isSafeInteger(epoch) || epoch < 1 ||
       (action === "put" && (!MIME_BY_BUCKET[bucket].has(contentType) || !/^[a-f0-9]{64}$/.test(expectedHash)))) {
     return json({ ok: false, error: "invalid_storage_replication_metadata" }, 400, origin);
   }
-  const fields = [String(epoch), action, bucket, objectKey, eventId, String(revision),
+  const fields = [String(epoch), action, baselineId, bucket, objectKey, eventId, String(revision),
     action === "put" ? expectedHash : "-", action === "put" ? contentType : "-"];
   if (!await signedRequestValid(request, env, fields)) {
     return json({ ok: false, error: "invalid_storage_signature" }, 401, origin);
@@ -132,11 +134,11 @@ export async function handleStorageReplication(request, env, origin = "", action
     ON CONFLICT(bucket_name,object_key) DO UPDATE SET
       event_id=excluded.event_id,source_revision=excluded.source_revision,
       content_sha256=excluded.content_sha256,content_type=excluded.content_type,
-      byte_size=excluded.byte_size,is_deleted=excluded.is_deleted,updated_at=CURRENT_TIMESTAMP
+      byte_size=excluded.byte_size,is_deleted=excluded.is_deleted,baseline_id=excluded.baseline_id,updated_at=CURRENT_TIMESTAMP
     WHERE excluded.source_revision > school_storage_mirror.source_revision
   `).bind(bucket, objectKey, eventId, revision,
     action === "put" ? expectedHash : null, action === "put" ? contentType : null,
-    action === "put" ? bodyBytes.byteLength : 0, action === "delete" ? 1 : 0).run();
+    action === "put" ? bodyBytes.byteLength : 0, action === "delete" ? 1 : 0, baselineId).run();
 
   const saved = await env.DB.prepare(
     "SELECT event_id,source_revision,is_deleted FROM school_storage_mirror WHERE bucket_name=? AND object_key=?"
@@ -149,3 +151,72 @@ export async function handleStorageReplication(request, env, origin = "", action
 }
 
 export default { fetch: handleStorageReplication };
+
+
+export async function handleStorageBaselineComplete(request, env, origin = "") {
+  if (!env.DB || !env.BACKUP_BUCKET) return json({ ok: false, error: "storage_replication_not_configured" }, 503, origin);
+  const raw = await readBounded(request);
+  if (!raw || raw.byteLength > 16 * 1024) return json({ ok: false, error: "invalid_storage_manifest" }, 413, origin);
+  let body;
+  try { body = JSON.parse(new TextDecoder().decode(raw)); } catch {
+    return json({ ok: false, error: "invalid_storage_manifest_json" }, 400, origin);
+  }
+  const baselineId = body?.baseline_id;
+  const epoch = Number(body?.authority_epoch);
+  const expectedCount = Number(body?.expected_count);
+  const expectedHash = String(body?.manifest_hash || "").toLowerCase();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(baselineId || "") ||
+      !Number.isSafeInteger(epoch) || epoch < 1 || !Number.isSafeInteger(expectedCount) ||
+      expectedCount < 1 || expectedCount > 10000 || !/^[a-f0-9]{64}$/.test(expectedHash)) {
+    return json({ ok: false, error: "invalid_storage_manifest_fields" }, 400, origin);
+  }
+  const timestamp = request.headers.get("X-Replication-Timestamp") || "";
+  const fields = [String(epoch), "complete", baselineId, String(expectedCount), expectedHash];
+  if (!await signedRequestValid(request, env, fields)) {
+    return json({ ok: false, error: "invalid_storage_manifest_signature" }, 401, origin);
+  }
+  if (!await currentAuthority(env.DB, epoch, env.REPLICATION_SOURCE_ID)) {
+    return json({ ok: false, error: "storage_manifest_fenced" }, 409, origin);
+  }
+  const rowsResult = await env.DB.prepare(
+    "SELECT bucket_name,object_key,content_sha256,byte_size FROM school_storage_mirror " +
+    "WHERE baseline_id=? AND is_deleted=0 ORDER BY bucket_name,object_key"
+  ).bind(baselineId).all();
+  const rows = rowsResult.results || [];
+  if (rows.length !== expectedCount) {
+    return json({ ok: false, error: "storage_object_count_mismatch", expected: expectedCount, actual: rows.length }, 409, origin);
+  }
+  let canonical = "";
+  for (const row of rows) {
+    const key = row.bucket_name + "/" + row.object_key;
+    const object = await env.BACKUP_BUCKET.head(key);
+    if (!object || object.customMetadata?.sha256 !== row.content_sha256 ||
+        Number(object.size) !== Number(row.byte_size)) {
+      return json({ ok: false, error: "storage_object_verification_failed", object_key: key }, 409, origin);
+    }
+    canonical += row.bucket_name + "\n" + row.object_key + "\n" +
+      row.content_sha256 + "\n" + String(row.byte_size) + "\n";
+  }
+  if (await digest(new TextEncoder().encode(canonical)) !== expectedHash) {
+    return json({ ok: false, error: "storage_manifest_hash_mismatch" }, 409, origin);
+  }
+  await env.DB.batch([
+    env.DB.prepare(`
+      INSERT INTO school_storage_baselines
+        (baseline_id,source_id,authority_epoch,expected_count,expected_manifest_hash,status,completed_at)
+      VALUES (?,?,?,?,?,'complete',CURRENT_TIMESTAMP)
+      ON CONFLICT(baseline_id) DO UPDATE SET
+        expected_count=excluded.expected_count,expected_manifest_hash=excluded.expected_manifest_hash,
+        status='complete',completed_at=CURRENT_TIMESTAMP
+      WHERE school_storage_baselines.source_id=excluded.source_id
+        AND school_storage_baselines.authority_epoch=excluded.authority_epoch
+    `).bind(baselineId, env.REPLICATION_SOURCE_ID, epoch, expectedCount, expectedHash),
+    env.DB.prepare(`
+      UPDATE school_migration_state SET storage_complete=1,updated_at=CURRENT_TIMESTAMP
+      WHERE id=1 AND authority_mode='standby' AND authority_epoch=? AND replication_source_id=?
+    `).bind(epoch, env.REPLICATION_SOURCE_ID)
+  ]);
+  const state = await env.DB.prepare("SELECT storage_complete FROM school_migration_state WHERE id=1").first();
+  if (Number(state?.storage_complete) !== 1) return json({ ok: false, error: "storage_completion_commit_failed" }, 503, origin);
+  return json({ ok: true, storage_complete: true, verified_objects: rows.length, baseline_id: baselineId }, 200, origin);
+}
