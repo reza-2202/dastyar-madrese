@@ -1,6 +1,30 @@
 import { parseAssignedClassIds, validateTeacherClassAssignments } from "./class-assignment-audit.ts";
 import { assertAuthRevisionProbe } from "./source-schema-preflight.ts";
 import { transformAuthSourceUser } from "./auth-user-transform.ts";
+const PAGE_SIZE = 50;
+const MAX_USERS = 500;
+
+function base64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+}
+
+function trimTrailingSlashes(value: string): string {
+  while (value.endsWith("/")) value = value.slice(0, -1);
+  return value;
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const left = new TextEncoder().encode(a);
+  const right = new TextEncoder().encode(b);
+  let difference = left.length ^ right.length;
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    difference |= (left[i] || 0) ^ (right[i] || 0);
+  }
+  return difference === 0;
+}
+
 
 // Trusted server-side bridge for the legacy sa_users.password login model.
 // This function must never be called from the browser and must never log credentials.
