@@ -1,0 +1,180 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+import worker from "../src/index.js";
+
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
+function b64url(bytes) {
+  return Buffer.from(bytes).toString("base64url");
+}
+async function derive(password, salt, iterations = 310000) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
+  return b64url(new Uint8Array(bits));
+}
+
+async function makeDb({ username = "teacher1", password = "Strong-Test-Password-2026", role = "teacher", classScope = ["class-1"] } = {}) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const user = {
+    user_id: "user-1",
+    username_norm: username,
+    password_hash: await derive(password, salt),
+    password_salt: b64url(salt),
+    password_kdf: "PBKDF2-SHA256",
+    password_iterations: 310000,
+    role,
+    class_scope_json: JSON.stringify(classScope),
+    enabled: 1,
+    must_reset_password: 1,
+    last_login_at: null
+  };
+  const sessions = new Map();
+  const audits = [];
+  let attempts = 0;
+  let windowStartedAt = 0;
+  const DB = {
+    sessions,
+    audits,
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...values) {
+          args = values;
+          return {
+            first: async () => {
+              if (sql.includes("SELECT attempts,window_started_at")) return { attempts, window_started_at: windowStartedAt };
+              if (sql.includes("FROM school_auth_users WHERE username_norm")) return user.username_norm === args[0] ? user : null;
+              if (sql.includes("FROM school_auth_users WHERE user_id")) return user.user_id === args[0] ? user : null;
+              if (sql.includes("FROM school_auth_sessions s JOIN school_auth_users u")) {
+                const session = [...sessions.values()].find(x => x.token_hash === args[0] && !x.revoked_at);
+                if (!session) return null;
+                return {
+                  session_id: session.session_id,
+                  user_id: user.user_id,
+                  expires_at: session.expires_at,
+                  username_norm: user.username_norm,
+                  role: user.role,
+                  class_scope_json: user.class_scope_json,
+                  enabled: user.enabled,
+                  must_reset_password: user.must_reset_password
+                };
+              }
+              return null;
+            },
+            run: async () => {
+              if (sql.includes("INSERT INTO school_auth_rate_limits")) {
+                const now = Number(args[1]);
+                if (!attempts || now - windowStartedAt >= 900) {
+                  attempts = 1;
+                  windowStartedAt = now;
+                } else attempts++;
+              } else if (sql.includes("INSERT INTO school_auth_sessions")) {
+                const [session_id, user_id, token_hash, expires_at, user_agent_hash] = args;
+                sessions.set(session_id, { session_id, user_id, token_hash, expires_at, user_agent_hash, revoked_at: null });
+              } else if (sql.includes("UPDATE school_auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE session_id")) {
+                const session = sessions.get(args[0]);
+                if (session) session.revoked_at = new Date().toISOString();
+              } else if (sql.includes("UPDATE school_auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id")) {
+                for (const session of sessions.values()) if (session.user_id === args[0]) session.revoked_at = new Date().toISOString();
+              } else if (sql.includes("UPDATE school_auth_users SET last_login_at")) {
+                user.last_login_at = new Date().toISOString();
+              } else if (sql.includes("UPDATE school_auth_users SET password_hash")) {
+                user.password_hash = args[0];
+                user.password_salt = args[1];
+                user.password_kdf = "PBKDF2-SHA256";
+                user.password_iterations = args[2];
+                user.must_reset_password = 0;
+              } else if (sql.includes("INSERT INTO school_auth_audit")) {
+                audits.push({ event_id: args[0], user_id: args[1], event_type: args[2], success: args[3], detail_json: args[4] });
+              }
+              return { meta: { changes: 1 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  return { DB, user };
+}
+
+function request(path, { method = "GET", body, token, origin = "https://reza-2202.github.io" } = {}) {
+  const headers = { Origin: origin };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = "Bearer " + token;
+  return new Request("https://school-worker.test" + path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+}
+
+test("valid login issues only an opaque bearer token and stores its hash", async () => {
+  const { DB } = await makeDb();
+  const res = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.user.role, "teacher");
+  assert.deepEqual(body.user.class_scope, ["class-1"]);
+  assert.equal(body.user.must_reset_password, true);
+  assert.equal(typeof body.token, "string");
+  assert.ok(body.token.length >= 40);
+  assert.equal(JSON.stringify(body).includes("password_hash"), false);
+  assert.equal(DB.sessions.size, 1);
+  assert.notEqual([...DB.sessions.values()][0].token_hash, body.token);
+});
+
+test("wrong password never creates a session and returns a generic error", async () => {
+  const { DB } = await makeDb();
+  const res = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "wrong-password" }
+  }), { DB });
+  assert.equal(res.status, 401);
+  assert.deepEqual(await res.json(), { ok: false, error: "invalid_credentials" });
+  assert.equal(DB.sessions.size, 0);
+});
+
+test("issued session authenticates, logout revokes it, and replay is denied", async () => {
+  const { DB } = await makeDb();
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  const me = await worker.fetch(request("/auth/me", { token }), { DB });
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).user.id, "user-1");
+
+  const logout = await worker.fetch(request("/auth/logout", { method: "POST", token }), { DB });
+  assert.equal(logout.status, 200);
+  assert.deepEqual(await logout.json(), { ok: true, revoked: true });
+
+  const replay = await worker.fetch(request("/auth/me", { token }), { DB });
+  assert.equal(replay.status, 401);
+});
+
+test("login rate limiter blocks attempts beyond the configured threshold", async () => {
+  const { DB } = await makeDb();
+  let last;
+  for (let i = 0; i < 9; i++) {
+    last = await worker.fetch(request("/auth/login", {
+      method: "POST",
+      body: { username: "teacher1", password: "wrong-password" }
+    }), { DB });
+  }
+  assert.equal(last.status, 429);
+  assert.deepEqual(await last.json(), { ok: false, error: "too_many_attempts" });
+  assert.equal(DB.sessions.size, 0);
+});
+
+test("disallowed origin receives no cross-origin authorization headers", async () => {
+  const { DB } = await makeDb();
+  const res = await worker.fetch(request("/health", { origin: "https://untrusted.example" }), { DB });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
+});
