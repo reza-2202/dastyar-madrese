@@ -4489,7 +4489,7 @@ async function getCachedStudentPhotoUrl(id,photoPath,owner){
 }
 async function cacheStudentPhotoFromUrl(id,photoPath,signedUrl,owner){
  owner=String(owner||studentPhotoOwnerKey());
- try{if(owner!==studentPhotoOwnerKey())return '';var response=await fetch(signedUrl,{cache:'default'});if(!response.ok)throw new Error('دریافت عکس ناموفق بود: '+response.status);var blob=await response.blob();if(owner!==studentPhotoOwnerKey())return '';if(!/^image\\//i.test(blob.type)||!blob.size||blob.size>STUDENT_PHOTO_MAX_BYTES)throw new Error('نوع یا حجم عکس دریافتی مجاز نیست');await putStudentPhotoRecord(id,blob,photoPath,owner);if(owner!==studentPhotoOwnerKey())return '';return studentPhotoObjectUrl(id,blob,owner);}catch(e){console.warn('ذخیره پایدار عکس دانش‌آموز ناموفق بود:',e);return '';}
+ try{if(owner!==studentPhotoOwnerKey())return '';var response=await fetch(signedUrl,{cache:'default'});if(!response.ok)throw new Error('دریافت عکس ناموفق بود: '+response.status);var blob=await response.blob();if(owner!==studentPhotoOwnerKey())return '';if(!/^image\//i.test(blob.type)||!blob.size||blob.size>STUDENT_PHOTO_MAX_BYTES)throw new Error('نوع یا حجم عکس دریافتی مجاز نیست');await putStudentPhotoRecord(id,blob,photoPath,owner);if(owner!==studentPhotoOwnerKey())return '';return studentPhotoObjectUrl(id,blob,owner);}catch(e){console.warn('ذخیره پایدار عکس دانش‌آموز ناموفق بود:',e);return '';}
 }
 async function hydrateStudentPhotosFromIndexedDB(){
  var owner=studentPhotoOwnerKey(),generation=studentPhotoHydrationGeneration;
