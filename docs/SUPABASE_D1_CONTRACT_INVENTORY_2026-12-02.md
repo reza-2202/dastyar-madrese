@@ -72,3 +72,10 @@ The D1/Worker prototype has no compatible Storage gateway yet. Bucket visibility
 The earlier sentence above stating that the source homework synchronization trigger is not present in the D1 schema lab is superseded. The lab-only SQL `cloudflare/d1/lab/003_homework_guidance_sync_triggers.sql` has since been applied to the isolated D1 schema lab. Both `sa_student_guidance_homework_sync_insert` and `sa_student_guidance_homework_sync_update` are now present there, and synthetic insert/update/deactivation/completion-preservation tests passed. The test records were cleaned up and the related lab tables were re-read as empty. See `docs/D1_HOMEWORK_TRIGGER_LAB_PROOF_2026-12-02.md`.
 
 This correction applies only to the isolated D1 schema lab. It does not claim that all trigger semantics are closed, and it does not change the remaining RPC/Edge Function/Storage/authorization release blockers. No production trigger or data was modified.
+
+
+## Finance amount correction after initial inventory — 2026-12-02
+
+The earlier `REAL` mismatch statement is superseded for the isolated D1 schema lab only. The lab-only migration `cloudflare/d1/lab/004_finance_integer_toman.sql` rebuilds `sa_finance.amount` as positive INTEGER with `typeof(amount)='integer'`. The source UI labels the amount as Toman and uses whole-number step=1; a read-only aggregate against the source found 44 records and no fractional values. No source finance rows were copied or individually selected. Synthetic lab tests accepted an integer, rejected a fractional value and zero, and left the lab table empty after cleanup.
+
+This does not change the PostgreSQL NUMERIC source column, does not yet wire `parseTomanAmount()` into a REST write route, and does not close the other schema defaults/constraints/index parity gates.
