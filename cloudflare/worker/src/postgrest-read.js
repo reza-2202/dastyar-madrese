@@ -107,9 +107,11 @@ export async function handlePostgrestRead(request, env, auth, origin = "") {
   let limit = parsed.limit;
   const range = request.headers.get("Range");
   if (range) {
-    const match = /^(\\d+)-(\\d+)$/.exec(range.trim());
-    if (!match) return json({ ok: false, error: "invalid_range" }, 400, origin);
-    const start = Number(match[1]), end = Number(match[2]);
+    const parts = range.trim().split("-");
+    const validParts = parts.length === 2 && parts.every(part =>
+      part.length > 0 && [...part].every(char => char >= "0" && char <= "9"));
+    if (!validParts) return json({ ok: false, error: "invalid_range" }, 400, origin);
+    const start = Number(parts[0]), end = Number(parts[1]);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start || end - start + 1 > 500) {
       return json({ ok: false, error: "invalid_range" }, 400, origin);
     }
