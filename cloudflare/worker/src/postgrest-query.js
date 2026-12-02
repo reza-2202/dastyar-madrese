@@ -1,6 +1,6 @@
 // Safe, side-effect-free parser for the subset of PostgREST query syntax observed in the school PWA.
 // Deliberately not wired to HTTP routes until per-table schema and role policies are complete.
-const TABLES = new Set(["sa_activities","sa_attendance","sa_class_homework","sa_class_homework_feedback","sa_classes","sa_competencies","sa_discipline","sa_documents","sa_evaluations","sa_finance","sa_homework_feedback","sa_homework_tasks","sa_messages","sa_parent_contacts","sa_scores","sa_student_guidance","sa_students","sa_users","sa_weekly_schedules"]);
+const TABLES = new Set(["sa_achievements","sa_parent_portal_packages","sa_teacher_parent_link_permission","sa_activities","sa_attendance","sa_class_homework","sa_class_homework_feedback","sa_classes","sa_competencies","sa_discipline","sa_documents","sa_evaluations","sa_finance","sa_homework_feedback","sa_homework_tasks","sa_messages","sa_parent_contacts","sa_scores","sa_student_guidance","sa_students","sa_users","sa_weekly_schedules"]);
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FILTER_OPERATORS = new Set(["eq","neq","gt","gte","lt","lte","like","ilike","is","in"]);
 function invalid(reason) { const error = new TypeError(reason); error.code = "invalid_postgrest_query"; throw error; }
