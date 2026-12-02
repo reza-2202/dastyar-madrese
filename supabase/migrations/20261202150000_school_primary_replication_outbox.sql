@@ -96,7 +96,10 @@ BEGIN
   VALUES
     (TG_TABLE_NAME,v_row_id,v_operation,v_revision,1,1,clock_timestamp(),v_payload);
 
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
 END;
 $$;
 
