@@ -270,7 +270,7 @@ CREATE TABLE sa_student_guidance (
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE sa_student_photo_tokens (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), token TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL, username TEXT NOT NULL, role TEXT NOT NULL, class_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(class_ids) AND json_type(class_ids)='array'), expires_at TEXT NOT NULL DEFAULT (datetime('now','+12 hours')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_used_at TEXT);
+CREATE TABLE sa_student_photo_tokens (id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6)))), token TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL, username TEXT NOT NULL, role TEXT NOT NULL, class_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(class_ids) AND json_type(class_ids)='array'), expires_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now','+12 hours')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_used_at TEXT);
 
 CREATE TABLE "sa_students" (
  "id" TEXT NOT NULL,
