@@ -48,7 +48,7 @@ These are deliberately standalone helpers. They are **not wired into REST/RPC ro
 
 ## Replication journal allowlist gap
 
-The Worker migration journal currently accepts only a subset of source table names. It does not include several live tables, including `sa_users`, `sa_messages`, `sa_documents`, `sa_shared_inbox_*`, `sa_student_photo_tokens`, and `teacher_entries`. The current `/rest`, `/storage`, `/rpc`, and `/functions` routes still return 501.
+The Worker migration journal currently accepts 18 of the 27 live public tables. The nine source tables omitted from its allowlist are exactly: `profiles`, `sa_documents`, `sa_messages`, `sa_shared_inbox_bootstrap`, `sa_shared_inbox_files`, `sa_shared_inbox_tokens`, `sa_student_photo_tokens`, `sa_users`, and `teacher_entries`. The current `/rest`, `/storage`, `/rpc`, and `/functions` routes still return 501.
 
 This is an intentional fail-closed restriction, not a feature-complete replication contract. Do not widen the allowlist until each table has:
 - an explicit row identity and ordering/conflict policy;
