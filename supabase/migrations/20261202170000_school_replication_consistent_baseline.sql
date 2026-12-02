@@ -143,7 +143,7 @@ RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, school_private
-AS $
+AS $func$
 DECLARE
   v_updated boolean;
 BEGIN
@@ -160,7 +160,7 @@ BEGIN
   DELETE FROM school_private.replication_baseline_rows WHERE baseline_id=p_baseline_id;
   RETURN v_updated;
 END;
-$;
+$func$;
 
 REVOKE ALL ON FUNCTION public.sa_replication_create_baseline_snapshot() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.sa_replication_read_baseline_chunk(uuid,text,text,integer) FROM PUBLIC, anon, authenticated;
