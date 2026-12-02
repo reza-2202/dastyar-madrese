@@ -29,7 +29,11 @@ function fakeDb() {
 }
 
 async function request(body, signatureOverride) {
-  const raw = JSON.stringify(body);
+  const raw = JSON.stringify({
+    sync_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    final_batch: false,
+    ...body,
+  });
   const timestamp = String(Math.floor(Date.now() / 1000));
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -143,4 +147,40 @@ test("stale disable events cannot revoke sessions belonging to a newer account r
   assert.match(DB.calls[0].sql, /source_revision < \?/);
   assert.deepEqual(DB.calls[0].args, ["teacher-1", "teacher-1", 2]);
   assert.match(DB.calls[1].sql, /source_revision < \?/);
+});
+
+
+test("complete auth snapshots atomically disable accounts absent from the source", async () => {
+  const DB = fakeDb();
+  const response = await handleReplicationAuthUsers(await request({
+    schema_version: 1, source_id: SOURCE, authority_epoch: 1,
+    final_batch: true, users: [user],
+  }), env(DB));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).snapshot_finalized, true);
+  assert.equal(DB.calls.length, 4);
+  assert.match(DB.calls[2].sql, /last_seen_sync_id IS NOT \?/);
+  assert.match(DB.calls[3].sql, /SET enabled=0/);
+  assert.deepEqual(DB.calls[3].args, ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]);
+});
+
+test("an empty final auth snapshot is valid and disables all mirrored accounts", async () => {
+  const DB = fakeDb();
+  const response = await handleReplicationAuthUsers(await request({
+    schema_version: 1, source_id: SOURCE, authority_epoch: 1,
+    final_batch: true, users: [],
+  }), env(DB));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).snapshot_finalized, true);
+  assert.equal(DB.calls.length, 2);
+  assert.match(DB.calls[1].sql, /SET enabled=0/);
+});
+
+test("an empty non-final auth batch is rejected without touching accounts", async () => {
+  const DB = fakeDb();
+  const response = await handleReplicationAuthUsers(await request({
+    schema_version: 1, source_id: SOURCE, authority_epoch: 1, users: [],
+  }), env(DB));
+  assert.equal(response.status, 400);
+  assert.equal(DB.calls.length, 0);
 });
