@@ -135,7 +135,7 @@ async function transferTable(baselineId: string, tableName: string) {
   let lastId: string | null = null;
   let pageNumber = 0;
   let totalRows = 0;
-  let tableHashInput = "";
+  const tableHashEntries: string[] = [];
 
   while (true) {
     let query = admin.from(tableName).select(SELECTS[tableName] || "*")
@@ -176,7 +176,7 @@ async function transferTable(baselineId: string, tableName: string) {
     if (page.length < PAGE_SIZE) break;
   }
 
-  return { table_name: tableName, expected_rows: totalRows, expected_hash: await sha256(tableHashInput) };
+  return { table_name: tableName, expected_rows: totalRows, expected_hash: await sha256(tableHashEntries.sort().join("\\n") + (tableHashEntries.length ? "\\n" : "")) };
 }
 
 Deno.serve(async (req: Request) => {
