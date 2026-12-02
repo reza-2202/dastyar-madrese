@@ -81,7 +81,7 @@ BEGIN
   -- Never copy the legacy plaintext teacher password or credential-like fields.
   -- This is a data safety boundary, not the long-term authentication design.
   v_payload := CASE WHEN v_operation = 'delete' THEN NULL ELSE
-    v_row - ARRAY['password','token','token_hash','secret','authorization','service_role_key']
+    v_row - ARRAY['password','token','token_id','token_hash','secret','authorization','service_role_key','api_key']
   END;
 
   INSERT INTO school_private.replication_row_revisions(table_name,row_id,revision,updated_at)
