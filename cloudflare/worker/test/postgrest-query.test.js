@@ -8,23 +8,34 @@ test("parses select, filters, ordering and pagination", () => {
  assert.deepEqual(q.order,[{column:"first_name",direction:"asc",nulls:"nullslast"}]); assert.equal(q.limit,50); assert.equal(q.offset,10);
 });
 test("supports scalar operators and preserves values as data", () => {
- const q=parsePostgrestReadRequest("https://worker.test/rest/v1/sa_attendance?status=eq.present&date=gte.2026-01-01&notes=ilike.*late*&approved=is.false");
- assert.deepEqual(q.filters.map(x=>x.operator),["eq","gte","ilike","is"]); assert.equal(q.filters[2].value,"*late*");
+ const q=parsePostgrestReadRequest("https://worker.test/rest/v1/sa_discipline?status=eq.pending&date=gte.2026-01-01&details=ilike.*late*");
+ assert.deepEqual(q.filters.map(x=>x.operator),["eq","gte","ilike"]); assert.equal(q.filters[2].value,"*late*");
+ const attendance=parsePostgrestReadRequest("https://worker.test/rest/v1/sa_attendance?notice_approved=is.false");
+ assert.equal(attendance.filters[0].operator,"is");
 });
 test("supports bounded IN filters", () => {
  const q=parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?id=in.(id-1,id-2,id-3)"); assert.deepEqual(q.filters[0].value,["id-1","id-2","id-3"]);
 });
-test("accepts every table in the audited PWA data contract", () => {
+test("accepts only live direct PWA table resources", () => {
  const tables = [
   "sa_users","sa_classes","sa_students","sa_attendance","sa_scores","sa_competencies",
   "sa_activities","sa_evaluations","sa_discipline","sa_finance","sa_student_guidance",
-  "sa_parent_contacts","sa_documents","sa_homework_tasks","sa_homework_feedback",
-  "sa_class_homework","sa_class_homework_feedback","sa_weekly_schedules","sa_messages",
-  "sa_achievements","sa_parent_portal_packages","sa_teacher_parent_link_permission"
+  "sa_documents","sa_homework_tasks","sa_homework_feedback","sa_class_homework",
+  "sa_class_homework_feedback","sa_weekly_schedules","sa_messages"
  ];
  for (const table of tables) {
   assert.equal(parsePostgrestReadRequest("https://worker.test/rest/v1/"+table).table, table);
  }
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_parent_contacts"),/table_unavailable_sa_parent_contacts/);
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_achievements"),/table_not_allowlisted/);
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_parent_portal_packages"),/table_not_allowlisted/);
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_teacher_parent_link_permission"),/table_not_allowlisted/);
+});
+test("rejects secret and unknown columns even when the table itself is allowed", () => {
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_users?select=password"),/unknown_or_forbidden_column/);
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?select=id,unknown_field"),/unknown_or_forbidden_column/);
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?unknown_field=eq.x"),/unknown_or_forbidden_filter_column/);
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?order=unknown_field.asc"),/unknown_or_forbidden_order_column/);
 });
 test("rejects tables outside the school PWA allowlist", () => { assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/auth_users"),/table_not_allowlisted/); });
 test("rejects nested selects and unsafe identifiers", () => {
