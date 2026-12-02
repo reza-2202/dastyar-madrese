@@ -94,6 +94,10 @@ DECLARE
   v_payload jsonb;
   v_revision bigint;
 BEGIN
+  IF TG_OP = 'UPDATE' AND to_jsonb(OLD) = to_jsonb(NEW) THEN
+    RETURN NEW;
+  END IF;
+
   IF TG_OP = 'DELETE' THEN
     v_row := to_jsonb(OLD);
     v_operation := 'delete';
