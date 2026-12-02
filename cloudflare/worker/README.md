@@ -128,6 +128,15 @@ Cloudflare currently reports that R2 is not enabled for this account (the R2 buc
 - Routes are guarded by `STORAGE_REPLICATION_ENABLED=true` and still require an actual `BACKUP_BUCKET` R2 binding. The feature is disabled by default; no R2 bucket was provisioned and no production object was copied or changed.
 - This is the receiving side only. A trusted Supabase-side exporter, object enumeration/download, signed upload client, full 70-object checksum reconciliation and R2 restore test are still required. Therefore `storage_complete` remains false and failover remains blocked.
 
+
+## Verifiable Supabase Storage baseline — isolated implementation stage
+
+- Added `supabase/functions/replication-storage-baseline/index.ts` to enumerate and download objects from the three school buckets, send signed binary PUTs to the Worker, and submit a final manifest.
+- The Worker checks each payload SHA-256, stores the object in R2, records its source revision and baseline ID in D1, then verifies every R2 object with `head()`, byte size and stored SHA-256 before setting `school_migration_state.storage_complete=1`.
+- D1 migrations `0009` and `0010` add the mirror manifest and completion state. CI applies both to an isolated SQLite fixture.
+- The initial snapshot and continuous object-change replication are intentionally separate gates. `storage_change_sync_ready` remains false and is required by the promotion policy. No source files are modified by the exporter.
+- This function is not deployed; R2 is not provisioned. The initial 70-object snapshot has not been run. Object updates/deletes after the snapshot still need a durable change dispatcher and verified retry path.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
