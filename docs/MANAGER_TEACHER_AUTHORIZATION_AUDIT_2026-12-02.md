@@ -60,3 +60,20 @@ The SQLite-backed scenarios run on the Node 22 failover workflow. They are condi
 7. Only after all API, baseline, storage, and failback gates pass may readiness or teacher traffic be considered.
 
 The health endpoint must continue reporting `api_ready=false` and `teacher_traffic_enabled=false`. This audit is a code-level authorization hardening step, not proof that the standby server is ready for real school use.
+
+## Authoritative teacher-to-class reconciliation — branch-only follow-up
+
+The PWA source confirms that teacher accounts carry `sa_users.class_ids`, while the authoritative class catalogue is `sa_classes(id, teacher_user, teacher_name)`. The existing PWA supports two identity conventions: account `username` matching class `teacher_user`, or account `full_name`/ `username` matching class `teacher_name`. The branch auth mirror now checks these relationships before hashing or sending each teacher account.
+
+- Reads the authoritative class catalogue from the primary Supabase source using a bounded read-only request (maximum 500 class rows).
+- Rejects malformed, duplicate, oversized, or unknown class IDs.
+- Rejects a teacher whose assigned class row is owned by a different teacher identity.
+- Accepts either identity convention already used by the PWA, avoiding a forced change to the live login naming model.
+- Manager accounts are not restricted by teacher-class reconciliation.
+- Any mismatch aborts the auth snapshot before that page is mirrored; it does not silently grant the class or rewrite source assignments.
+- Added seven Deno tests covering both supported identity conventions, valid assignments, missing classes, cross-teacher assignment, malformed/duplicate IDs, and manager handling.
+
+Validation on branch head `8e256a901b34faf5c970df0824b87864251499ef`:
+- Worker safety and PWA guardrail workflow: passed (143 Worker tests, plus the 4 dispatcher tests and all Deno type checks).
+- Teacher class assignment reconciliation: 7 Deno tests passed.
+- This remains a code/fixture validation only. It has not been run against live Supabase data, and no production credentials, schema, or teacher traffic were touched.
