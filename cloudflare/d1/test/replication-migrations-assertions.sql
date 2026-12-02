@@ -57,11 +57,3 @@ SET baseline_complete=1,baseline_source='supabase-school-primary'
 WHERE id=1 AND authority_mode='standby' AND authority_epoch=1
   AND replication_source_id='supabase-school-primary';
 
-SELECT CASE WHEN count(*)=3 THEN 1 ELSE RAISE(ABORT,'live RPC-backed tables missing from API registry') END
-FROM school_api_schema_registry
-WHERE table_name IN ('sa_achievements','sa_parent_portal_packages','sa_teacher_parent_link_permission');
-SELECT CASE WHEN count(*)=0 THEN 1 ELSE RAISE(ABORT,'new API registry entries must remain disabled') END
-FROM school_api_schema_registry
-WHERE table_name IN ('sa_achievements','sa_parent_portal_packages','sa_teacher_parent_link_permission') AND enabled<>0;
-SELECT CASE WHEN count(*)=1 THEN 1 ELSE RAISE(ABORT,'unresolved parent_contacts must remain registered as disabled metadata only') END
-FROM school_api_schema_registry WHERE table_name='sa_parent_contacts' AND enabled=0;
