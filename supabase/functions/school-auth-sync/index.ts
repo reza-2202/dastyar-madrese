@@ -99,7 +99,7 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    let offset = 0;
+    let lastId: string | null = null;
     let sent = 0;
     const syncId = crypto.randomUUID();
 
@@ -132,8 +132,10 @@ Deno.serve(async (request: Request) => {
         select: "id,username,password,role,class_ids,auth_revision",
         order: "id.asc",
         limit: String(PAGE_SIZE),
-        offset: String(offset),
       });
+      // Keyset pagination avoids skipping a live account if a prior row is
+      // deleted while a multi-page auth snapshot is being mirrored.
+      if (lastId !== null) query.set("id", "gt." + lastId);
       const sourceResponse = await fetch(
         supabaseUrl + "/rest/v1/sa_users?" + query.toString(),
         { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } },
@@ -157,7 +159,8 @@ Deno.serve(async (request: Request) => {
 
       const users = [];
       for (const source of sourceUsers) {
-        if (typeof source.id !== "string" && typeof source.id !== "number") throw new Error("invalid_user_id");
+        if ((typeof source.id !== "string" && typeof source.id !== "number") ||
+            !String(source.id).trim() || String(source.id).length > 256) throw new Error("invalid_user_id");
         if (typeof source.username !== "string" || typeof source.password !== "string" ||
             source.password.length < 1 || source.password.length > 256) {
           throw new Error("invalid_source_credential_record");
@@ -182,7 +185,7 @@ Deno.serve(async (request: Request) => {
       const finalBatch = sourceUsers.length < PAGE_SIZE;
       await sendBatch(users, finalBatch);
       sent += sourceUsers.length;
-      offset += sourceUsers.length;
+      lastId = String(sourceUsers[sourceUsers.length - 1].id);
       if (finalBatch) break;
     }
 
