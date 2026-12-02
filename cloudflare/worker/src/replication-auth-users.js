@@ -189,8 +189,10 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
       WHERE user_id IN (
         SELECT user_id FROM school_auth_users
         WHERE enabled=1 AND last_seen_sync_id IS NOT ?
+      ) AND EXISTS (
+        SELECT 1 FROM school_auth_sync_state WHERE id=1 AND generation=? AND active_sync_id=?
       )
-    `).bind(body.sync_id));
+    `).bind(body.sync_id, body.sync_generation, body.sync_id));
     statements.push(env.DB.prepare(`
       UPDATE school_auth_users
       SET enabled=0,updated_at=CURRENT_TIMESTAMP
