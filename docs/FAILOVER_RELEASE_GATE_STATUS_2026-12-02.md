@@ -54,3 +54,41 @@ The staged Worker authentication code is only an isolated foundation. It is not 
 8. Obtain explicit manager approval, then plan a separate controlled cutover. No automatic release follows from this document.
 
 **Release rule:** Any open critical gate blocks teacher traffic and production cutover. Passing unit tests or a successful replication proof-of-concept does not waive these gates.
+
+
+## Verification refresh — 2026-12-02 16:21 local time
+
+The register was refreshed against the current branch head and live metadata after the initial draft was committed.
+
+- Current PR head: `49e9059ccc3f37df3b90531ec1e4ccbb9c072987`; PR #214 remains open, Draft, unmerged, and targets `main`.
+- Latest push CI run for that exact head: run #247 (`46884959023`), completed successfully. The matching pull-request run #248 (`46884969582`) also completed successfully.
+- The worker-contract job passed all steps: `node --check sw.js`, PWA/cache guardrails, student-photo cache guardrails, homework query-scope tests, and Worker tests. Worker suite result: **35 passed, 0 failed**. The Node.js 20 deprecation notice from GitHub Actions is a warning, not a test failure.
+- Fresh Supabase metadata read: 27 public tables, 303 columns; 29 recorded migrations; three active Edge Functions (`teacher-shared-inbox`, `award-certificate`, `student-photos`). Their current metadata reports `verify_jwt=false`; each function's own authentication/authorization contract must therefore be explicitly verified before parity or cutover. No function code or school rows were changed/read in this refresh.
+- The branch's direct comparison established all 27 table names, all 303 column names and all primary keys match in the isolated D1 schema lab. This does **not** close semantic parity: PostgreSQL `NUMERIC` versus D1 `REAL` for `sa_finance.amount`, JSONB/array behavior, defaults, constraints, indexes, timestamp/date behavior and function/trigger semantics still need exact conversion and runtime evidence. `sa_parent_contacts` remains referenced by the PWA but absent from the source public catalog.
+- The existing D1 logical backup/restore test covers only the existing D1 schema and its 21 metadata/control rows. It is not a Supabase school-data or Storage backup and cannot support a real school cutover.
+
+### Current gate count
+
+There are **8 major release gates** in this register:
+- **1 PASS (isolation boundary for the work performed)** — no production deployment, merge, teacher traffic switch, Supabase write/policy change or production D1 change.
+- **2 PARTIAL / OPEN** — schema parity and backup/restore. Table/column/PK matching and the isolated D1 logical restore rehearsal are proven, but full semantics and authoritative school-data/Storage recovery are not.
+- **5 OPEN** — identity/manager-controlled password compatibility; authenticated REST gateway and role/class authorization; RPC/triggers/Edge Functions/Storage; durable two-way replication/offline/conflict/failback; end-to-end device/performance/quota acceptance.
+
+This is a count of **major release gates**, not a claim that only eight coding tasks remain. Each gate contains multiple implementation and acceptance tasks. A realistic task-level count can only be fixed after the API/RPC/Storage contracts and identity design are decomposed and estimated.
+
+### Explicitly preserved authentication requirement
+
+The target design must retain the existing manager workflow: the manager can assign/change and view each teacher's assigned password; teachers continue to sign in using that manager-assigned credential; offline operation must have a tested compatible path. A one-way password hash alone cannot satisfy manager-visible password retrieval. Do not silently replace this with teacher self-service-only passwords, do not copy existing plaintext passwords, and do not connect the current PWA to the staged Worker until a secure design satisfying this requirement has been implemented and tested with synthetic accounts.
+
+### Next engineering order
+
+1. Finish a source-to-target semantic schema matrix and resolve the `sa_parent_contacts` mismatch and exact financial decimal representation.
+2. Specify manager/teacher identity, credential visibility/recovery, offline login and session lifecycle; test only synthetic users.
+3. Implement and test a deny-by-default authenticated table gateway and a complete manager/teacher/class authorization matrix.
+4. Implement exact RPC, trigger, Edge Function, Storage and Realtime contracts.
+5. Complete durable outbox/inbox replication, ordering, idempotency, tombstones, conflict resolution, replay, failback and split-brain fencing.
+6. Run D1-backed integration and full synthetic dataset round-trip tests.
+7. Perform Android/PWA offline restart, account switching, low-quota, load/latency, security, cost and backup/rollback rehearsals.
+8. Obtain separate explicit approval for any production cutover.
+
+**No production action is authorized by this refresh. Keep PR #214 Draft and unmerged; do not deploy the staged Worker.**
