@@ -1,6 +1,6 @@
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const RFC3339_WITH_ZONE_RE = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/i;
-const PG_DATE_RE = /^(\\d{4})-(\\d{2})-(\\d{2})$/;
+const RFC3339_WITH_ZONE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
+const PG_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = (2n ** 63n) - 1n;
 
@@ -86,7 +86,7 @@ export function encodeInt64(value) {
     throw new TypeError("int64_must_be_exact");
   }
   const text = String(value);
-  if (!/^-?(0|[1-9]\\d*)$/.test(text)) throw new TypeError("invalid_int64");
+  if (!/^-?(0|[1-9]\d*)$/.test(text)) throw new TypeError("invalid_int64");
   const parsed = BigInt(text);
   if (parsed < INT64_MIN || parsed > INT64_MAX) throw new RangeError("int64_out_of_range");
   return parsed.toString();
