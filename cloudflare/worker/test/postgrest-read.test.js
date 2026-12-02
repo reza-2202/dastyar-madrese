@@ -114,7 +114,7 @@ test("read handler executes against the replicated row store only after all gate
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), [{id:"s1"}]);
   assert.match(executed.sql, /FROM school_rows r/);
-  assert.deepEqual(executed.params, ["sa_students","class-1","class-1",100,0]);
+  assert.deepEqual(executed.params, ["sa_students","class-1","class-2","class-1",100,0]);
 });
 
 test("every PWA table has an explicit teacher authorization classification", () => {
