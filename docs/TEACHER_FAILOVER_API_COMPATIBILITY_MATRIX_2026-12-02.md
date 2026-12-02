@@ -93,6 +93,8 @@ A fresh metadata-only inventory confirmed that 18 of the 19 direct PWA table res
 
 The experimental Worker now has a generated metadata validation contract at `cloudflare/worker/src/live-api-schema.js` for the 18 existing PWA resources. It excludes the legacy plaintext `sa_users.password` field, marks `sa_parent_contacts` as missing, and keeps token/bootstrap tables outside the generic resource list. Unit tests cover those safety invariants.
 
+The existing side-effect-free PostgREST query parser has also been tightened to use the verified 18-table/212-column metadata allowlist: it rejects the absent `sa_parent_contacts` relation, RPC-only tables on generic REST routes, and the legacy plaintext `sa_users.password` column. Parser tests now cover those boundaries. The parser is still deliberately not connected to HTTP routes; authorization and durable CRUD are not yet implemented.
+
 The Worker health response now names the individual API blockers instead of collapsing them into one generic API-incomplete flag:
 - PostgREST table API not implemented
 - RPC compatibility not implemented
