@@ -31,7 +31,10 @@ async function authenticate(request, env, origin) {
   }
   if (!body || body.schema_version !== 1 || body.source_id !== env.REPLICATION_SOURCE_ID ||
       !Number.isSafeInteger(body.authority_epoch) || body.authority_epoch < 1 ||
-      !Array.isArray(body.users) || body.users.length < 1 || body.users.length > 50) {
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.sync_id || "") ||
+      typeof body.final_batch !== "boolean" ||
+      !Array.isArray(body.users) || body.users.length > 50 ||
+      (body.users.length === 0 && body.final_batch !== true)) {
     return { response: json({ ok: false, error: "invalid_auth_replication_envelope" }, 400, origin) };
   }
   const state = await env.DB.prepare(
@@ -115,8 +118,8 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
     statements.push(env.DB.prepare(`
       INSERT INTO school_auth_users
         (user_id,username_norm,password_hash,password_salt,password_kdf,password_iterations,
-         role,class_scope_json,enabled,must_reset_password,source_revision,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,1,0,?,CURRENT_TIMESTAMP)
+         role,class_scope_json,enabled,must_reset_password,source_revision,last_seen_sync_id,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,1,0,?,?,CURRENT_TIMESTAMP)
       ON CONFLICT(user_id) DO UPDATE SET
         username_norm=excluded.username_norm,
         password_hash=excluded.password_hash,
@@ -128,19 +131,43 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
         enabled=1,
         must_reset_password=0,
         source_revision=excluded.source_revision,
+        last_seen_sync_id=excluded.last_seen_sync_id,
         updated_at=CURRENT_TIMESTAMP
       WHERE excluded.source_revision > school_auth_users.source_revision
+         OR excluded.last_seen_sync_id IS NOT school_auth_users.last_seen_sync_id
     `).bind(
       user.user_id, username, user.password_hash, user.password_salt, user.password_kdf,
-      user.password_iterations, role, JSON.stringify(classScope), user.source_revision
+      user.password_iterations, role, JSON.stringify(classScope), user.source_revision, body.sync_id
     ));
+  }
+
+  if (body.final_batch) {
+    // The Edge Function marks final_batch only after every source page was read
+    // and delivered. Disable accounts absent from this complete snapshot and
+    // revoke their sessions in the same atomic D1 batch.
+    statements.push(env.DB.prepare(`
+      UPDATE school_auth_sessions
+      SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP)
+      WHERE user_id IN (
+        SELECT user_id FROM school_auth_users
+        WHERE enabled=1 AND last_seen_sync_id IS NOT ?
+      )
+    `).bind(body.sync_id));
+    statements.push(env.DB.prepare(`
+      UPDATE school_auth_users
+      SET enabled=0,updated_at=CURRENT_TIMESTAMP
+      WHERE enabled=1 AND last_seen_sync_id IS NOT ?
+    `).bind(body.sync_id));
   }
 
   const results = await env.DB.batch(statements);
   // Each pair is [session revocation, auth-row mutation].
   const updated = results.reduce((sum, item, index) =>
     index % 2 === 1 ? sum + Number(item?.meta?.changes || 0) : sum, 0);
-  return json({ ok: true, received: body.users.length, auth_rows_changed: updated }, 200, origin);
+  return json({
+    ok: true, received: body.users.length, auth_rows_changed: updated,
+    snapshot_finalized: body.final_batch,
+  }, 200, origin);
 }
 
 export default { fetch: handleReplicationAuthUsers };
