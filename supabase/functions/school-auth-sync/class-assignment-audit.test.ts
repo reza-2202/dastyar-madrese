@@ -36,7 +36,7 @@ Deno.test("rejects class IDs absent from authoritative sa_classes", () => {
       [{ id: "u1", username: "teacher.one", full_name: "نام اول", role: "teacher", class_ids: ["unknown"] }],
       classes,
     );
-  } catch (error) { thrown = error.message === "teacher_class_assignment_missing_class"; }
+  } catch (error) { thrown = error instanceof Error && error.message === "teacher_class_assignment_missing_class"; }
   if (!thrown) throw new Error("expected missing class to be rejected");
 });
 
@@ -47,7 +47,7 @@ Deno.test("rejects class assigned to a different teacher identity", () => {
       [{ id: "u1", username: "teacher.one", full_name: "نام اول", role: "teacher", class_ids: ["c2ب"] }],
       classes,
     );
-  } catch (error) { thrown = error.message === "teacher_class_assignment_identity_mismatch"; }
+  } catch (error) { thrown = error instanceof Error && error.message === "teacher_class_assignment_identity_mismatch"; }
   if (!thrown) throw new Error("expected cross-teacher class assignment to be rejected");
 });
 
