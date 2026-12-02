@@ -61,3 +61,10 @@ Do not attempt a blanket production migration or silently rely on D1 defaults un
 A direct `pg_constraint` inventory found six distinct source foreign keys. D1 PRAGMA inspection found six corresponding foreign keys. The five application relationships match in target columns and delete behavior; the sixth is the expected auth-boundary substitution: source `profiles.id -> auth.users.id ON DELETE CASCADE` maps in the isolated lab to `profiles.id -> school_auth_users.user_id ON DELETE CASCADE`. This substitution is intentional for the isolated Worker authentication model but still requires provisioning and transactional identity tests before it can be considered production-equivalent.
 
 No evidence of a missing source FK was found in this six-constraint comparison. Unique constraints and all index semantics still require a complete ordered-column/predicate comparison; the 14 explicitly named D1 indexes alone are not sufficient evidence.
+
+
+## Additional CHECK-constraint inventory
+
+A catalog comparison counted 14 source PostgreSQL CHECK constraints and 36 CHECK expressions in the D1 lab tables. D1 has several additional lab-specific validation checks; counts alone do not prove semantic parity. Every expression must be compared for equivalent accepted/rejected values, particularly JSON arrays, role/status enums, boolean representation, and finance amount constraints. This is intentionally still an open gate.
+
+The source has 11 unique constraints in addition to 27 primary keys. D1 has corresponding unique indexes in the schema lab, but ordered-column and conflict-target semantics still need the complete per-index comparison. Do not infer parity from index counts or names.
