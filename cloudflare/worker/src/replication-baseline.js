@@ -296,7 +296,9 @@ async function completeBaseline(body, env, origin) {
       is_deleted=0,
       last_event_id=NULL
     WHERE school_rows.row_revision=0 AND school_rows.is_deleted=0
-  `).bind(body.baseline_id, table.table_name));
+      AND EXISTS (SELECT 1 FROM school_migration_state
+        WHERE id=1 AND authority_mode='standby' AND authority_epoch=? AND replication_source_id=?)
+  `).bind(body.baseline_id, table.table_name, body.authority_epoch, body.source_id));
 
   mergeStatements.push(env.DB.prepare(`
     UPDATE school_replication_baselines
