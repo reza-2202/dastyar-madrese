@@ -8,6 +8,14 @@ const end = html.indexOf("function studentName(", start);
 assert.ok(start >= 0 && end > start, "scoped homework query must exist");
 const source = html.slice(start, end).trim();
 
+const classwideLoadStart = html.indexOf("async function load(force)", html.indexOf("dastyar-classwide-homework-20261127"));
+const classwideLoadEnd = html.indexOf("async function saveTask()", classwideLoadStart);
+assert.ok(classwideLoadStart >= 0 && classwideLoadEnd > classwideLoadStart, "classwide homework loader must exist");
+const classwideLoad = html.slice(classwideLoadStart, classwideLoadEnd);
+assert.ok(classwideLoad.includes("select('id,class_id,class_name,title,items,assigned_by,assigned_at,due_date,active')"), "classwide task read must project only fields used by its UI");
+assert.ok(classwideLoad.includes("select('id,task_id,class_id,student_id,status,comment,created_at,teacher_name')"), "classwide feedback read must project only fields used by its UI");
+assert.ok((classwideLoad.match(/\.eq\('class_id',String\(classId\)\)/g) || []).length === 2, "both classwide reads must stay server-filtered by class");
+
 function harness({ online = true, tasks = [], feedback = [] } = {}) {
   const calls = [];
   const state = { tasks: [{ id: "old-task" }], feedback: [{ id: "old-feedback" }], loadedAt: 0 };
