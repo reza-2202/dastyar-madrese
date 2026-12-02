@@ -50,7 +50,7 @@ test("all PWA REST verbs remain fail-closed until authenticated CRUD is implemen
     assert.equal(res.status, method === "GET" ? 401 : 501, method);
     assert.deepEqual(await res.json(), method === "GET"
       ? { ok: false, error: "unauthorized" }
-      : { ok: false, error: "service_not_implemented", retryable: false });
+      : { ok: false, error: "read_only_api_stage" });
   }
 });
 
@@ -200,7 +200,7 @@ test("CORS method expansion does not enable unimplemented PWA routes", async () 
       body: method === "GET" ? undefined : "{}"
     }), { DB });
     assert.equal(res.status, method === "GET" ? 401 : 501, method);
-    assert.equal((await res.json()).error, method === "GET" ? "unauthorized" : "service_not_implemented");
+    assert.equal((await res.json()).error, method === "GET" ? "unauthorized" : "read_only_api_stage");
   }
 });
 
