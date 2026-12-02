@@ -26,4 +26,9 @@ const serverProbe = app.indexOf("var probe=await Promise.race([liveClient.from('
 assert.ok(emptyQueueGuard >= 0 && emptyQueueGuard < serverProbe, 'offline sync must inspect its local queue before probing Supabase');
 assert.ok(app.includes("if(!queuedBeforeProbe.length)return;"), 'offline sync must skip Supabase when there are no queued writes');
 
+assert.ok(app.includes('async function queryHomework(classIds)'), 'homework query must accept an explicit class scope');
+assert.ok(app.includes("tasksQuery=tasksQuery.in('class_id',classFilter)"), 'teacher homework tasks must be filtered by assigned classes on the server');
+assert.ok(app.includes("feedbackQuery=feedbackQuery.in('class_id',classFilter)"), 'teacher homework feedback must be filtered by assigned classes on the server');
+assert.ok(app.includes("queryHomework(u.role==='teacher'?cls.map(function(c){return String(c.id);}):null)"), 'homework loader must pass the teacher class scope');
+
 console.log('PWA manifest and service-worker guardrails passed.');
