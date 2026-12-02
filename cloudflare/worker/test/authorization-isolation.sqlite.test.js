@@ -59,7 +59,7 @@ function read(db, table, auth, query = "") {
 }
 
 const teacherA = { role: "teacher", username: "teacher.a", classScope: ["class-A"] };
-const teacherB = { role: "teacher", username: "teacher.b", classScope: ["class-B"] };
+const teacherB = { role: "teacher", username: "teacher.z", classScope: ["class-B"] };
 const manager = { role: "manager", username: "manager", classScope: [] };
 
 test("SQLite execution proves disjoint teachers cannot read each other's student or score rows", () => {
