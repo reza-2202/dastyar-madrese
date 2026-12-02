@@ -48,6 +48,13 @@ A read-only audit of the connected school Supabase project confirmed broad `anon
 
 These are isolated code/test improvements only. They do not integrate this auth foundation into the PWA or make the Worker ready for teacher traffic.
 
+## Student photo cache quota hardening (2026-12-02)
+
+- IndexedDB now uses schema version 2 with an account-owner index, preserving existing records while allowing per-account lookups and eviction.
+- Cache insertion reads only the current account's records and enforces both a 400-record cap and a byte budget derived from available origin quota (half of reported free quota, capped at 80 MiB; 48 MiB fallback when quota estimates are unavailable).
+- Per-photo size remains capped at 256 KiB. If there is not enough safe space, the transaction aborts and the app retains its existing signed-URL/data-URL fallback rather than blocking student-list rendering.
+- CI run 222 passed all workflow steps, including PWA, photo-cache, homework-scope and Worker safety guardrails. Real Android quota/offline/account-switch tests remain required.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
