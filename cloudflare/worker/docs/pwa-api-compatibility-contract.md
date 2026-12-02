@@ -7,7 +7,7 @@ The PWA currently creates its production Supabase client and calls the Supabase 
 
 ## 1. PostgREST tables observed in the PWA
 
-The following tables are referenced by direct `.from(...)` calls, local cache mappings, migration allowlists, or Realtime subscriptions:
+A source scan of `index.html` found 19 distinct direct `.from(...)` targets (18 school tables plus the `teacher-documents` Storage bucket name appearing in the scan). The school data/API contract below contains 22 logical table names after also accounting for migration allowlists, local cache mappings, and Realtime subscriptions. These sets must not be conflated: only actual PostgreSQL relations with verified DDL may be enabled in the REST gateway:
 
 - `sa_users`
 - `sa_classes`
@@ -47,8 +47,9 @@ Directly named RPCs found in the PWA:
 - `get_parent_portal_package_mode`
 - `refresh_parent_portal_package`
 - `sa_achievements_save`
+- `issue_sa_student_photo_token`
 
-The PWA also has dynamic RPC dispatch and a student-photo token flow; the complete dynamic function-name/argument inventory still needs tracing before declaring RPC compatibility complete. The replication-only RPCs are not a substitute for these application RPCs.
+A source scan found 10 literal RPC names, including the student-photo token function above. The app also wraps RPC calls through a dynamic helper (`rpc(name,args)`), so callers and argument shapes must be checked as part of the end-to-end trace before declaring RPC compatibility complete. The replication-only RPCs are not a substitute for these application RPCs.
 
 ## 3. Storage and Edge Functions
 
@@ -86,3 +87,8 @@ Do not set `api_ready`, `storage_complete`, or `reverse_sync_ready` true based o
 6. End-to-end outage, recovery, duplicate, retry, and conflict tests.
 
 No production deployment, migration, traffic switch, or PWA source change is authorized by this inventory.
+
+
+## 6. Parser inventory update (2026-12-02)
+
+The pure PostgREST read-request parser now recognizes all 22 logical school table names listed in section 1. A regression test iterates the complete list. This only prevents a false `table_not_allowlisted` result during parser validation; it does not prove that the corresponding D1 table exists, that its columns/types match PostgreSQL, or that a REST route is safe to enable. The parser remains deliberately disconnected from HTTP data routes.
