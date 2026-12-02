@@ -33,3 +33,6 @@ Send a server-to-server `POST` request with header `X-School-Auth-Sync-Secret`. 
 ## Not yet complete
 
 This is only the credential mirror. It does not implement the PWA login/session adapter, authenticated PostgREST CRUD, RPC/Storage/Functions compatibility, baseline transfer, realtime replacement, or reverse failback. Do not deploy or enable teacher traffic until those gates and end-to-end tests pass.
+
+
+The standby Worker source also contains a secret-gated `scheduled()` handler that invokes this function. It is intentionally inert unless both `AUTH_SYNC_FUNCTION_URL` and `AUTH_SYNC_TRIGGER_SECRET` are configured. No Cron Trigger is currently configured on the deployed Worker, and the deployed Worker has not been updated with this handler. Do not configure a trigger until the reviewed Worker version and Edge Function are deployed together.
