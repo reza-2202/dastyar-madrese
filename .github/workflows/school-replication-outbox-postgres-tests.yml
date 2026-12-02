@@ -85,12 +85,17 @@ jobs:
           sqlite3 "$DB" < cloudflare/d1/migrations/0008_school_api_registry_live_tables.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0009_school_storage_mirror_manifest.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0010_school_storage_baseline_completion.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0011_school_parent_contacts_exact_pwa_shape.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0012_school_auth_snapshot_fencing.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0013_school_auth_sync_generation_lease.sql
           sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-assertions.sql
           test "$(sqlite3 "$DB" "SELECT row_json FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1'")" = '{"id":"att-1","status":"present"}'
           test "$(sqlite3 "$DB" "SELECT is_deleted FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-deleted'")" = "1"
           test "$(sqlite3 "$DB" "SELECT row_revision FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-new'")" = "0"
           test "$(sqlite3 "$DB" "SELECT baseline_complete FROM school_migration_state WHERE id=1")" = "1"
           test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_auth_users') WHERE name='source_revision'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_auth_users') WHERE name='last_seen_sync_id'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='school_auth_sync_state'")" = "1"
           test "$(sqlite3 "$DB" "SELECT count(*) FROM school_api_schema_registry WHERE table_name IN ('sa_achievements','sa_parent_portal_packages','sa_teacher_parent_link_permission')")" = "3"
           test "$(sqlite3 "$DB" "SELECT count(*) FROM school_api_schema_registry WHERE table_name IN ('sa_achievements','sa_parent_portal_packages','sa_teacher_parent_link_permission') AND enabled<>0")" = "0"
           test "$(sqlite3 "$DB" "SELECT count(*) FROM school_api_schema_registry WHERE table_name='sa_parent_contacts' AND enabled=0")" = "1"
