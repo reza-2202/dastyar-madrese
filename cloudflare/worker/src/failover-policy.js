@@ -39,6 +39,7 @@ export function mayEnterBackup(primaryFailure, backupHealth) {
     backupHealth.api_ready === true &&
     backupHealth.baseline_complete === true &&
     backupHealth.storage_complete === true &&
+    backupHealth.storage_change_sync_ready === true &&
     backupHealth.reverse_sync_ready === true &&
     typeof backupHealth.epoch === "string" &&
     backupHealth.epoch.length > 0;
