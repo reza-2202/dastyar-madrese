@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  encodeJsonText, decodeJsonText, encodePgBoolean, decodePgBoolean,
+  SQL_NULL, encodeJsonText, decodeJsonText, encodePgBoolean, decodePgBoolean,
   encodeTextArray, decodeTextArray, validateUuid, validatePgDate,
   validateTimestamptz, encodeInt64, decodeInt64
 } from "../src/pg-compat.js";
