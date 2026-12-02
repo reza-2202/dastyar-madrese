@@ -40,7 +40,7 @@ jobs:
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client
+          sudo apt-get install -y postgresql-client sqlite3
       - name: Create minimal schema fixture
         run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-fixture.sql
       - name: Apply source outbox migration to isolated PostgreSQL
@@ -50,11 +50,23 @@ jobs:
       - name: Verify private outbox is not readable by anon or authenticated
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
-          DO $$
+          DO $
           BEGIN
             IF has_table_privilege('anon','school_private.replication_outbox','SELECT') OR
                has_table_privilege('authenticated','school_private.replication_outbox','SELECT') THEN
               RAISE EXCEPTION 'public role can read private outbox';
             END IF;
-          END $$;
+          END $;
           SQL
+      - name: Apply D1 replication migrations to isolated SQLite fixture
+        run: |
+          DB=/tmp/school-d1-replication-test.sqlite
+          sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-fixture.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0004_school_replication_core.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0005_school_replication_baseline.sql
+          sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-assertions.sql
+          test "$(sqlite3 "$DB" "SELECT row_json FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1'")" = '{"id":"att-1","status":"present"}'
+          test "$(sqlite3 "$DB" "SELECT is_deleted FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-deleted'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT row_revision FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-new'")" = "0"
+          test "$(sqlite3 "$DB" "SELECT baseline_complete FROM school_migration_state WHERE id=1")" = "1"
+          test "$(sqlite3 "$DB" "PRAGMA integrity_check")" = "ok"
