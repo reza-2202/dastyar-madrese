@@ -30,7 +30,8 @@ test("health exposes every failover readiness gate as explicitly closed", async 
   assert.equal(body.reverse_sync_ready, false);
   assert.equal(body.teacher_traffic_enabled, false);
   assert.deepEqual(body.readiness_blockers, [
-    "postgrest_api_not_implemented",
+    "postgrest_write_api_not_implemented",
+    "postgrest_read_api_requires_verified_baseline_and_resource_enablement",
     "rpc_compatibility_not_implemented",
     "edge_functions_not_implemented",
     "realtime_replacement_not_implemented",
@@ -52,9 +53,13 @@ test("school data routes remain fail-closed while readiness gates are closed", a
     "/functions/v1/student-photos"
   ]) {
     const response = await worker.fetch(new Request("https://backup.test" + path), env());
-    assert.equal(response.status, 501, path);
-    const body = await response.json();
-    assert.equal(body.error, "service_not_implemented", path);
+    if (path.startsWith("/rest/v1/")) {
+      assert.equal(response.status, 401, path);
+      assert.equal((await response.json()).error, "unauthorized", path);
+    } else {
+      assert.equal(response.status, 501, path);
+      assert.equal((await response.json()).error, "service_not_implemented", path);
+    }
   }
 });
 
