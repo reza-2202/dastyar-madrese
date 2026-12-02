@@ -2,7 +2,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RFC3339_WITH_ZONE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
 const PG_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const INT64_MIN = -(2n ** 63n);
-const INT64_MAX = (2n ** 63n) - 1n;
+const INT64_MAX = (2n ** 63n) - 1n;\nexport const SQL_NULL = Symbol("SQL_NULL");
 
 function assertJsonType(value, expectedType) {
   if (expectedType === "array" && !Array.isArray(value)) throw new TypeError("expected_json_array");
