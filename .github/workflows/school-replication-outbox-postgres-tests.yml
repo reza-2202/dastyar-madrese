@@ -92,5 +92,6 @@ jobs:
           test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_change_journal') WHERE name LIKE 'failback_%'")" = "5"
           test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_storage_mirror') WHERE name IN ('bucket_name','object_key','event_id','source_revision','content_sha256','is_deleted')")" = "6"
           test "$(sqlite3 "$DB" "SELECT storage_complete FROM school_migration_state WHERE id=1")" = "0"
+          test "$(sqlite3 "$DB" "SELECT storage_change_sync_ready FROM school_migration_state WHERE id=1")" = "0"
           test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_storage_mirror') WHERE name='baseline_id'")" = "1"
           test "$(sqlite3 "$DB" "PRAGMA integrity_check")" = "ok"
