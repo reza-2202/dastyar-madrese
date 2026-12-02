@@ -27,7 +27,7 @@ function fakeEnvironment() {
           const [bucket, key, eventId, revision, hash, type, size, deleted, baselineId] = args;
           rows.set(bucket + "/" + key, {
             bucket_name: bucket, object_key: key, event_id: eventId,
-            source_revision: revision, content_sha256: hash, baseline_id: baselineId, baseline_id: args[8],
+            source_revision: revision, content_sha256: hash, baseline_id: baselineId,
             content_type: type, byte_size: size, is_deleted: deleted
           });
           return { meta: { changes: 1 } };
@@ -62,7 +62,7 @@ async function makeRequest(action, options = {}) {
   const headers = {
     "X-Replication-Timestamp": timestamp,
     "X-Replication-Signature": signature,
-    "X-Storage-Bucket": fields[2],
+    "X-Storage-Bucket": fields[3],
     "X-Storage-Key": fields[3],
     "X-Storage-Event-Id": fields[5],
     "X-Storage-Revision": fields[6],
