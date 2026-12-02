@@ -65,3 +65,10 @@ The D1/Worker prototype has no compatible Storage gateway yet. Bucket visibility
 ## Release decision
 
 **NOT READY FOR PRODUCTION.** This inventory closes part of the discovery work only. It does not close schema semantics, function/trigger parity, Storage, authentication, API authorization, replication, backup, or device acceptance gates. Keep PR #214 Draft and unmerged; do not deploy the staged Worker or change the current school app.
+
+
+## Correction after lab trigger deployment — 2026-12-02
+
+The earlier sentence above stating that the source homework synchronization trigger is not present in the D1 schema lab is superseded. The lab-only SQL `cloudflare/d1/lab/003_homework_guidance_sync_triggers.sql` has since been applied to the isolated D1 schema lab. Both `sa_student_guidance_homework_sync_insert` and `sa_student_guidance_homework_sync_update` are now present there, and synthetic insert/update/deactivation/completion-preservation tests passed. The test records were cleaned up and the related lab tables were re-read as empty. See `docs/D1_HOMEWORK_TRIGGER_LAB_PROOF_2026-12-02.md`.
+
+This correction applies only to the isolated D1 schema lab. It does not claim that all trigger semantics are closed, and it does not change the remaining RPC/Edge Function/Storage/authorization release blockers. No production trigger or data was modified.
