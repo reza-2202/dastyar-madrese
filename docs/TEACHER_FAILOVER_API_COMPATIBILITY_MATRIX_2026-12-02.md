@@ -152,3 +152,23 @@ The live standby still has `authority_mode=standby`, `baseline_complete=0`, zero
 ### Scheduled auth mirror hook
 
 The isolated Worker source now has a `scheduled()` handler that invokes the trusted auth-sync Edge Function only when both `AUTH_SYNC_FUNCTION_URL` and `AUTH_SYNC_TRIGGER_SECRET` are present. Tests cover the fail-closed default. The deployed Worker still has only a `fetch` handler and zero Cron schedules, so this automation is source-only and not running.
+
+
+## Follow-up: safer complete auth snapshot and retry semantics (2026-12-02)
+
+The isolated auth mirror now uses a complete-snapshot protocol:
+
+- Every run has a unique sync_id; pages are sent in batches of at most 50.
+- The Edge Function uses keyset pagination (id > last_id) rather than offset pagination, preventing a concurrent deletion in an earlier page from shifting later rows and causing a still-valid teacher account to be skipped.
+- Only the final batch is marked final_batch=true. If the source has an exact multiple of 50 users, an empty final batch closes the snapshot.
+- The Worker disables accounts absent from the complete snapshot and revokes their sessions in the same D1 batch. A failed/incomplete source read never sends the final marker, so it cannot disable accounts.
+- D1 migration 0012_school_auth_snapshot_fencing.sql adds the per-user snapshot marker.
+- Auth session revocation is now conditional on a genuinely newer source revision; retries of an unchanged account do not log the teacher out.
+- Worker tests cover empty final batches, non-final empty batch rejection, missing-account revocation, stale disable events and unchanged revision retries.
+
+Validation on the isolated branch:
+- Worker safety suite: passed.
+- Full failover contract workflow, including PWA guardrails and Deno type checks: passed.
+- PostgreSQL outbox and isolated SQLite/D1 migration workflow: passed.
+
+These are source and CI results only. The migration and Edge Function remain undeployed; no production auth account was mirrored. This still does not implement the PWA session adapter, authenticated write API, RPCs, Storage access, or Realtime replacement.
