@@ -418,5 +418,15 @@ export default {
       // Do not leak SQL errors, tokens, or request payloads to clients.
       return response({ ok: false, error: "internal_error" }, 500, origin);
     }
+  },
+
+  // Scheduled credential mirror. It remains inert until both secrets are explicitly configured.
+  async scheduled(controller, env) {
+    if (!env.AUTH_SYNC_FUNCTION_URL || !env.AUTH_SYNC_TRIGGER_SECRET) return;
+    const result = await fetch(env.AUTH_SYNC_FUNCTION_URL, {
+      method: "POST",
+      headers: { "X-School-Auth-Sync-Secret": env.AUTH_SYNC_TRIGGER_SECRET }
+    });
+    if (!result.ok) throw new Error("school_auth_sync_failed");
   }
 };
