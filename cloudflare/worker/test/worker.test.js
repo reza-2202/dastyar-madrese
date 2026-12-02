@@ -199,8 +199,8 @@ test("CORS method expansion does not enable unimplemented PWA routes", async () 
       headers: { Origin: "https://reza-2202.github.io", "Content-Type": "application/json" },
       body: method === "GET" ? undefined : "{}"
     }), { DB });
-    assert.equal(res.status, 501, method);
-    assert.equal((await res.json()).error, "service_not_implemented");
+    assert.equal(res.status, method === "GET" ? 401 : 501, method);
+    assert.equal((await res.json()).error, method === "GET" ? "unauthorized" : "service_not_implemented");
   }
 });
 
@@ -278,4 +278,29 @@ test("password change fails closed for malformed stored KDF parameters", async (
   }), { DB });
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, "password_change_unavailable");
+});
+
+
+test("scheduled auth mirror stays disabled until both server secrets are configured", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  let sentSecret = "";
+  globalThis.fetch = async (_url, options) => {
+    calls += 1;
+    sentSecret = options.headers["X-School-Auth-Sync-Secret"];
+    return new Response("ok", { status: 200 });
+  };
+  try {
+    await worker.scheduled({}, {});
+    await worker.scheduled({}, { AUTH_SYNC_FUNCTION_URL: "https://supabase.example/functions/v1/school-auth-sync" });
+    assert.equal(calls, 0);
+    await worker.scheduled({}, {
+      AUTH_SYNC_FUNCTION_URL: "https://supabase.example/functions/v1/school-auth-sync",
+      AUTH_SYNC_TRIGGER_SECRET: "server-only-trigger-secret"
+    });
+    assert.equal(calls, 1);
+    assert.equal(sentSecret, "server-only-trigger-secret");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
