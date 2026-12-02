@@ -36,6 +36,11 @@ async function makeDb({ username = "teacher1", password = "Strong-Test-Password-
   const DB = {
     sessions,
     audits,
+    async batch(statements) {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    },
     prepare(sql) {
       let args = [];
       return {
@@ -158,6 +163,69 @@ test("issued session authenticates, logout revokes it, and replay is denied", as
 
   const replay = await worker.fetch(request("/auth/me", { token }), { DB });
   assert.equal(replay.status, 401);
+});
+
+test("expired or malformed session expiry is rejected fail closed", async () => {
+  const { DB } = await makeDb();
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  const session = [...DB.sessions.values()][0];
+  session.expires_at = "not-a-date";
+  const me = await worker.fetch(request("/auth/me", { token }), { DB });
+  assert.equal(me.status, 401);
+  assert.deepEqual(await me.json(), { ok: false, error: "unauthorized" });
+});
+
+test("disabled accounts cannot continue using an otherwise valid session", async () => {
+  const { DB, user } = await makeDb();
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  user.enabled = 0;
+  const me = await worker.fetch(request("/auth/me", { token }), { DB });
+  assert.equal(me.status, 401);
+});
+
+test("password change atomically revokes all sessions and requires the new password", async () => {
+  const { DB } = await makeDb();
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+
+  const changed = await worker.fetch(request("/auth/password", {
+    method: "POST",
+    token,
+    body: {
+      current_password: "Strong-Test-Password-2026",
+      new_password: "Another-Strong-Password-2026"
+    }
+  }), { DB });
+  assert.equal(changed.status, 200);
+  assert.equal((await changed.json()).sessions_revoked, true);
+  assert.ok([...DB.sessions.values()].every(session => session.revoked_at));
+
+  const replay = await worker.fetch(request("/auth/me", { token }), { DB });
+  assert.equal(replay.status, 401);
+
+  const oldPassword = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  assert.equal(oldPassword.status, 401);
+
+  const newPassword = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Another-Strong-Password-2026" }
+  }), { DB });
+  assert.equal(newPassword.status, 200);
+  assert.equal((await newPassword.json()).user.must_reset_password, false);
 });
 
 test("login rate limiter blocks attempts beyond the configured threshold", async () => {
