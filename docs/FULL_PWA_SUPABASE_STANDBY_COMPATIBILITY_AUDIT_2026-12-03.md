@@ -141,7 +141,7 @@ This does not provide standby Realtime. The Worker does not implement Supabase R
 
 This is the most serious finding from the audit and is separate from the failover branch:
 
-- All 25 `sa_*` tables have RLS enabled, but 29 of 29 current `sa_*` policies have broad `true` read/write predicates or equivalent broad checks.
+- All 25 `sa_*` tables have RLS enabled. Across the 29 policies found, the applicable read predicates are broad (`true`/unrestricted), and 28 policies have broad or unrestricted write checks; one document-update policy has a narrower write check.
 - The `anon` role has SELECT grants on 18 `sa_*` tables and at least one write privilege on those same 18 tables.
 - `sa_users` contains a `password` column and has a broad policy; this creates a risk that legacy credentials may be readable through the public Data API by a client with the public anon key.
 - Supabase Security Advisors report 16 SECURITY DEFINER functions executable by `anon`.
