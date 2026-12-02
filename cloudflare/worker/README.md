@@ -97,6 +97,27 @@ These are source-code and isolated-test implementations only. Neither Supabase m
 
 Until all of these are implemented and verified end-to-end, the release flags must remain `api_ready=false`, `baseline_complete=false` on any live standby, and `teacher_traffic_enabled=false`.
 
+## Backup-to-primary failback foundation — implementation phase 3
+
+The preparation branch now includes a Supabase-side failback applier migration:
+- Explicit authority state (primary, backup_active, failback) and an incrementing epoch.
+- Primary-side write fencing during backup-active/failback states, preventing split-brain writes.
+- Service-role-only batch replay from D1 with event-ID idempotency, per-row revision ordering, schema/table allowlists, and recursive credential redaction checks.
+- Replay of sa_users metadata preserves the existing primary password; it does not copy a D1 credential hash into the legacy plaintext-password column or create new users.
+- A final authority handoff is rejected unless the supplied expected backup-event count matches the number of unique events applied for that epoch.
+- PostgreSQL integration assertions cover insert/update/delete replay, exact duplicate replay, write fencing, password preservation, and epoch advancement.
+
+The automatic D1 event exporter/acknowledger and its Supabase Edge Function caller are not implemented yet, so this is a tested database-side foundation, not a working automatic failback path. The migration is branch-only and has not been applied to Supabase.
+
+## Binary Storage replication gate
+
+A read-only inventory of the connected school Supabase project found three Storage buckets:
+- student-photos: 55 objects
+- teacher-documents: 10 objects
+- teacher-shared-inbox: 5 objects
+
+Cloudflare currently reports that R2 is not enabled for this account (the R2 bucket-list API returns the explicit "Please enable R2 through the Cloudflare Dashboard" response). Until an R2 bucket exists and every object is copied and hash-verified, storage_complete must remain false. The failover policy now requires both storage_complete=true and reverse_sync_ready=true in addition to API/baseline readiness before allowing promotion.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
