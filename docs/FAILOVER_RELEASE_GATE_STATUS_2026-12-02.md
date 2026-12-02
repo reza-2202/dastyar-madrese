@@ -140,3 +140,16 @@ These passing CI runs validate the isolated code and static/source guardrails on
 - Defaults audit: source has 85 columns with explicit defaults; 52 corresponding D1 columns lack a default. These must be handled in a reviewed schema/gateway implementation. Full CHECK/FK/index semantic parity remains open.
 
 This closes only the isolated finance storage-affinity issue. The Worker still has no finance REST route, so the helper is not yet wired into live traffic. No Supabase, Pages, school Worker or production D1 resource was changed.
+
+
+## Latest consolidated verification — 2026-12-02
+
+- Latest branch head at this update: `d3e350d41d792eb3ad881717dee1c978dc161a65`.
+- PR #214 remains open, Draft, unmerged; no production deployment or main-branch change.
+- CI on this exact head: push run #286 (`46889340109`) and PR run #287 (`46889350997`) both completed successfully. The Worker test suite reports **37 passed, 0 failed**; PWA/cache/photo/homework guardrails and Service Worker syntax checks also passed.
+- Finance lab correction: D1 `sa_finance.amount` is now positive INTEGER, not REAL; fractional and zero synthetic values are rejected, integer arithmetic is exact, and the test row was cleaned up.
+- D1 schema semantic audit: 27/27 source tables and 303/303 source columns exist in the lab; column-level nullability and primary-key flags matched. Six source foreign keys have six D1 counterparts; the auth reference intentionally points to `school_auth_users` instead of Supabase `auth.users`.
+- Defaults remain a real gap: 85 source columns have explicit defaults, while 52 corresponding D1 columns have no default. CHECK constraints and index semantics are not yet proven equivalent.
+- Edge Function/RPC review remains open; no production security configuration or function was changed.
+
+This update does not close the overall failover gates. Keep PR #214 Draft and do not merge/deploy or route teacher traffic to the Worker.
