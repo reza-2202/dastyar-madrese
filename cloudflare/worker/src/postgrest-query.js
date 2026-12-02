@@ -47,6 +47,6 @@ export function parsePostgrestReadRequest(urlLike, { maxLimit = 500 } = {}) {
   const limit = limitRaw === null ? Math.min(100,maxLimit) : Number(limitRaw), offset = offsetRaw === null ? 0 : Number(offsetRaw);
   if (!Number.isSafeInteger(limit) || limit < 0 || limit > maxLimit || !Number.isSafeInteger(offset) || offset < 0) return invalid("invalid_pagination");
   const order = params.has("order") ? parseOrder(params.get("order")) : [];
-  return Object.freeze({ table:match[1], columns:Object.freeze(columns), filters:Object.freeze(filters), order:Object.freeze(order), limit, offset });
+  return Object.freeze({ table, columns:Object.freeze(columns), filters:Object.freeze(filters), order:Object.freeze(order), limit, offset });
 }
 export const POSTGREST_READ_TABLES = Object.freeze([...TABLES]);
