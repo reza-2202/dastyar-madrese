@@ -93,7 +93,7 @@ async function signedRequest(body, options = {}) {
     new TextEncoder().encode(timestamp + "." + raw));
   let binary = "";
   for (const byte of new Uint8Array(signatureBytes)) binary += String.fromCharCode(byte);
-  const signature = "v1=" + btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  const signature = "v1=" + btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
   return new Request("https://backup.test/replication/ingest", {
     method: "POST",
     headers: {
