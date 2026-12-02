@@ -50,6 +50,32 @@ function safeEqual(a, b) {
 function jsonParse(value, fallback) {
   try { return JSON.parse(value); } catch { return fallback; }
 }
+async function readLimitedText(request, maxBytes) {
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 function normalizeUsername(value) {
   return typeof value === "string" ? value.trim().normalize("NFKC").toLowerCase() : "";
 }
@@ -263,10 +289,8 @@ export default {
           return response({ ok: true, changes: q.results || [] }, 200, origin);
         }
         if (request.method === "POST") {
-          const raw = await request.text();
-          if (new TextEncoder().encode(raw).length > MAX_MIGRATION_BODY_BYTES) {
-            return response({ ok: false, error: "payload_too_large" }, 413, origin);
-          }
+          const raw = await readLimitedText(request, MAX_MIGRATION_BODY_BYTES);
+          if (raw === null) return response({ ok: false, error: "payload_too_large" }, 413, origin);
           const body = jsonParse(raw, null);
           if (!Array.isArray(body?.changes) || body.changes.length < 1 || body.changes.length > 100) {
             return response({ ok: false, error: "changes_must_be_1_to_100" }, 400, origin);
