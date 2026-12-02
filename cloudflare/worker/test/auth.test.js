@@ -158,7 +158,9 @@ test("issued session authenticates, logout revokes it, and replay is denied", as
   const { token } = await login.json();
   const me = await worker.fetch(request("/auth/me", { token }), { DB });
   assert.equal(me.status, 200);
-  assert.equal((await me.json()).user.id, "user-1");
+  const meBody = await me.json();
+  assert.equal(meBody.user.id, "user-1");
+  assert.equal(meBody.user.full_name, "معلم نمونه");
 
   const logout = await worker.fetch(request("/auth/logout", { method: "POST", token }), { DB });
   assert.equal(logout.status, 200);
