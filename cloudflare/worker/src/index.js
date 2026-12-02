@@ -1,3 +1,5 @@
+import { handleReplicationIngest } from "./replication-ingest.js";
+
 const ALLOWED_ORIGINS = new Set(["https://reza-2202.github.io"]);
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
 const RATE_WINDOW_SECONDS = 15 * 60;
@@ -283,6 +285,9 @@ export default {
           teacher_traffic_enabled: false,
           readiness_reason: "school_api_and_baseline_not_enabled"
         }, 200, origin);
+      }
+      if (url.pathname === "/replication/ingest" && request.method === "POST") {
+        return await handleReplicationIngest(request, env, origin);
       }
       if (url.pathname === "/auth/login" && request.method === "POST") return await login(request, env, origin);
       if (url.pathname === "/auth/me" && request.method === "GET") {
