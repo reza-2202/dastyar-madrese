@@ -2,7 +2,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RFC3339_WITH_ZONE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
 const PG_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const INT64_MIN = -(2n ** 63n);
-const INT64_MAX = (2n ** 63n) - 1n;\nexport const SQL_NULL = Symbol("SQL_NULL");
+const INT64_MAX = (2n ** 63n) - 1n;
+export const SQL_NULL = Symbol("SQL_NULL");
 
 function assertJsonType(value, expectedType) {
   if (expectedType === "array" && !Array.isArray(value)) throw new TypeError("expected_json_array");
@@ -16,6 +17,7 @@ function assertJsonType(value, expectedType) {
 }
 
 export function encodeJsonText(value, expectedType = "any") {
+  if (value === SQL_NULL) return null;
   if (value === undefined) throw new TypeError("undefined_is_not_json");
   assertJsonType(value, expectedType);
   const encoded = JSON.stringify(value);
@@ -24,7 +26,7 @@ export function encodeJsonText(value, expectedType = "any") {
 }
 
 export function decodeJsonText(value, expectedType = "any") {
-  if (value === null) return null; // SQL NULL remains distinct from the JSON text "null".
+  if (value === null) return SQL_NULL; // SQL NULL remains distinct from the JSON text "null".
   if (typeof value !== "string") throw new TypeError("json_storage_must_be_text");
   let parsed;
   try { parsed = JSON.parse(value); } catch { throw new TypeError("invalid_json_storage"); }
@@ -46,6 +48,7 @@ export function decodePgBoolean(value) {
 }
 
 export function encodeTextArray(value) {
+  if (value === null || value === SQL_NULL) return null;
   return encodeJsonText(value, "string_array");
 }
 
