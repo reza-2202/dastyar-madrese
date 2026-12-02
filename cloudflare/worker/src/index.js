@@ -88,13 +88,16 @@ async function authenticate(request, env) {
     FROM school_auth_sessions s JOIN school_auth_users u ON u.user_id=s.user_id
     WHERE s.token_hash=? AND s.revoked_at IS NULL
   `).bind(tokenHash).first();
-  if (!row || Number(row.enabled) !== 1 || Date.parse(row.expires_at) <= Date.now()) return null;
+  const expiresAt = Date.parse(row?.expires_at || "");
+  if (!row || Number(row.enabled) !== 1 || !Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
+      !["manager", "teacher"].includes(row.role)) return null;
+  const parsedClassScope = jsonParse(row.class_scope_json, []);
   return {
     sessionId: row.session_id,
     userId: row.user_id,
     username: row.username_norm,
     role: row.role,
-    classScope: jsonParse(row.class_scope_json, []),
+    classScope: Array.isArray(parsedClassScope) ? parsedClassScope : [],
     mustResetPassword: Number(row.must_reset_password) === 1
   };
 }
@@ -102,7 +105,7 @@ async function login(request, env, origin) {
   const body = await request.json().catch(() => null);
   const username = normalizeUsername(body?.username);
   const password = body?.password;
-  if (!username || typeof password !== "string" || password.length < 1 || password.length > 256) {
+  if (!username || username.length > 128 || typeof password !== "string" || password.length < 1 || password.length > 256) {
     return response({ ok: false, error: "invalid_credentials" }, 400, origin);
   }
   const now = Math.floor(Date.now() / 1000);
@@ -192,10 +195,16 @@ async function changePassword(request, env, auth, origin) {
   }
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const hash = await derivePassword(body.new_password, salt);
-  await env.DB.prepare("UPDATE school_auth_users SET password_hash=?,password_salt=?,password_kdf='PBKDF2-SHA256',password_iterations=?,must_reset_password=0,updated_at=CURRENT_TIMESTAMP WHERE user_id=?")
-    .bind(hash, b64url(salt), PBKDF2_ITERATIONS, auth.userId).run();
-  await env.DB.prepare("UPDATE school_auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND revoked_at IS NULL").bind(auth.userId).run();
-  await audit(env.DB, auth.userId, "password_changed", true);
+  // D1 batch is transactional: a password change must never commit without revoking
+  // every existing session and recording the audit event.
+  await env.DB.batch([
+    env.DB.prepare("UPDATE school_auth_users SET password_hash=?,password_salt=?,password_kdf='PBKDF2-SHA256',password_iterations=?,must_reset_password=0,updated_at=CURRENT_TIMESTAMP WHERE user_id=?")
+      .bind(hash, b64url(salt), PBKDF2_ITERATIONS, auth.userId),
+    env.DB.prepare("UPDATE school_auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND revoked_at IS NULL")
+      .bind(auth.userId),
+    env.DB.prepare("INSERT INTO school_auth_audit(event_id,user_id,event_type,success,detail_json) VALUES(?,?,?,?,?)")
+      .bind(crypto.randomUUID(), auth.userId, "password_changed", 1, null)
+  ]);
   return response({ ok: true, sessions_revoked: true, message: "login_again" }, 200, origin);
 }
 export default {
