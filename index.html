@@ -16701,10 +16701,13 @@ function fallbackTasks(studentId){
   return {id:'local-'+String(g.id),guidance_id:String(g.id),student_id:g.student_id,class_id:g.class_id,source_type:g.source_type,source_id:g.source_id,subject:g.subject,homework:g.homework,guidance:g.guidance,duration:g.duration,assigned_by:g.created_by,assigned_at:g.created_at,due_date:due.toISOString().slice(0,10),active:true};
  });
 }
-async function queryHomework(classId){
+async function queryHomework(classIds){
  var client=db();if(!client||!navigator.onLine||window.isOffline)throw new Error('برای دریافت آخرین تکالیف و ثبت بازخورد، اتصال اینترنت لازم است.');
+ var classFilter=Array.isArray(classIds)?classIds.map(String):null;
+ if(classFilter&&!classFilter.length){state.tasks=[];state.feedback=[];state.loadedAt=Date.now();window.__dastyarHomeworkTasks=state.tasks;window.__dastyarHomeworkFeedback=state.feedback;return;}
  var tasksQuery=client.from('sa_homework_tasks').select('*').order('due_date',{ascending:true}).limit(3000);
  var feedbackQuery=client.from('sa_homework_feedback').select('*').order('created_at',{ascending:false}).limit(5000);
+ if(classFilter){tasksQuery=tasksQuery.in('class_id',classFilter);feedbackQuery=feedbackQuery.in('class_id',classFilter);}
  var results=await Promise.all([tasksQuery,feedbackQuery]);
  if(results[0]&&results[0].error)throw results[0].error;
  if(results[1]&&results[1].error)throw results[1].error;
@@ -16771,7 +16774,7 @@ async function loadCenter(force){
  if(!document.getElementById('hw-date').value)document.getElementById('hw-date').value=isoToJalaliInput(tomorrowIso());
  if(force||!state.loadedAt||Date.now()-state.loadedAt>30000){
   state.loading=true;var root=document.getElementById('hw-list');if(root)root.innerHTML='<div class="empty">در حال دریافت تکالیف و بازخوردها…</div>';
-  try{await queryHomework();}
+  try{await queryHomework(u.role==='teacher'?cls.map(function(c){return String(c.id);}):null);}
   catch(e){console.warn('Homework center load failed',e);if(root)root.innerHTML='<div class="card" style="background:#fff7ed;color:#9a3412">دریافت اطلاعات ناموفق بود: '+esc(e&&e.message||e)+'</div>';state.loading=false;return;}
   state.loading=false;
  }
