@@ -132,7 +132,7 @@ async function makeCompletionRequest(objects, options = {}) {
   const canonical = [...objects].sort((a,b) => a.bucket_name === b.bucket_name
     ? (a.object_key < b.object_key ? -1 : a.object_key > b.object_key ? 1 : 0)
     : (a.bucket_name < b.bucket_name ? -1 : 1))
-    .map(x => x.bucket_name + "\\n" + x.object_key + "\\n" + x.content_sha256 + "\\n" + String(x.byte_size) + "\\n").join("");
+    .map(x => x.bucket_name + "\n" + x.object_key + "\n" + x.content_sha256 + "\n" + String(x.byte_size) + "\n").join("");
   const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   const hash = [...new Uint8Array(hashBuffer)].map(x => x.toString(16).padStart(2, "0")).join("");
   const body = { baseline_id: baselineId, authority_epoch: 7, expected_count: objects.length,
@@ -142,7 +142,7 @@ async function makeCompletionRequest(objects, options = {}) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signatureBytes = await crypto.subtle.sign("HMAC", key,
-    new TextEncoder().encode([timestamp, SOURCE, ...fields].join("\\n")));
+    new TextEncoder().encode([timestamp, SOURCE, ...fields].join("\n")));
   const signature = [...new Uint8Array(signatureBytes)].map(x => x.toString(16).padStart(2, "0")).join("");
   return new Request("https://backup.test/replication/storage/complete", {
     method: "POST",
