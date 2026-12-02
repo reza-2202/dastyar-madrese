@@ -40,8 +40,10 @@ Deno.test("transforms a synthetic legacy account into a PBKDF2-only standby reco
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(String(source.password)), "PBKDF2", false, ["deriveBits"],
   );
+  const saltBuffer = new ArrayBuffer(salt.byteLength);
+  new Uint8Array(saltBuffer).set(salt);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000 }, key, 256,
+    { name: "PBKDF2", hash: "SHA-256", salt: saltBuffer, iterations: 310000 }, key, 256,
   );
   const binary = String.fromCharCode(...new Uint8Array(bits));
   const expected = btoa(binary).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
