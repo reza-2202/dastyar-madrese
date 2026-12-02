@@ -228,8 +228,10 @@ async function setManifest(body, env, origin) {
     `).bind(item.expected_rows, item.expected_hash, body.baseline_id,
       item.table_name, item.expected_rows, item.expected_hash)),
     env.DB.prepare(
-      "UPDATE school_replication_baselines SET manifest_hash=? WHERE baseline_id=? AND status='loading'"
-    ).bind(manifestHash, body.baseline_id),
+      "UPDATE school_replication_baselines SET manifest_hash=?,expected_tables=?,expected_rows=? " +
+      "WHERE baseline_id=? AND status='loading'"
+    ).bind(manifestHash, tables.length,
+      tables.reduce((sum, item) => sum + item.expected_rows, 0), body.baseline_id),
   ]);
   return json({ ok: true, manifest_hash: manifestHash, tables: tables.length }, 200, origin);
 }
@@ -311,6 +313,18 @@ async function completeBaseline(body, env, origin) {
         baseline_source=?,updated_at=CURRENT_TIMESTAMP
     WHERE id=1 AND authority_mode='standby' AND authority_epoch=? AND replication_source_id=?
   `).bind(body.source_id, body.authority_epoch, body.source_id));
+
+  // The verified live rows are now in school_rows. Drop bulky staging data to
+  // keep D1 storage low; retain only the compact baseline manifest summary.
+  mergeStatements.push(env.DB.prepare(
+    "DELETE FROM school_replication_baseline_rows WHERE baseline_id=?"
+  ).bind(body.baseline_id));
+  mergeStatements.push(env.DB.prepare(
+    "DELETE FROM school_replication_baseline_chunks WHERE baseline_id=?"
+  ).bind(body.baseline_id));
+  mergeStatements.push(env.DB.prepare(
+    "DELETE FROM school_replication_baseline_tables WHERE baseline_id=?"
+  ).bind(body.baseline_id));
 
   await env.DB.batch(mergeStatements);
   const state = await env.DB.prepare(
