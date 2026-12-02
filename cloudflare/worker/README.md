@@ -33,6 +33,12 @@ See [FAILOVER_READINESS_AUDIT_2026-12-01.md](../../docs/FAILOVER_READINESS_AUDIT
 
 A read-only audit of the connected school Supabase project confirmed broad `anon` table grants, permissive `public`/`anon` RLS policies, anonymous execution of multiple public functions, and legacy browser-side password comparison against `sa_users.password`. The current PWA is still dependent on anonymous direct Supabase requests, so revoking `anon` now would break the school app. Do not apply a blanket revoke or change production policies until the PWA is migrated to an authenticated gateway and all manager/teacher/class authorization, realtime, offline queue, Storage and rollback tests pass. See [production Supabase security audit and safe cutover plan](../../docs/PRODUCTION_SUPABASE_SECURITY_AUDIT_2026-12-02.md). No production changes were made.
 
+## Additional isolated test coverage (2026-12-02)
+
+- Added runtime tests for successful PBKDF2 login, opaque hashed bearer-session storage, generic invalid-password response, session authentication, logout revocation/replay denial, rate limiting, and disallowed-origin CORS behavior. These use a deterministic in-memory D1 test double; they are unit tests, not a live D1 integration or production acceptance test.
+- Added runtime tests for teacher homework class scoping, zero-class no-request behavior, manager read compatibility, offline no-request behavior, and classwide homework query projections.
+- Latest GitHub Actions run 197 passed all workflow steps. This does not close the production identity/data-gateway blockers.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
