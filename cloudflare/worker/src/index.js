@@ -6,7 +6,7 @@ const PBKDF2_ITERATIONS = 310000;
 const MAX_MIGRATION_BODY_BYTES = 256 * 1024;
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
 const CORS_ALLOWED_METHODS = "GET,POST,PATCH,DELETE,OPTIONS";
-const CORS_ALLOWED_HEADERS = "apikey,authorization,content-type,prefer,range,x-upsert";
+const CORS_ALLOWED_HEADERS = "accept-profile,apikey,authorization,cache-control,content-profile,content-type,prefer,range,x-client-info,x-upsert";
 
 function response(data, status = 200, origin = "") {
   const headers = {
