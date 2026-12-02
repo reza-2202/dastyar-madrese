@@ -147,3 +147,8 @@ Added `cloudflare/worker/src/postgrest-read.js` and wired only `GET /rest/v1/<ta
 Eight focused Node tests were added for class scoping, secret-column exclusion, manager-only finance, baseline gating and disabled-resource gating. A dedicated branch workflow was added for the Worker suite; GitHub has not reported a run for the new workflow yet, so the repository CI result remains unverified.
 
 The live standby still has `authority_mode=standby`, `baseline_complete=0`, zero auth users and zero enabled API resources. Consequently, this new route cannot serve school data now; it returns 503 until the reviewed baseline, promotion and per-resource gates are satisfied. No production Worker deployment or teacher traffic change was made.
+
+
+### Scheduled auth mirror hook
+
+The isolated Worker source now has a `scheduled()` handler that invokes the trusted auth-sync Edge Function only when both `AUTH_SYNC_FUNCTION_URL` and `AUTH_SYNC_TRIGGER_SECRET` are present. Tests cover the fail-closed default. The deployed Worker still has only a `fetch` handler and zero Cron schedules, so this automation is source-only and not running.
