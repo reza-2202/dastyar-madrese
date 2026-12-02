@@ -44,7 +44,7 @@ test("rejects secret and unknown columns even when the table itself is allowed",
 test("rejects tables outside the school PWA allowlist", () => { assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/auth_users"),/table_not_allowlisted/); });
 test("rejects nested selects and unsafe identifiers", () => {
  assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?select=id,(password)"),/unsupported_select_expression/);
- assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?x%3Bdrop%20table=eq.a"),/invalid_filter_column/);
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?x%3Bdrop%20table=eq.a"),/unknown_or_forbidden_filter_column/);
 });
 test("rejects unknown operators and malformed IN syntax", () => {
  assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?id=raw.foo"),/unsupported_filter/);
