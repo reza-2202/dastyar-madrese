@@ -4,6 +4,7 @@ on:
     branches:
       - failover-hardening-20261201
       - school-efficiency-cache-20261202
+      - school-failover-replication-core-20261202
   pull_request:
     branches:
       - main
