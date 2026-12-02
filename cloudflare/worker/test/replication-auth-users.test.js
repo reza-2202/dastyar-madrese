@@ -99,3 +99,18 @@ test("rejects invalid roles, weak KDF parameters and bad signatures", async () =
   }, "v1=invalid"), env(DB));
   assert.equal(response.status, 401);
 });
+
+
+test("accepts revision zero for a fresh consistent baseline auth snapshot", async () => {
+  const DB = fakeDb();
+  const body = {
+    schema_version: 1,
+    source_id: SOURCE,
+    authority_epoch: 1,
+    users: [{ ...user, source_revision: 0 }],
+  };
+  const response = await handleReplicationAuthUsers(await request(body), env(DB));
+  assert.equal(response.status, 200);
+  assert.equal(DB.calls.length, 2);
+  assert.equal(DB.calls[0].args[8], 0);
+});
