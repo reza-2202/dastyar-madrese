@@ -10,7 +10,9 @@ test("JSON object, array, JSON null and SQL NULL remain distinguishable", () => 
   assert.deepEqual(decodeJsonText(encodeJsonText({ monday_1: "Math" }), "object"), { monday_1: "Math" });
   assert.deepEqual(decodeJsonText(encodeTextArray(["c1", "c2"])), ["c1", "c2"]);
   assert.equal(decodeJsonText("null"), null);
-  assert.equal(decodeJsonText(null), null);
+  assert.equal(decodeJsonText(null), SQL_NULL);
+  assert.equal(encodeJsonText(SQL_NULL), null);
+  assert.equal(encodeTextArray(null), null);
   assert.throws(() => encodeJsonText([], "object"), /expected_json_object/);
   assert.throws(() => encodeJsonText({ a: 1 }, "array"), /expected_json_array/);
   assert.throws(() => decodeJsonText('{"x":', "object"), /invalid_json_storage/);
