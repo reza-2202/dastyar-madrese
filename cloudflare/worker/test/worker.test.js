@@ -148,7 +148,7 @@ test("logout without a session is idempotent and does not claim revocation", asy
 test("CORS preflight allows only the personal school Pages origin", async () => {
   const DB = fakeDb();
   const allowed = await worker.fetch(new Request("https://worker.test/health", {
-    method: "OPTIONS", headers: { Origin: "https://reza-2202.github.io" }
+    method: "OPTIONS", headers: { Origin: "https://reza-2202.github.io", "Access-Control-Request-Method": "GET" }
   }), { DB });
   assert.equal(allowed.status, 204);
   assert.equal(allowed.headers.get("Access-Control-Allow-Origin"), "https://reza-2202.github.io");
