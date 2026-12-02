@@ -57,7 +57,15 @@ There are 11 call sites across 10 distinct RPC names. The Worker has no compatib
 
 The Worker does not yet provide compatible Storage, Edge Function, or Realtime behavior. Polling is not assumed to be equivalent until update latency, load, offline recovery, and duplicate refresh behavior are measured.
 
-## Newly identified auth-snapshot concurrency blocker
+## Auth-snapshot generation fence — implementation added on the isolated branch
+
+A new D1 migration (`0013_school_auth_sync_generation_lease.sql`) creates a singleton generation row. The trusted Supabase Edge Function now requests a signed start operation before reading users. D1 atomically increments the generation and records the active `sync_id`. Every subsequent auth page includes both values. The Worker places a generation guard and generation-conditional predicates in the same D1 batch as user/session changes and final snapshot cleanup. A superseded page/finalizer receives HTTP 409 and cannot change auth rows or revoke sessions. The Worker start endpoint is `/replication/auth-sync/start`.
+
+The Worker tests now include deterministic old-run/new-run interleaving and verify that an old final batch is rejected after a newer run starts. The SQLite CI workflow applies migrations 0011–0013 and checks the new lease table/column. The Worker CI workflow also type-checks the `school-auth-sync` Edge Function.
+
+This implementation remains branch-only and has not been applied to the deployed D1 database or Supabase project. CI must pass before treating the code as verified. The current fake-D1 interleaving test validates the conditional-fence contract; a deployed D1 concurrency test remains a later release gate.
+
+## Previously identified auth-snapshot concurrency blocker
 
 The current auth snapshot protocol uses a per-run `sync_id` and per-user `last_seen_sync_id`. It safely avoids finalizing an incomplete run, but it does not yet serialize or fence *overlapping complete runs*.
 
@@ -67,7 +75,7 @@ Example race:
 3. Snapshot A resumes and finalizes using its older `sync_id`.
 4. Accounts present in B but absent from A can be disabled by A's final cleanup.
 
-Therefore, the current `last_seen_sync_id` mechanism is not sufficient as a global snapshot-generation fence. Before auth mirroring can be scheduled or relied on, add an atomic D1 snapshot lease/generation protocol: only the currently active generation may write batches or finalize; a superseded generation must receive a conflict and must never disable users. Add deterministic tests for A/B interleaving, stale page delivery, duplicate retries, and stale finalization. Do not solve this by simply relying on random UUID ordering.
+The original race is addressed in the isolated branch by the generation fence described above. Remaining verification is CI execution and a real D1 integration/concurrency test; do not deploy or schedule the bridge until those gates pass.
 
 ## Release gates still closed
 
@@ -77,7 +85,7 @@ Therefore, the current `last_seen_sync_id` mechanism is not sufficient as a glob
 - No Storage object replication or safe standby file serving.
 - No Edge Function parity.
 - No Realtime replacement.
-- No proven snapshot-generation fence for overlapping auth syncs.
+- Snapshot-generation fence implemented in branch; awaiting CI and real D1 concurrency verification.
 - No full baseline, end-to-end failover/failback, or checksummed data reconciliation.
 
 ## Result
