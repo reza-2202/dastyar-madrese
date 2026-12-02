@@ -3,6 +3,7 @@ const SESSION_TTL_SECONDS = 12 * 60 * 60;
 const RATE_WINDOW_SECONDS = 15 * 60;
 const RATE_LIMIT = 8;
 const PBKDF2_ITERATIONS = 310000;
+const MAX_MIGRATION_BODY_BYTES = 256 * 1024;
 
 function response(data, status = 200, origin = "") {
   const headers = {
@@ -257,11 +258,16 @@ export default {
         if (!safeEqual(supplied, "Bearer " + env.MIGRATION_TOKEN)) return response({ ok: false, error: "unauthorized" }, 401, origin);
         if (request.method === "GET") {
           const after = url.searchParams.get("after") || "";
-          const q = await env.DB.prepare("SELECT * FROM school_change_journal WHERE sync_status='pending' AND change_id>? ORDER BY received_at LIMIT 100").bind(after).all();
+          if (after.length > 128) return response({ ok: false, error: "invalid_cursor" }, 400, origin);
+          const q = await env.DB.prepare("SELECT * FROM school_change_journal WHERE sync_status='pending' AND change_id>? ORDER BY change_id LIMIT 100").bind(after).all();
           return response({ ok: true, changes: q.results || [] }, 200, origin);
         }
         if (request.method === "POST") {
-          const body = await request.json().catch(() => null);
+          const raw = await request.text();
+          if (new TextEncoder().encode(raw).length > MAX_MIGRATION_BODY_BYTES) {
+            return response({ ok: false, error: "payload_too_large" }, 413, origin);
+          }
+          const body = jsonParse(raw, null);
           if (!Array.isArray(body?.changes) || body.changes.length < 1 || body.changes.length > 100) {
             return response({ ok: false, error: "changes_must_be_1_to_100" }, 400, origin);
           }
@@ -278,8 +284,9 @@ export default {
             statements.push(env.DB.prepare("INSERT OR IGNORE INTO school_change_journal(change_id,source_device,table_name,row_id,operation,payload,occurred_at,sync_status) VALUES(?,?,?,?,?,?,?,'pending')")
               .bind(change.change_id, change.source_device, change.table_name, change.row_id, change.operation, JSON.stringify(change.payload ?? null), change.occurred_at));
           }
-          await env.DB.batch(statements);
-          return response({ ok: true, accepted: statements.length }, 200, origin);
+          const results = await env.DB.batch(statements);
+          const accepted = results.reduce((total, result) => total + Number(result?.meta?.changes || 0), 0);
+          return response({ ok: true, accepted, duplicates: statements.length - accepted }, 200, origin);
         }
         return response({ ok: false, error: "method_not_allowed" }, 405, origin);
       }
