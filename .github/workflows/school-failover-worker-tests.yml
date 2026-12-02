@@ -23,6 +23,8 @@ jobs:
         run: node scripts/check-student-photo-cache.mjs
       - name: Test concurrent GET request coalescing
         run: node scripts/test-shared-get-dedup.mjs
+      - name: Test full attendance download coalescing
+        run: node scripts/test-attendance-fetch-dedup.mjs
       - name: Run homework query-scope runtime tests
         run: node scripts/test-homework-query-scope.mjs
       - name: Run Worker safety contract tests
