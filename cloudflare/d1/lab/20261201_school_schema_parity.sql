@@ -318,7 +318,7 @@ CREATE TABLE "sa_weekly_schedules" (
  "owner" TEXT NOT NULL,
  "owner_name" TEXT,
  "updated_at" TEXT,
- "slots" TEXT NOT NULL DEFAULT '[]' CHECK (json_valid("slots")),
+ "slots" TEXT NOT NULL DEFAULT '{}' CHECK (json_valid("slots")),
  "created_at" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  PRIMARY KEY ("id"),
  UNIQUE ("class_id", "owner")
