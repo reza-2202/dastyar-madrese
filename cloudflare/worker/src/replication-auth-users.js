@@ -57,7 +57,7 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
   for (const user of body.users) {
     if (!user || typeof user !== "object" || Array.isArray(user) ||
         typeof user.user_id !== "string" || !user.user_id.trim() || user.user_id.length > 256 ||
-        !Number.isSafeInteger(user.source_revision) || user.source_revision < 1 ||
+        !Number.isSafeInteger(user.source_revision) || user.source_revision < 0 ||
         !["upsert", "disable"].includes(user.action) || seen.has(user.user_id)) {
       return json({ ok: false, error: "invalid_auth_replication_user" }, 400, origin);
     }
