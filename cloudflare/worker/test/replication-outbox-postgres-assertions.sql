@@ -2,10 +2,11 @@
 BEGIN;
 
 INSERT INTO public.sa_attendance(id,payload) VALUES ('att-1','present');
+UPDATE public.sa_attendance SET payload=payload WHERE id='att-1';
 UPDATE public.sa_attendance SET payload='absent' WHERE id='att-1';
 DELETE FROM public.sa_attendance WHERE id='att-1';
 
-INSERT INTO public.sa_users(id,payload,password) VALUES ('teacher-1','teacher row','plaintext-must-not-replicate');
+INSERT INTO public.sa_users(id,payload,password,metadata) VALUES ('teacher-1','teacher row','plaintext-must-not-replicate','{"safe":"ok","nested":{"token":"do-not-copy"}}');
 INSERT INTO public.sa_teacher_parent_link_permission(id,enabled) VALUES (true,true);
 
 DO $$
@@ -24,6 +25,12 @@ BEGIN
   FROM school_private.replication_outbox
   WHERE table_name='sa_users' AND payload ? 'password';
   IF v_password_leaks <> 0 THEN RAISE EXCEPTION 'teacher password leaked into replication outbox'; END IF;
+
+  SELECT count(*) INTO v_password_leaks
+  FROM school_private.replication_outbox
+  WHERE table_name='sa_users' AND payload -> 'metadata' ? 'nested'
+    AND payload -> 'metadata' -> 'nested' ? 'token';
+  IF v_password_leaks <> 0 THEN RAISE EXCEPTION 'nested token leaked into replication outbox'; END IF;
 
   SELECT row_revision INTO v_revision
   FROM school_private.replication_outbox
