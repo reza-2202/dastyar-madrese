@@ -58,10 +58,12 @@ test("accepts only signed, hashed auth-user mirrors and revokes existing session
   const response = await handleReplicationAuthUsers(await request(body), env(DB));
   assert.equal(response.status, 200);
   assert.equal(DB.calls.length, 2);
-  assert.match(DB.calls[0].sql, /password_kdf/);
-  assert.equal(DB.calls[0].args[4], "PBKDF2-SHA256");
-  assert.match(DB.calls[0].sql, /excluded.source_revision > school_auth_users.source_revision/);
-  assert.match(DB.calls[1].sql, /UPDATE school_auth_sessions/);
+  assert.match(DB.calls[0].sql, /UPDATE school_auth_sessions/);
+  assert.match(DB.calls[0].sql, /source_revision < \?/);
+  assert.equal(DB.calls[0].args[2], 3);
+  assert.match(DB.calls[1].sql, /password_kdf/);
+  assert.equal(DB.calls[1].args[4], "PBKDF2-SHA256");
+  assert.match(DB.calls[1].sql, /excluded.source_revision > school_auth_users.source_revision/);
 });
 
 test("maps the legacy admin role to the Worker manager role", async () => {
@@ -70,7 +72,7 @@ test("maps the legacy admin role to the Worker manager role", async () => {
     users: [{ ...user, role: "admin" }] };
   const response = await handleReplicationAuthUsers(await request(body), env(DB));
   assert.equal(response.status, 200);
-  assert.equal(DB.calls[0].args[6], "manager");
+  assert.equal(DB.calls[1].args[6], "manager");
 });
 
 test("rejects plaintext passwords even when a password hash is also supplied", async () => {
@@ -112,5 +114,32 @@ test("accepts revision zero for a fresh consistent baseline auth snapshot", asyn
   const response = await handleReplicationAuthUsers(await request(body), env(DB));
   assert.equal(response.status, 200);
   assert.equal(DB.calls.length, 2);
-  assert.equal(DB.calls[0].args[8], 0);
+  assert.equal(DB.calls[1].args[8], 0);
+});
+
+
+test("auth revision retries do not revoke sessions unless the source revision advances", async () => {
+  const DB = fakeDb();
+  const response = await handleReplicationAuthUsers(await request({
+    schema_version: 1, source_id: SOURCE, authority_epoch: 1,
+    users: [{ ...user, source_revision: 3 }],
+  }), env(DB));
+  assert.equal(response.status, 200);
+  const revoke = DB.calls[0];
+  assert.match(revoke.sql, /source_revision < \?/);
+  assert.deepEqual(revoke.args, ["teacher-1", "teacher-1", 3]);
+  assert.match(DB.calls[1].sql, /WHERE excluded.source_revision > school_auth_users.source_revision/);
+});
+
+test("stale disable events cannot revoke sessions belonging to a newer account revision", async () => {
+  const DB = fakeDb();
+  const response = await handleReplicationAuthUsers(await request({
+    schema_version: 1, source_id: SOURCE, authority_epoch: 1,
+    users: [{ user_id: "teacher-1", action: "disable", source_revision: 2 }],
+  }), env(DB));
+  assert.equal(response.status, 200);
+  assert.equal(DB.calls.length, 2);
+  assert.match(DB.calls[0].sql, /source_revision < \?/);
+  assert.deepEqual(DB.calls[0].args, ["teacher-1", "teacher-1", 2]);
+  assert.match(DB.calls[1].sql, /source_revision < \?/);
 });
