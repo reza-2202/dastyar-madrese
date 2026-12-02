@@ -252,7 +252,16 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") {
-      if (!ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403 });
+      if (!ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403, headers: { Vary: "Origin" } });
+      const requestedMethod = (request.headers.get("Access-Control-Request-Method") || "").toUpperCase();
+      const allowedMethods = new Set(CORS_ALLOWED_METHODS.split(","));
+      if (!allowedMethods.has(requestedMethod)) return new Response(null, { status: 403, headers: { Vary: "Origin" } });
+      const allowedHeaders = new Set(CORS_ALLOWED_HEADERS.split(",").map(value => value.trim().toLowerCase()));
+      const requestedHeaders = (request.headers.get("Access-Control-Request-Headers") || "")
+        .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+      if (requestedHeaders.some(header => !allowedHeaders.has(header))) {
+        return new Response(null, { status: 403, headers: { Vary: "Origin" } });
+      }
       return new Response(null, { status: 204, headers: {
         "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": CORS_ALLOWED_METHODS,
         "Access-Control-Allow-Headers": CORS_ALLOWED_HEADERS, "Access-Control-Max-Age": "600", Vary: "Origin"
