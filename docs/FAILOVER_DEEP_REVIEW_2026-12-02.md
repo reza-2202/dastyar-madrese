@@ -75,3 +75,23 @@ The following remain open and must be treated as hard release gates:
 **NOT READY TO MERGE, DEPLOY, OR ROUTE TEACHER TRAFFIC.**
 
 The body-size hardening is an isolated improvement, not a production cutover. Keep PR #214 Draft and unmerged. Do not change the existing school Worker, secondary Worker, D1 bindings, Supabase production security, GitHub Pages or teacher links without a separate explicit authorization after all release gates are satisfied.
+
+
+## 6. Direct column and primary-key comparison
+
+A second pass compared every source table's column inventory and primary key with the live schema-lab D1 using `PRAGMA table_info`:
+
+- All 27 source public tables were present in the lab.
+- All 303 source columns were present with exact column names; no missing or extra columns were found in those 27 tables.
+- Every source primary key matched the D1 primary key, including the composite-vs-single-column review at table level.
+- The six internal source foreign-key relationships represented in the public schema were present in D1 with matching source/target columns and expected RESTRICT behavior for the two homework feedback relationships. The external `profiles.id -> auth.users.id` relationship is intentionally mapped to the lab-only `school_auth_users.user_id`.
+
+This is stronger evidence of structural parity than a table-name-only check, but it does not prove equivalent PostgreSQL behavior. The type and constraint translation still needs explicit review and runtime testing.
+
+### Confirmed type-semantic exception requiring design decision
+
+The source `sa_finance.amount` is PostgreSQL `NUMERIC`, while the D1 lab defines it as SQLite `REAL`. Binary floating-point can round decimal monetary values. Do not treat this as an exact financial-data equivalent. Before any financial records are migrated, choose and test an exact representation (for example integer minor units with a documented currency scale, or validated decimal text) and verify round-trip values and arithmetic. No financial records were copied or modified during this review.
+
+JSONB and PostgreSQL arrays are represented as text in D1; JSON validation checks exist on several columns, but this is not full JSONB/array operator parity. Timestamps and dates are stored as text and require consistent UTC/Jalali boundary handling. These are migration-semantic concerns, not just column-name concerns.
+
+The frontend's `sa_parent_contacts` reference remains unresolved because no such table exists in the live source catalog or the current 27-table D1 reconstruction. Do not invent a schema for it.
