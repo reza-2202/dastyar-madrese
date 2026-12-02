@@ -129,8 +129,8 @@ export async function handleStorageReplication(request, env, origin = "", action
 
   await env.DB.prepare(`
     INSERT INTO school_storage_mirror
-      (bucket_name,object_key,event_id,source_revision,content_sha256,content_type,byte_size,is_deleted,updated_at)
-    VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+      (bucket_name,object_key,event_id,source_revision,content_sha256,content_type,byte_size,is_deleted,baseline_id,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
     ON CONFLICT(bucket_name,object_key) DO UPDATE SET
       event_id=excluded.event_id,source_revision=excluded.source_revision,
       content_sha256=excluded.content_sha256,content_type=excluded.content_type,
