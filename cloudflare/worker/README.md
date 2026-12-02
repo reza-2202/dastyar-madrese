@@ -39,6 +39,15 @@ A read-only audit of the connected school Supabase project confirmed broad `anon
 - Added runtime tests for teacher homework class scoping, zero-class no-request behavior, manager read compatibility, offline no-request behavior, and classwide homework query projections.
 - Latest GitHub Actions run 197 passed all workflow steps. This does not close the production identity/data-gateway blockers.
 
+## Additional authentication hardening (2026-12-02)
+
+- Invalid, unparsable, expired session timestamps now fail closed; authenticated sessions also reject unknown roles and normalize malformed class-scope JSON to an empty list.
+- Login rejects usernames longer than 128 characters before database authentication work.
+- Password changes now use a single D1 `batch()` transaction for password-hash update, revocation of all active sessions, and the audit event. This prevents a partially committed password change from leaving old sessions valid.
+- Runtime tests cover malformed expiry, disabled users, invalid roles, successful password change, revocation/replay denial, and old/new password behavior. The full Worker safety workflow passed 29/29 tests on commit `1cf85c07255e1a7cb333dfa08152688ae040c7cb`.
+
+These are isolated code/test improvements only. They do not integrate this auth foundation into the PWA or make the Worker ready for teacher traffic.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
