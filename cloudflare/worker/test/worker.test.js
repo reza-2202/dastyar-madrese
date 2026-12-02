@@ -27,7 +27,7 @@ test("health is read-only and reports the school Worker only", async () => {
   assert.equal(body.api_ready, false);
   assert.equal(body.baseline_complete, false);
   assert.equal(body.teacher_traffic_enabled, false);
-  assert.equal(body.readiness_reason, "school_api_and_baseline_not_enabled");
+  assert.equal(body.readiness_reason, "school_api_contract_schema_authorization_baseline_storage_and_reverse_sync_not_ready");
 });
 
 test("unknown data routes fail closed instead of accepting writes", async () => {
