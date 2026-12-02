@@ -65,7 +65,7 @@ async function request(body, signatureOverride, path = "/replication/auth-users"
 const env = DB => ({ DB, REPLICATION_HMAC_SECRET: SECRET, REPLICATION_SOURCE_ID: SOURCE });
 const user = {
   user_id: "teacher-1", action: "upsert", source_revision: 3,
-  username: "Teacher.One", password_hash: "A".repeat(43), password_salt: "B".repeat(22),
+  username: "Teacher.One", display_name: "معلم نمونه", password_hash: "A".repeat(43), password_salt: "B".repeat(22),
   password_kdf: "PBKDF2-SHA256", password_iterations: 310000,
   role: "teacher", class_scope: ["1-A"], enabled: true,
 };
@@ -83,7 +83,7 @@ test("accepts signed hashed auth mirrors with a monotonic snapshot fence", async
   assert.match(DB.calls[1].sql, /UPDATE school_auth_sessions/);
   assert.match(DB.calls[1].sql, /source_revision < \?/);
   assert.match(DB.calls[2].sql, /password_kdf/);
-  assert.equal(DB.calls[2].args[4], "PBKDF2-SHA256");
+  assert.equal(DB.calls[2].args[5], "PBKDF2-SHA256");
   assert.match(DB.calls[2].sql, /excluded.source_revision > school_auth_users.source_revision/);
 });
 
@@ -123,7 +123,7 @@ test("maps the legacy admin role to the Worker manager role", async () => {
     schema_version: 1, source_id: SOURCE, authority_epoch: 1, users: [{ ...user, role: "admin" }],
   }), env(DB));
   assert.equal(response.status, 200);
-  assert.equal(DB.calls[2].args[6], "manager");
+  assert.equal(DB.calls[2].args[7], "manager");
 });
 
 test("rejects plaintext passwords even when a password hash is also supplied", async () => {
@@ -165,7 +165,7 @@ test("accepts revision zero for a fresh consistent baseline auth snapshot", asyn
   }), env(DB));
   assert.equal(response.status, 200);
   assert.equal(DB.calls.length, 3);
-  assert.equal(DB.calls[2].args[8], 0);
+  assert.equal(DB.calls[2].args[9], 0);
 });
 
 test("auth revision retries do not revoke sessions unless the source revision advances", async () => {
