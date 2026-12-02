@@ -34,3 +34,8 @@ jobs:
       - name: Run scheduled replication dispatcher tests
         working-directory: cloudflare/replication-dispatcher
         run: npm test
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase replication dispatcher
+        run: deno check supabase/functions/replication-dispatch/index.ts
