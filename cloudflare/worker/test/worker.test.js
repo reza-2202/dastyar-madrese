@@ -204,6 +204,31 @@ test("CORS method expansion does not enable unimplemented PWA routes", async () 
   }
 });
 
+test("CORS preflight rejects unapproved methods and request headers", async () => {
+  const DB = fakeDb();
+  const base = {
+    Origin: "https://reza-2202.github.io",
+    "Access-Control-Request-Method": "GET"
+  };
+  const badMethod = await worker.fetch(new Request("https://worker.test/rest/v1/sa_students", {
+    method: "OPTIONS",
+    headers: { ...base, "Access-Control-Request-Method": "TRACE" }
+  }), { DB });
+  assert.equal(badMethod.status, 403);
+
+  const badHeader = await worker.fetch(new Request("https://worker.test/rest/v1/sa_students", {
+    method: "OPTIONS",
+    headers: { ...base, "Access-Control-Request-Headers": "authorization,x-evil-header" }
+  }), { DB });
+  assert.equal(badHeader.status, 403);
+
+  const valid = await worker.fetch(new Request("https://worker.test/rest/v1/sa_students", {
+    method: "OPTIONS",
+    headers: { ...base, "Access-Control-Request-Headers": "authorization,content-type,x-client-info" }
+  }), { DB });
+  assert.equal(valid.status, 204);
+});
+
 test("password change fails closed for malformed stored KDF parameters", async () => {
   const DB = {
     prepare(sql) {
