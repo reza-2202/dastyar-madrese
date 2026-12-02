@@ -128,6 +128,7 @@ DECLARE
   v_existing jsonb;
   v_current_revision bigint;
   v_payload jsonb;
+  v_existing_password text;
   v_columns text;
   v_sql text;
   v_count integer := 0;
@@ -162,7 +163,8 @@ BEGIN
 
     IF v_table IS NULL OR NOT (v_table=ANY(v_allowed)) OR
        v_row_id IS NULL OR v_row_id='' OR length(v_row_id)>256 OR
-       v_operation NOT IN ('insert','update','delete') OR
+       v_operation IS NULL OR v_operation NOT IN ('insert','update','delete') OR
+       COALESCE((v_event->>'schema_version')::integer,0) <> 1 OR
        v_revision IS NULL OR v_revision<1 OR
        (v_operation='delete' AND v_payload IS DISTINCT FROM 'null'::jsonb) OR
        (v_operation IN ('insert','update') AND
@@ -199,6 +201,18 @@ BEGIN
     IF v_operation='delete' THEN
       EXECUTE format('DELETE FROM public.%I WHERE id::text=$1',v_table) USING v_row_id;
     ELSE
+      -- The legacy school login stores a password in sa_users. That field is
+      -- intentionally absent from D1; preserve the primary's existing value
+      -- during a metadata/role update and never synthesize or reset it here.
+      IF v_table='sa_users' THEN
+        EXECUTE 'SELECT password FROM public.sa_users WHERE id::text=$1'
+          INTO v_existing_password USING v_row_id;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'New sa_users records cannot be created during failback';
+        END IF;
+        v_payload := v_payload || jsonb_build_object('password',v_existing_password);
+      END IF;
+
       SELECT string_agg(format('%I=EXCLUDED.%I',column_name,column_name),', ' ORDER BY ordinal_position)
       INTO v_columns
       FROM information_schema.columns
