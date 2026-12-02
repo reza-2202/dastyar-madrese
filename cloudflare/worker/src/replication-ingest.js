@@ -2,7 +2,7 @@ const MAX_BODY_BYTES = 256 * 1024;
 const MAX_EVENTS = 100;
 const MAX_EVENT_BYTES = 50 * 1024;
 const MAX_CLOCK_SKEW_SECONDS = 300;
-const SOURCE_TABLES = new Map([
+export const SOURCE_TABLES = new Map([
   ["sa_achievements", "id"],
   ["sa_activities", "id"],
   ["sa_attendance", "id"],
@@ -29,7 +29,7 @@ const EVENT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 const TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
 const SENSITIVE_KEY_RE = /password|token|secret|authorization|credential|service[_-]?role|api[_-]?key/i;
 
-function json(data, status = 200, origin = "") {
+export function json(data, status = 200, origin = "") {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
@@ -57,7 +57,7 @@ function safeEqual(a, b) {
   return difference === 0;
 }
 
-function stableJson(value) {
+export function stableJson(value) {
   if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
   if (value && typeof value === "object") {
     return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableJson(value[key])).join(",") + "}";
@@ -65,7 +65,7 @@ function stableJson(value) {
   return JSON.stringify(value);
 }
 
-function containsSensitiveKey(value, depth = 0) {
+export function containsSensitiveKey(value, depth = 0) {
   if (depth > 20 || value === null || typeof value !== "object") return false;
   if (Array.isArray(value)) return value.some(item => containsSensitiveKey(item, depth + 1));
   return Object.entries(value).some(([key, item]) =>
@@ -95,7 +95,7 @@ function validEvent(event) {
   return typeof keyValue === "string" && keyValue === event.row_id;
 }
 
-async function readLimitedBody(request) {
+export async function readLimitedBody(request) {
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) return null;
   if (!request.body) return "";
@@ -121,11 +121,11 @@ async function readLimitedBody(request) {
   return new TextDecoder().decode(bytes);
 }
 
-async function sha256(value) {
+export async function sha256(value) {
   return base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
 }
 
-async function verifySignature(secret, timestamp, raw, supplied) {
+export async function verifySignature(secret, timestamp, raw, supplied) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(timestamp + "." + raw));
