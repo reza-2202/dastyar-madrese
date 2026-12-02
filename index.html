@@ -2582,7 +2582,7 @@ async function collectOfflineOnlyStudents(serverList){
 }
 
 // دریافت کامل سوابق حضور و غیاب با صفحه‌بندی؛ سقف پیش‌فرض REST نباید سوابق کلاس‌ها را پنهان کند.
-async function fetchAllAttendanceRows(){
+async async function fetchAllAttendanceRowsUnshared(){
   // وقتی اینترنت ضعیف است، navigator.onLine ممکن است true بماند؛
   // بنابراین درخواست مستقیم REST باید مهلت مشخص داشته باشد و در شکست، از نسخه محلی استفاده کند.
   async function useLocalAttendanceSnapshot(reason){
@@ -2778,6 +2778,15 @@ async function flushPendingAttendanceToServer(){
     evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]
   }));}catch(e){}
   return {ok:remain.length===0,msg:sent+' رکورد ارسال شد؛ باقی‌مانده: '+remain.length,count:sent,left:remain.length};
+}
+
+var __dastyarAttendanceFullFetchPromise=null;
+function fetchAllAttendanceRows(){
+  if(__dastyarAttendanceFullFetchPromise)return __dastyarAttendanceFullFetchPromise;
+  var task=fetchAllAttendanceRowsUnshared();
+  var wrapped=Promise.resolve(task).finally(function(){if(__dastyarAttendanceFullFetchPromise===wrapped)__dastyarAttendanceFullFetchPromise=null;});
+  __dastyarAttendanceFullFetchPromise=wrapped;
+  return wrapped;
 }
 
 async function reloadAll(){
