@@ -304,7 +304,7 @@ export default {
             "realtime_replacement_not_implemented",
             "role_and_class_scope_not_verified",
             "pwa_password_login_bridge_not_implemented",
-            "parent_contacts_schema_unresolved",
+            "parent_contacts_primary_mapping_unresolved",
             "baseline_not_verified",
             ...(storageComplete ? [] : ["storage_replication_not_verified"]),
             "storage_change_sync_not_enabled",
