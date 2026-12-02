@@ -1,4 +1,5 @@
 import { parseAssignedClassIds, validateTeacherClassAssignments } from "./class-assignment-audit.ts";
+import { assertAuthRevisionProbe } from "./source-schema-preflight.ts";
 
 // Trusted server-side bridge for the legacy sa_users.password login model.
 // This function must never be called from the browser and must never log credentials.
@@ -91,6 +92,14 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
+    // Verify the live source has the revision column before allocating a sync
+    // generation. A missing column must not create a partially-started lease.
+    const authRevisionProbe = await fetch(
+      supabaseUrl + "/rest/v1/sa_users?select=auth_revision&limit=1",
+      { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } },
+    );
+    await assertAuthRevisionProbe(authRevisionProbe);
+
     let lastId: string | null = null;
     let sent = 0;
     const classesQuery = new URLSearchParams({
