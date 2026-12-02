@@ -16,9 +16,30 @@ const CLASS_ID_SCOPED = new Set([
 const STUDENT_RELATION_SCOPED = new Set(["sa_scores", "sa_competencies"]);
 const TEACHER_OWNED_OR_CLASS_SCOPED = new Set(["sa_documents", "sa_weekly_schedules"]);
 const MESSAGE_SCOPED = new Set(["sa_messages"]);
+
+// Replication stores the authoritative mirror in school_rows.row_json.
+// These fields were JSON/JSONB arrays in the PWA contract and must be restored
+// to arrays/objects in the Supabase-compatible response.
+const JSON_COLUMNS = Object.freeze({
+  sa_users: ["class_ids"],
+  sa_class_homework: ["items"],
+  sa_messages: ["recipient_usernames", "class_ids", "class_labels", "read_by"],
+  sa_weekly_schedules: ["slots"],
+});
+const BOOLEAN_COLUMNS = Object.freeze({
+  sa_attendance: ["notice_approved"],
+  sa_class_homework: ["active"],
+  sa_homework_tasks: ["active"],
+  sa_messages: ["share_enabled"],
+});
+
 function quote(identifier) {
   if (!IDENTIFIER.test(identifier)) throw new TypeError("invalid_sql_identifier");
   return '"' + identifier + '"';
+}
+function columnExpr(column, alias = "r") {
+  if (!IDENTIFIER.test(column) || !["r", "s"].includes(alias)) throw new TypeError("invalid_sql_identifier");
+  return "json_extract(" + alias + ".row_json, '$." + column + "')";
 }
 
 function classScopeClause(table, auth) {
@@ -33,39 +54,46 @@ function classScopeClause(table, auth) {
   if (MANAGER_ONLY.has(table)) return { sql: "0=1", params: [] };
   if (SELF_ONLY.has(table)) {
     return username
-      ? { sql: '"username" = ?', params: [username] }
+      ? { sql: columnExpr("username") + " = ?", params: [username] }
       : { sql: "0=1", params: [] };
   }
   if (MESSAGE_SCOPED.has(table)) {
     const classClause = scope.length
-      ? 'EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid("class_ids") THEN "class_ids" ELSE \'[]\' END) WHERE value IN (' + scope.map(() => "?").join(",") + "))"
+      ? "EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(" + columnExpr("class_ids") +
+        ") THEN " + columnExpr("class_ids") + " ELSE '[]' END) WHERE value IN (" +
+        scope.map(() => "?").join(",") + "))"
       : "0=1";
     return {
-      sql: '("sender_username" = ? OR "from_user" = ? OR "to_user" = ? OR ' +
-        'EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid("recipient_usernames") THEN "recipient_usernames" ELSE \'[]\' END) WHERE value = ?) OR ' +
-        classClause + ")",
+      sql: "(" + columnExpr("sender_username") + " = ? OR " + columnExpr("from_user") + " = ? OR " +
+        columnExpr("to_user") + " = ? OR EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(" +
+        columnExpr("recipient_usernames") + ") THEN " + columnExpr("recipient_usernames") +
+        " ELSE '[]' END) WHERE value = ?) OR " + classClause + ")",
       params: [username, username, username, username, ...scope],
     };
   }
   if (TEACHER_OWNED_OR_CLASS_SCOPED.has(table)) {
     const ownerColumn = table === "sa_documents" ? "teacher_username" : "owner";
-    const ownClause = username ? quote(ownerColumn) + " = ?" : "0=1";
+    const ownClause = username ? columnExpr(ownerColumn) + " = ?" : "0=1";
     if (!scope.length) return { sql: ownClause, params: username ? [username] : [] };
     return {
-      sql: "(" + quote("class_id") + " IN (" + scope.map(() => "?").join(",") + ") OR " + ownClause + ")",
+      sql: "(" + columnExpr("class_id") + " IN (" + scope.map(() => "?").join(",") + ") OR " + ownClause + ")",
       params: username ? [...scope, username] : scope,
     };
   }
   if (!scope.length) return { sql: "0=1", params: [] };
-  if (table === "sa_classes") return { sql: '"id" IN (' + scope.map(() => "?").join(",") + ")", params: scope };
+  if (table === "sa_classes") {
+    return { sql: columnExpr("id") + " IN (" + scope.map(() => "?").join(",") + ")", params: scope };
+  }
   if (STUDENT_RELATION_SCOPED.has(table)) {
     return {
-      sql: '"student_id" IN (SELECT "id" FROM "sa_students" WHERE "class_id" IN (' + scope.map(() => "?").join(",") + "))",
+      sql: columnExpr("student_id") + " IN (SELECT " + columnExpr("id", "s") +
+        " FROM school_rows s WHERE s.table_name='sa_students' AND s.is_deleted=0 AND " +
+        columnExpr("class_id", "s") + " IN (" + scope.map(() => "?").join(",") + "))",
       params: scope,
     };
   }
   if (CLASS_ID_SCOPED.has(table)) {
-    return { sql: '"class_id" IN (' + scope.map(() => "?").join(",") + ")", params: scope };
+    return { sql: columnExpr("class_id") + " IN (" + scope.map(() => "?").join(",") + ")", params: scope };
   }
 
   // Unknown/new resources must be explicitly classified before teacher access.
@@ -83,7 +111,7 @@ export function getTeacherAuthorizationPolicy(table) {
 }
 
 function filterSql(filter) {
-  const column = quote(filter.column);
+  const column = columnExpr(filter.column);
   switch (filter.operator) {
     case "eq": return { sql: column + " = ?", params: [filter.value] };
     case "neq": return { sql: column + " != ?", params: [filter.value] };
@@ -107,19 +135,39 @@ function filterSql(filter) {
 export function buildPostgrestReadQuery(parsed, auth) {
   const scope = classScopeClause(parsed.table, auth);
   const filters = parsed.filters.map(filterSql);
-  const where = [];
-  const params = [];
+  const where = ["r.table_name = ?", "r.is_deleted = 0"];
+  const params = [parsed.table];
   if (scope.sql) { where.push("(" + scope.sql + ")"); params.push(...scope.params); }
   for (const filter of filters) { where.push("(" + filter.sql + ")"); params.push(...filter.params); }
-  const select = parsed.columns.map(quote).join(", ");
-  const order = parsed.order.map(item =>
-    quote(item.column) + " " + item.direction.toUpperCase() + " " + item.nulls.replace("nulls", "NULLS ").toUpperCase()
+  const select = parsed.columns.map(column =>
+    columnExpr(column) + " AS " + quote(column)
   ).join(", ");
-  const sql = "SELECT " + select + " FROM " + quote(parsed.table) +
-    (where.length ? " WHERE " + where.join(" AND ") : "") +
+  const order = parsed.order.map(item =>
+    columnExpr(item.column) + " " + item.direction.toUpperCase() + " " +
+    item.nulls.replace("nulls", "NULLS ").toUpperCase()
+  ).join(", ");
+  const sql = "SELECT " + select + " FROM school_rows r WHERE " + where.join(" AND ") +
     (order ? " ORDER BY " + order : "") + " LIMIT ? OFFSET ?";
   params.push(parsed.limit, parsed.offset);
   return { sql, params };
+}
+
+export function normalizePostgrestRows(table, rows) {
+  const jsonFields = JSON_COLUMNS[table] || [];
+  const booleanFields = BOOLEAN_COLUMNS[table] || [];
+  return rows.map(row => {
+    const normalized = { ...row };
+    for (const field of jsonFields) {
+      if (typeof normalized[field] === "string") {
+        try { normalized[field] = JSON.parse(normalized[field]); } catch { /* Preserve malformed source value for diagnosis. */ }
+      }
+    }
+    for (const field of booleanFields) {
+      if (normalized[field] === 0 || normalized[field] === 1) normalized[field] = normalized[field] === 1;
+      else if (normalized[field] === "true" || normalized[field] === "false") normalized[field] = normalized[field] === "true";
+    }
+    return normalized;
+  });
 }
 
 export async function handlePostgrestRead(request, env, auth, origin = "") {
@@ -161,7 +209,7 @@ export async function handlePostgrestRead(request, env, auth, origin = "") {
   }
   const query = buildPostgrestReadQuery({ ...parsed, offset, limit }, auth);
   const result = await env.DB.prepare(query.sql).bind(...query.params).all();
-  const rows = result?.results || [];
+  const rows = normalizePostgrestRows(parsed.table, result?.results || []);
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
