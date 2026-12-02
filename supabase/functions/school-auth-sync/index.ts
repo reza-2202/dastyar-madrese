@@ -1,5 +1,6 @@
 import { parseAssignedClassIds, validateTeacherClassAssignments } from "./class-assignment-audit.ts";
 import { assertAuthRevisionProbe } from "./source-schema-preflight.ts";
+import { transformAuthSourceUser } from "./auth-user-transform.ts";
 
 // Trusted server-side bridge for the legacy sa_users.password login model.
 // This function must never be called from the browser and must never log credentials.
@@ -7,51 +8,6 @@ import { assertAuthRevisionProbe } from "./source-schema-preflight.ts";
 // SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SCHOOL_WORKER_URL,
 // SCHOOL_REPLICATION_HMAC_SECRET (same value as Worker REPLICATION_HMAC_SECRET),
 // SCHOOL_REPLICATION_SOURCE_ID, SCHOOL_AUTHORITY_EPOCH, SCHOOL_AUTH_SYNC_SECRET.
-
-const KDF = "PBKDF2-SHA256";
-const ITERATIONS = 310000;
-const PAGE_SIZE = 50;
-const MAX_USERS = 500;
-
-function base64url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
-}
-
-function trimTrailingSlashes(value: string): string {
-  while (value.endsWith("/")) value = value.slice(0, -1);
-  return value;
-}
-
-function safeEqual(a: string, b: string): boolean {
-  const left = new TextEncoder().encode(a);
-  const right = new TextEncoder().encode(b);
-  let difference = left.length ^ right.length;
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    difference |= (left[i] || 0) ^ (right[i] || 0);
-  }
-  return difference === 0;
-}
-
-async function hashPassword(password: string) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"],
-  );
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: ITERATIONS },
-    key,
-    256,
-  );
-  return {
-    password_hash: base64url(new Uint8Array(bits)),
-    password_salt: base64url(salt),
-    password_kdf: KDF,
-    password_iterations: ITERATIONS,
-  };
-}
-
 
 async function sign(secret: string, timestamp: string, raw: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -198,27 +154,7 @@ Deno.serve(async (request: Request) => {
 
       const users = [];
       for (const source of sourceUsers) {
-        if ((typeof source.id !== "string" && typeof source.id !== "number") ||
-            !String(source.id).trim() || String(source.id).length > 256) throw new Error("invalid_user_id");
-        if (typeof source.username !== "string" || typeof source.password !== "string" ||
-            source.password.length < 1 || source.password.length > 256) {
-          throw new Error("invalid_source_credential_record");
-        }
-        const revision = Number(source.auth_revision);
-        if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("auth_revision_missing");
-        const role = source.role === "admin" ? "manager" : source.role;
-        if (role !== "manager" && role !== "teacher") throw new Error("unsupported_school_role");
-        const credentials = await hashPassword(source.password);
-        users.push({
-          user_id: String(source.id),
-          action: "upsert",
-          source_revision: revision,
-          username: source.username,
-          ...credentials,
-          role,
-          class_scope: parseAssignedClassIds(source.class_ids),
-          enabled: true,
-        });
+        users.push(await transformAuthSourceUser(source));
       }
 
       const finalBatch = sourceUsers.length < PAGE_SIZE;
