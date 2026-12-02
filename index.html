@@ -129,6 +129,18 @@
     activeApiKey=String(key||'');
     var base=activeEndpoint+'/rest/v1';
     var baseHeaders={'apikey':key,'Authorization':'Bearer '+key,'Content-Type':'application/json','Prefer':'return=representation'};
+    // Coalesce only identical concurrent GETs. No stale cache is served and writes are never coalesced.
+    var inFlightGetRequests=Object.create(null);
+    function fetchSharedGet(requestUrl,options){
+      var requestMethod=String(options&&options.method||'GET').toUpperCase();
+      if(requestMethod!=='GET')return fetch(requestUrl,options);
+      var pending=inFlightGetRequests[requestUrl];
+      if(pending)return pending.then(function(response){return response.clone();});
+      pending=fetch(requestUrl,options);
+      inFlightGetRequests[requestUrl]=pending;
+      pending.then(function(){if(inFlightGetRequests[requestUrl]===pending)delete inFlightGetRequests[requestUrl];},function(){if(inFlightGetRequests[requestUrl]===pending)delete inFlightGetRequests[requestUrl];});
+      return pending.then(function(response){return response.clone();});
+    }
     function table(name){
       var filters=[], api={_cols:'*',_maybeSingle:false};
       api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
@@ -139,7 +151,7 @@
         if(isWrite&&allowQueue!==false&&(!global.navigator.onLine||forceLocal))return queueWrite(method,payload,extraHeaders);
         if(method==='GET'&&(!global.navigator.onLine||forceLocal)){var saved=await getResponse(url).catch(function(){return null;});if(saved){var cached=await overlayPending(name,filters,clone(saved.value));if(api._maybeSingle&&Array.isArray(cached))cached=cached[0]||null;return {data:cached,error:null,status:200,offline:true,cached:true};}return {data:null,error:{message:'این اطلاعات هنوز روی گوشی ذخیره نشده است؛ یک‌بار با اینترنت برنامه را باز کنید.'},status:0,offline:true};}
         var controller=typeof AbortController!=='undefined'?new AbortController():null,timer=controller?setTimeout(function(){controller.abort();},12000):null;
-        try{var res=await fetch(url,{method:method,headers:headers,body:payload!==undefined&&payload!==null?JSON.stringify(payload):undefined,signal:controller?controller.signal:undefined});var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
+        try{var res=await fetchSharedGet(url,{method:method,headers:headers,body:payload!==undefined&&payload!==null?JSON.stringify(payload):undefined,signal:controller?controller.signal:undefined});var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
           if(!res.ok){var msg=(data&&(data.message||data.error||data.hint))||txt||('HTTP '+res.status);return {data:null,error:{message:String(msg),code:data&&data.code},status:res.status};}
           if(method==='GET'){await saveResponse(url,data).catch(function(e){console.warn('Offline cache write failed',e);});data=await overlayPending(name,filters,data);}
           if(api._maybeSingle&&Array.isArray(data))data=data[0]||null;
