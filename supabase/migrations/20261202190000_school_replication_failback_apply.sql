@@ -105,7 +105,10 @@ BEGIN
   SET authority_mode='failback',updated_at=clock_timestamp()
   WHERE id=1 AND authority_mode='backup_active' AND authority_epoch=p_authority_epoch;
   GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN v_count=1;
+  RETURN v_count=1 OR EXISTS (
+    SELECT 1 FROM school_private.replication_control
+    WHERE id=1 AND authority_mode='failback' AND authority_epoch=p_authority_epoch
+  );
 END;
 $begin$;
 
@@ -142,7 +145,7 @@ DECLARE
     'sa_users','sa_weekly_schedules'
   ];
 BEGIN
-  IF jsonb_typeof(p_events) <> 'array' OR jsonb_array_length(p_events) < 1 OR
+  IF p_events IS NULL OR jsonb_typeof(p_events) <> 'array' OR jsonb_array_length(p_events) < 1 OR
      jsonb_array_length(p_events) > 50 THEN
     RAISE EXCEPTION 'Invalid failback batch size';
   END IF;
@@ -262,6 +265,11 @@ BEGIN
     RAISE EXCEPTION 'Failback event count mismatch: expected %, applied %',p_expected_events,v_applied;
   END IF;
 
+  IF EXISTS (SELECT 1 FROM school_private.replication_control
+    WHERE id=1 AND authority_mode='primary' AND authority_epoch=p_authority_epoch+1) THEN
+    RETURN true;
+  END IF;
+
   UPDATE school_private.replication_control
   SET authority_mode='primary',authority_epoch=authority_epoch+1,updated_at=clock_timestamp()
   WHERE id=1 AND authority_mode='failback' AND authority_epoch=p_authority_epoch;
@@ -269,6 +277,22 @@ BEGIN
   RETURN v_updated=1;
 END;
 $finish$;
+
+CREATE OR REPLACE FUNCTION public.sa_replication_failback_status(p_authority_epoch bigint)
+RETURNS TABLE(authority_mode text,authority_epoch bigint,applied_events bigint)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, school_private
+AS $status$
+  SELECT c.authority_mode,c.authority_epoch,
+    (SELECT count(*) FROM school_private.replication_applied_backup_events e
+     WHERE e.authority_epoch=p_authority_epoch)
+  FROM school_private.replication_control c
+  WHERE c.id=1
+$status$;
+
+REVOKE ALL ON FUNCTION public.sa_replication_failback_status(bigint) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.sa_replication_failback_status(bigint) TO service_role;
 
 REVOKE ALL ON FUNCTION public.sa_replication_begin_failback(bigint) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.sa_replication_apply_backup_batch(bigint,jsonb) FROM PUBLIC,anon,authenticated;
