@@ -293,13 +293,15 @@ export default {
           supabase_preserved: true,
           api_ready: false,
           baseline_complete: false,
-          storage_complete: false,
+          storage_complete: storageComplete,
+          storage_change_sync_ready: false,
           reverse_sync_ready: false,
           teacher_traffic_enabled: false,
           readiness_blockers: [
             "school_api_contract_incomplete",
             "baseline_not_verified",
-            "storage_replication_not_verified",
+            ...(storageComplete ? [] : ["storage_replication_not_verified"]),
+            "storage_change_sync_not_enabled",
             "reverse_sync_not_enabled"
           ],
           readiness_reason: "school_api_baseline_storage_and_reverse_sync_not_ready"
