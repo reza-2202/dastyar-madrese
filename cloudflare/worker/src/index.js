@@ -2,6 +2,7 @@ import { handleReplicationIngest } from "./replication-ingest.js";
 import { handleReplicationBaseline } from "./replication-baseline.js";
 import { handleReplicationAuthUsers } from "./replication-auth-users.js";
 import { handleReplicationFailback } from "./replication-failback.js";
+import { handleStorageReplication } from "./storage-replication.js";
 
 const ALLOWED_ORIGINS = new Set(["https://reza-2202.github.io"]);
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -11,7 +12,7 @@ const PBKDF2_ITERATIONS = 310000;
 const MAX_MIGRATION_BODY_BYTES = 256 * 1024;
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
 const CORS_ALLOWED_METHODS = "GET,POST,PATCH,DELETE,OPTIONS";
-const CORS_ALLOWED_HEADERS = "accept-profile,apikey,authorization,cache-control,content-profile,content-type,prefer,range,x-client-info,x-upsert";
+const CORS_ALLOWED_HEADERS = "accept-profile,apikey,authorization,cache-control,content-profile,content-type,prefer,range,x-client-info,x-upsert,x-storage-bucket,x-storage-key,x-storage-event-id,x-storage-revision,x-storage-sha256,x-authority-epoch";
 
 function response(data, status = 200, origin = "") {
   const headers = {
@@ -309,6 +310,14 @@ export default {
       }
       if (url.pathname === "/replication/failback" && request.method === "POST") {
         return await handleReplicationFailback(request, env, origin);
+      }
+      if (url.pathname === "/replication/storage/put" && request.method === "PUT") {
+        if (env.STORAGE_REPLICATION_ENABLED !== "true") return response({ ok: false, error: "storage_replication_disabled" }, 503, origin);
+        return await handleStorageReplication(request, env, origin, "put");
+      }
+      if (url.pathname === "/replication/storage/delete" && request.method === "POST") {
+        if (env.STORAGE_REPLICATION_ENABLED !== "true") return response({ ok: false, error: "storage_replication_disabled" }, 503, origin);
+        return await handleStorageReplication(request, env, origin, "delete");
       }
       if (url.pathname === "/auth/login" && request.method === "POST") return await login(request, env, origin);
       if (url.pathname === "/auth/me" && request.method === "GET") {
