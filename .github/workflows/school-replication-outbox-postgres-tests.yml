@@ -10,6 +10,7 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'supabase/functions/replication-dispatch/**'
+      - 'supabase/functions/replication-baseline/**'
       - 'cloudflare/worker/test/replication-outbox-postgres-*'
       - '.github/workflows/school-replication-outbox-postgres-tests.yml'
 
@@ -45,7 +46,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-fixture.sql
       - name: Apply source outbox migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202150000_school_primary_replication_outbox.sql
-      - name: Verify transactional capture, redaction, revisions and dispatcher lease
+      - name: Apply consistent source baseline snapshot migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202170000_school_replication_consistent_baseline.sql
+      - name: Verify transactional capture, redaction, revisions, dispatcher lease and baseline snapshot
         run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-assertions.sql
       - name: Verify private outbox is not readable by anon or authenticated
         run: |
