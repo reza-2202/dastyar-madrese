@@ -104,7 +104,7 @@ The target design must retain the existing manager workflow: the manager can ass
 
 ## Current exact status after this continuation
 
-The most recent branch head is `fba3a333b44612af27e32f825a51696274656c57`. The two latest CI runs for the immediately preceding documentation/SQL commit were successful; CI for the latest security-audit document commit is pending/needs refresh. The Worker/PWA code was not changed in this continuation.
+At the time this subsection was first written, the head was `fba3a333b44612af27e32f825a51696274656c57`; subsequent report-link commits advanced the branch again. Check the PR head and Actions runs for the exact latest SHA before relying on CI status. The Worker/PWA code was not changed in this continuation.
 
 Additional hard blockers now explicitly documented:
 - 21 SECURITY DEFINER functions require per-function review; 33 EXECUTE grants are exposed to anon/authenticated.
