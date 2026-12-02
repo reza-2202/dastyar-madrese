@@ -14,6 +14,18 @@ test("supports scalar operators and preserves values as data", () => {
 test("supports bounded IN filters", () => {
  const q=parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?id=in.(id-1,id-2,id-3)"); assert.deepEqual(q.filters[0].value,["id-1","id-2","id-3"]);
 });
+test("accepts every table in the audited PWA data contract", () => {
+ const tables = [
+  "sa_users","sa_classes","sa_students","sa_attendance","sa_scores","sa_competencies",
+  "sa_activities","sa_evaluations","sa_discipline","sa_finance","sa_student_guidance",
+  "sa_parent_contacts","sa_documents","sa_homework_tasks","sa_homework_feedback",
+  "sa_class_homework","sa_class_homework_feedback","sa_weekly_schedules","sa_messages",
+  "sa_achievements","sa_parent_portal_packages","sa_teacher_parent_link_permission"
+ ];
+ for (const table of tables) {
+  assert.equal(parsePostgrestReadRequest("https://worker.test/rest/v1/"+table).table, table);
+ }
+});
 test("rejects tables outside the school PWA allowlist", () => { assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/auth_users"),/table_not_allowlisted/); });
 test("rejects nested selects and unsafe identifiers", () => {
  assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?select=id,(password)"),/unsupported_select_expression/);
