@@ -405,6 +405,7 @@ export default {
         return response({ ok: false, error: "method_not_allowed" }, 405, origin);
       }
       if (url.pathname.startsWith("/rest/v1/")) {
+        if (request.method !== "GET") return await handlePostgrestRead(request, env, null, origin);
         const auth = await authenticate(request, env);
         if (!auth) return response({ ok: false, error: "unauthorized" }, 401, origin);
         return await handlePostgrestRead(request, env, auth, origin);
