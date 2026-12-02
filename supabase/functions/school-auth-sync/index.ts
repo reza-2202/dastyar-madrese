@@ -103,19 +103,11 @@ Deno.serve(async (request: Request) => {
     let sent = 0;
     const syncId = crypto.randomUUID();
 
-    async function sendBatch(users: unknown[], finalBatch: boolean) {
-      const envelope = {
-        schema_version: 1,
-        source_id: sourceId,
-        authority_epoch: authorityEpoch,
-        sync_id: syncId,
-        final_batch: finalBatch,
-        users,
-      };
+    async function sendSigned(path: string, envelope: Record<string, unknown>) {
       const raw = JSON.stringify(envelope);
       const timestamp = String(Math.floor(Date.now() / 1000));
       const signature = await sign(hmacSecret, timestamp, raw);
-      const backupResponse = await fetch(workerUrl + "/replication/auth-users", {
+      const backupResponse = await fetch(workerUrl + path, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -124,7 +116,37 @@ Deno.serve(async (request: Request) => {
         },
         body: raw,
       });
+      const result = await backupResponse.json().catch(() => null);
       if (!backupResponse.ok) throw new Error("backup_auth_sync_rejected");
+      return result;
+    }
+
+    // Atomically allocate a monotonically increasing generation before reading
+    // the source. Any older in-flight run is fenced from all later writes.
+    const started = await sendSigned("/replication/auth-sync/start", {
+      schema_version: 1,
+      source_id: sourceId,
+      authority_epoch: authorityEpoch,
+      sync_id: syncId,
+      start_only: true,
+      final_batch: false,
+      users: [],
+    });
+    const syncGeneration = Number(started?.sync_generation);
+    if (!Number.isSafeInteger(syncGeneration) || syncGeneration < 1 || started?.sync_id !== syncId) {
+      throw new Error("backup_auth_sync_generation_invalid");
+    }
+
+    async function sendBatch(users: unknown[], finalBatch: boolean) {
+      await sendSigned("/replication/auth-users", {
+        schema_version: 1,
+        source_id: sourceId,
+        authority_epoch: authorityEpoch,
+        sync_id: syncId,
+        sync_generation: syncGeneration,
+        final_batch: finalBatch,
+        users,
+      });
     }
 
     while (true) {
