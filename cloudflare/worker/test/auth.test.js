@@ -39,6 +39,8 @@ async function makeDb({ username = "teacher1", password = "Strong-Test-Password-
     prepare(sql) {
       let args = [];
       return {
+        first: async () => ({ value: 1 }),
+        run: async () => ({ meta: { changes: 0 } }),
         bind(...values) {
           args = values;
           return {
