@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - failover-hardening-20261201
+      - school-efficiency-cache-20261202
   pull_request:
     branches:
       - main
@@ -20,6 +21,8 @@ jobs:
         run: node scripts/check-pwa-guardrails.mjs
       - name: Run student photo IndexedDB cache guardrails
         run: node scripts/check-student-photo-cache.mjs
+      - name: Test concurrent GET request coalescing
+        run: node scripts/test-shared-get-dedup.mjs
       - name: Run homework query-scope runtime tests
         run: node scripts/test-homework-query-scope.mjs
       - name: Run Worker safety contract tests
