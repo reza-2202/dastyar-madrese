@@ -57,7 +57,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 IMMUTABLE
 SET search_path = pg_catalog, school_private
-AS $
+AS $strip$
 DECLARE
   v_result jsonb;
 BEGIN
@@ -77,7 +77,7 @@ BEGIN
       RETURN p_value;
   END CASE;
 END;
-$;
+$strip$;
 
 REVOKE ALL ON FUNCTION school_private.strip_sensitive_jsonb(jsonb) FROM PUBLIC, anon, authenticated;
 
