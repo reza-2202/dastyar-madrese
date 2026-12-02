@@ -1,0 +1,77 @@
+# Deep failover review — 2026-12-02
+
+## Scope and safety
+
+This follow-up is a read-only inventory of the connected Supabase catalog and Cloudflare D1/Worker metadata, plus isolated changes to the draft branch.
+
+- No Supabase SQL or data was changed.
+- No D1 schema, row, binding, Worker setting, secret, route, or deployment was changed.
+- No GitHub Pages deployment, `main` update, PR merge, or teacher traffic switch occurred.
+- No school records, passwords, sessions, tokens, file bytes, or Storage objects were read or copied into this report.
+
+## 1. Supabase source catalog
+
+Read-only metadata currently reports 27 public application tables. The verbose table listing exposed column types, nullability, defaults, checks, primary keys and foreign-key metadata. It confirms the source uses PostgreSQL-specific types/semantics that require deliberate translation, including UUID, BIGINT identity, NUMERIC, DOUBLE PRECISION, BOOLEAN, DATE, TIMESTAMPTZ, JSONB and text arrays.
+
+The current schema inventory also confirms the recent homework, classwide homework, achievements, weekly schedule, shared inbox, student photo token and parent-portal-related tables. The source has 29 recorded migrations in the connected project and three active Edge Functions: `teacher-shared-inbox`, `award-certificate`, and `student-photos`.
+
+The previously recorded security audit remains a critical release blocker: broad anonymous table grants/RLS policies and SECURITY DEFINER functions are incompatible with a secure production cutover until the PWA is migrated to an authenticated server-enforced path. Do not revoke the current grants or rewrite production RLS in place while the PWA still uses direct anon-key requests.
+
+## 2. Cloudflare D1 inventory (read-only)
+
+The Cloudflare account currently lists four D1 databases. The D1 list endpoint reported `num_tables: 0` for all four, but direct read-only `sqlite_master` queries proved that this summary field is not reliable for the present inventory. Actual catalog counts are:
+
+| Database | ID | User tables | Non-empty school/application tables |
+|---|---|---:|---|
+| `dastyar-school-schema-lab-20261201` | `9612752e-ecf5-43ec-b2f4-82a01ce4830e` | 31 | 0 |
+| `dastyar-school-backup-restore-test-20261201` | `09a30970-b144-4396-8802-1571af67c45e` | 39 | 2 metadata tables only |
+| `dastyar-school-db` | `250807c4-3b80-4b89-bf7e-429f400e3155` | 39 | 2 metadata tables only |
+| `dastyar-secondary-db` | `9014d058-34f6-49eb-9cf0-e3d7a72aa1db` | 2 | 0 |
+
+For the schema laboratory, the 31 tables consist of the 27 source public tables, one lab-only auth table, and three replication proof-of-concept tables. All school/application tables are empty; the replication inbox and replicated-row tables are empty; the singleton replication cursor contains its expected one control row. `PRAGMA foreign_key_check` returned no violations.
+
+For both 39-table databases, all school application tables are empty. The only populated tables are `school_api_schema_registry` (20 metadata rows) and `school_migration_state` (one control row). These are infrastructure metadata, not school attendance, student, teacher, homework, evaluation, or document records. The 2-table secondary database is empty.
+
+The 39-table database named `dastyar-school-db` is bound to the existing Worker `dastyar-school-sync-server`. The two-table `dastyar-secondary-db` is bound to `dastyar-secondary-server`. The schema lab database is bound to the isolated Worker `dastyar-school-replication-lab-20261201`. This report only inspected metadata and counts; none of those resources was modified.
+
+## 3. Worker identity and deployment separation
+
+The existing `dastyar-school-replication-lab-20261201` Worker is bound to the schema-lab D1 and has a `REPLICATION_HMAC_SECRET` binding. The staged branch Worker source is a separate authentication/migration foundation and expects a `MIGRATION_TOKEN` for its migration endpoints. Do not assume the deployed replication lab Worker is the staged authentication gateway. The existing school sync Worker and secondary Worker are also separate deployed resources and were not altered.
+
+The staged Worker intentionally returns 501 for REST, Storage, RPC and Functions routes until the complete authenticated data gateway is implemented. This fail-closed behavior is correct for an incomplete gateway; it is not evidence that the PWA can use this Worker today.
+
+## 4. Additional request-boundary hardening
+
+A code review found that the staged login and password-change handlers parsed request JSON without a body-size limit. The migration journal already had a streaming 256 KiB cap, but the authentication endpoints did not.
+
+The staged branch now:
+- applies a 4 KiB maximum to login and password-change request bodies;
+- uses the existing streaming bounded reader before JSON parsing;
+- returns HTTP 413 with `payload_too_large` when the limit is exceeded;
+- rejects oversized login requests before rate-limit/credential work;
+- rejects oversized password-change requests without revoking the caller's existing session or changing the password.
+
+Two runtime regression tests cover these cases. GitHub Actions run 235 on the branch completed successfully: 35 Worker tests passed, zero failed. PWA install/cache, student-photo cache and homework query-scope guardrails also passed in the same workflow.
+
+## 5. Remaining blockers — no claim of production readiness
+
+The following remain open and must be treated as hard release gates:
+
+1. Full column/default/type/constraint/index/foreign-key parity for all 27 source tables, including a documented decision for every SQLite/PostgreSQL semantic difference.
+2. Resolve the frontend reference to `sa_parent_contacts`, which is not present in the current live Supabase public catalog.
+3. Review all 23 public functions, 37 RLS policies, triggers, Realtime publication membership and all three Storage buckets, including private object authorization and lifecycle behavior.
+4. Implement complete server-side manager/teacher/class authorization for every read, insert, update, delete and bulk operation.
+5. Define safe account provisioning, password reset/recovery, session expiry, revocation and migration without copying legacy plaintext passwords.
+6. Implement and test all required REST/PostgREST, RPC, Edge Function and Storage behavior or explicitly retire/replace each operation.
+7. Preserve teacher-to-manager immediate updates, dashboard counters, realtime subscriptions and safe polling fallback.
+8. Prove offline queue replay, retries, idempotency, tombstones, deletes, conflict handling and two-way/return synchronization.
+9. Complete synthetic end-to-end workflows against a real isolated D1 binding, not only in-memory test doubles.
+10. Validate full backup and restore, including Storage object bytes and a documented rollback rehearsal.
+11. Measure D1/Worker quotas, request volume, payload size, latency and PWA device behavior under realistic school workloads.
+12. Complete Android Chrome acceptance tests, including offline restart, low storage quota, account switching and photo-cache recovery.
+
+## Decision
+
+**NOT READY TO MERGE, DEPLOY, OR ROUTE TEACHER TRAFFIC.**
+
+The body-size hardening is an isolated improvement, not a production cutover. Keep PR #214 Draft and unmerged. Do not change the existing school Worker, secondary Worker, D1 bindings, Supabase production security, GitHub Pages or teacher links without a separate explicit authorization after all release gates are satisfied.
