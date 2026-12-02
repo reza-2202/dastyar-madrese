@@ -4,7 +4,7 @@ const TABLES = new Set(["sa_activities","sa_attendance","sa_class_homework","sa_
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FILTER_OPERATORS = new Set(["eq","neq","gt","gte","lt","lte","like","ilike","is","in"]);
 function invalid(reason) { const error = new TypeError(reason); error.code = "invalid_postgrest_query"; throw error; }
-function decodeValue(value) { try { return decodeURIComponent(value.replace(/\\+/g, "%20")); } catch { return invalid("malformed_query_encoding"); } }
+function decodeValue(value) { try { return decodeURIComponent(value.split("+").join("%20")); } catch { return invalid("malformed_query_encoding"); } }
 function parseFilter(raw) {
   const dot = raw.indexOf("."); if (dot <= 0) return invalid("filter_operator_required");
   const column = raw.slice(0,dot), expression = raw.slice(dot+1);
@@ -19,7 +19,7 @@ function parseFilter(raw) {
     if (values.some(value => !value || /[()]/.test(value))) return invalid("invalid_in_filter");
     return { column, operator, value: values };
   }
-  if (/[\\u0000-\\u001f]/.test(rawValue) || rawValue.length > 2000) return invalid("invalid_filter_value");
+  if ([...rawValue].some(char => char.charCodeAt(0) < 32) || rawValue.length > 2000) return invalid("invalid_filter_value");
   if (operator === "is" && !["null","true","false"].includes(rawValue.toLowerCase())) return invalid("invalid_is_filter");
   return { column, operator, value: decodeValue(rawValue) };
 }
@@ -35,9 +35,9 @@ function parseOrder(raw) {
 }
 export function parsePostgrestReadRequest(urlLike, { maxLimit = 500 } = {}) {
   const url = urlLike instanceof URL ? urlLike : new URL(String(urlLike), "https://worker.invalid");
-  const match = /^\\/rest\\/v1\\/([a-z][a-z0-9_]*)$/.exec(url.pathname);
-  if (!match || !TABLES.has(match[1])) return invalid("table_not_allowlisted");
-  const params = url.searchParams, select = params.get("select") || "*";
+  const segments = url.pathname.split("/");
+  const table = segments.length === 4 && segments[1] === "rest" && segments[2] === "v1" ? segments[3] : "";
+  if (!/^[a-z][a-z0-9_]*$/.test(table) || !TABLES.has(table)) return invalid("table_not_allowlisted");
   if (select.length > 2000) return invalid("select_too_long");
   const columns = select.split(",").map(value => value.trim());
   if (!columns.length || columns.some(value => value !== "*" && !IDENTIFIER.test(value))) return invalid("unsupported_select_expression");
