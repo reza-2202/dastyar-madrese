@@ -63,7 +63,7 @@ async function makeRequest(action, options = {}) {
     "X-Replication-Timestamp": timestamp,
     "X-Replication-Signature": signature,
     "X-Storage-Bucket": fields[3],
-    "X-Storage-Key": fields[3],
+    "X-Storage-Key": fields[4],
     "X-Storage-Event-Id": fields[5],
     "X-Storage-Revision": fields[6],
     "X-Storage-Baseline-Id": fields[2],
