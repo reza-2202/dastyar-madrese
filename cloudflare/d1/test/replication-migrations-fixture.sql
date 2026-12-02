@@ -33,3 +33,19 @@ CREATE TABLE school_migration_state (
 );
 
 INSERT INTO school_migration_state(id) VALUES (1);
+
+CREATE TABLE school_auth_users (
+  user_id TEXT PRIMARY KEY,
+  username_norm TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  password_salt TEXT NOT NULL,
+  password_kdf TEXT NOT NULL DEFAULT 'PBKDF2-SHA256',
+  password_iterations INTEGER NOT NULL DEFAULT 310000,
+  role TEXT NOT NULL CHECK(role IN ('manager','teacher')),
+  class_scope_json TEXT NOT NULL DEFAULT '[]',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  must_reset_password INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_login_at TEXT
+);
