@@ -101,6 +101,32 @@ Deno.serve(async (request: Request) => {
   try {
     let offset = 0;
     let sent = 0;
+    const syncId = crypto.randomUUID();
+
+    async function sendBatch(users: unknown[], finalBatch: boolean) {
+      const envelope = {
+        schema_version: 1,
+        source_id: sourceId,
+        authority_epoch: authorityEpoch,
+        sync_id: syncId,
+        final_batch: finalBatch,
+        users,
+      };
+      const raw = JSON.stringify(envelope);
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const signature = await sign(hmacSecret, timestamp, raw);
+      const backupResponse = await fetch(workerUrl + "/replication/auth-users", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Replication-Timestamp": timestamp,
+          "X-Replication-Signature": signature,
+        },
+        body: raw,
+      });
+      if (!backupResponse.ok) throw new Error("backup_auth_sync_rejected");
+    }
+
     while (true) {
       const query = new URLSearchParams({
         select: "id,username,password,role,class_ids,auth_revision",
@@ -119,8 +145,15 @@ Deno.serve(async (request: Request) => {
       }
       const sourceUsers = await sourceResponse.json();
       if (!Array.isArray(sourceUsers)) throw new Error("invalid_source_response");
-      if (sourceUsers.length === 0) break;
       if (sent + sourceUsers.length > MAX_USERS) throw new Error("auth_user_safety_limit_exceeded");
+
+      // An empty final page is intentional when the source has exactly PAGE_SIZE
+      // multiples. Only this marker permits the receiver to disable accounts
+      // absent from the complete primary snapshot.
+      if (sourceUsers.length === 0) {
+        await sendBatch([], true);
+        break;
+      }
 
       const users = [];
       for (const source of sourceUsers) {
@@ -146,34 +179,17 @@ Deno.serve(async (request: Request) => {
         });
       }
 
-      const envelope = {
-        schema_version: 1,
-        source_id: sourceId,
-        authority_epoch: authorityEpoch,
-        users,
-      };
-      const raw = JSON.stringify(envelope);
-      const timestamp = String(Math.floor(Date.now() / 1000));
-      const signature = await sign(hmacSecret, timestamp, raw);
-      const backupResponse = await fetch(workerUrl + "/replication/auth-users", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Replication-Timestamp": timestamp,
-          "X-Replication-Signature": signature,
-        },
-        body: raw,
-      });
-      if (!backupResponse.ok) {
-        return new Response(JSON.stringify({ ok: false, error: "backup_auth_sync_rejected" }), {
-          status: 502, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-        });
-      }
+      const finalBatch = sourceUsers.length < PAGE_SIZE;
+      await sendBatch(users, finalBatch);
       sent += sourceUsers.length;
       offset += sourceUsers.length;
-      if (sourceUsers.length < PAGE_SIZE) break;
+      if (finalBatch) break;
     }
-    return new Response(JSON.stringify({ ok: true, users_synced: sent, destination: "standby" }), {
+
+    return new Response(JSON.stringify({
+      ok: true, users_synced: sent, destination: "standby",
+      snapshot_complete: true,
+    }), {
       status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   } catch {
