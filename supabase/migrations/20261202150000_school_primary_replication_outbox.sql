@@ -52,6 +52,35 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA school_private TO s
 
 -- The trigger runs in the caller's transaction. A business-row write and its
 -- outbox event either commit together or both roll back.
+CREATE OR REPLACE FUNCTION school_private.strip_sensitive_jsonb(p_value jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, school_private
+AS $
+DECLARE
+  v_result jsonb;
+BEGIN
+  CASE jsonb_typeof(p_value)
+    WHEN 'object' THEN
+      SELECT COALESCE(jsonb_object_agg(key, school_private.strip_sensitive_jsonb(value)), '{}'::jsonb)
+      INTO v_result
+      FROM jsonb_each(p_value)
+      WHERE key !~* '(password|token|secret|authorization|credential|service[_-]?role|api[_-]?key)';
+      RETURN v_result;
+    WHEN 'array' THEN
+      SELECT COALESCE(jsonb_agg(school_private.strip_sensitive_jsonb(value)), '[]'::jsonb)
+      INTO v_result
+      FROM jsonb_array_elements(p_value);
+      RETURN v_result;
+    ELSE
+      RETURN p_value;
+  END CASE;
+END;
+$;
+
+REVOKE ALL ON FUNCTION school_private.strip_sensitive_jsonb(jsonb) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION school_private.capture_replication_change()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -81,7 +110,7 @@ BEGIN
   -- Never copy the legacy plaintext teacher password or credential-like fields.
   -- This is a data safety boundary, not the long-term authentication design.
   v_payload := CASE WHEN v_operation = 'delete' THEN NULL ELSE
-    v_row - ARRAY['password','token','token_id','token_hash','secret','authorization','service_role_key','api_key']
+    school_private.strip_sensitive_jsonb(v_row)
   END;
 
   INSERT INTO school_private.replication_row_revisions(table_name,row_id,revision,updated_at)
