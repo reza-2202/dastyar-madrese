@@ -31,3 +31,6 @@ jobs:
       - name: Run Worker safety contract tests
         working-directory: cloudflare/worker
         run: npm test
+      - name: Run scheduled replication dispatcher tests
+        working-directory: cloudflare/replication-dispatcher
+        run: npm test
