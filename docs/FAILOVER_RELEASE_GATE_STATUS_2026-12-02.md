@@ -153,3 +153,16 @@ This closes only the isolated finance storage-affinity issue. The Worker still h
 - Edge Function/RPC review remains open; no production security configuration or function was changed.
 
 This update does not close the overall failover gates. Keep PR #214 Draft and do not merge/deploy or route teacher traffic to the Worker.
+
+
+## Type/default parity refresh — 2026-12-02
+
+A focused live-catalog/D1 comparison found and corrected one concrete source-default mismatch:
+- Supabase `sa_weekly_schedules.slots` is JSONB with default `{}`; the PWA writes an object keyed by weekday/period.
+- The previous D1 lab default was `[]`. A lab-only rebuild changed it to `{}`, and the reproducible D1 schema baseline was corrected.
+- Synthetic insert-with-omitted-slots, JSON object type validation, weekday/period update/read, and cleanup all passed; residual synthetic row count is zero.
+- The source `sa_teacher_parent_link_permission.id` is boolean with `CHECK(id=true)`; D1 uses the equivalent singleton integer `1` with `CHECK(id=1)`. The future API must serialize these flags as JSON booleans.
+- JSONB and text-array fields remain TEXT-encoded in D1 and require a tested API boundary that restores JSON object/array types. Timestamp parsing and ordering, UUID validation, 64-bit integer safety, and expression-level default parity remain open.
+
+Detailed evidence: `docs/D1_TYPE_DEFAULT_COMPATIBILITY_AUDIT_2026-12-02.md`.
+The correction is confined to the isolated D1 lab. It does not change the production Supabase schema or live app. Gate 2 remains PARTIAL / OPEN; the Worker REST routes remain 501 and no teacher traffic is authorized.
