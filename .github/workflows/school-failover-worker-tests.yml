@@ -39,6 +39,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase school auth sync bridge
         run: deno check supabase/functions/school-auth-sync/index.ts
+      - name: Test teacher class assignment reconciliation
+        run: deno test supabase/functions/school-auth-sync/class-assignment-audit.test.ts
       - name: Type-check Supabase replication dispatcher
         run: deno check supabase/functions/replication-dispatch/index.ts
       - name: Type-check Supabase baseline exporter
