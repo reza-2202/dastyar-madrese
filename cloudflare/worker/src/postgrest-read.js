@@ -16,15 +16,6 @@ const CLASS_ID_SCOPED = new Set([
 const STUDENT_RELATION_SCOPED = new Set(["sa_scores", "sa_competencies"]);
 const TEACHER_OWNED_OR_CLASS_SCOPED = new Set(["sa_documents", "sa_weekly_schedules"]);
 const MESSAGE_SCOPED = new Set(["sa_messages"]);
-const CLASS_ID_LIST = new Set([
-  "sa_activities", "sa_attendance", "sa_class_homework",
-  "sa_class_homework_feedback", "sa_discipline", "sa_evaluations",
-  "sa_homework_feedback", "sa_homework_tasks", "sa_parent_contacts",
-  "sa_student_guidance", "sa_students",
-  "sa_scores", "sa_competencies", "sa_classes",
-  "sa_documents", "sa_weekly_schedules", "sa_messages",
-]);
-
 function quote(identifier) {
   if (!IDENTIFIER.test(identifier)) throw new TypeError("invalid_sql_identifier");
   return '"' + identifier + '"';
