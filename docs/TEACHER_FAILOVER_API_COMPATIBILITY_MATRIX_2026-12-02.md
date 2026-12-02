@@ -112,3 +112,23 @@ This is contract inventory and safety groundwork, **not** an implementation of t
 ### Follow-up: parent-contact resource parity
 
 The PWA's `sa_parent_contacts` feature has been traced to its concrete `saveParentContact()` row shape in `index.html`. It is now represented as a typed D1 table by migration `0011_school_parent_contacts_exact_pwa_shape.sql` and included in the Worker query allowlist contract. This preserves the feature on the backup side instead of treating the missing live Supabase relation as a reason to drop it. The D1 API registry remains disabled pending authenticated CRUD and class-scope authorization. Reverse failback remains blocked for this resource until an approved destination mapping exists in the primary Supabase schema; no guessed Supabase table or migration has been created.
+
+
+## Follow-up: branch-only server-side auth mirror source (2026-12-02)
+
+Added `supabase/migrations/20261202224200_school_auth_replication_revision.sql` and `supabase/functions/school-auth-sync/index.ts` on the isolated failover branch.
+
+- The migration adds a monotonic `auth_revision` to `sa_users`, incremented only when username, legacy password, role, or class scope changes.
+- The Edge Function reads credentials only server-side, derives PBKDF2-SHA256 hashes (310,000 iterations, random per-user salt), and sends only hash material through the existing timestamped HMAC `/replication/auth-users` receiver.
+- The receiver already validates source/epoch/standby fencing and stores only PBKDF2 hashes; changed source revisions revoke prior sessions.
+- No plaintext password is included in the replication payload or response, and no credentials are logged.
+- The function has not been deployed, the migration has not been applied to Supabase, no Worker secret has been set, and no auth user has been copied to D1. The source is not yet scheduled automatically.
+- The current PWA still uses its legacy browser-side password comparison and has not been adapted to Worker sessions. This bridge alone does not make teacher login compatible.
+
+### Remaining work before auth can be called complete
+
+1. Review and test the migration and Edge Function in an isolated Supabase branch.
+2. Add a scheduled, secret-protected invocation and handle deleted/disabled teacher accounts.
+3. Build the PWA session adapter on the isolated branch while preserving offline behavior and Supabase-primary routing.
+4. Implement authenticated, class-scoped PostgREST CRUD and the required RPC/Storage/Function contracts.
+5. Verify real baseline, live changes, failover writes, failback replay and checksums before enabling any teacher traffic.
