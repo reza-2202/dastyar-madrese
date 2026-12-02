@@ -166,7 +166,14 @@ function completionEnvironment(objects) {
       let args = [];
       return {
         bind(...values) { args = values; return this; },
-        async first() { return state; },
+        async first() {
+          if (sql.includes("FROM school_storage_baselines")) {
+            const row = baselines.get(args[0]);
+            return row ? { source_id: row[1], authority_epoch: row[2], expected_count: row[3],
+              expected_manifest_hash: row[4], status: "complete" } : null;
+          }
+          return state;
+        },
         async all() { return { results: objects.filter(x => x.baseline_id === args[0]) }; },
         async run() {
           if (sql.includes("INSERT INTO school_storage_baselines")) baselines.set(args[0], args);
@@ -196,6 +203,14 @@ test("storage baseline is marked complete only after count, R2 metadata and mani
   const response = await handleStorageBaselineComplete(await makeCompletionRequest(objects), state.env);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).storage_complete, true);
+  assert.equal(state.state.storage_complete, 1);
+});
+
+test("an empty storage baseline can complete and is verified as an empty manifest", async () => {
+  const state = completionEnvironment([]);
+  const response = await handleStorageBaselineComplete(await makeCompletionRequest([]), state.env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).verified_objects, 0);
   assert.equal(state.state.storage_complete, 1);
 });
 
