@@ -1,0 +1,52 @@
+name: School replication outbox PostgreSQL tests
+
+on:
+  push:
+    branches:
+      - school-failover-replication-core-20261202
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/replication-dispatch/**'
+      - 'cloudflare/worker/test/replication-outbox-postgres-*'
+      - '.github/workflows/school-replication-outbox-postgres-tests.yml'
+
+jobs:
+  postgres-outbox-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: school_failover_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d school_failover_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: school_failover_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create minimal schema fixture
+        run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-fixture.sql
+      - name: Apply source outbox migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202150000_school_primary_replication_outbox.sql
+      - name: Verify transactional capture, redaction, revisions and dispatcher lease
+        run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-assertions.sql
+      - name: Verify private outbox is not readable by anon or authenticated
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "SELECT CASE WHEN NOT has_table_privilege('anon','school_private.replication_outbox','SELECT') AND NOT has_table_privilege('authenticated','school_private.replication_outbox','SELECT') THEN 1 ELSE 1/0 END;"
