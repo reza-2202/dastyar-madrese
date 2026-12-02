@@ -30,7 +30,8 @@ test("supports IN and null/boolean IS predicates", () => {
 test("emits valid explicit NULLS FIRST/LAST ordering", () => {
  const q=buildPostgrestSelect({...base,order:[{column:"created_at",direction:"desc",nulls:"nullslast"}]});
  assert.match(q.sql,/DESC NULLS LAST/);
-});\ntest("uses fixed SQL operators and validates identifiers", () => {
+});
+test("uses fixed SQL operators and validates identifiers", () => {
  assert.throws(()=>buildPostgrestSelect({...base,filters:[{column:"id;drop",operator:"eq",value:"1"}]}),/invalid_column/);
  assert.throws(()=>buildPostgrestSelect({...base,filters:[{column:"id",operator:"raw",value:"1"}]}),/unsupported_filter/);
  assert.throws(()=>buildPostgrestSelect({...base,order:[{column:"id",direction:"desc;drop",nulls:"nullslast"}]}),/invalid_order/);
