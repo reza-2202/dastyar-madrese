@@ -112,8 +112,9 @@ test("verifies and completes a full empty baseline manifest without enabling tea
   let response = await handleReplicationBaseline(req, ENV(DB), "", "begin");
   assert.equal(response.status, 200);
 
+  const emptyHash = await sha256("");
   const manifest = Array.from(SOURCE_TABLES.keys()).sort().map(table_name => ({
-    table_name, expected_rows: 0, expected_hash: await sha256(""),
+    table_name, expected_rows: 0, expected_hash: emptyHash,
   }));
   const manifestHash = await sha256(stableJson(manifest));
   req = await signedRequest(baseBody(baselineId, { tables: manifest, manifest_hash: manifestHash }));
