@@ -24,9 +24,9 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, public
 AS $$
 BEGIN
-  IF (NEW.username, NEW.password, NEW.role, NEW.class_ids)
+  IF (NEW.username, NEW.full_name, NEW.password, NEW.role, NEW.class_ids)
      IS DISTINCT FROM
-     (OLD.username, OLD.password, OLD.role, OLD.class_ids) THEN
+     (OLD.username, OLD.full_name, OLD.password, OLD.role, OLD.class_ids) THEN
     NEW.auth_revision := OLD.auth_revision + 1;
   ELSE
     NEW.auth_revision := OLD.auth_revision;
