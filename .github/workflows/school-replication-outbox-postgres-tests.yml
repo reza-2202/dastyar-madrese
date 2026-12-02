@@ -78,6 +78,7 @@ jobs:
           sqlite3 "$DB" < cloudflare/d1/migrations/0006_school_auth_replication_revision.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0007_school_failback_queue.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0008_school_api_registry_live_tables.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0009_school_storage_mirror_manifest.sql
           sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-assertions.sql
           test "$(sqlite3 "$DB" "SELECT row_json FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1'")" = '{"id":"att-1","status":"present"}'
           test "$(sqlite3 "$DB" "SELECT is_deleted FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-deleted'")" = "1"
@@ -88,4 +89,5 @@ jobs:
           test "$(sqlite3 "$DB" "SELECT count(*) FROM school_api_schema_registry WHERE table_name IN ('sa_achievements','sa_parent_portal_packages','sa_teacher_parent_link_permission') AND enabled<>0")" = "0"
           test "$(sqlite3 "$DB" "SELECT count(*) FROM school_api_schema_registry WHERE table_name='sa_parent_contacts' AND enabled=0")" = "1"
           test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_change_journal') WHERE name LIKE 'failback_%'")" = "5"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_storage_mirror') WHERE name IN ('bucket_name','object_key','event_id','source_revision','content_sha256','is_deleted')")" = "6"
           test "$(sqlite3 "$DB" "PRAGMA integrity_check")" = "ok"
