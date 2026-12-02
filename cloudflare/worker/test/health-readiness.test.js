@@ -38,12 +38,21 @@ test("school data routes remain fail-closed while readiness gates are closed", a
     "/rest/v1/sa_classes",
     "/rpc/sa_birthday_reminders_list",
     "/storage/v1/object/teacher-documents/example.pdf",
-    "/functions/v1/student-photos",
-    "/replication/storage/put"
+    "/functions/v1/student-photos"
   ]) {
     const response = await worker.fetch(new Request("https://backup.test" + path), env());
     assert.equal(response.status, 501, path);
     const body = await response.json();
     assert.equal(body.error, "service_not_implemented", path);
   }
+});
+
+test("storage replication endpoint is disabled unless explicitly provisioned", async () => {
+  const response = await worker.fetch(new Request("https://backup.test/replication/storage/put", {
+    method: "PUT",
+    headers: { "Content-Type": "image/jpeg" },
+    body: new Uint8Array([1, 2, 3])
+  }), env());
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "storage_replication_disabled");
 });
