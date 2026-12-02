@@ -25,7 +25,7 @@ This means the existing RLS configuration is not a server-enforced teacher/class
 
 ### 3. Public function execution
 
-The catalog reports 17 public functions executable by `anon`. The list includes `issue_sa_student_photo_token`, achievement operations, birthday reminder operations, parent-portal operations, `is_manager`, and Jalali date conversion. Function-by-function argument validation, security-definer behavior, grants, and row-scope checks must be reviewed. In particular, the photo-token issuer must not be considered safe merely because its Storage bucket is private.
+The catalog reports 17 public functions executable by `anon`; **15 of the 17 are marked SECURITY DEFINER**. This group includes parent-portal package access/publish/refresh, teacher-parent permission operations, the student-photo token issuer, achievement list/save/review/delete/hide, birthday reminder list/dismiss, and `is_manager`. The two non-SECURITY-DEFINER functions are the Jalali date utility and homework synchronization trigger function. Several SECURITY DEFINER signatures accept username/password strings directly. Function-by-function argument validation, fixed search_path, privilege minimization, password verification, and row-scope checks must be reviewed. In particular, the photo-token issuer must not be considered safe merely because its Storage bucket is private.
 
 ### 4. Legacy password handling in the current PWA
 
