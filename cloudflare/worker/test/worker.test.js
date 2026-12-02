@@ -169,6 +169,41 @@ test("health does not grant CORS access to an untrusted origin", async () => {
   assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
 });
 
+test("CORS preflight covers the PWA REST verbs and headers without enabling data routes", async () => {
+  const DB = fakeDb();
+  for (const method of ["GET", "POST", "PATCH", "DELETE"]) {
+    const preflight = await worker.fetch(new Request("https://worker.test/rest/v1/sa_students", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://reza-2202.github.io",
+        "Access-Control-Request-Method": method,
+        "Access-Control-Request-Headers": "apikey,authorization,content-type,prefer"
+      }
+    }), { DB });
+    assert.equal(preflight.status, 204, method);
+    assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "https://reza-2202.github.io");
+    assert.match(preflight.headers.get("Access-Control-Allow-Methods") || "", /PATCH/);
+    assert.match(preflight.headers.get("Access-Control-Allow-Methods") || "", /DELETE/);
+    const allowedHeaders = (preflight.headers.get("Access-Control-Allow-Headers") || "").toLowerCase();
+    for (const header of ["apikey", "authorization", "content-type", "prefer", "range", "x-upsert"]) {
+      assert.ok(allowedHeaders.includes(header), header);
+    }
+  }
+});
+
+test("CORS method expansion does not enable unimplemented PWA routes", async () => {
+  const DB = fakeDb();
+  for (const method of ["GET", "POST", "PATCH", "DELETE"]) {
+    const res = await worker.fetch(new Request("https://worker.test/rest/v1/sa_students", {
+      method,
+      headers: { Origin: "https://reza-2202.github.io", "Content-Type": "application/json" },
+      body: method === "GET" ? undefined : "{}"
+    }), { DB });
+    assert.equal(res.status, 501, method);
+    assert.equal((await res.json()).error, "service_not_implemented");
+  }
+});
+
 test("password change fails closed for malformed stored KDF parameters", async () => {
   const DB = {
     prepare(sql) {
