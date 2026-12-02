@@ -84,7 +84,7 @@ A second pass compared every source table's column inventory and primary key wit
 - All 27 source public tables were present in the lab.
 - All 303 source columns were present with exact column names; no missing or extra columns were found in those 27 tables.
 - Every source primary key matched the D1 primary key, including the composite-vs-single-column review at table level.
-- The six internal source foreign-key relationships represented in the public schema were present in D1 with matching source/target columns and expected RESTRICT behavior for the two homework feedback relationships. The external `profiles.id -> auth.users.id` relationship is intentionally mapped to the lab-only `school_auth_users.user_id`.
+- The five internal source foreign-key relationships represented in the public schema were present in D1 with matching source/target columns; the two homework feedback relationships retain RESTRICT behavior. The sixth, external `profiles.id -> auth.users.id` relationship is intentionally mapped to the lab-only `school_auth_users.user_id`.
 
 This is stronger evidence of structural parity than a table-name-only check, but it does not prove equivalent PostgreSQL behavior. The type and constraint translation still needs explicit review and runtime testing.
 
