@@ -37,6 +37,7 @@ INSERT INTO school_migration_state(id) VALUES (1);
 CREATE TABLE school_auth_users (
   user_id TEXT PRIMARY KEY,
   username_norm TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
   password_salt TEXT NOT NULL,
   password_kdf TEXT NOT NULL DEFAULT 'PBKDF2-SHA256',
