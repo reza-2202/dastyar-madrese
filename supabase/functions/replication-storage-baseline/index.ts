@@ -118,9 +118,13 @@ async function uploadObject(bucket: string, key: string, metadata: Record<string
   return { bucket, key, hash, size: bytes.byteLength };
 }
 async function completeBaseline(baselineId: string, objects: Array<{bucket:string;key:string;hash:string;size:number}>) {
-  const canonical = [...objects].sort((a,b) =>
-    a.bucket === b.bucket ? (a.key < b.key ? -1 : a.key > b.key ? 1 : 0) : (a.bucket < b.bucket ? -1 : 1))
-    .map(x => x.bucket + "\n" + x.key + "\n" + x.hash + "\n" + String(x.size) + "\n").join("");
+  const ordered = await Promise.all(objects.map(async item => ({
+    item,
+    orderKey: await sha256(item.bucket + "\n" + item.key),
+  })));
+  ordered.sort((a,b) => a.orderKey < b.orderKey ? -1 : a.orderKey > b.orderKey ? 1 : 0);
+  const canonical = ordered.map(({item:x}) =>
+    x.bucket + "\n" + x.key + "\n" + x.hash + "\n" + String(x.size) + "\n").join("");
   const manifestHash = await sha256(canonical);
   const body = {
     baseline_id: baselineId,
