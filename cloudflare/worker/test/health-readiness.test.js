@@ -56,3 +56,11 @@ test("storage replication endpoint is disabled unless explicitly provisioned", a
   assert.equal(response.status, 503);
   assert.equal((await response.json()).error, "storage_replication_disabled");
 });
+
+test("storage baseline completion endpoint stays disabled until provisioned", async () => {
+  const response = await worker.fetch(new Request("https://backup.test/replication/storage/complete", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
+  }), env());
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "storage_replication_disabled");
+});
