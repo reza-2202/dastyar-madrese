@@ -64,9 +64,11 @@ jobs:
           sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-fixture.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0004_school_replication_core.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0005_school_replication_baseline.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0006_school_auth_replication_revision.sql
           sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-assertions.sql
           test "$(sqlite3 "$DB" "SELECT row_json FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1'")" = '{"id":"att-1","status":"present"}'
           test "$(sqlite3 "$DB" "SELECT is_deleted FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-deleted'")" = "1"
           test "$(sqlite3 "$DB" "SELECT row_revision FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-new'")" = "0"
           test "$(sqlite3 "$DB" "SELECT baseline_complete FROM school_migration_state WHERE id=1")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_auth_users') WHERE name='source_revision'")" = "1"
           test "$(sqlite3 "$DB" "PRAGMA integrity_check")" = "ok"
