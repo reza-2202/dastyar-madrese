@@ -1,6 +1,7 @@
-// Safe, side-effect-free parser for the subset of PostgREST query syntax observed in the school PWA.
-// Deliberately not wired to HTTP routes until per-table schema and role policies are complete.
-const TABLES = new Set(["sa_achievements","sa_parent_portal_packages","sa_teacher_parent_link_permission","sa_activities","sa_attendance","sa_class_homework","sa_class_homework_feedback","sa_classes","sa_competencies","sa_discipline","sa_documents","sa_evaluations","sa_finance","sa_homework_feedback","sa_homework_tasks","sa_messages","sa_parent_contacts","sa_scores","sa_student_guidance","sa_students","sa_users","sa_weekly_schedules"]);
+// Safe, side-effect-free parser for direct PWA table resources.
+// Deliberately not wired to HTTP routes until role/class-scope policies are complete.
+import { PWA_API_SCHEMA, BLOCKED_PWA_TABLES } from "./live-api-schema.js";
+const TABLES = new Set(Object.keys(PWA_API_SCHEMA));
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FILTER_OPERATORS = new Set(["eq","neq","gt","gte","lt","lte","like","ilike","is","in"]);
 function invalid(reason) { const error = new TypeError(reason); error.code = "invalid_postgrest_query"; throw error; }
@@ -37,17 +38,29 @@ export function parsePostgrestReadRequest(urlLike, { maxLimit = 500 } = {}) {
   const url = urlLike instanceof URL ? urlLike : new URL(String(urlLike), "https://worker.invalid");
   const segments = url.pathname.split("/");
   const table = segments.length === 4 && segments[1] === "rest" && segments[2] === "v1" ? segments[3] : "";
-  if (!/^[a-z][a-z0-9_]*$/.test(table) || !TABLES.has(table)) return invalid("table_not_allowlisted");
+  if (!/^[a-z][a-z0-9_]*$/.test(table) || !TABLES.has(table)) {
+    if (BLOCKED_PWA_TABLES[table]) return invalid("table_unavailable_" + table);
+    return invalid("table_not_allowlisted");
+  }
+  const schema = PWA_API_SCHEMA[table];
   const params = url.searchParams, select = params.get("select") || "*";
   if (select.length > 2000) return invalid("select_too_long");
-  const columns = select.split(",").map(value => value.trim());
-  if (!columns.length || columns.some(value => value !== "*" && !IDENTIFIER.test(value))) return invalid("unsupported_select_expression");
+  const requestedColumns = select.split(",").map(value => value.trim());
+  if (!requestedColumns.length || requestedColumns.some(value => value !== "*" && !IDENTIFIER.test(value))) return invalid("unsupported_select_expression");
+  const columns = requestedColumns.includes("*") ? [...schema.columns] : requestedColumns;
+  if (new Set(columns).size !== columns.length || columns.some(value => !schema.columns.includes(value))) return invalid("unknown_or_forbidden_column");
   const filters = [];
-  for (const [key,value] of params.entries()) { if (["select","order","limit","offset"].includes(key)) continue; if (!IDENTIFIER.test(key)) return invalid("invalid_filter_column"); filters.push(parseFilter(key+"."+value)); }
+  for (const [key,value] of params.entries()) {
+    if (["select","order","limit","offset"].includes(key)) continue;
+    if (!schema.columns.includes(key)) return invalid("unknown_or_forbidden_filter_column");
+    if (!IDENTIFIER.test(key)) return invalid("invalid_filter_column");
+    filters.push(parseFilter(key+"."+value));
+  }
   const limitRaw = params.get("limit"), offsetRaw = params.get("offset");
   const limit = limitRaw === null ? Math.min(100,maxLimit) : Number(limitRaw), offset = offsetRaw === null ? 0 : Number(offsetRaw);
   if (!Number.isSafeInteger(limit) || limit < 0 || limit > maxLimit || !Number.isSafeInteger(offset) || offset < 0) return invalid("invalid_pagination");
   const order = params.has("order") ? parseOrder(params.get("order")) : [];
+  if (order.some(item => !schema.columns.includes(item.column))) return invalid("unknown_or_forbidden_order_column");
   return Object.freeze({ table, columns:Object.freeze(columns), filters:Object.freeze(filters), order:Object.freeze(order), limit, offset });
 }
 export const POSTGREST_READ_TABLES = Object.freeze([...TABLES]);
