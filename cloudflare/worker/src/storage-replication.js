@@ -186,7 +186,7 @@ export async function handleStorageBaselineComplete(request, env, origin = "") {
   const expectedHash = String(body?.manifest_hash || "").toLowerCase();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(baselineId || "") ||
       !Number.isSafeInteger(epoch) || epoch < 1 || !Number.isSafeInteger(expectedCount) ||
-      expectedCount < 1 || expectedCount > 10000 || !/^[a-f0-9]{64}$/.test(expectedHash)) {
+      expectedCount < 0 || expectedCount > 10000 || !/^[a-f0-9]{64}$/.test(expectedHash)) {
     return json({ ok: false, error: "invalid_storage_manifest_fields" }, 400, origin);
   }
   const timestamp = request.headers.get("X-Replication-Timestamp") || "";
@@ -241,6 +241,14 @@ export async function handleStorageBaselineComplete(request, env, origin = "") {
       WHERE id=1 AND authority_mode='standby' AND authority_epoch=? AND replication_source_id=?
     `).bind(epoch, env.REPLICATION_SOURCE_ID)
   ]);
+  const committed = await env.DB.prepare(
+    "SELECT source_id,authority_epoch,expected_count,expected_manifest_hash,status FROM school_storage_baselines WHERE baseline_id=?"
+  ).bind(baselineId).first();
+  if (!committed || committed.source_id !== env.REPLICATION_SOURCE_ID ||
+      Number(committed.authority_epoch) !== epoch || Number(committed.expected_count) !== expectedCount ||
+      committed.expected_manifest_hash !== expectedHash || committed.status !== "complete") {
+    return json({ ok: false, error: "storage_baseline_record_verification_failed" }, 503, origin);
+  }
   const state = await env.DB.prepare("SELECT storage_complete FROM school_migration_state WHERE id=1").first();
   if (Number(state?.storage_complete) !== 1) return json({ ok: false, error: "storage_completion_commit_failed" }, 503, origin);
   return json({ ok: true, storage_complete: true, verified_objects: rows.length, baseline_id: baselineId }, 200, origin);
