@@ -4471,7 +4471,7 @@ function putStudentPhotoRecord(id,blob,photoPath,owner){
    var rows=(req.result||[]).filter(function(x){return x&&x.owner===record.owner&&x.key!==record.key;});
    rows.sort(function(a,b){return Number(a.updatedAt||0)-Number(b.updatedAt||0);});
    var totalBytes=rows.reduce(function(sum,x){return sum+Math.max(0,Number(x.size)||0);},0);
-   while(rows.length>=400||totalBytes+blob.size>maxBytes){var stale=rows.shift();if(!stale)throw new Error('ظرفیت امن حافظه عکس کافی نیست');store.delete(stale.key);totalBytes-=Math.max(0,Number(stale.size)||0);}
+   while(rows.length>=400||totalBytes+blob.size>maxBytes){var stale=rows.shift();if(!stale){tx.abort();return;}store.delete(stale.key);totalBytes-=Math.max(0,Number(stale.size)||0);}
    store.put(record);
   };
   req.onerror=function(){reject(req.error||new Error('خواندن فهرست عکس‌های محلی ناموفق بود'));};
