@@ -56,7 +56,9 @@ function filterSql(filter) {
     case "ilike": return { sql: "LOWER(" + column + ") LIKE LOWER(?)", params: [String(filter.value).replaceAll("*", "%").replaceAll("?", "_")] };
     case "is":
       if (filter.value === "null") return { sql: column + " IS NULL", params: [] };
-      return { sql: column + " = ?", params: [filter.value === "true" ? 1 : 0] };
+      return filter.value === "true"
+        ? { sql: "(" + column + " = 'true' OR " + column + " = 1)", params: [] }
+        : { sql: "(" + column + " = 'false' OR " + column + " = 0)", params: [] };
     case "in":
       return { sql: column + " IN (" + filter.value.map(() => "?").join(",") + ")", params: filter.value };
     default: throw new TypeError("unsupported_filter");
