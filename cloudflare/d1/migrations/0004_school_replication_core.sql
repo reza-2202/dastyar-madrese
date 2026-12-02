@@ -40,7 +40,7 @@ ALTER TABLE school_migration_state
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_school_change_primary_row_revision
   ON school_change_journal(table_name, row_id, row_revision)
-  WHERE direction = 'primary_to_backup';
+  WHERE direction = 'primary_to_backup' AND row_revision > 0;
 
 CREATE INDEX IF NOT EXISTS idx_school_change_direction_status
   ON school_change_journal(direction, sync_status, received_at);
