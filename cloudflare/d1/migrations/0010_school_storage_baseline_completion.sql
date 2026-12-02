@@ -18,3 +18,6 @@ CREATE TABLE IF NOT EXISTS school_storage_baselines (
   completed_at TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE school_migration_state
+  ADD COLUMN storage_change_sync_ready INTEGER NOT NULL DEFAULT 0 CHECK(storage_change_sync_ready IN (0,1));
