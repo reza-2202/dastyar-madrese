@@ -35,7 +35,7 @@ test("unknown data routes fail closed instead of accepting writes", async () => 
   for (const path of ["/rest/v1/sa_students", "/storage/v1/object/teacher-documents/a", "/rpc/sa_achievements_save", "/functions/v1/student-photos"]) {
     const res = await worker.fetch(new Request("https://worker.test" + path, { method: "POST", body: "{}" }), { DB });
     assert.equal(res.status, 501, path);
-    assert.equal((await res.json()).error, "service_not_implemented");
+    assert.equal((await res.json()).error, path.startsWith("/rest/v1/") ? "read_only_api_stage" : "service_not_implemented");
   }
 });
 
