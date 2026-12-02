@@ -24,6 +24,10 @@ test("health is read-only and reports the school Worker only", async () => {
   assert.equal(body.ok, true);
   assert.equal(body.server, "dastyar-school-sync-server");
   assert.equal(body.supabase_preserved, true);
+  assert.equal(body.api_ready, false);
+  assert.equal(body.baseline_complete, false);
+  assert.equal(body.teacher_traffic_enabled, false);
+  assert.equal(body.readiness_reason, "school_api_and_baseline_not_enabled");
 });
 
 test("unknown data routes fail closed instead of accepting writes", async () => {
