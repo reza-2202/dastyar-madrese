@@ -137,8 +137,9 @@ export async function handleReplicationAuthUsers(request, env, origin = "") {
   }
 
   const results = await env.DB.batch(statements);
+  // Each pair is [session revocation, auth-row mutation].
   const updated = results.reduce((sum, item, index) =>
-    index % 2 === 0 ? sum + Number(item?.meta?.changes || 0) : sum, 0);
+    index % 2 === 1 ? sum + Number(item?.meta?.changes || 0) : sum, 0);
   return json({ ok: true, received: body.users.length, auth_rows_changed: updated }, 200, origin);
 }
 
