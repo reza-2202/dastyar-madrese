@@ -91,53 +91,87 @@ Deno.serve(async (req: Request) => {
     const rows = Array.isArray(claimed) ? claimed : [];
     if (!rows.length) return reply({ ok: true, claimed: 0, delivered: 0 });
 
-    const events = rows.map(encodeEvent);
-    const envelope = {
-      schema_version: 1,
-      source_id: SOURCE_ID,
-      authority_epoch: Number(rows[0].authority_epoch),
-      events,
-    };
-    const raw = JSON.stringify(envelope);
-    if (new TextEncoder().encode(raw).byteLength > MAX_BATCH_BYTES) {
-      // Do not acknowledge oversized batches as delivered. Their lease expires
-      // and the dispatcher retries; operational alerting can identify the row.
-      await acknowledge(rows, false, "replication batch exceeds receiver limit");
-      return reply({ ok: false, claimed: rows.length, error: "batch_too_large" }, 413);
-    }
-    if (rows.some(x => Number(x.authority_epoch) !== envelope.authority_epoch)) {
+    const epochs = new Set(rows.map(x => Number(x.authority_epoch)));
+    if (epochs.size !== 1) {
       await acknowledge(rows, false, "mixed authority epochs in one batch");
       return reply({ ok: false, error: "mixed_authority_epochs" }, 409);
     }
 
-    const timestamp = String(Math.floor(Date.now() / 1000));
-    const signature = await sign(timestamp, raw);
-    let response: Response;
-    try {
-      response = await fetch(TARGET_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Replication-Timestamp": timestamp,
-          "X-Replication-Signature": signature,
-        },
-        body: raw,
-        signal: AbortSignal.timeout(15000),
-      });
-    } catch {
-      await acknowledge(rows, false, "backup receiver network error");
-      return reply({ ok: false, claimed: rows.length, error: "receiver_unreachable" }, 502);
+    const epoch = Number(rows[0].authority_epoch);
+    const chunks: any[][] = [];
+    let current: any[] = [];
+    for (const row of rows) {
+      const candidate = [...current, row];
+      const candidateEnvelope = {
+        schema_version: 1,
+        source_id: SOURCE_ID,
+        authority_epoch: epoch,
+        events: candidate.map(encodeEvent),
+      };
+      const candidateBytes = new TextEncoder().encode(JSON.stringify(candidateEnvelope)).byteLength;
+      if (candidateBytes > MAX_BATCH_BYTES && current.length) {
+        chunks.push(current);
+        current = [row];
+      } else if (candidateBytes > MAX_BATCH_BYTES) {
+        await acknowledge([row], false, "single replication event exceeds receiver limit");
+        continue;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current.length) chunks.push(current);
+
+    let delivered = 0;
+    let receiverAccepted = 0;
+    let receiverDuplicates = 0;
+    for (let index = 0; index < chunks.length; index++) {
+      const chunk = chunks[index];
+      const envelope = {
+        schema_version: 1,
+        source_id: SOURCE_ID,
+        authority_epoch: epoch,
+        events: chunk.map(encodeEvent),
+      };
+      const raw = JSON.stringify(envelope);
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const signature = await sign(timestamp, raw);
+      let response: Response;
+      try {
+        response = await fetch(TARGET_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Replication-Timestamp": timestamp,
+            "X-Replication-Signature": signature,
+          },
+          body: raw,
+          signal: AbortSignal.timeout(15000),
+        });
+      } catch {
+        await acknowledge(chunk, false, "backup receiver network error");
+        for (const unsent of chunks.slice(index + 1)) {
+          await acknowledge(unsent, false, "previous replication chunk failed");
+        }
+        return reply({ ok: false, claimed: rows.length, delivered, error: "receiver_unreachable" }, 502);
+      }
+
+      const responseText = await response.text();
+      let result: any = null;
+      try { result = JSON.parse(responseText); } catch { /* invalid receiver response */ }
+      if (!response.ok || result?.ok !== true) {
+        await acknowledge(chunk, false, "backup receiver rejected batch: HTTP " + response.status);
+        for (const unsent of chunks.slice(index + 1)) {
+          await acknowledge(unsent, false, "previous replication chunk failed");
+        }
+        return reply({ ok: false, claimed: rows.length, delivered, error: "receiver_rejected_batch" }, 502);
+      }
+
+      await acknowledge(chunk, true);
+      delivered += chunk.length;
+      receiverAccepted += Number(result.accepted || 0);
+      receiverDuplicates += Number(result.duplicates || 0);
     }
 
-    const responseText = await response.text();
-    let result: any = null;
-    try { result = JSON.parse(responseText); } catch { /* invalid receiver response */ }
-    if (!response.ok || result?.ok !== true) {
-      await acknowledge(rows, false, "backup receiver rejected batch: HTTP " + response.status);
-      return reply({ ok: false, claimed: rows.length, error: "receiver_rejected_batch" }, 502);
-    }
-
-    await acknowledge(rows, true);
     return reply({
       ok: true,
       claimed: rows.length,
