@@ -19,6 +19,7 @@ async function makeDb({ username = "teacher1", password = "Strong-Test-Password-
   const user = {
     user_id: "user-1",
     username_norm: username,
+    display_name: "معلم نمونه",
     password_hash: await derive(password, salt),
     password_salt: b64url(salt),
     password_kdf: "PBKDF2-SHA256",
@@ -61,6 +62,7 @@ async function makeDb({ username = "teacher1", password = "Strong-Test-Password-
                   user_id: user.user_id,
                   expires_at: session.expires_at,
                   username_norm: user.username_norm,
+                  display_name: user.display_name,
                   role: user.role,
                   class_scope_json: user.class_scope_json,
                   enabled: user.enabled,
@@ -126,6 +128,7 @@ test("valid login issues only an opaque bearer token and stores its hash", async
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.user.role, "teacher");
+  assert.equal(body.user.full_name, "معلم نمونه");
   assert.deepEqual(body.user.class_scope, ["class-1"]);
   assert.equal(body.user.must_reset_password, true);
   assert.equal(typeof body.token, "string");
