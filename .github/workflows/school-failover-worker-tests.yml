@@ -41,3 +41,5 @@ jobs:
         run: deno check supabase/functions/replication-dispatch/index.ts
       - name: Type-check Supabase baseline exporter
         run: deno check supabase/functions/replication-baseline/index.ts
+      - name: Type-check Supabase failback orchestrator
+        run: deno check supabase/functions/replication-failback/index.ts
