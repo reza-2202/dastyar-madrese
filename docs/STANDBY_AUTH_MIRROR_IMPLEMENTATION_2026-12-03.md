@@ -27,7 +27,7 @@ Branch-only implementation and synthetic tests. No production Supabase query, ac
    - Rejection of malformed credentials, names, roles, revisions, and class scope.
    - Auth replication receiver checks for display-name persistence.
    - Login/session profile checks for `full_name`.
-   - D1 migration test confirms existing rows are preserved and receive a safe empty default.
+   - D1 migration guard checks that the migration is additive, retains existing rows by design, and does not alter credentials or account authority.
 
 ## Important compatibility limitation still open
 
