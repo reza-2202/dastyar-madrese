@@ -75,12 +75,12 @@ Deno.test("maps the legacy admin role to manager without copying source secrets"
 });
 
 Deno.test("rejects malformed or incomplete source account records", async () => {
-  await assertRejects(() => transformAuthSourceUser(fixture({ id: "" })), Error, "invalid_user_id");
-  await assertRejects(() => transformAuthSourceUser(fixture({ username: "" })), Error, "invalid_source_credential_record");
-  await assertRejects(() => transformAuthSourceUser(fixture({ password: "" })), Error, "invalid_source_credential_record");
-  await assertRejects(() => transformAuthSourceUser(fixture({ password: "x".repeat(257) })), Error, "invalid_source_credential_record");
-  await assertRejects(() => transformAuthSourceUser(fixture({ full_name: "x".repeat(161) })), Error, "invalid_display_name");
-  await assertRejects(() => transformAuthSourceUser(fixture({ auth_revision: 0 })), Error, "auth_revision_missing");
-  await assertRejects(() => transformAuthSourceUser(fixture({ role: "student" })), Error, "unsupported_school_role");
-  await assertRejects(() => transformAuthSourceUser(fixture({ class_ids: "not-json" })), Error, "invalid_class_scope");
+  await assertRejects(() => transformAuthSourceUser(fixture({ id: "" })), "invalid_user_id");
+  await assertRejects(() => transformAuthSourceUser(fixture({ username: "" })), "invalid_source_credential_record");
+  await assertRejects(() => transformAuthSourceUser(fixture({ password: "" })), "invalid_source_credential_record");
+  await assertRejects(() => transformAuthSourceUser(fixture({ password: "x".repeat(257) })), "invalid_source_credential_record");
+  await assertRejects(() => transformAuthSourceUser(fixture({ full_name: "x".repeat(161) })), "invalid_display_name");
+  await assertRejects(() => transformAuthSourceUser(fixture({ auth_revision: 0 })), "auth_revision_missing");
+  await assertRejects(() => transformAuthSourceUser(fixture({ role: "student" })), "unsupported_school_role");
+  await assertRejects(() => transformAuthSourceUser(fixture({ class_ids: "not-json" })), "invalid_class_scope");
 });
