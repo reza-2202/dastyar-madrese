@@ -3,7 +3,7 @@ name: School replication outbox PostgreSQL tests
 on:
   push:
     branches:
-      - school-failover-replication-core-20261202
+      - school-failover-core-clean-20261202
   pull_request:
     branches:
       - main
