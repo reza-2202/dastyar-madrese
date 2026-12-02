@@ -1,5 +1,20 @@
-import { assertEquals, assertNotEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { transformAuthSourceUser } from "./auth-user-transform.ts";
+
+function assertEquals(actual: unknown, expected: unknown) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error("assertEquals failed: " + JSON.stringify(actual) + " !== " + JSON.stringify(expected));
+  }
+}
+function assertNotEquals(actual: unknown, expected: unknown) {
+  if (actual === expected) throw new Error("assertNotEquals failed");
+}
+async function assertRejects(action: () => Promise<unknown>, message: string) {
+  try { await action(); } catch (error) {
+    if (error instanceof Error && error.message === message) return;
+    throw new Error("unexpected rejection: " + String(error));
+  }
+  throw new Error("expected rejection: " + message);
+}
 
 const fixture = (overrides: Record<string, unknown> = {}) => ({
   id: "teacher-1",
