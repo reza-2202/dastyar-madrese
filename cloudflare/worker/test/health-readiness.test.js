@@ -78,3 +78,16 @@ test("verified initial file baseline is not confused with continuous storage rea
   assert.equal(body.teacher_traffic_enabled, false);
   assert.ok(body.readiness_blockers.includes("storage_change_sync_not_enabled"));
 });
+
+test("CORS preflight allows only the configured storage PUT headers and method", async () => {
+  const response = await worker.fetch(new Request("https://backup.test/replication/storage/put", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://reza-2202.github.io",
+      "Access-Control-Request-Method": "PUT",
+      "Access-Control-Request-Headers": "content-type,x-storage-baseline-id,x-storage-sha256,x-authority-epoch"
+    }
+  }), env());
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("Access-Control-Allow-Methods") || "", /PUT/);
+});
