@@ -4425,6 +4425,7 @@ var STUDENT_PHOTO_DB_NAME='dastyar_student_photo_cache_v1';
 var STUDENT_PHOTO_DB_STORE='photos';
 var STUDENT_PHOTO_MAX_BYTES=256*1024;
 var studentPhotoDbPromise=null;
+// مسیر عکسِ متصل به URL فعلی نگهداری می‌شود تا تغییر یا حذف photo_path روی نسخه محلی اعمال شود.
 var studentPhotoObjectUrls=Object.create(null),studentPhotoRenderedPaths=Object.create(null);
 var studentPhotoHydrationKey='';
 var studentPhotoHydrationGeneration=0;
