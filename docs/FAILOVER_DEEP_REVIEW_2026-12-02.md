@@ -114,3 +114,33 @@ The staged Worker currently contains a separate PBKDF2/session-based authenticat
 Before implementing any authentication gateway, first map the exact current manager-panel password lifecycle (create, display, edit/reset, disable/delete, teacher login, local/offline behavior, and role/class association). Then design a compatible server-side authorization adapter that preserves the manager's workflow and teacher experience. If safe manager-only password display requires a separate protected credential record or encrypted secret store, prove the full create/read/update/revoke lifecycle with synthetic users before proposing a production change. Never copy real teacher passwords into a lab, GitHub logs, reports, or test fixtures.
 
 **Release gate:** no authentication migration may be merged or deployed until a test proves that (1) the manager can still set and view each teacher's assigned password, (2) the teacher can still sign in using that assigned password, (3) the teacher's permitted class scope is enforced on every server-side read/write, and (4) no other teacher can view another teacher's credential.
+
+
+## 8. Verified current PWA credential behavior (read-only source inspection)
+
+A read-only inspection of the current `main` branch `index.html` confirms the existing login workflow that must be preserved:
+
+- The login screen has separate manager and teacher modes.
+- The teacher login flow selects a user record from the locally cached `cache.users` list, matches the entered username, and compares the entered password with `u.password` in the browser.
+- Online user refresh calls `sa_users.select('*')`, which includes the password field; user records are also cached for offline use.
+- The manager panel contains a dedicated "مدیریت معلمان و حساب‌های کاربری" page where a manager can edit each teacher's username/password.
+- There is also a local-storage teacher-password override mechanism for offline/local behavior.
+
+This confirms that the current teacher password is not merely a new Worker login credential. It is part of the existing PWA's user record, manager workflow, browser-side login check and offline cache. Replacing it with the staged Worker's PBKDF2/session flow as-is would break compatibility: the staged prototype has a different user store, different password lifecycle, forced-reset semantics and session model.
+
+### Exact meaning of the "open/anonymous access" concern
+
+The word "anonymous" does **not** mean the PWA has no login form. It means the browser's Supabase anon API key can be used to call database endpoints without the server proving which teacher is making the request. If the table's grants/RLS policies allow that request, a caller can query rows directly, regardless of the app's visual login screen.
+
+Because the current PWA fetches all `sa_users` rows including `password` and performs the comparison in JavaScript, the existing design may expose manager-assigned teacher credentials to any client that can make the same permitted table query. The role check and class filtering in the browser are not a substitute for server-enforced row-level authorization. This is the security problem to solve; it is **not** a request to remove manager-controlled passwords.
+
+### Required migration design
+
+The compatible design must preserve:
+1. Manager creates, edits and views each teacher's assigned password in the manager panel.
+2. Teacher uses the same familiar teacher login experience and assigned password.
+3. Offline login continues to work within the currently intended offline behavior.
+4. The backend, not just JavaScript UI filters, enforces the manager/teacher role and teacher class scope for every data operation.
+5. Teacher clients never receive the credential list for other teachers or manager-only credential material.
+
+Do not simply keep `SELECT * FROM sa_users` open to anonymous clients to preserve the UI. Instead, design a manager-authorized credential-management operation and a compatible teacher-login verification operation. If manager visibility of the original password must remain literal (rather than reset-only), the system needs a carefully protected recoverable credential representation, such as authenticated encryption with a manager-only key boundary; one-way password hashes alone cannot display the original password. This architecture must be proved with synthetic users and offline tests before any production change.
