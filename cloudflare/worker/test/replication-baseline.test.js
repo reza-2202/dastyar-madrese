@@ -57,11 +57,14 @@ function fakeDb() {
           const old = tables.get(key);
           if (old) { old.expected_rows = a[0]; old.expected_hash = a[1]; }
         } else if (sql.includes("UPDATE school_replication_baselines SET manifest_hash")) {
-          const row = baselines.get(a[1]); if (row) row.manifest_hash = a[0];
+          const row = baselines.get(a[3]);
+          if (row) { row.manifest_hash = a[0]; row.expected_tables = a[1]; row.expected_rows = a[2]; }
         } else if (sql.includes("UPDATE school_replication_baselines") && sql.includes("status='complete'")) {
           const row = baselines.get(a[0]); if (row) row.status = "complete";
         } else if (sql.includes("UPDATE school_migration_state") && sql.includes("baseline_complete=1")) {
           state.baseline_complete = 1;
+        } else if (sql.includes("DELETE FROM school_replication_baseline_tables")) {
+          for (const [key, row] of tables) if (row.baseline_id === a[0]) tables.delete(key);
         }
       }
       return statements.map(() => ({ meta: { changes: 1 } }));
