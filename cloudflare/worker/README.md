@@ -29,6 +29,10 @@ It deliberately has **no public sign-up or account creation endpoint**. Users mu
 
 See [FAILOVER_READINESS_AUDIT_2026-12-01.md](../../docs/FAILOVER_READINESS_AUDIT_2026-12-01.md) for the read-only comparison against the live school Supabase schema, including the 27 tables, 23 public functions, 37 RLS policies, three Storage buckets, D1 differences, and release gates.
 
+## Production security blocker confirmed (2026-12-02)
+
+A read-only audit of the connected school Supabase project confirmed broad `anon` table grants, permissive `public`/`anon` RLS policies, anonymous execution of multiple public functions, and legacy browser-side password comparison against `sa_users.password`. The current PWA is still dependent on anonymous direct Supabase requests, so revoking `anon` now would break the school app. Do not apply a blanket revoke or change production policies until the PWA is migrated to an authenticated gateway and all manager/teacher/class authorization, realtime, offline queue, Storage and rollback tests pass. See [production Supabase security audit and safe cutover plan](../../docs/PRODUCTION_SUPABASE_SECURITY_AUDIT_2026-12-02.md). No production changes were made.
+
 ## Not ready for teacher use
 
 The authentication foundation is not a production replacement. Still required:
