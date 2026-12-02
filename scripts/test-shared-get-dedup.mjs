@@ -18,7 +18,7 @@ const sandbox = {
     });
   }
 };
-vm.runInNewContext('var inFlightGetRequests=Object.create(null);\\n' + source + '\\nglobalThis.sharedGet=fetchSharedGet;', sandbox);
+vm.runInNewContext('var inFlightGetRequests=Object.create(null);\n' + source + '\nglobalThis.sharedGet=fetchSharedGet;', sandbox);
 
 const firstPair = await Promise.all([
   sandbox.sharedGet('/rest/v1/sa_students?select=id', { method: 'GET' }),
