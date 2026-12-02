@@ -39,3 +39,5 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase replication dispatcher
         run: deno check supabase/functions/replication-dispatch/index.ts
+      - name: Type-check Supabase baseline exporter
+        run: deno check supabase/functions/replication-baseline/index.ts
