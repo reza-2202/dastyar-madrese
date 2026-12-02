@@ -1,3 +1,5 @@
+import { parseAssignedClassIds, validateTeacherClassAssignments } from "./class-assignment-audit.ts";
+
 // Trusted server-side bridge for the legacy sa_users.password login model.
 // This function must never be called from the browser and must never log credentials.
 // Required secrets:
@@ -49,16 +51,6 @@ async function hashPassword(password: string) {
   };
 }
 
-function parseClassScope(value: unknown): string[] {
-  let parsed = value;
-  if (typeof value === "string") {
-    try { parsed = JSON.parse(value); } catch { throw new Error("invalid_class_scope"); }
-  }
-  if (!Array.isArray(parsed) || parsed.length > 100) throw new Error("invalid_class_scope");
-  const result = parsed.map(item => String(item));
-  if (result.some(item => !item || item.length > 128)) throw new Error("invalid_class_scope");
-  return result;
-}
 
 async function sign(secret: string, timestamp: string, raw: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -101,6 +93,21 @@ Deno.serve(async (request: Request) => {
   try {
     let lastId: string | null = null;
     let sent = 0;
+    const classesQuery = new URLSearchParams({
+      select: "id,teacher_user,teacher_name",
+      order: "id.asc",
+      limit: "501",
+    });
+    const classesResponse = await fetch(
+      supabaseUrl + "/rest/v1/sa_classes?" + classesQuery.toString(),
+      { headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey } },
+    );
+    if (!classesResponse.ok) throw new Error("source_class_read_failed");
+    const sourceClasses = await classesResponse.json();
+    if (!Array.isArray(sourceClasses) || sourceClasses.length > 500) {
+      throw new Error("source_class_catalog_invalid");
+    }
+
     const syncId = crypto.randomUUID();
 
     async function sendSigned(path: string, envelope: Record<string, unknown>) {
@@ -151,7 +158,7 @@ Deno.serve(async (request: Request) => {
 
     while (true) {
       const query = new URLSearchParams({
-        select: "id,username,password,role,class_ids,auth_revision",
+        select: "id,username,full_name,password,role,class_ids,auth_revision",
         order: "id.asc",
         limit: String(PAGE_SIZE),
       });
@@ -170,6 +177,7 @@ Deno.serve(async (request: Request) => {
       const sourceUsers = await sourceResponse.json();
       if (!Array.isArray(sourceUsers)) throw new Error("invalid_source_response");
       if (sent + sourceUsers.length > MAX_USERS) throw new Error("auth_user_safety_limit_exceeded");
+      validateTeacherClassAssignments(sourceUsers, sourceClasses);
 
       // An empty final page is intentional when the source has exactly PAGE_SIZE
       // multiples. Only this marker permits the receiver to disable accounts
@@ -199,7 +207,7 @@ Deno.serve(async (request: Request) => {
           username: source.username,
           ...credentials,
           role,
-          class_scope: parseClassScope(source.class_ids),
+          class_scope: parseAssignedClassIds(source.class_ids),
           enabled: true,
         });
       }
