@@ -78,3 +78,11 @@ npm test
 ```
 
 The current suite is a first safety-contract suite, not a production acceptance suite.
+
+
+## Exact Toman amount contract (lab-only follow-up, 2026-12-02)
+
+- The isolated D1 schema lab now stores `sa_finance.amount` as a positive SQLite INTEGER, not REAL.
+- `src/index.js` exports `parseTomanAmount()`, which accepts only positive safe-integer JSON numbers. Finance REST writes must call this validator before binding values.
+- Test file: `test/finance.test.js`. This is a validation primitive only; the finance REST route remains fail-closed 501 and is not connected to the PWA.
+- Reproducible lab migration: `../../cloudflare/d1/lab/004_finance_integer_toman.sql`. The migration must not be applied to a production database without a separate approved migration and backup/rollback plan.
