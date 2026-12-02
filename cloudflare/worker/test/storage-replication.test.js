@@ -6,6 +6,7 @@ const SECRET = "storage-replication-unit-test-secret-at-least-32";
 const SOURCE = "supabase-school-primary";
 const OBJECT = new TextEncoder().encode("small test document");
 const EVENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const BASELINE = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 function fakeEnvironment() {
   const rows = new Map();
@@ -23,10 +24,10 @@ function fakeEnvironment() {
           return rows.get(key) || null;
         },
         async run() {
-          const [bucket, key, eventId, revision, hash, type, size, deleted] = args;
+          const [bucket, key, eventId, revision, hash, type, size, deleted, baselineId] = args;
           rows.set(bucket + "/" + key, {
             bucket_name: bucket, object_key: key, event_id: eventId,
-            source_revision: revision, content_sha256: hash,
+            source_revision: revision, content_sha256: hash, baseline_id: baselineId, baseline_id: args[8],
             content_type: type, byte_size: size, is_deleted: deleted
           });
           return { meta: { changes: 1 } };
@@ -49,7 +50,7 @@ async function makeRequest(action, options = {}) {
   const hashBuffer = await crypto.subtle.digest("SHA-256", bytes);
   const hash = [...new Uint8Array(hashBuffer)].map(x => x.toString(16).padStart(2, "0")).join("");
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const fields = ["7", action, options.bucket || "teacher-documents",
+  const fields = ["7", action, BASELINE, options.bucket || "teacher-documents",
     options.key || "folder/report.pdf", options.eventId || EVENT,
     String(options.revision || 1), action === "put" ? (options.hash || hash) : "-",
     action === "put" ? (options.type || "application/pdf") : "-"];
@@ -63,13 +64,14 @@ async function makeRequest(action, options = {}) {
     "X-Replication-Signature": signature,
     "X-Storage-Bucket": fields[2],
     "X-Storage-Key": fields[3],
-    "X-Storage-Event-Id": fields[4],
-    "X-Storage-Revision": fields[5],
+    "X-Storage-Event-Id": fields[5],
+    "X-Storage-Revision": fields[6],
+    "X-Storage-Baseline-Id": fields[2],
     "X-Authority-Epoch": "7"
   };
   if (action === "put") {
-    headers["Content-Type"] = fields[7];
-    headers["X-Storage-SHA256"] = fields[6];
+    headers["Content-Type"] = fields[8];
+    headers["X-Storage-SHA256"] = fields[7];
   }
   return new Request("https://backup.test/replication/storage/" + action, {
     method: action === "put" ? "PUT" : "POST", headers,
