@@ -50,13 +50,13 @@ jobs:
       - name: Verify private outbox is not readable by anon or authenticated
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $do$
           BEGIN
             IF has_table_privilege('anon','school_private.replication_outbox','SELECT') OR
                has_table_privilege('authenticated','school_private.replication_outbox','SELECT') THEN
               RAISE EXCEPTION 'public role can read private outbox';
             END IF;
-          END $;
+          END $do$;
           SQL
       - name: Apply D1 replication migrations to isolated SQLite fixture
         run: |
