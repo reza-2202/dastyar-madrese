@@ -44,6 +44,14 @@ ON CONFLICT(table_name,row_id) DO UPDATE SET
   last_event_id=NULL
 WHERE school_rows.row_revision=0 AND school_rows.is_deleted=0;
 
+UPDATE school_replication_baselines
+SET status='complete',expected_tables=1,expected_rows=3,completed_at=CURRENT_TIMESTAMP
+WHERE baseline_id='baseline-test';
+
+DELETE FROM school_replication_baseline_rows WHERE baseline_id='baseline-test';
+DELETE FROM school_replication_baseline_chunks WHERE baseline_id='baseline-test';
+DELETE FROM school_replication_baseline_tables WHERE baseline_id='baseline-test';
+
 UPDATE school_migration_state
 SET baseline_complete=1,baseline_source='supabase-school-primary'
 WHERE id=1 AND authority_mode='standby' AND authority_epoch=1
