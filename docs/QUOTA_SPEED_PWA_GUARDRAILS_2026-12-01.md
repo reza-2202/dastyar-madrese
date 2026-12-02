@@ -52,6 +52,13 @@ Because the project is already returning 402, these logs cannot establish the ex
 - Weekly schedule loading may issue a second full class-scoped SELECT immediately after an upsert to verify it. This is a duplicate-read candidate, but it should be replaced only after confirming the custom query builder's returned-row behavior and testing the weekly schedule restore path.
 - These source findings are not yet changed in this branch. Convert broad reads to explicit field projections and server-side filters only after each consuming UI and mutation path is mapped. This is a higher-priority Supabase egress reduction than merely changing polling intervals.
 
+## Additional classwide homework payload reduction — 2026-12-02
+
+- The classwide homework panel already restricted both task and feedback reads to the selected class. The query now also requests only fields consumed by the panel: nine task fields and eight feedback fields, instead of every column.
+- The class filter, descending date order, existing row limits, writes, archive behavior, feedback history and manager/teacher paths are unchanged.
+- The CI runtime test now checks the individual homework teacher-class filter, the zero-assigned-class no-request path, the unfiltered manager path, offline no-request behavior, and the classwide field projections/class filters.
+- This is a conservative response-payload reduction. Actual bytes saved still need a successful staged network measurement; no egress percentage is claimed.
+
 ## Additional staged query reduction — 2026-12-02
 
 - The homework center previously downloaded up to 3,000 task rows and 5,000 feedback rows before applying the teacher's assigned-class filter in the browser.
