@@ -61,6 +61,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203100000_school_replication_snapshot_fence.sql
       - name: Apply event sequence transport migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203120000_school_replication_event_sequence_transport.sql
+      - name: Apply source watermark status migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203130000_school_replication_watermark_status.sql
       - name: Apply fenced backup-to-primary failback migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202190000_school_replication_failback_apply.sql
       - name: Verify transactional capture, redaction, revisions, dispatcher lease and baseline snapshot
