@@ -59,7 +59,6 @@ export function buildPostgrestMutationPlan({ method, url, body, contentLength = 
   const supportedBulkPatch = verb === "PATCH" && (attendanceComposite || studentCodeFilter);
   if (verb === "DELETE" && !primaryKeyFilter && !supportedBulkDelete) return fail("delete_requires_primary_key_or_supported_bulk_filter");
   if (verb === "PATCH" && !primaryKeyFilter && !supportedBulkPatch) return fail("update_requires_primary_key_or_supported_filter");
-  if (verb === "PATCH" && !primaryKeyFilter) return fail("update_requires_primary_key_filter");
   if (primaryKeyFilter?.operator === "in" && primaryKeyFilter.value.length > MAX_ROWS) {
     return fail("too_many_primary_keys");
   }
