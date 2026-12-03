@@ -52,6 +52,13 @@ async function loadStudent(DB, studentId) {
   ).bind(studentId).first();
   return parseRow(row);
 }
+async function loadClass(DB, classId) {
+  if (typeof classId !== "string" || !classId) return null;
+  const row = await DB.prepare(
+    "SELECT row_json,is_deleted FROM school_rows WHERE table_name='sa_classes' AND row_id=?"
+  ).bind(classId).first();
+  return parseRow(row);
+}
 async function resolveExisting(DB, table, rowId, payload) {
   if (rowId) return loadRow(DB, table, rowId);
   // Match only the two exact alternate conflict targets implemented by the write store.
@@ -81,7 +88,6 @@ export async function authorizeBackupMutation({
   if (!validActor(actor)) return deny("authenticated_actor_required", 401);
   if (!PWA_API_SCHEMA[table] || BLOCKED.has(table)) return deny("write_resource_blocked");
   if (!["insert", "upsert", "update", "delete"].includes(operation)) return deny("unsupported_mutation", 400);
-  if (actor.role === "manager") return { ok: true, policy: "manager" };
   if (MANAGER_ONLY.has(table)) return deny("manager_role_required");
   if (!CLASS_SCOPED.has(table) && !STUDENT_SCOPED.has(table)) return deny("teacher_write_policy_unavailable");
 
@@ -93,6 +99,21 @@ export async function authorizeBackupMutation({
       ? { ...existing, ...(payload || {}) } : payload;
   if (!proposed || typeof proposed !== "object" || Array.isArray(proposed)) return deny("row_payload_required", 400);
   if (Object.keys(proposed).some(key => SENSITIVE.test(key))) return deny("sensitive_column_forbidden");
+
+  let referencedClassId = proposed.class_id;
+  if (proposed.student_id !== undefined && proposed.student_id !== null && proposed.student_id !== "") {
+    const student = await loadStudent(DB, String(proposed.student_id));
+    if (!student || typeof student.class_id !== "string" || !student.class_id) {
+      return deny("student_not_found_or_unassigned", 409);
+    }
+    if (referencedClassId !== undefined && referencedClassId !== null &&
+        String(referencedClassId) !== student.class_id) return deny("student_class_mismatch", 409);
+    referencedClassId = student.class_id;
+  }
+  if (referencedClassId !== undefined && referencedClassId !== null && referencedClassId !== "") {
+    if (!await loadClass(DB, String(referencedClassId))) return deny("class_not_found", 409);
+  }
+  if (actor.role === "manager") return { ok: true, policy: "manager_with_reference_checks" };
 
   if (table === "sa_documents") {
     if (proposed.teacher_username !== actor.username) return deny("document_owner_mismatch");
