@@ -78,6 +78,6 @@ At commit `dc0e02ecacc87c55b449bdcf98055dac652cd85a`:
 
 - Standby Worker safety tests: 192 passed, 0 failed, 0 skipped.
 - Schema/Worker contract workflow: 192 passed, 0 failed, 0 skipped; SQLite semantic DDL parity passed for 25 tables, 290 columns, 53 constraints and 49 indexes.
-- PostgreSQL transactional-outbox workflow: run `47079933284` was still running when this report was updated; do not treat it as passed until its completed result is checked.
+- PostgreSQL transactional-outbox workflow: run `47079933284` completed successfully; all isolated migration, transactional capture, snapshot fencing, access-denial and SQLite migration steps passed.
 
 Stage 5 remains **OPEN**. No mutation route is enabled, and no production deployment or Supabase write occurred.
