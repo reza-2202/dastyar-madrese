@@ -7,7 +7,7 @@ import { stableJson } from "./replication-ingest.js";
 const BLOCKED_TABLES = new Set([
   "sa_users", "sa_parent_contacts", "sa_messages",
   "sa_documents", "sa_student_guidance",
-  "sa_homework_tasks", "sa_achievements",
+  "sa_achievements",
 ]);
 const BACKUP_SOURCE_ID = "cloudflare-school-backup";
 const MAX_ROW_BYTES = 256 * 1024;
@@ -91,6 +91,13 @@ export async function commitJournaledBackupMutation({
   }
   const schema = PWA_API_SCHEMA[table];
   if (!schema || BLOCKED_TABLES.has(table)) return result(false, 403, "write_resource_blocked");
+  if (table === "sa_homework_tasks" && operation === "delete") {
+    return result(false, 501, "homework_task_delete_requires_archive_workflow");
+  }
+  if (table === "sa_homework_tasks" &&
+      (!payload || payload.source_type !== "classwide" || !payload.source_id || !payload.guidance_id)) {
+    return result(false, 501, "homework_task_guidance_trigger_parity_required");
+  }
   if (table === "sa_students" && operation === "delete") {
     return result(false, 501, "student_delete_requires_award_certificate_edge_function_parity");
   }
