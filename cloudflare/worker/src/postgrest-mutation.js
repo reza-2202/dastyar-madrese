@@ -127,7 +127,15 @@ async function validateSourceReferences(DB, table, operation, row) {
         await hasLiveChild(DB, "sa_class_homework_feedback", "task_id", row.id)) {
       return "source_fk_restrict:sa_class_homework_feedback";
     }
+    if (table === "sa_classes" &&
+        await hasLiveChild(DB, "sa_students", "class_id", row.id)) {
+      return "source_fk_restrict:sa_students";
+    }
     return null;
+  }
+  if (table === "sa_students" && row.class_id) {
+    const parentClass = await findLiveRow(DB, "sa_classes", row.class_id);
+    if (!parentClass || Number(parentClass.is_deleted) === 1) return "source_fk_violation:class_id";
   }
   if (table === "sa_class_homework_feedback" || table === "sa_homework_feedback") {
     const parentTable = table === "sa_class_homework_feedback" ? "sa_class_homework" : "sa_homework_tasks";
