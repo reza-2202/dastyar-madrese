@@ -96,6 +96,7 @@ test("teacher cannot spoof record attribution or write manager approval fields",
     payload:{id:"a1",class_id:"class-a",recorded_by:"someone-else"},actor:teacher})).error,"teacher_identity_mismatch");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",
     payload:{id:"a2",class_id:"class-a",notice_approved:true},actor:teacher})).error,"manager_approval_fields_forbidden_for_teacher");
-  assert.equal((await authorizeBackupMutation({DB,table:"sa_discipline",operation:"insert",
+  const withStudent = fakeDb({"sa_students:student-1":stored({id:"student-1",class_id:"class-a"})});
+  assert.equal((await authorizeBackupMutation({DB:withStudent,table:"sa_discipline",operation:"insert",
     payload:{id:"d1",class_id:"class-a",student_id:"student-1",date:"2026-12-03",details:"note",status:"approved"},actor:teacher})).error,"teacher_discipline_status_must_remain_pending");
 });
