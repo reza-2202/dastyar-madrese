@@ -47,6 +47,13 @@ const SCHEMA = Object.freeze({
     required: ["id","student_id","name"],
     text: ["id","student_id","name","level"]
   },
+  sa_finance: {
+    required: ["id","student_id","class_id","date","amount","topic","status","created_at"],
+    text: ["id","student_id","class_id","date","topic","notes","created_by","created_role","status","approved_by","approved_at","approval_text"],
+    number: ["amount"], timestamp: ["created_at"],
+    defaults: { status: "pending", created_at: NOW },
+    checks: { amount: value => typeof value === "number" && Number.isSafeInteger(value) && value > 0 }
+  },
   sa_discipline: {
     required: ["id","student_id","class_id","date","details","status","created_at"],
     text: ["id","student_id","class_id","date","weekday","details","created_by","created_role","status","approved_by","decision_text","category","feedback","invite_date","invite_time"],
