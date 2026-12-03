@@ -96,6 +96,47 @@ function validEvent(event) {
   return typeof keyValue === "string" && keyValue === event.row_id;
 }
 
+/**
+ * Read-only receiver inventory for a source watermark.
+ * This is a necessary count/uniqueness check, not a cryptographic proof that
+ * the receiver holds the exact source event-id set.
+ */
+export async function readReceiverWatermarkInventory(db, watermark, expectedCount = null) {
+  if (!Number.isSafeInteger(watermark) || watermark < 0 ||
+      (expectedCount !== null && (!Number.isSafeInteger(expectedCount) || expectedCount < 0))) {
+    throw new TypeError("invalid_watermark_inventory_arguments");
+  }
+  const row = await db.prepare(`
+    SELECT
+      COUNT(*) AS received_events,
+      COUNT(DISTINCT event_seq) AS unique_event_sequences,
+      SUM(CASE WHEN sync_status='applied' THEN 1 ELSE 0 END) AS applied_events,
+      SUM(CASE WHEN sync_status<>'applied' THEN 1 ELSE 0 END) AS unapplied_events,
+      MAX(event_seq) AS highest_event_seq
+    FROM school_change_journal
+    WHERE direction='primary_to_backup' AND event_seq > 0 AND event_seq <= ?
+  `).bind(watermark).first();
+  const received = Number(row?.received_events || 0);
+  const unique = Number(row?.unique_event_sequences || 0);
+  const applied = Number(row?.applied_events || 0);
+  const unapplied = Number(row?.unapplied_events || 0);
+  const highest = row?.highest_event_seq == null ? null : Number(row.highest_event_seq);
+  const internallyConsistent = received === unique && applied === received && unapplied === 0;
+  return {
+    watermark,
+    received_events: received,
+    unique_event_sequences: unique,
+    applied_events: applied,
+    unapplied_events: unapplied,
+    highest_event_seq: highest,
+    expected_count: expectedCount,
+    count_matches_expected: expectedCount === null ? null : received === expectedCount,
+    inventory_consistent: internallyConsistent &&
+      (expectedCount === null || received === expectedCount) &&
+      (received === 0 || (highest !== null && highest <= watermark))
+  };
+}
+
 export async function readLimitedBody(request) {
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) return null;
