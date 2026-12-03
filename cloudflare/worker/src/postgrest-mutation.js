@@ -155,6 +155,9 @@ async function validateSourceReferences(DB, table, operation, row) {
 export async function handlePostgrestMutation(request, env, actor, origin = "") {
   const method = request.method.toUpperCase();
   const url = new URL(request.url);
+  if (method === "DELETE" && url.pathname === "/rest/v1/sa_students") {
+    return fail("student_delete_requires_award_certificate_edge_function_parity", 501, origin);
+  }
   const bodyResult = await readBody(request);
   if (bodyResult.error) return fail(bodyResult.error, bodyResult.status, origin);
 
