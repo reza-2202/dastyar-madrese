@@ -28,16 +28,16 @@ test("insert requires an explicit string primary key and known columns", () => {
 test("updates and deletes require positive filters and cannot change primary keys", () => {
   assert.throws(() => buildPostgrestMutationPlan({
     method: "PATCH", url: url("sa_attendance"), body: { status: "absent" }
-  }), /update_requires_primary_key_filter/);
+  }), /update_requires_primary_key_or_supported_filter/);
   assert.throws(() => buildPostgrestMutationPlan({
     method: "PATCH", url: url("sa_attendance", "?id=eq.a1"), body: { id: "a2", status: "absent" }
   }), /primary_key_update_forbidden/);
   assert.throws(() => buildPostgrestMutationPlan({
     method: "DELETE", url: url("sa_attendance", "?status=eq.absent"), body: null
-  }), /delete_requires_primary_key_filter/);
+  }), /delete_requires_primary_key_or_supported_bulk_filter/);
   assert.throws(() => buildPostgrestMutationPlan({
     method: "PATCH", url: url("sa_attendance", "?class_id=eq.class-1"), body: { status: "absent" }
-  }), /update_requires_primary_key_filter/);
+  }), /update_requires_primary_key_or_supported_filter/);
   assert.throws(() => buildPostgrestMutationPlan({
     method: "DELETE", url: url("sa_attendance", "?id=in.(" + Array.from({ length: 101 }, (_, i) => "a" + i).join(",") + ")"), body: null
   }), /too_many_primary_keys/);
