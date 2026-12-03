@@ -34,12 +34,14 @@ export function classifyPrimaryFailure(input) {
 
 export function mayEnterBackup(primaryFailure, backupHealth) {
   const classification = classifyPrimaryFailure(primaryFailure);
+  // Binary photos/documents are explicitly deferred by the approved school scope.
+  // This flag must be present and true; missing/false values remain fail-closed.
+  // Database/API readiness and reverse sync are still mandatory.
   const ready = !!backupHealth &&
     backupHealth.ok === true &&
     backupHealth.api_ready === true &&
     backupHealth.baseline_complete === true &&
-    backupHealth.storage_complete === true &&
-    backupHealth.storage_change_sync_ready === true &&
+    backupHealth.binary_storage_deferred === true &&
     backupHealth.reverse_sync_ready === true &&
     typeof backupHealth.epoch === "string" &&
     backupHealth.epoch.length > 0;
