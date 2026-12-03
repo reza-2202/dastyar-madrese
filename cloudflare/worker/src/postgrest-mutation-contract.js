@@ -45,10 +45,13 @@ export function buildPostgrestMutationPlan({ method, url, body, contentLength = 
   if (BLOCKED_TABLES.has(table)) return fail(BLOCKED_TABLES.get(table));
   const columns = allowedColumns(table);
   if (!columns) return fail("table_not_allowlisted");
-  if (verb === "DELETE" && (parsed.filters.length < 1 || parsed.filters.some(filter => filter.column === "id" && filter.operator === "neq"))) {
-    return fail("delete_requires_bounded_positive_filter");
+  const primaryKeyFilter = parsed.filters.find(filter =>
+    filter.column === "id" && ["eq", "in"].includes(filter.operator));
+  if (verb === "DELETE" && !primaryKeyFilter) return fail("delete_requires_primary_key_filter");
+  if (verb === "PATCH" && !primaryKeyFilter) return fail("update_requires_primary_key_filter");
+  if (primaryKeyFilter?.operator === "in" && primaryKeyFilter.value.length > MAX_ROWS) {
+    return fail("too_many_primary_keys");
   }
-  if (verb === "PATCH" && parsed.filters.length < 1) return fail("update_requires_filter");
   if (verb === "POST" && parsed.filters.length) return fail("insert_does_not_accept_filters");
 
   const records = verb === "DELETE" ? [] : (Array.isArray(body) ? body : [body]);
