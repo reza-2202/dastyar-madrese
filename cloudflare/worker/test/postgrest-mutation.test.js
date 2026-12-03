@@ -409,6 +409,19 @@ test("classwide homework task upsert uses guidance_id and source-generated UUID"
   assert.match(row.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.equal(row.guidance_id, guidanceId);
   assert.equal(row.source_type, "classwide");
+  const retry = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_homework_tasks?on_conflict=guidance_id",
+    { method: "POST", headers: { "Content-Type": "application/json",
+      "Prefer": "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({
+        guidance_id: guidanceId, student_id: "student-1", class_id: "class-1",
+        source_type: "classwide", source_id: parentId, subject: "تمرین",
+        homework: "۱\\n۲", assigned_by: "مدیر", assigned_role: "admin",
+        assigned_at: "2026-12-03T10:00:00.000Z", due_date: "2026-12-04", active: true
+      }) }
+  ), env, manager, origin);
+  assert.equal(retry.status, 200);
+  assert.equal((await retry.json())[0].id, row.id);
 });
 
 test("classwide homework tasks can be archived by source_id as a bounded replayable PATCH", async () => {
