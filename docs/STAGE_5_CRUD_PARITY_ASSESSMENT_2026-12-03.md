@@ -213,3 +213,10 @@ The current implementation is still **not production-ready**: a bounded batch is
 ## Latest bounded homework completion increment
 
 The enabled set now contains fourteen resources (forty of forty-two possible CRUD operations). `sa_homework_tasks` is partial: classwide task upsert and classwide source-ID updates are enabled; direct DELETE remains denied because the PWA archives/restores tasks by updating `active`. Existing guidance-generated task rows may receive only completion/archive-field updates (`active`, `completed_at`, `completed_by`, `completed_role`, `updated_at`); guidance task creation, content changes, and `sa_student_guidance` writes remain blocked until the source trigger is reproduced. `sa_students` is also partial: manager insert/update are enabled; delete awaits award cleanup parity.
+
+
+## Reverse-apply acceptance test expanded (2026-12-03)
+
+The isolated PostgreSQL failback fixture now replays 41 synthetic backup-originated events through the actual `sa_replication_apply_backup_batch` function: insert/update/delete for the twelve full-CRUD relations, insert/update for the two partial relations, and the existing protected `sa_users` update. It verifies final row states, physical delete application, exact-event idempotent replay, preservation of the primary legacy password, and the final authority-epoch handoff. Run 47137703371 completed successfully.
+
+At branch commit `555285725b9af641a232a6bd37db701ab3a02263`, the Worker contract suite passed 239/239, the four migration assertions passed 4/4, the standby Worker safety suite passed, and the PostgreSQL failback/outbox suite passed. This is isolated CI evidence only; it is not a production failover rehearsal against the live school data.
