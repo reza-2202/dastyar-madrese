@@ -56,19 +56,19 @@ test("delete without a single exact primary-key filter is rejected", async () =>
   const request = new Request("https://worker.invalid/rest/v1/sa_attendance?class_id=eq.class-1", { method: "DELETE" });
   const result = await handlePostgrestMutation(request, env, actor, origin);
   assert.equal(result.status, 400);
-  assert.match(await result.text(), /delete_requires_primary_key_filter/);
+  assert.match(await result.text(), /delete_requires_primary_key_or_supported_bulk_filter/);
   assert.equal(env.calls.length, 0);
 });
 
 test("unsupported resources remain fail-closed instead of bypassing source workflows", async () => {
   const env = envWithState({ authority_mode: "backup_active", baseline_complete: 1 });
-  const request = new Request("https://worker.invalid/rest/v1/sa_students", {
+  const request = new Request("https://worker.invalid/rest/v1/sa_users", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: "student-1", class_id: "class-1", first_name: "Test" })
+    body: JSON.stringify({ id: "user-1", username: "test" })
   });
   const result = await handlePostgrestMutation(request, env, actor, origin);
   assert.equal(result.status, 501);
-  assert.match(await result.text(), /student_master_data_requires_source_constraints_and_manager_workflow/);
+  assert.match(await result.text(), /account_credentials_are_managed_by_auth_sync/);
   assert.equal(env.calls.length, 0);
 });
 
