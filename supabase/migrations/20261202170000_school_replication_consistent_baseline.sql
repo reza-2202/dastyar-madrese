@@ -70,7 +70,7 @@ BEGIN
   END LOOP;
 
   EXECUTE
-    'INSERT INTO school_private.replication_baseline_rows(baseline_id,table_name,row_id,payload) ' ||
+    'INSERT INTO school_private.replication_baseline_rows(baseline_id,table_name,row_id,payload,row_revision) ' ||
     'SELECT baseline_id,table_name,row_id,payload FROM (' || v_selects || ') AS snapshot_rows'
     USING v_id;
 
