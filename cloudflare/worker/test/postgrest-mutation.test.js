@@ -108,7 +108,11 @@ test("POST inserts one authorized row and returns the committed representation",
   });
   const result = await handlePostgrestMutation(request, env, manager, origin);
   assert.equal(result.status, 200);
-  assert.deepEqual(await result.json(), [row]);
+  const returned = await result.json();
+  assert.equal(returned.length, 1);
+  assert.deepEqual({ ...returned[0], notice_approved: undefined, created_at: undefined }, row);
+  assert.equal(returned[0].notice_approved, false);
+  assert.equal(typeof returned[0].created_at, "string");
   assert.ok(env.calls.some(call => call.batch === 3));
 });
 
