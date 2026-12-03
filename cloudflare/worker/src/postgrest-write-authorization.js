@@ -87,6 +87,7 @@ export async function authorizeBackupMutation({
   if (!validActor(actor)) return deny("authenticated_actor_required", 401);
   if (!PWA_API_SCHEMA[table] || BLOCKED.has(table)) return deny("write_resource_blocked");
   if (!["insert", "upsert", "update", "delete"].includes(operation)) return deny("unsupported_mutation", 400);
+  if (table === "sa_students" && operation === "delete") return deny("student_delete_requires_award_certificate_edge_function_parity", 501);
   if (MANAGER_ONLY.has(table) && actor.role !== "manager") return deny("manager_role_required");
   if (table === "sa_finance" && operation !== "insert" && actor.role !== "manager") {
     return deny("finance_update_delete_manager_only");
