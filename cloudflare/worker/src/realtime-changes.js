@@ -4,7 +4,8 @@ const MAX_PAGE = 250;
 const TABLES = new Set([
   "sa_achievements","sa_activities","sa_attendance","sa_class_homework",
   "sa_class_homework_feedback","sa_classes","sa_competencies","sa_discipline",
-  "sa_documents","sa_evaluations","sa_finance","sa_homework_feedback",
+  "sa_documents","sa_evaluations","sa_finance","sa_shared_inbox_files",
+  "sa_teacher_parent_link_permission","sa_homework_feedback",
   "sa_homework_tasks","sa_messages","sa_scores","sa_student_guidance",
   "sa_students","sa_users","sa_weekly_schedules"
 ]);
@@ -31,8 +32,10 @@ function teacherCanSee(table, row, actor, studentClassId) {
       safeArray(row.recipient_usernames).some(value => String(value) === username) ||
       safeArray(row.class_ids).some(value => scope.has(String(value)));
   }
-  if (table === "sa_documents") {
-    return String(row.teacher_username || "") === username || scope.has(String(row.class_id || ""));
+  if (table === "sa_documents" || table === "sa_shared_inbox_files") {
+    return String(row.teacher_username || "") === username ||
+      scope.has(String(row.class_id || "")) ||
+      safeArray(row.class_ids).some(value => scope.has(String(value)));
   }
   if (table === "sa_weekly_schedules") {
     return String(row.owner || "") === username || scope.has(String(row.class_id || ""));
