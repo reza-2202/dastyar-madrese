@@ -94,3 +94,13 @@ Stage 5 remains **OPEN**. No mutation route is enabled, and no production deploy
 - The mutation validator remains deliberately inert and is not wired to the Worker HTTP route. These CI results validate the current safety contract, not end-to-end live CRUD.
 
 **Final Stage 5 acceptance remains OPEN.** The missing acceptance items are execution-level CRUD parity, source-equivalent row/role/class authorization, trigger/foreign-key/unique/check behavior, and atomic write-plus-failback journal integration. No production or Supabase changes were made.
+
+## Additional validator hardening (2026-12-03)
+
+The inert mutation-plan validator now also measures the actual UTF-8 serialized request body (not only a caller-supplied Content-Length), rejects empty/oversized primary keys, and rejects duplicate primary keys inside a single insert batch. Added regression tests cover oversized serialized payloads, duplicate IDs, whitespace-only IDs, and IDs over 256 characters.
+
+- Source commit: `1bc9b04905232bdd47c770ec79868ddafa67e17a`
+- Test commit: `f1edb6b6194d1a499f6dd4c165d43be36dc487ee`
+- Workflow runs for the latest commit were not yet returned by GitHub at the time of this update.
+
+This remains validation-only hardening. It does not authorize or execute D1 writes and does not change the Stage 5 acceptance state: **OPEN**.
