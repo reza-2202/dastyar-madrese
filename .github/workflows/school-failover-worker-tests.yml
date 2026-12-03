@@ -40,6 +40,8 @@ jobs:
         run: python cloudflare/d1/test/test-auth-session-revision-migration.py
       - name: Verify durable mutation idempotency migration
         run: python cloudflare/d1/test/test-mutation-idempotency-migration.py
+      - name: Verify supported CRUD source unique constraints
+        run: python cloudflare/d1/test/test-supported-crud-constraints-migration.py
       - name: Run Worker safety contract tests
         working-directory: cloudflare/worker
         run: npm test
