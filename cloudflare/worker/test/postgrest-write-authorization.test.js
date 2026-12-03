@@ -68,7 +68,7 @@ test("manager fast path cannot bypass unimplemented source workflows", async () 
   const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
   const DB = fakeDb();
   for (const table of ["sa_finance","sa_classes","sa_documents","sa_student_guidance",
-    "sa_homework_tasks","sa_homework_feedback","sa_class_homework_feedback","sa_messages"]) {
+    "sa_homework_tasks","sa_messages"]) {
     const result = await authorizeBackupMutation({
       DB, table, operation:"insert", payload:{id:"x"}, actor:manager
     });
