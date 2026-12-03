@@ -289,7 +289,7 @@ test("student update by its source-unique code resolves one row and uses the sam
     { method: "PATCH", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
       body: JSON.stringify({ last_name: "احمدی" }) }
   ), env, manager, origin);
-  assert.equal(result.status, 200);
+  assert.equal(result.status, 200, await result.clone().text());
   const returned = await result.json();
   assert.equal(returned.length, 1);
   assert.equal(returned[0].id, student.id);
