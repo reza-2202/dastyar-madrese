@@ -85,6 +85,9 @@ test("accepts signed hashed auth mirrors with a monotonic snapshot fence", async
   assert.match(DB.calls[2].sql, /display_name/);
   assert.equal(DB.calls[2].args[2], "معلم نمونه");
   assert.match(DB.calls[2].sql, /password_kdf/);
+  assert.match(DB.calls[2].sql, /must_reset_password/);
+  assert.match(DB.calls[2].sql, /VALUES|SELECT/);
+  assert.match(DB.calls[2].sql, /1,0/); // Mirrored legacy password hash is usable without forcing a password reset.
   assert.equal(DB.calls[2].args[5], "PBKDF2-SHA256");
   assert.match(DB.calls[2].sql, /excluded.source_revision > school_auth_users.source_revision/);
 });
