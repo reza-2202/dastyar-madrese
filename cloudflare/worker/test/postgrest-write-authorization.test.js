@@ -88,3 +88,14 @@ test("class and student master data are manager-only and student class is author
   assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",
     payload:{id:"student-2",first_name:"سارا",last_name:"رضایی",code:"STU-2",class_id:"missing"},actor:manager})).error,"class_not_found");
 });
+
+
+test("teacher cannot spoof record attribution or write manager approval fields", async () => {
+  const DB = fakeDb();
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",
+    payload:{id:"a1",class_id:"class-a",recorded_by:"someone-else"},actor:teacher})).error,"teacher_identity_mismatch");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",
+    payload:{id:"a2",class_id:"class-a",notice_approved:true},actor:teacher})).error,"manager_approval_fields_forbidden_for_teacher");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_discipline",operation:"insert",
+    payload:{id:"d1",class_id:"class-a",student_id:"student-1",date:"2026-12-03",details:"note",status:"approved"},actor:teacher})).error,"teacher_discipline_status_must_remain_pending");
+});
