@@ -32,9 +32,7 @@ async function digest(value) {
  * Durable D1 mutation primitive for a caller that has ALREADY completed
  * per-table role/class/ownership authorization.
  *
- * This primitive is deliberately not connected to the HTTP router. It only
- * supports primary-key mutations until the PWA's two alternate conflict
- * targets and every row-level authorization rule have dedicated handlers.
+ * This primitive is deliberately not connected to the HTTP router.
  * D1 batch() executes both statements in one transaction: row CAS + reverse
  * journal insert. A response is successful only when both statements commit.
  */
@@ -116,10 +114,10 @@ export async function commitJournaledBackupMutation({
       if (typeof rowId !== "string" || !rowId.trim() || rowId.length > 256) {
         return result(false, 400, "invalid_row_id");
       }
-      if (["insert", "upsert"].includes(operation) && payload[schema.primaryKey] !== resolvedRowId) {
+      if (["insert", "upsert"].includes(operation) && payload[schema.primaryKey] !== rowId) {
         return result(false, 400, "row_id_mismatch");
       }
-      if (payload[schema.primaryKey] !== undefined && payload[schema.primaryKey] !== resolvedRowId) {
+      if (payload[schema.primaryKey] !== undefined && payload[schema.primaryKey] !== rowId) {
         return result(false, 400, "row_id_mismatch");
       }
     }
@@ -183,6 +181,9 @@ export async function commitJournaledBackupMutation({
   if (operation === "upsert" && exists && revision < 1) return result(false, 409, "invalid_upsert_revision");
 
   let nextPayload = payload;
+  if (operation === "upsert" && conflictColumns && !exists) {
+    nextPayload = { ...payload, [schema.primaryKey]: resolvedRowId };
+  }
   if (operation === "update" || (operation === "upsert" && exists)) {
     let previous;
     try { previous = JSON.parse(existing.row_json); } catch {
@@ -193,7 +194,7 @@ export async function commitJournaledBackupMutation({
     }
     nextPayload = { ...previous, ...payload };
   }
-  if (operation !== "delete" && nextPayload[schema.primaryKey] !== rowId) {
+  if (operation !== "delete" && nextPayload[schema.primaryKey] !== resolvedRowId) {
     return result(false, 400, "primary_key_mutation_rejected");
   }
 
