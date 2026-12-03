@@ -1,0 +1,130 @@
+import { buildPostgrestMutationPlan, getPostgrestMutationBlockReason } from "./postgrest-mutation-contract.js";
+import { authorizeBackupMutation } from "./postgrest-write-authorization.js";
+import { commitJournaledBackupMutation } from "./postgrest-write-store.js";
+import { json } from "./replication-ingest.js";
+
+const MAX_BODY_BYTES = 50 * 1024;
+
+async function readBody(request) {
+  const declared = Number(request.headers.get("Content-Length") || 0);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { error: "mutation_payload_too_large", status: 413 };
+  if (!request.body) return { raw: "" };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return { error: "mutation_payload_too_large", status: 413 };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return { raw: new TextDecoder().decode(bytes) };
+}
+
+async function defaultIdempotencyKey(actor, method, url, raw) {
+  const source = [actor.userId, method, url, raw].join("\n");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
+  let binary = "";
+  for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
+  return "auto-" + btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function fail(error, status, origin) {
+  return json({ ok: false, error }, status, origin);
+}
+
+export async function handlePostgrestMutation(request, env, actor, origin = "") {
+  const method = request.method.toUpperCase();
+  const url = new URL(request.url);
+  const bodyResult = await readBody(request);
+  if (bodyResult.error) return fail(bodyResult.error, bodyResult.status, origin);
+
+  let body = null;
+  if (method !== "DELETE") {
+    try { body = JSON.parse(bodyResult.raw); }
+    catch { return fail("invalid_json_body", 400, origin); }
+  }
+
+  let plan;
+  try {
+    plan = buildPostgrestMutationPlan({
+      method, url, body, contentLength: new TextEncoder().encode(bodyResult.raw).byteLength,
+      contentType: request.headers.get("Content-Type") || "application/json"
+    });
+  } catch (error) {
+    const reason = error?.message || "invalid_postgrest_mutation";
+    return fail(reason, reason.includes("payload_too_large") ? 413 : 400, origin);
+  }
+
+  // This stage deliberately executes one row per request. It avoids partial
+  // success for multi-row PATCH/DELETE while the source RPC/trigger parity is
+  // being completed. The PWA can retry each row with a stable idempotency key.
+  if (method !== "POST" && (plan.filters.length !== 1 ||
+      plan.filters[0].column !== "id" || plan.filters[0].operator !== "eq" ||
+      typeof plan.filters[0].value !== "string" || !plan.filters[0].value)) {
+    return fail("single_primary_key_filter_required", 400, origin);
+  }
+  if (method !== "DELETE" && plan.records.length !== 1) {
+    return fail("single_record_mutation_required", 400, origin);
+  }
+
+  const blocked = getPostgrestMutationBlockReason(plan.table);
+  if (blocked !== "source_crud_parity_and_failback_acceptance_required" &&
+      blocked !== "table_not_allowlisted") {
+    return fail(blocked, 501, origin);
+  }
+  if (blocked === "table_not_allowlisted") return fail(blocked, 404, origin);
+
+  const state = await env.DB.prepare(
+    "SELECT authority_mode,baseline_complete FROM school_migration_state WHERE id=1"
+  ).first();
+  if (!state || state.authority_mode !== "backup_active" || Number(state.baseline_complete) !== 1) {
+    return fail("standby_api_not_write_authority_or_baseline_incomplete", 503, origin);
+  }
+  const registry = await env.DB.prepare(
+    "SELECT enabled FROM school_api_schema_registry WHERE table_name=?"
+  ).bind(plan.table).first();
+  if (!registry || Number(registry.enabled) !== 1) return fail("api_resource_disabled", 503, origin);
+
+  const record = method === "DELETE" ? null : plan.records[0];
+  const rowId = method === "POST" ? record.id : plan.filters[0].value;
+  const operation = method === "POST"
+    ? (request.headers.get("Prefer") || "").includes("resolution=merge-duplicates") ? "upsert" : "insert"
+    : method === "PATCH" ? "update" : "delete";
+  const conflictTarget = operation === "upsert" ? url.searchParams.get("on_conflict") : null;
+  if (operation === "upsert" && !["guidance_id", "class_id,owner"].includes(conflictTarget || "")) {
+    return fail("unsupported_conflict_target", 400, origin);
+  }
+
+  const authorization = await authorizeBackupMutation({
+    DB: env.DB, table: plan.table, rowId: method === "POST" && operation === "upsert" ? null : rowId,
+    operation, payload: record, actor
+  });
+  if (!authorization.ok) return fail(authorization.error, authorization.status, origin);
+
+  const suppliedKey = request.headers.get("Idempotency-Key") || request.headers.get("X-Idempotency-Key");
+  const idempotencyKey = suppliedKey || await defaultIdempotencyKey(actor, method, url.href, bodyResult.raw);
+  const committed = await commitJournaledBackupMutation({
+    DB: env.DB, table: plan.table, rowId, operation, payload: record, actor,
+    conflictTarget, idempotencyKey
+  });
+  if (!committed.ok) return fail(committed.error || "backup_mutation_failed", committed.status || 500, origin);
+
+  const wantsRepresentation = (request.headers.get("Prefer") || "").includes("return=representation");
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Preference-Applied": wantsRepresentation ? "return=representation" : "return=minimal",
+    "Vary": "Origin"
+  });
+  if (origin === "https://reza-2202.github.io") headers.set("Access-Control-Allow-Origin", origin);
+  const rows = wantsRepresentation && committed.row ? [committed.row] : [];
+  return new Response(JSON.stringify(rows), { status: 200, headers });
+}
