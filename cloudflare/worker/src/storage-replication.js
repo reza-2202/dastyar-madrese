@@ -9,14 +9,14 @@ const MIME_BY_BUCKET = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.ms-excel",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "image/jpeg", "image/png"
+    "image/jpeg", "image/png", "image/webp", "video/mp4"
   ]),
   "teacher-shared-inbox": new Set([
     "application/pdf", "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.ms-excel",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "image/jpeg", "image/png", "text/plain"
+    "image/jpeg", "image/png", "image/webp", "text/plain"
   ])
 };
 
