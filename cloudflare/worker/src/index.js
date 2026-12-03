@@ -127,13 +127,16 @@ async function authenticate(request, env) {
   if (!match) return null;
   const tokenHash = b64url(await sha256(match[1]));
   const row = await env.DB.prepare(`
-    SELECT s.session_id,s.user_id,s.expires_at,u.username_norm,u.display_name,u.role,u.class_scope_json,u.enabled,u.must_reset_password
+    SELECT s.session_id,s.user_id,s.source_revision AS session_source_revision,
+      u.source_revision,u.username_norm,u.display_name,u.role,u.class_scope_json,u.enabled,u.must_reset_password,s.expires_at
     FROM school_auth_sessions s JOIN school_auth_users u ON u.user_id=s.user_id
     WHERE s.token_hash=? AND s.revoked_at IS NULL
   `).bind(tokenHash).first();
   const expiresAt = Date.parse(row?.expires_at || "");
   if (!row || Number(row.enabled) !== 1 || !Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
-      !["manager", "teacher"].includes(row.role)) return null;
+      !["manager", "teacher"].includes(row.role) ||
+      !Number.isSafeInteger(Number(row.source_revision)) ||
+      Number(row.session_source_revision) !== Number(row.source_revision)) return null;
   const parsedClassScope = jsonParse(row.class_scope_json, []);
   return {
     sessionId: row.session_id,
@@ -206,9 +209,9 @@ async function login(request, env, origin) {
   const tokenHash = b64url(await sha256(token));
   const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
   await env.DB.prepare(
-    "INSERT INTO school_auth_sessions(session_id,user_id,token_hash,expires_at,user_agent_hash) VALUES(?,?,?,?,?)"
+    "INSERT INTO school_auth_sessions(session_id,user_id,token_hash,expires_at,user_agent_hash,source_revision) VALUES(?,?,?,?,?,?)"
   ).bind(crypto.randomUUID(), user.user_id, tokenHash, expiresAt,
-    b64url(await sha256(request.headers.get("User-Agent") || ""))).run();
+    b64url(await sha256(request.headers.get("User-Agent") || "")), Number(user.source_revision)).run();
   await env.DB.prepare("UPDATE school_auth_users SET last_login_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(user.user_id).run();
   await audit(env.DB, user.user_id, "login_succeeded", true);
   return response({
@@ -450,9 +453,14 @@ export default {
         return response({ ok: false, error: "method_not_allowed" }, 405, origin);
       }
       if (url.pathname.startsWith("/rest/v1/")) {
-        if (request.method !== "GET") return await handlePostgrestRead(request, env, null, origin);
         const auth = await authenticate(request, env);
         if (!auth) return response({ ok: false, error: "unauthorized" }, 401, origin);
+        if (auth.mustResetPassword) {
+          return response({ ok: false, error: "password_reset_required" }, 403, origin);
+        }
+        if (request.method !== "GET") {
+          return response({ ok: false, error: "standby_mutation_api_not_enabled" }, 501, origin);
+        }
         return await handlePostgrestRead(request, env, auth, origin);
       }
       // School data routes intentionally fail closed until schema, role scope and CRUD tests pass.
