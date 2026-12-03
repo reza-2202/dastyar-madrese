@@ -151,6 +151,28 @@ test("claims ordered reverse events, acknowledges them, and advances epoch only 
   assert.equal(DB.state.authority_epoch, 8);
 });
 
+test("does not claim reverse events from a stale authority epoch", async () => {
+  const DB = fakeDb("failback");
+  DB.journal.push({
+    ...DB.journal[0],
+    change_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2002",
+    row_id: "old-epoch-row",
+    authority_epoch: 6,
+    failback_lock_token: null,
+    failback_locked_until: null,
+  });
+  const response = await handleReplicationFailback(
+    await signedRequest(body("claim", { limit: 10 })), env(DB)
+  );
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.claimed, 1);
+  assert.equal(result.events.length, 1);
+  assert.equal(result.events[0].authority_epoch, 7);
+  assert.equal(result.remaining, 2);
+  assert.equal(DB.journal[1].failback_lock_token, null);
+});
+
 test("does not claim or acknowledge events outside the failback authority fence", async () => {
   const DB = fakeDb("standby");
   const response = await handleReplicationFailback(await signedRequest(body("claim")), env(DB));
