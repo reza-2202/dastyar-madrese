@@ -19,21 +19,21 @@ test("Stage 5 CRUD matrix explicitly classifies all 25 canonical source tables p
 
 test("only the ten reviewed resources expose the three implemented CRUD operations", () => {
   const enabled = new Set([
-    "sa_classes", "sa_students", "sa_finance", "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
+    "sa_classes", "sa_students", "sa_finance", "sa_homework_tasks", "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
     "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
     "sa_scores", "sa_weekly_schedules"
   ]);
   for (const [table, capability] of Object.entries(POSTGREST_CRUD_CAPABILITIES)) {
     const expected = enabled.has(table);
-    assert.equal(capability.status, expected ? (table === "sa_students" ? "partial" : "enabled") : "disabled", table);
+    assert.equal(capability.status, expected ? (["sa_students","sa_homework_tasks"].includes(table) ? "partial" : "enabled") : "disabled", table);
     assert.equal(capability.insert, expected, table);
     assert.equal(capability.update, expected, table);
-    assert.equal(capability.delete, expected && table !== "sa_students", table);
+    assert.equal(capability.delete, expected && !["sa_students","sa_homework_tasks"].includes(table), table);
     assert.ok(capability.reasonCode, table);
     assert.ok(capability.reason, table);
   }
-  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledTables, 13);
-  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledOperations, 38);
+  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledTables, 14);
+  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledOperations, 40);
 });
 
 test("noncanonical and sensitive resources have explicit non-generic classifications", () => {
