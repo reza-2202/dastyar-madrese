@@ -12,16 +12,15 @@ const reasons = Object.freeze({
   identity: "identity_and_auth_lifecycle_not_reproduced",
   messaging: "message_visibility_and_read_state_rules_not_reproduced",
   sensitive: "sensitive_token_or_bootstrap_resource_never_generic_crud",
-  noncanonical: "not_a_live_supabase_relation"
+  noncanonical: "not_a_live_supabase_relation",
+  accepted: "source_catalog_validation_authorization_and_journal_tests_passed"
 });
 
 const blocked = Object.freeze({
   sa_achievements: "rpc",
-  sa_class_homework_feedback: "workflow",
   sa_classes: "identity",
   sa_documents: "storage",
   sa_finance: "workflow",
-  sa_homework_feedback: "workflow",
   sa_homework_tasks: "trigger",
   sa_messages: "messaging",
   sa_parent_contacts: "noncanonical",
@@ -40,14 +39,21 @@ const sourceOnly = Object.freeze({
   sa_teacher_parent_link_permission: "identity"
 });
 
+const enabled = new Set([
+  "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
+  "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
+  "sa_scores", "sa_weekly_schedules"
+]);
+
 const entries = {};
 for (const table of Object.keys(PWA_API_SCHEMA)) {
-  const reasonCode = blocked[table] || "candidate";
+  const isEnabled = enabled.has(table);
+  const reasonCode = isEnabled ? "accepted" : (blocked[table] || "candidate");
   entries[table] = Object.freeze({
-    status: "disabled",
-    insert: false,
-    update: false,
-    delete: false,
+    status: isEnabled ? "enabled" : "disabled",
+    insert: isEnabled,
+    update: isEnabled,
+    delete: isEnabled,
     reasonCode,
     reason: reasons[reasonCode]
   });
@@ -68,6 +74,6 @@ export const POSTGREST_CRUD_CAPABILITY_SUMMARY = Object.freeze({
   sourceCanonicalTables: 25,
   pwaSchemaEntries: Object.keys(PWA_API_SCHEMA).length,
   sourceOnlyEntries: Object.keys(sourceOnly).length,
-  enabledTables: 0,
-  enabledOperations: 0
+  enabledTables: enabled.size,
+  enabledOperations: enabled.size * 3
 });
