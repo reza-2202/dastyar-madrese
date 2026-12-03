@@ -45,3 +45,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_school_rows_weekly_schedule_class_owner
   WHERE table_name='sa_weekly_schedules' AND is_deleted=0
     AND json_extract(row_json, '$.class_id') IS NOT NULL
     AND json_extract(row_json, '$.owner') IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_school_rows_homework_tasks_guidance_id
+  ON school_rows(json_extract(row_json, '$.guidance_id'))
+  WHERE table_name='sa_homework_tasks' AND is_deleted=0
+    AND json_extract(row_json, '$.guidance_id') IS NOT NULL;
