@@ -56,7 +56,7 @@ test("delete without a single exact primary-key filter is rejected", async () =>
   const request = new Request("https://worker.invalid/rest/v1/sa_attendance?class_id=eq.class-1", { method: "DELETE" });
   const result = await handlePostgrestMutation(request, env, actor, origin);
   assert.equal(result.status, 400);
-  assert.match(await result.text(), /single_primary_key_filter_required/);
+  assert.match(await result.text(), /delete_requires_primary_key_filter/);
   assert.equal(env.calls.length, 0);
 });
 
