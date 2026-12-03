@@ -5,12 +5,14 @@ import { commitJournaledBackupMutation } from "../src/postgrest-write-store.js";
 function fakeDb({ mode = "backup_active", baseline = 1, epoch = 9, existing = null,
   batchChanges = [1,1,1], batchError = false } = {}) {
   const calls = [];
+  const idempotency = new Map();
   const state = { authority_mode: mode, baseline_complete: baseline, authority_epoch: epoch };
   return {
     calls, state,
     prepare(sql) {
       const statement = { sql, args: [], bind(...args) { this.args = args; return this; } };
       statement.first = async () => {
+        if (sql.includes("FROM school_mutation_idempotency")) return idempotency.get(`${statement.args[0]}:${statement.args[1]}`) || null;
         if (sql.includes("FROM school_migration_state")) return { ...state };
         if (sql.includes("FROM school_rows")) return existing ? { ...existing } : null;
         return null;
@@ -20,6 +22,10 @@ function fakeDb({ mode = "backup_active", baseline = 1, epoch = 9, existing = nu
     async batch(statements) {
       calls.push(statements);
       if (batchError) throw new Error("synthetic transaction failure");
+      if (statements.length === 3 && batchChanges[2] === 1) {
+        const a = statements[2].args;
+        idempotency.set(`${a[0]}:${a[1]}`, { request_hash: a[2], response_json: a[3] });
+      }
       return batchChanges.map(changes => ({ meta: { changes } }));
     }
   };
@@ -43,6 +49,22 @@ test("inserts a row and its reverse journal in one D1 batch", async () => {
   assert.match(DB.calls[0][1].sql, /backup_to_primary/);
   assert.match(DB.calls[0][1].sql, /last_event_id=\\?/);
   assert.match(DB.calls[0][2].sql, /school_mutation_idempotency/);
+  const replay = await commitJournaledBackupMutation({
+    idempotencyKey: "test-idempotency-key-0001",
+    DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor
+  });
+  assert.equal(replay.ok, true);
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.eventId, result.eventId);
+  assert.equal(DB.calls.length, 1);
+  const mismatch = await commitJournaledBackupMutation({
+    idempotencyKey: "test-idempotency-key-0001",
+    DB, table: "sa_attendance", rowId: "att-1", operation: "insert",
+    payload: { ...row, status: "absent" }, actor
+  });
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.error, "idempotency_key_reused_with_different_request");
+  assert.equal(DB.calls.length, 1);
 });
 
 test("updates use revision compare-and-swap and journal the complete merged row", async () => {
