@@ -10,6 +10,7 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'supabase/functions/replication-dispatch/**'
+      - 'supabase/functions/replication-verify-watermark/**'
       - 'supabase/functions/replication-baseline/**'
       - 'supabase/functions/replication-storage-baseline/**'
       - 'cloudflare/worker/src/storage-replication.js'
