@@ -53,7 +53,7 @@ test("credentials, token fields and noncanonical or special workflow tables stay
 
 test("payload size, record count, content type and method are bounded", () => {
   assert.throws(() => buildPostgrestMutationPlan({
-    method: "POST", url: url("sa_attendance"), contentLength: 50001, body: { id: "x" }
+    method: "POST", url: url("sa_attendance"), contentLength: 51201, body: { id: "x" }
   }), /mutation_payload_too_large/);
   assert.throws(() => buildPostgrestMutationPlan({
     method: "POST", url: url("sa_attendance"), contentType: "text/plain", body: { id: "x" }
