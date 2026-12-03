@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handleRealtimeChanges } from "../src/realtime-changes.js";
+
+function database({ state={authority_mode:"backup_active",baseline_complete:1}, events=[] }={}) {
+  const calls=[];
+  return {
+    calls,
+    prepare(sql) {
+      return {
+        sql,args:[],
+        bind(...args){ this.args=args; return this; },
+        async first(){ calls.push({kind:"first",sql:this.sql,args:this.args}); return state; },
+        async all(){ calls.push({kind:"all",sql:this.sql,args:this.args}); return {results:events}; }
+      };
+    }
+  };
+}
+const teacher={role:"teacher",username:"teacher.a",classScope:["class-1"]};
+const manager={role:"manager",username:"manager",classScope:[]};
+
+test("change feed requires promoted authority and verified baseline", async()=>{
+  const DB=database({state:{authority_mode:"standby",baseline_complete:0}});
+  const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes"),{DB},manager);
+  assert.equal(res.status,503);
+  assert.equal((await res.json()).error,"standby_api_not_promoted_or_baseline_incomplete");
+  assert.equal(DB.calls.some(x=>x.kind==="all"),false);
+});
+
+test("teacher change feed returns only changed table names inside assigned class", async()=>{
+  const DB=database({events:[
+    {cursor:11,table_name:"sa_attendance",row_id:"a1",operation:"update",row_json:JSON.stringify({id:"a1",class_id:"class-1"}),is_deleted:0},
+    {cursor:12,table_name:"sa_attendance",row_id:"a2",operation:"update",row_json:JSON.stringify({id:"a2",class_id:"class-2"}),is_deleted:0},
+    {cursor:13,table_name:"sa_finance",row_id:"f1",operation:"update",row_json:JSON.stringify({id:"f1",class_id:"class-1"}),is_deleted:0},
+    {cursor:14,table_name:"sa_attendance",row_id:"a3",operation:"delete",row_json:null,is_deleted:1}
+  ]});
+  const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes?after=10"),{DB},teacher);
+  assert.equal(res.status,200);
+  assert.deepEqual(await res.json(),{ok:true,cursor:14,changed_tables:["sa_attendance"]});
+  assert.deepEqual(DB.calls.find(x=>x.kind==="all").args,[10,250]);
+});
+
+test("teacher message changes require participant, recipient or assigned class", async()=>{
+  const DB=database({events:[
+    {cursor:1,table_name:"sa_messages",row_json:JSON.stringify({sender_username:"other",recipient_usernames:["teacher.a"],class_ids:[]}),is_deleted:0},
+    {cursor:2,table_name:"sa_messages",row_json:JSON.stringify({sender_username:"other",recipient_usernames:[],class_ids:["class-2"]}),is_deleted:0},
+    {cursor:3,table_name:"sa_messages",row_json:JSON.stringify({sender_username:"other",recipient_usernames:[],class_ids:["class-1"]}),is_deleted:0}
+  ]});
+  const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes"),{DB},teacher);
+  assert.deepEqual((await res.json()).changed_tables,["sa_messages"]);
+});
+
+test("manager change feed includes manager-only finance changes but exposes no row payload", async()=>{
+  const DB=database({events:[
+    {cursor:8,table_name:"sa_finance",row_id:"f1",operation:"insert",row_json:JSON.stringify({amount:100}),is_deleted:0}
+  ]});
+  const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes"),{DB},manager);
+  assert.deepEqual(await res.json(),{ok:true,cursor:8,changed_tables:["sa_finance"]});
+});
+
+test("change feed rejects malformed cursors", async()=>{
+  const DB=database();
+  const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes?after=-1"),{DB},manager);
+  assert.equal(res.status,400);
+  assert.equal((await res.json()).error,"invalid_cursor");
+});
