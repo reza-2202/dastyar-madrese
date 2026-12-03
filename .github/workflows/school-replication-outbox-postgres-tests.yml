@@ -15,6 +15,10 @@ on:
       - 'cloudflare/worker/src/storage-replication.js'
       - 'cloudflare/d1/migrations/0009_school_storage_mirror_manifest.sql'
       - 'cloudflare/d1/migrations/0010_school_storage_baseline_completion.sql'
+      - 'cloudflare/d1/migrations/0015_school_pwa_alternate_conflict_targets.sql'
+      - 'cloudflare/d1/test/alternate-conflict-targets-assertions.sql'
+      - 'cloudflare/worker/src/postgrest-write-store.js'
+      - 'cloudflare/worker/test/postgrest-write-store.test.js'
       - 'cloudflare/worker/test/storage-replication.test.js'
       - 'cloudflare/worker/test/replication-outbox-postgres-*'
       - '.github/workflows/school-replication-outbox-postgres-tests.yml'
@@ -88,7 +92,12 @@ jobs:
           sqlite3 "$DB" < cloudflare/d1/migrations/0011_school_parent_contacts_exact_pwa_shape.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0012_school_auth_snapshot_fencing.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0013_school_auth_sync_generation_lease.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0014_school_auth_display_name.sql
           sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-assertions.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0015_school_pwa_alternate_conflict_targets.sql
+          sqlite3 "$DB" < cloudflare/d1/test/alternate-conflict-targets-assertions.sql
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM school_rows WHERE table_name='sa_homework_tasks' AND is_deleted=0 AND json_extract(row_json,'$.guidance_id')='g-unique-1'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM school_rows WHERE table_name='sa_weekly_schedules' AND is_deleted=0 AND json_extract(row_json,'$.class_id')='class-unique-1' AND json_extract(row_json,'$.owner')='teacher-unique-1'")" = "1"
           test "$(sqlite3 "$DB" "SELECT row_json FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1'")" = '{"id":"att-1","status":"present"}'
           test "$(sqlite3 "$DB" "SELECT is_deleted FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-deleted'")" = "1"
           test "$(sqlite3 "$DB" "SELECT row_revision FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-new'")" = "0"
