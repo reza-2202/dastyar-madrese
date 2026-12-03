@@ -132,7 +132,6 @@ test("every PWA table has an explicit teacher authorization classification", () 
     sa_homework_feedback: "class_scope",
     sa_homework_tasks: "class_scope",
     sa_messages: "message_participant_or_class",
-    sa_parent_contacts: "class_scope",
     sa_scores: "student_class",
     sa_student_guidance: "class_scope",
     sa_students: "class_scope",
@@ -142,6 +141,7 @@ test("every PWA table has an explicit teacher authorization classification", () 
   for (const [table, policy] of Object.entries(expected)) {
     assert.equal(getTeacherAuthorizationPolicy(table), policy, table);
   }
+  assert.equal(getTeacherAuthorizationPolicy("sa_parent_contacts"), "deny");
   assert.equal(getTeacherAuthorizationPolicy("new_unreviewed_table"), "deny");
 });
 
