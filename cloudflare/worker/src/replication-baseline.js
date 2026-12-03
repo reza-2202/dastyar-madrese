@@ -301,7 +301,7 @@ async function completeBaseline(body, env, origin) {
         (SELECT COUNT(*) FROM school_replication_baseline_rows b
           JOIN school_rows s ON s.table_name=b.table_name AND s.row_id=b.row_id
           WHERE b.baseline_id=? AND b.table_name=?
-            AND s.row_revision=b.row_revision AND s.row_hash<>b.row_hash
+            AND s.row_revision=b.row_revision AND COALESCE(s.row_hash,'')<>b.row_hash
         ) AS equal_revision_conflicts,
         (SELECT COUNT(*) FROM school_replication_baseline_rows b
           JOIN school_rows s ON s.table_name=b.table_name AND s.row_id=b.row_id
@@ -319,7 +319,10 @@ async function completeBaseline(body, env, origin) {
       body.baseline_id, table.table_name,
       table.table_name, body.baseline_id,
     ).first();
-    const conflicts = Number(audit?.equal_revision_conflicts || 0);
+    if (!audit) {
+      return json({ ok: false, error: "baseline_reconciliation_audit_failed", table_name: table.table_name }, 409, origin);
+    }
+    const conflicts = Number(audit.equal_revision_conflicts);
     if (!Number.isSafeInteger(conflicts) || conflicts < 0) {
       return json({ ok: false, error: "baseline_reconciliation_audit_failed", table_name: table.table_name }, 409, origin);
     }
@@ -332,8 +335,8 @@ async function completeBaseline(body, env, origin) {
         baseline_complete: false,
       }, 409, origin);
     }
-    const newer = Number(audit?.preserved_newer_rows || 0);
-    const absent = Number(audit?.preserved_rows_absent_from_snapshot || 0);
+    const newer = Number(audit.preserved_newer_rows);
+    const absent = Number(audit.preserved_rows_absent_from_snapshot);
     if (!Number.isSafeInteger(newer) || newer < 0 || !Number.isSafeInteger(absent) || absent < 0) {
       return json({ ok: false, error: "baseline_reconciliation_audit_failed", table_name: table.table_name }, 409, origin);
     }
