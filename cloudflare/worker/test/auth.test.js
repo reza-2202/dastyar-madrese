@@ -374,6 +374,6 @@ test("authenticated REST reads require a completed password reset", async () => 
   }), { DB });
   const { token } = await login.json();
   const response = await worker.fetch(request("/rest/v1/sa_students", { token, method: "POST", body: { id: "s1" } }), { DB });
-  assert.equal(response.status, 501);
-  assert.deepEqual(await response.json(), { ok: false, error: "student_master_data_requires_source_constraints_and_manager_workflow" });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { ok: false, error: "api_resource_disabled" });
 });
