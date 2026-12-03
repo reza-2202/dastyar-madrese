@@ -135,7 +135,7 @@ async function transferTable(baselineId: string, tableName: string) {
   let lastId: string | null = null;
   let pageNumber = 0;
   let totalRows = 0;
-  const tableHashEntries: Array<{ row_id: string; row_hash: string }> = [];
+  const tableHashEntries: Array<{ row_id: string; row_revision: number; row_hash: string }> = [];
 
   while (true) {
     const { data, error } = await admin.rpc("sa_replication_read_baseline_chunk", {
@@ -156,11 +156,15 @@ async function transferTable(baselineId: string, tableName: string) {
         if (!payload || String(payload.id) !== rowId) {
           throw new Error("baseline_snapshot_row_key_mismatch:" + tableName);
         }
-        return { row_id: rowId, payload };
+        const rowRevision = Number(sourceRow.row_revision);
+        if (!Number.isSafeInteger(rowRevision) || rowRevision < 0) {
+          throw new Error("baseline_snapshot_row_revision_invalid:" + tableName);
+        }
+        return { row_id: rowId, row_revision: rowRevision, payload };
       });
       const rowHashes = await Promise.all(rows.map(row => sha256(stableJson(row.payload))));
       for (let i = 0; i < rows.length; i++) {
-        tableHashEntries.push({ row_id: rows[i].row_id, row_hash: rowHashes[i] });
+        tableHashEntries.push({ row_id: rows[i].row_id, row_revision: rows[i].row_revision, row_hash: rowHashes[i] });
       }
       const chunkId = "chunk-" + String(pageNumber).padStart(8, "0") + "-" +
         String(Math.floor(offset / CHUNK_ROWS)).padStart(4, "0");
@@ -186,7 +190,7 @@ async function transferTable(baselineId: string, tableName: string) {
     expected_rows: totalRows,
     expected_hash: await sha256(
       tableHashEntries.sort((a,b) => a.row_id < b.row_id ? -1 : a.row_id > b.row_id ? 1 : 0)
-        .map(x => x.row_id + ":" + x.row_hash).join("\n") + (tableHashEntries.length ? "\n" : "")
+        .map(x => x.row_id + ":" + x.row_revision + ":" + x.row_hash).join("\n") + (tableHashEntries.length ? "\n" : "")
     ),
   };
 }
