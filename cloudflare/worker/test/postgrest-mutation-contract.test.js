@@ -39,8 +39,8 @@ test("updates and deletes require positive filters and cannot change primary key
     method: "PATCH", url: url("sa_attendance", "?class_id=eq.class-1"), body: { status: "absent" }
   }), /update_requires_primary_key_filter/);
   assert.throws(() => buildPostgrestMutationPlan({
-    method: "DELETE", url: url("sa_attendance", "?id=in.(a,b,c)"), body: null
-  }), /delete_requires_primary_key_filter/);
+    method: "DELETE", url: url("sa_attendance", "?id=in.(" + Array.from({ length: 101 }, (_, i) => "a" + i).join(",") + ")"), body: null
+  }), /too_many_primary_keys/);
 });
 
 test("credentials, token fields and noncanonical or special workflow tables stay blocked", () => {
