@@ -24,16 +24,26 @@ test("client, authorization and ordinary conflict errors never trigger failover"
   }
 });
 
-test("backup must be API-ready, baseline-complete, storage-complete and reverse-sync-ready before entry", () => {
+test("database readiness, verified baseline and reverse sync remain mandatory while binary storage is deferred", () => {
   const outage = { status: 503 };
-  assert.deepEqual(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, storage_complete: true, storage_change_sync_ready: true, reverse_sync_ready: true, epoch: "e1" }), {
+  const ready = {
+    ok: true,
+    api_ready: true,
+    baseline_complete: true,
+    binary_storage_deferred: true,
+    reverse_sync_ready: true,
+    epoch: "e1"
+  };
+  assert.deepEqual(mayEnterBackup(outage, ready), {
     allowed: true, reason: "upstream_5xx"
   });
-  assert.equal(mayEnterBackup(outage, { ok: true, api_ready: false, baseline_complete: true, epoch: "e1" }).allowed, false);
-  assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: false, epoch: "e1" }).allowed, false);
-  assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, epoch: "" }).allowed, false);
-  assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, storage_complete: false, reverse_sync_ready: true, epoch: "e1" }).allowed, false);
-  assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, storage_complete: true, storage_change_sync_ready: false, reverse_sync_ready: true, epoch: "e1" }).allowed, false);
-  assert.equal(mayEnterBackup(outage, { ok: true, api_ready: true, baseline_complete: true, storage_complete: true, storage_change_sync_ready: true, reverse_sync_ready: false, epoch: "e1" }).allowed, false);
-  assert.equal(mayEnterBackup({ status: 401 }, { ok: true, api_ready: true, baseline_complete: true, epoch: "e1" }).allowed, false);
+  assert.equal(mayEnterBackup(outage, { ...ready, api_ready: false }).allowed, false);
+  assert.equal(mayEnterBackup(outage, { ...ready, baseline_complete: false }).allowed, false);
+  assert.equal(mayEnterBackup(outage, { ...ready, reverse_sync_ready: false }).allowed, false);
+  assert.equal(mayEnterBackup(outage, { ...ready, epoch: "" }).allowed, false);
+  assert.equal(mayEnterBackup(outage, { ...ready, binary_storage_deferred: false }).allowed, false);
+  const missingScopeDeclaration = { ...ready };
+  delete missingScopeDeclaration.binary_storage_deferred;
+  assert.equal(mayEnterBackup(outage, missingScopeDeclaration).allowed, false);
+  assert.equal(mayEnterBackup({ status: 401 }, ready).allowed, false);
 });
