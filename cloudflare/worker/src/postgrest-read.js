@@ -7,10 +7,14 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // because a newly added table happens to contain a class_id column.
 const MANAGER_ONLY = new Set(["sa_finance"]);
 const SELF_ONLY = new Set(["sa_users"]);
+// sa_parent_contacts is deliberately not exposed by the standby API: the live
+// primary Supabase project has no such relation, and the PWA explicitly keeps
+// these records local when its Supabase upsert fails. Do not invent a D1-only
+// server resource that would diverge from the primary source of truth.
 const CLASS_ID_SCOPED = new Set([
   "sa_activities", "sa_attendance", "sa_class_homework",
   "sa_class_homework_feedback", "sa_discipline", "sa_evaluations",
-  "sa_homework_feedback", "sa_homework_tasks", "sa_parent_contacts",
+  "sa_homework_feedback", "sa_homework_tasks",
   "sa_student_guidance", "sa_students",
 ]);
 const STUDENT_RELATION_SCOPED = new Set(["sa_scores", "sa_competencies"]);
