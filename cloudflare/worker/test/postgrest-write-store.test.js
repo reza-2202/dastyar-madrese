@@ -238,7 +238,7 @@ test("durable writer independently blocks unimplemented source workflows for man
 
 test("requires a bounded caller idempotency key before touching authority state", async () => {
   const DB = fakeDb();
-  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
+  const result = await commitJournaledBackupMutation({
     DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor
   });
   assert.equal(result.ok, false);
