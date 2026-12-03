@@ -4,9 +4,9 @@ import { prepareSourceCompatibleRow, SOURCE_CRUD_TABLES } from "../src/postgrest
 
 test("source codec enables only the reviewed CRUD subset", () => {
   assert.deepEqual(SOURCE_CRUD_TABLES, [
-    "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
-    "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
-    "sa_scores", "sa_weekly_schedules"
+    "sa_classes", "sa_students", "sa_activities", "sa_attendance", "sa_class_homework",
+    "sa_class_homework_feedback", "sa_competencies", "sa_discipline", "sa_evaluations",
+    "sa_homework_feedback", "sa_scores", "sa_weekly_schedules"
   ]);
 });
 
@@ -74,4 +74,23 @@ test("homework feedback enforces source status CHECKs and UUID task references",
     task_id: "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
     class_id: "class-1", student_id: "student-1", status: "finished"
   }).error, "source_check_violation:status");
+});
+
+
+test("class and student master rows match source required columns and types", () => {
+  const cls = prepareSourceCompatibleRow("sa_classes", {
+    id: "class-1", label: "اول الف", grade: "1", section: "الف"
+  });
+  assert.equal(cls.ok, true);
+  assert.equal(prepareSourceCompatibleRow("sa_classes", {
+    id: "class-1", label: "اول الف", grade: "1"
+  }).error, "source_not_null_violation:section");
+  const student = prepareSourceCompatibleRow("sa_students", {
+    id: "student-1", first_name: "علی", last_name: "رضایی", code: "STU-001", class_id: "class-1"
+  });
+  assert.equal(student.ok, true);
+  assert.equal(typeof student.row.created_at, "string");
+  assert.equal(prepareSourceCompatibleRow("sa_students", {
+    id: "student-1", first_name: "علی", last_name: "رضایی"
+  }).error, "source_not_null_violation:code");
 });
