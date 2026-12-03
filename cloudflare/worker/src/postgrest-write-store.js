@@ -94,7 +94,7 @@ export async function commitJournaledBackupMutation({
   if (table === "sa_homework_tasks" && operation === "delete") {
     return result(false, 501, "homework_task_delete_requires_archive_workflow");
   }
-  if (table === "sa_homework_tasks" &&
+  if (table === "sa_homework_tasks" && operation !== "update" &&
       (!payload || payload.source_type !== "classwide" || !payload.source_id || !payload.guidance_id)) {
     return result(false, 501, "homework_task_guidance_trigger_parity_required");
   }
