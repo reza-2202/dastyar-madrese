@@ -134,6 +134,28 @@ test("verifies and completes a full empty baseline manifest without enabling tea
   assert.equal(DB.state.baseline_complete, 1);
 });
 
+test("requires a non-negative source revision for every baseline row", async () => {
+  const DB = fakeDb();
+  const baselineId = "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0003";
+  let req = await signedRequest(baseBody(baselineId, { tables: Array.from(SOURCE_TABLES.keys()).sort() }));
+  await handleReplicationBaseline(req, ENV(DB), "", "begin");
+
+  req = await signedRequest(baseBody(baselineId, {
+    table_name: "sa_students", chunk_id: "revision-negative",
+    rows: [{ row_id: "student-1", row_revision: -1, payload: { id: "student-1" } }],
+  }));
+  let response = await handleReplicationBaseline(req, ENV(DB), "", "chunk");
+  assert.equal(response.status, 400);
+
+  req = await signedRequest(baseBody(baselineId, {
+    table_name: "sa_students", chunk_id: "revision-valid",
+    rows: [{ row_id: "student-1", row_revision: 7, payload: { id: "student-1" } }],
+  }));
+  response = await handleReplicationBaseline(req, ENV(DB), "", "chunk");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, duplicate: false, rows: 1 });
+});
+
 test("rejects credential-bearing rows before staging", async () => {
   const DB = fakeDb();
   const baselineId = "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0002";
@@ -141,7 +163,7 @@ test("rejects credential-bearing rows before staging", async () => {
   await handleReplicationBaseline(req, ENV(DB), "", "begin");
   req = await signedRequest(baseBody(baselineId, {
     table_name: "sa_users", chunk_id: "chunk-1",
-    rows: [{ row_id: "teacher-1", payload: { id: "teacher-1", username: "teacher", password: "unsafe" } }],
+    rows: [{ row_id: "teacher-1", row_revision: 0, payload: { id: "teacher-1", username: "teacher", password: "unsafe" } }],
   }));
   const response = await handleReplicationBaseline(req, ENV(DB), "", "chunk");
   assert.equal(response.status, 400);
