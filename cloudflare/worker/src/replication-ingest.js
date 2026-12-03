@@ -313,3 +313,70 @@ export async function handleReplicationIngest(request, env, origin = "") {
 }
 
 export default { fetch: handleReplicationIngest };
+
+
+/**
+ * Verify one bounded page from the source-generated watermark manifest.
+ * The source hashes the exact event envelope using stableJson(), matching
+ * payload_hash stored by handleReplicationIngest. Page success is not global
+ * proof by itself; the caller must verify every page and then compare the
+ * source total with readReceiverWatermarkInventory().
+ */
+export async function verifyReceiverWatermarkManifestPage(request, env, origin = "") {
+  if (!env.DB || typeof env.REPLICATION_HMAC_SECRET !== "string" ||
+      env.REPLICATION_HMAC_SECRET.length < 32 ||
+      typeof env.REPLICATION_SOURCE_ID !== "string" || !env.REPLICATION_SOURCE_ID.trim()) {
+    return json({ ok: false, error: "replication_receiver_not_configured" }, 503, origin);
+  }
+  const timestamp = request.headers.get("X-Replication-Timestamp") || "";
+  const signature = request.headers.get("X-Replication-Signature") || "";
+  if (!/^\d{10}$/.test(timestamp) ||
+      Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > MAX_CLOCK_SKEW_SECONDS) {
+    return json({ ok: false, error: "invalid_timestamp" }, 401, origin);
+  }
+  const raw = await readLimitedBody(request);
+  if (raw === null) return json({ ok: false, error: "payload_too_large" }, 413, origin);
+  if (!await verifySignature(env.REPLICATION_HMAC_SECRET, timestamp, raw, signature)) {
+    return json({ ok: false, error: "invalid_signature" }, 401, origin);
+  }
+  let body;
+  try { body = JSON.parse(raw); } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
+  if (!body || body.schema_version !== 1 || body.source_id !== env.REPLICATION_SOURCE_ID ||
+      !Number.isSafeInteger(body.watermark) || body.watermark < 0 ||
+      !Array.isArray(body.events) || body.events.length < 1 || body.events.length > 100) {
+    return json({ ok: false, error: "invalid_manifest_page" }, 400, origin);
+  }
+  const seenSeq = new Set(), seenIds = new Set();
+  for (const item of body.events) {
+    if (!item || !Number.isSafeInteger(item.event_seq) || item.event_seq < 1 ||
+        item.event_seq > body.watermark || typeof item.event_id !== "string" ||
+        !EVENT_ID_RE.test(item.event_id) ||
+        typeof item.event_hash !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(item.event_hash) ||
+        seenSeq.has(item.event_seq) || seenIds.has(item.event_id)) {
+      return json({ ok: false, error: "invalid_manifest_entry" }, 400, origin);
+    }
+    seenSeq.add(item.event_seq);
+    seenIds.add(item.event_id);
+  }
+  const placeholders = body.events.map(() => "?").join(",");
+  const rows = await env.DB.prepare(
+    "SELECT event_seq,change_id,payload_hash,sync_status FROM school_change_journal " +
+    "WHERE direction='primary_to_backup' AND event_seq IN (" + placeholders + ")"
+  ).bind(...body.events.map(item => item.event_seq)).all();
+  const bySeq = new Map((rows.results || []).map(row => [Number(row.event_seq), row]));
+  const mismatches = [];
+  for (const item of body.events) {
+    const row = bySeq.get(item.event_seq);
+    if (!row || row.change_id !== item.event_id || row.payload_hash !== item.event_hash ||
+        row.sync_status !== "applied") mismatches.push(item.event_seq);
+  }
+  return json({
+    ok: mismatches.length === 0 && bySeq.size === body.events.length,
+    page_match: mismatches.length === 0 && bySeq.size === body.events.length,
+    checked_events: body.events.length,
+    mismatched_event_sequences: mismatches.slice(0, 20),
+    watermark: body.watermark,
+    exact_source_event_set_proven: false,
+    note: "This proves only the submitted page. Verify every source page and reconcile total counts before declaring the watermark complete."
+  }, mismatches.length === 0 && bySeq.size === body.events.length ? 200 : 409, origin);
+}
