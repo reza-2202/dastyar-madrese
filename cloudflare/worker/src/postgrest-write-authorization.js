@@ -88,6 +88,9 @@ export async function authorizeBackupMutation({
   if (!PWA_API_SCHEMA[table] || BLOCKED.has(table)) return deny("write_resource_blocked");
   if (!["insert", "upsert", "update", "delete"].includes(operation)) return deny("unsupported_mutation", 400);
   if (MANAGER_ONLY.has(table) && actor.role !== "manager") return deny("manager_role_required");
+  if (table === "sa_finance" && operation !== "insert" && actor.role !== "manager") {
+    return deny("finance_update_delete_manager_only");
+  }
   if (actor.role !== "manager" && !CLASS_SCOPED.has(table) && !STUDENT_SCOPED.has(table)) return deny("teacher_write_policy_unavailable");
 
   const existing = ["update", "delete"].includes(operation) || operation === "upsert"
@@ -113,8 +116,7 @@ export async function authorizeBackupMutation({
     if (!await loadClass(DB, String(referencedClassId))) return deny("class_not_found", 409);
   }
   if (actor.role === "manager") return { ok: true, policy: "manager_with_reference_checks" };
-  if (table === "sa_finance") {
-    if (operation !== "insert") return deny("finance_update_delete_manager_only");
+  if (table === "sa_finance" && actor.role === "teacher") {
     if (proposed.status !== undefined && proposed.status !== "pending") {
       return deny("finance_teacher_insert_must_be_pending");
     }
