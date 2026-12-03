@@ -33,6 +33,11 @@ DECLARE
   v_watermark bigint;
   v_event_seq_count integer;
   v_event_seq_unique integer;
+  v_watermark_total bigint;
+  v_watermark_delivered bigint;
+  v_watermark_pending bigint;
+  v_watermark_leases bigint;
+  v_watermark_retry bigint;
 BEGIN
   SELECT count(*) INTO v_count FROM school_private.replication_outbox;
   IF v_count <> 5 THEN RAISE EXCEPTION 'expected 5 outbox events, got %',v_count; END IF;
@@ -75,12 +80,26 @@ BEGIN
     RAISE EXCEPTION 'claim API did not return events in source sequence order';
   END IF;
 
+  SELECT total_events,delivered_events,pending_events,active_leases,retry_wait_events
+  INTO v_watermark_total,v_watermark_delivered,v_watermark_pending,v_watermark_leases,v_watermark_retry
+  FROM public.sa_replication_watermark_status(v_claimed_event_seqs[cardinality(v_claimed_event_seqs)]);
+  IF v_watermark_total <> 5 OR v_watermark_delivered <> 0 OR
+     v_watermark_pending <> 5 OR v_watermark_leases <> 5 OR v_watermark_retry <> 0 THEN
+    RAISE EXCEPTION 'watermark status failed to expose outstanding leased events';
+  END IF;
+
   SELECT public.sa_replication_ack_batch(v_ids,v_tokens,true,NULL) INTO v_count;
   IF v_count <> 5 THEN RAISE EXCEPTION 'expected to acknowledge 5 events, got %',v_count; END IF;
 
   SELECT count(*) INTO v_count
   FROM school_private.replication_outbox WHERE delivered_at IS NULL;
   IF v_count <> 0 THEN RAISE EXCEPTION 'outbox still has pending events'; END IF;
+
+  SELECT pending_events INTO v_watermark_pending
+  FROM public.sa_replication_watermark_status(v_claimed_event_seqs[cardinality(v_claimed_event_seqs)]);
+  IF v_watermark_pending <> 0 THEN
+    RAISE EXCEPTION 'watermark still reports undelivered source events after acknowledgement';
+  END IF;
 
   -- One SQL function call captures all allowlisted tables under a single
   -- PostgreSQL statement snapshot, and never includes legacy passwords.
