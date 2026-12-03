@@ -103,7 +103,10 @@ test("teacher cannot spoof record attribution or write manager approval fields",
 
 
 test("finance teacher inserts stay pending in their class; approval and mutations are manager-only", async () => {
-  const DB = fakeDb({"sa_students:student-1":stored({id:"student-1",class_id:"class-a"})});
+  const DB = fakeDb({
+    "sa_students:student-1":stored({id:"student-1",class_id:"class-a"}),
+    "sa_finance:fin-1":stored({id:"fin-1",student_id:"student-1",class_id:"class-a",status:"pending"})
+  });
   const payload = {
     id:"fin-1", student_id:"student-1", class_id:"class-a", date:"2026-12-03",
     amount:1000, topic:"شهریه", created_by:"teacher.one", created_role:"teacher",
