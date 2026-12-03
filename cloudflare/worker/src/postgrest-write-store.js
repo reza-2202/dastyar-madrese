@@ -314,9 +314,13 @@ export async function commitJournaledBackupMutation({
   let committed;
   try {
     committed = await DB.batch([mutation, journal, idempotency]);
-  } catch {
+  } catch (error) {
     const concurrentReplay = await replayIdempotency();
     if (concurrentReplay) return concurrentReplay;
+    const message = String(error?.message || "");
+    if (/UNIQUE constraint failed/i.test(message)) {
+      return result(false, 409, "source_unique_constraint_conflict");
+    }
     return result(false, 500, "atomic_backup_write_failed");
   }
   const rowChanges = Number(committed?.[0]?.meta?.changes || 0);
