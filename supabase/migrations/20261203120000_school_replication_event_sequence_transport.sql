@@ -29,15 +29,17 @@ BEGIN
     ORDER BY o.event_seq
     FOR UPDATE SKIP LOCKED
     LIMIT p_limit
+  ), claimed AS (
+    UPDATE school_private.replication_outbox o
+    SET lock_token = gen_random_uuid(),
+        locked_until = clock_timestamp() + interval '90 seconds',
+        attempts = o.attempts + 1
+    FROM candidates c
+    WHERE o.event_id = c.event_id
+    RETURNING o.event_id,o.source_id,o.table_name,o.row_id,o.operation,o.row_revision,
+              o.event_seq,o.schema_version,o.authority_epoch,o.occurred_at,o.payload,o.lock_token
   )
-  UPDATE school_private.replication_outbox o
-  SET lock_token = gen_random_uuid(),
-      locked_until = clock_timestamp() + interval '90 seconds',
-      attempts = o.attempts + 1
-  FROM candidates c
-  WHERE o.event_id = c.event_id
-  RETURNING o.event_id,o.source_id,o.table_name,o.row_id,o.operation,o.row_revision,
-            o.event_seq,o.schema_version,o.authority_epoch,o.occurred_at,o.payload,o.lock_token;
+  SELECT * FROM claimed ORDER BY event_seq;
 END;
 $$;
 
