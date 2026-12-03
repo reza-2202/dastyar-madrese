@@ -113,6 +113,33 @@ test("does not allow MP4 in buckets whose live policy excludes video", async () 
   assert.equal(state.objects.size, 0);
 });
 
+
+test("enforces the live per-bucket size limits, including 256 KiB student photos", async () => {
+  const tooLargePhoto = new Uint8Array(256 * 1024 + 1);
+  const state = fakeEnvironment();
+  const response = await handleStorageReplication(await makeRequest("put", {
+    bytes: tooLargePhoto, bucket: "student-photos", type: "image/jpeg", key: "student/photo.jpg"
+  }), state.env, "", "put");
+  assert.equal(response.status, 413);
+  assert.equal(state.objects.size, 0);
+});
+
+test("rejects MIME types not present in the live Supabase bucket policy", async () => {
+  const cases = [
+    { bucket: "teacher-documents", type: "application/vnd.ms-excel", key: "report.xls" },
+    { bucket: "teacher-shared-inbox", type: "text/plain", key: "note.txt" },
+    { bucket: "teacher-shared-inbox", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key: "report.xlsx" }
+  ];
+  for (const item of cases) {
+    const state = fakeEnvironment();
+    const response = await handleStorageReplication(await makeRequest("put", {
+      bytes: OBJECT, ...item
+    }), state.env, "", "put");
+    assert.equal(response.status, 400, item.bucket + " " + item.type);
+    assert.equal(state.objects.size, 0);
+  }
+});
+
 test("rejects path traversal and content hash mismatch before R2 writes", async () => {
   const state = fakeEnvironment();
   let response = await handleStorageReplication(await makeRequest("put", { bytes: OBJECT, key: "../secret.pdf" }), state.env, "", "put");
