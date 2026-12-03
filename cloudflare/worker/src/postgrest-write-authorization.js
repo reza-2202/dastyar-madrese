@@ -116,13 +116,21 @@ export async function authorizeBackupMutation({
   if (referencedClassId !== undefined && referencedClassId !== null && referencedClassId !== "") {
     if (!await loadClass(DB, String(referencedClassId))) return deny("class_not_found", 409);
   }
+  const incomingKeys = payload && typeof payload === "object" ? Object.keys(payload) : [];
   if (table === "sa_homework_tasks") {
     if (operation === "delete") return deny("homework_task_delete_requires_archive_workflow", 501);
-    if (proposed.source_type !== "classwide" || !proposed.source_id || !proposed.student_id) {
-      return deny("homework_task_guidance_trigger_parity_required", 501);
+    if (operation === "update" && existing && existing.source_type !== "classwide") {
+      const completionFields = new Set(["active","completed_at","completed_by","completed_role","updated_at"]);
+      if (incomingKeys.some(key => !completionFields.has(key))) {
+        return deny("homework_task_guidance_trigger_parity_required", 501);
+      }
+    } else {
+      if (proposed.source_type !== "classwide" || !proposed.source_id || !proposed.student_id) {
+        return deny("homework_task_guidance_trigger_parity_required", 501);
+      }
+      const expectedGuidanceId = "classwide-" + String(proposed.source_id) + "-" + String(proposed.student_id);
+      if (proposed.guidance_id !== expectedGuidanceId) return deny("homework_task_guidance_id_mismatch", 409);
     }
-    const expectedGuidanceId = "classwide-" + String(proposed.source_id) + "-" + String(proposed.student_id);
-    if (proposed.guidance_id !== expectedGuidanceId) return deny("homework_task_guidance_id_mismatch", 409);
   }
   if (actor.role === "manager") return { ok: true, policy: "manager_with_reference_checks" };
   if (table === "sa_homework_tasks" && proposed.assigned_role !== undefined &&
@@ -144,7 +152,6 @@ export async function authorizeBackupMutation({
     }
   }
 
-  const incomingKeys = payload && typeof payload === "object" ? Object.keys(payload) : [];
   const managerApprovalFields = table === "sa_attendance"
     ? ["notice_approved","notice_approved_by","notice_approved_at"]
     : table === "sa_discipline" ? ["approved_by","approved_at","decision_text"] : [];
