@@ -59,6 +59,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202170000_school_replication_consistent_baseline.sql
       - name: Apply snapshot and catch-up fence migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203100000_school_replication_snapshot_fence.sql
+      - name: Apply event sequence transport migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203120000_school_replication_event_sequence_transport.sql
       - name: Apply fenced backup-to-primary failback migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202190000_school_replication_failback_apply.sql
       - name: Verify transactional capture, redaction, revisions, dispatcher lease and baseline snapshot
@@ -89,6 +91,7 @@ jobs:
           sqlite3 "$DB" < cloudflare/d1/migrations/0004_school_replication_core.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0005_school_replication_baseline.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0016_school_baseline_row_revisions.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0017_school_replication_event_sequence.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0006_school_auth_replication_revision.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0007_school_failback_queue.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0008_school_api_registry_live_tables.sql
