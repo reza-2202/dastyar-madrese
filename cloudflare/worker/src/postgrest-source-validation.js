@@ -66,6 +66,13 @@ const SCHEMA = Object.freeze({
     number: ["score"], timestamp: ["created_at"],
     defaults: { created_at: NOW }
   },
+  sa_homework_tasks: {
+    required: ["id","guidance_id","student_id","class_id","homework","assigned_at","due_date","active","created_at","updated_at"],
+    uuid: ["id"], text: ["guidance_id","student_id","class_id","source_type","source_id","subject","homework","guidance","duration","assigned_by","assigned_role","completed_by","completed_role"],
+    date: ["due_date"], boolean: ["active"],
+    timestamp: ["assigned_at","created_at","updated_at","completed_at"],
+    defaults: { guidance: "", assigned_at: NOW, active: true, created_at: NOW, updated_at: NOW }
+  },
   sa_homework_feedback: {
     required: ["id","task_id","student_id","class_id","status","comment","next_step","created_at"],
     uuid: ["id","task_id"], text: ["student_id","class_id","status","comment","next_step","teacher_username","teacher_name"],
