@@ -19,8 +19,7 @@ A missing source event at the receiver, changed event ID/hash, unapplied event, 
 
 ## Manual verifier invocation (after separately approved deployment/configuration)
 
-The Supabase Edge Function `replication-verify-watermark` accepts POST JSON:
-`{"watermark": 12345}`
+The Supabase Edge Function `replication-verify-watermark` accepts a POST request with an empty JSON body. It captures a fresh committed watermark itself under the source advisory-lock barrier, so the caller cannot accidentally submit an unfenced value.
 
 It requires:
 - `SUPABASE_URL`
@@ -31,7 +30,7 @@ It requires:
 - `REPLICATION_MIGRATION_TOKEN` (same value configured on the receiver)
 - optional `REPLICATION_SOURCE_ID` (defaults to `supabase-school-primary`)
 
-Send the trigger secret in `X-Replication-Verify-Secret`. The function is read-only and returns `exact_source_event_set_proven: true` only when source drain, every bounded page comparison, and receiver count/uniqueness checks all pass.
+Send the trigger secret in `X-Replication-Verify-Secret`. The function is read-only with respect to school records; it briefly takes the source's exclusive replication barrier to capture a safe watermark, then returns `exact_source_event_set_proven: true` only when source drain, every bounded page comparison, and receiver count/uniqueness checks all pass.
 
 ## Important limit
 
