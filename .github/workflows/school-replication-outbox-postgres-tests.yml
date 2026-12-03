@@ -92,7 +92,6 @@ jobs:
           sqlite3 "$DB" < cloudflare/d1/migrations/0011_school_parent_contacts_exact_pwa_shape.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0012_school_auth_snapshot_fencing.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0013_school_auth_sync_generation_lease.sql
-          sqlite3 "$DB" < cloudflare/d1/migrations/0014_school_auth_display_name.sql
           sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-assertions.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0015_school_pwa_alternate_conflict_targets.sql
           sqlite3 "$DB" < cloudflare/d1/test/alternate-conflict-targets-assertions.sql
