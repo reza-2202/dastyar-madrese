@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS school_private.replication_baseline_rows (
   table_name text NOT NULL,
   row_id text NOT NULL,
   payload jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
+  row_revision bigint NOT NULL DEFAULT 0 CHECK (row_revision >= 0),
   PRIMARY KEY (baseline_id, table_name, row_id)
 );
 
@@ -60,9 +61,11 @@ BEGIN
       CASE WHEN v_selects = '' THEN '' ELSE ' UNION ALL ' END ||
       format(
         'SELECT $1::uuid AS baseline_id, %L::text AS table_name, ' ||
-        't.id::text AS row_id, school_private.strip_sensitive_jsonb(to_jsonb(t)) AS payload ' ||
-        'FROM public.%I AS t',
-        v_table,v_table
+        't.id::text AS row_id, school_private.strip_sensitive_jsonb(to_jsonb(t)) AS payload, ' ||
+        'COALESCE(r.revision,0)::bigint AS row_revision ' ||
+        'FROM public.%I AS t LEFT JOIN school_private.replication_row_revisions AS r ' ||
+        'ON r.table_name=%L AND r.row_id=t.id::text',
+        v_table,v_table,v_table
       );
   END LOOP;
 
@@ -81,7 +84,7 @@ CREATE OR REPLACE FUNCTION public.sa_replication_read_baseline_chunk(
   p_after_id text DEFAULT NULL,
   p_limit integer DEFAULT 25
 )
-RETURNS TABLE(row_id text,payload jsonb)
+RETURNS TABLE(row_id text,payload jsonb,row_revision bigint)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, school_private
@@ -108,7 +111,7 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT r.row_id,r.payload
+  SELECT r.row_id,r.payload,r.row_revision
   FROM school_private.replication_baseline_rows r
   WHERE r.baseline_id=p_baseline_id AND r.table_name=p_table_name
     AND (p_after_id IS NULL OR r.row_id > p_after_id)
