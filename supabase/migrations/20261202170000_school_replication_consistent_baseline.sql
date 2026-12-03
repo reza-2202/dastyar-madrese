@@ -71,7 +71,7 @@ BEGIN
 
   EXECUTE
     'INSERT INTO school_private.replication_baseline_rows(baseline_id,table_name,row_id,payload,row_revision) ' ||
-    'SELECT baseline_id,table_name,row_id,payload FROM (' || v_selects || ') AS snapshot_rows'
+    'SELECT baseline_id,table_name,row_id,payload,row_revision FROM (' || v_selects || ') AS snapshot_rows'
     USING v_id;
 
   RETURN v_id;
