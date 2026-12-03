@@ -63,6 +63,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202190000_school_replication_failback_apply.sql
       - name: Verify transactional capture, redaction, revisions, dispatcher lease and baseline snapshot
         run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-assertions.sql
+      - name: Verify concurrent writers are fenced by the snapshot watermark barrier
+        run: bash cloudflare/worker/test/replication-snapshot-barrier-concurrency.sh
       - name: Verify private outbox is not readable by anon or authenticated
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
