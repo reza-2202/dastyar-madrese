@@ -145,3 +145,20 @@ A review of the current baseline receiver and transactional outbox found that ro
 Design and test an explicit source-side snapshot/catch-up fence before allowing the receiver to set `baseline_complete=1`. The design must establish a provable boundary between the consistent snapshot and all subsequent committed writes, drain/apply every event through that boundary, and only then atomically publish baseline completion. It must also define safe reconciliation of rows absent from a replacement snapshot without erasing valid newer events or tombstones. Add non-empty D1 integration fixtures for delayed/replayed events, concurrent writes, existing rows, deletions, retries, and interrupted/resumed snapshots.
 
 Until this protocol and its tests are complete, keep `baseline_complete` false for any real activation, keep the Worker in standby-only mode, and do not deploy, migrate, export, or connect teacher traffic.
+
+
+## Source event-sequence transport — 2026-12-03 (branch-only)
+
+The next catch-up protocol slice now carries the committed outbox stream position across the source-to-standby boundary:
+
+- Added source migration `20261203120000_school_replication_event_sequence_transport.sql`. The leased claim RPC now returns `event_seq` and orders claimed rows by that source sequence.
+- Updated the Supabase dispatcher to include `event_seq` in each HMAC-signed event envelope.
+- Added D1 migration `0017_school_replication_event_sequence.sql` and updated Worker ingest validation/storage so the exact source sequence is persisted in the standby journal and checked on exact replay.
+- Added tests for missing/invalid sequence rejection, sequence persistence, and ordered source claims.
+- CI workflow now applies the source and D1 migrations in isolated fixtures.
+
+This is only the transport/persistence layer. It does **not** yet prove that all events through a captured watermark have been applied, and it does not activate baseline completion. The next slice must add a bounded catch-up-through-watermark operation plus a receiver-side proof that no unapplied journal event at or below the requested boundary remains. Baseline completion must remain closed until that proof and replacement-snapshot reconciliation are tested.
+
+The first Worker CI attempt failed because a new test block was written with literal escaped newline characters; that test source was corrected in branch commit `12d51e09a8fa0d91cba5bcc7f71a0436181c65c5`. CI for that corrected head is running. No green result is claimed yet.
+
+No production migration, D1 deployment, Worker deployment, live baseline export, data transfer, PWA change, or teacher connection occurred. Main and the live Pages application remain separate and untouched.
