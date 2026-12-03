@@ -94,3 +94,8 @@ The class-homework and homework-feedback source CHECK/FK rules remain enforced. 
 ## Finance workflow implementation (2026-12-03)
 
 The PWA finance workflow is now represented explicitly: teachers may insert a positive whole-Toman amount for a student in one of their assigned classes, with status pending and no approval metadata; manager sessions alone may update approval state, unapprove, or delete. The Worker validates the source-required fields, numeric amount, defaults, class/student membership, teacher attribution, and approval role. Finance is included in the enabled CRUD registry and capability matrix. This is based on the observed PWA workflow and source positive-amount constraint; it does not change Supabase or production D1.
+
+
+## Student delete safety boundary
+
+Although manager-only student INSERT/UPDATE are enabled with the source `code` uniqueness and `class_id` FK semantics, student DELETE remains explicitly disabled. The live PWA first calls the `award-certificate` Edge Function with action `delete-student`, then removes dependent attendance, score, competency, activity, evaluation, discipline, and finance rows, and only then deletes the student. The Edge Function implementation is not present in this repository/standby, so the Worker rejects direct student DELETE with `student_delete_requires_award_certificate_edge_function_parity`. This avoids leaving award records behind.
