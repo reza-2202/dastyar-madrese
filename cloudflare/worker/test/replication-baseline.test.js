@@ -17,7 +17,7 @@ function fakeDb() {
     baseline_complete: 0,
   };
   const db = {
-    baselines, tables, state,
+    baselines, tables, state, reconciliationConflicts: 0,
     prepare(sql) {
       const statement = {
         sql, args: [],
@@ -25,6 +25,11 @@ function fakeDb() {
         async first() {
           if (sql.includes("FROM school_migration_state")) return { ...state };
           if (sql.includes("FROM school_replication_baselines")) return baselines.get(statement.args[0]) || null;
+          if (sql.includes("AS equal_revision_conflicts")) return {
+            equal_revision_conflicts: db.reconciliationConflicts,
+            preserved_newer_rows: 2,
+            preserved_rows_absent_from_snapshot: 3,
+          };
           if (sql.includes("COUNT(*) AS count FROM school_replication_baseline_rows")) return { count: 0 };
           if (sql.includes("FROM school_replication_baseline_chunks")) return null;
           return null;
@@ -154,6 +159,32 @@ test("requires a non-negative source revision for every baseline row", async () 
   response = await handleReplicationBaseline(req, ENV(DB), "", "chunk");
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, duplicate: false, rows: 1 });
+});
+
+test("fails closed on equal-revision content conflicts and does not complete the baseline", async () => {
+  const DB = fakeDb();
+  DB.reconciliationConflicts = 1;
+  const baselineId = "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0004";
+  let req = await signedRequest(baseBody(baselineId, { tables: Array.from(SOURCE_TABLES.keys()).sort() }));
+  let response = await handleReplicationBaseline(req, ENV(DB), "", "begin");
+  assert.equal(response.status, 200);
+
+  const emptyHash = await sha256("");
+  const manifest = Array.from(SOURCE_TABLES.keys()).sort().map(table_name => ({
+    table_name, expected_rows: 0, expected_hash: emptyHash,
+  }));
+  const manifestHash = await sha256(stableJson(manifest));
+  req = await signedRequest(baseBody(baselineId, { tables: manifest, manifest_hash: manifestHash }));
+  response = await handleReplicationBaseline(req, ENV(DB), "", "manifest");
+  assert.equal(response.status, 200);
+
+  req = await signedRequest(baseBody(baselineId));
+  response = await handleReplicationBaseline(req, ENV(DB), "", "complete");
+  const result = await response.json();
+  assert.equal(response.status, 409);
+  assert.equal(result.error, "baseline_equal_revision_conflict");
+  assert.equal(result.baseline_complete, false);
+  assert.equal(DB.state.baseline_complete, 0);
 });
 
 test("rejects credential-bearing rows before staging", async () => {
