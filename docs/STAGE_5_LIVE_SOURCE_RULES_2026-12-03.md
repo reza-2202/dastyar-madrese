@@ -56,3 +56,25 @@ These functions are evidence that a table allowlist alone is not sufficient. The
 The current standby JSON-row writer does not yet execute the source constraints above against all candidate tables, and the HTTP `/rest/v1/*` route still rejects all non-GET methods with 501. No generic table write is approved. The explicit capability matrix therefore remains all-disabled.
 
 To close Stage 5, implement and test source-equivalent types, nullability, defaults, unique/check/FK behavior, authorization, trigger effects, idempotency, atomic journaling, and primary-side apply for each enabled table. Keep unsupported tables disabled. No Stage 6 work or production cutover is implied by this inventory.
+
+
+## Implementation update — reviewed single-row CRUD subset (2026-12-03)
+
+The isolated Worker branch now implements and tests single-row CRUD for these ten canonical relations:
+
+- `sa_activities`, `sa_attendance`, `sa_class_homework`, `sa_class_homework_feedback`, `sa_competencies`, `sa_discipline`, `sa_evaluations`, `sa_homework_feedback`, `sa_scores`, `sa_weekly_schedules`.
+
+The row codec now applies the catalog-required fields, primitive types, source defaults, UUID/date/timestamp/JSON validation, the class-homework JSON-array CHECK, and the homework feedback status CHECKs. Both feedback relations verify that their referenced task exists and that the task's class/student scope matches. Deleting a class-homework parent is rejected while a feedback row still references it. Existing unique indexes continue to guard attendance, competency, score, and weekly-schedule natural keys. Teacher scope and schedule ownership are checked against the authenticated session; the manager path is restricted to the manager role.
+
+The HTTP handler and capability matrix are wired for this exact ten-table subset. The registry migration enables only those ten names; unsupported tables remain disabled. This is not permission to enable all PWA relations.
+
+### Remaining Stage 5 acceptance blockers
+
+- The PWA issues multi-row POST/upsert operations, multi-row report-card upserts, and bulk deletes by class/date or lists of IDs. The current Worker handler intentionally rejects multi-row operations; a safe atomic or fully replayable batch contract is still required.
+- The PWA's master-data lifecycle for `sa_students` and `sa_classes` is still blocked. Student code uniqueness, class references, manager-only lifecycle and delete effects must be implemented and tested before enabling.
+- `sa_student_guidance` and `sa_homework_tasks` remain blocked until the source trigger that creates/deactivates tasks and its Tehran-local due-date calculation is reproduced transactionally.
+- `sa_achievements` remains blocked pending its security-definer save/review/hide/delete RPC behavior.
+- `sa_documents` remains blocked pending Storage object and metadata parity; `sa_messages` remains blocked pending visibility/read-state RPC behavior; `sa_finance` remains blocked pending manager approval parity.
+- The primary-side reverse apply has not yet been demonstrated with actual failover-generated test events against a disposable PostgreSQL fixture and then verified for idempotent retry and conflict behavior. CI's outbox SQL tests are not a substitute for that full CRUD failback acceptance.
+
+No production D1 migration, Worker deployment, Pages change, Supabase DDL/DML, or teacher-traffic enablement occurred.
