@@ -23,6 +23,33 @@ for c in m["constraints"]:
   wanted=(mm.group(1).strip(),mm.group(2),mm.group(3).strip(),(mm.group(4) or "NO ACTION").upper())
   refs=db.execute('PRAGMA foreign_key_list("'+c["table"]+'")').fetchall()
   assert any((r[3],r[2],r[4],r[6].upper())==wanted for r in refs),(c["name"],wanted,refs)
+# Execute each of the 13 source CHECK constraints with accepted and rejected values.
+for ck in [x for x in m["constraints"] if x["type"]=="CHECK"]:
+ expr=re.search(r"CHECK\\s*\\((.*)\\)\\s*$",ck["definition"]).group(1)
+ col=re.search(r"([A-Za-z_][A-Za-z0-9_]*)",expr).group(1)
+ expr=re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*ANY\\s*\\(ARRAY\\[([^\\]]*)\\]\\)",lambda z:"v IN ("+z.group(2).replace("::text","")+")",expr)
+ expr=expr.replace("jsonb_typeof(","json_type(").replace("::text","").replace("(0)::numeric","0").replace("::numeric","")
+ expr=re.sub(r"\\b"+re.escape(col)+r"\\b","v",expr)
+ probe="check_probe_"+str(abs(hash(ck["name"])))
+ db.execute('DROP TABLE IF EXISTS "'+probe+'"')
+ db.execute('CREATE TABLE "'+probe+'" (v TEXT, CHECK ('+expr+'))')
+ if "ANY" in ck["definition"]:
+  vals=re.findall(r"'((?:[^']|'')*)'::text",ck["definition"])
+  for value in vals: db.execute('INSERT INTO "'+probe+'" (v) VALUES (?)',(value,))
+  try: db.execute('INSERT INTO "'+probe+'" (v) VALUES (?)',("__invalid_source_value__",)); raise AssertionError("CHECK accepted invalid value: "+ck["name"])
+  except sqlite3.IntegrityError: pass
+ elif "jsonb_typeof" in ck["definition"]:
+  db.execute('INSERT INTO "'+probe+'" (v) VALUES (?)',("[]",))
+  try: db.execute('INSERT INTO "'+probe+'" (v) VALUES (?)',("{}",)); raise AssertionError("JSON array CHECK accepted object")
+  except sqlite3.IntegrityError: pass
+ elif "amount >" in ck["definition"]:
+  db.execute('INSERT INTO "'+probe+'" (v) VALUES (?)',("0.125",))
+  try: db.execute('INSERT INTO "'+probe+'" (v) VALUES (?)',("0",)); raise AssertionError("NUMERIC CHECK accepted zero")
+  except sqlite3.IntegrityError: pass
+ elif "= true" in ck["definition"]:
+  db.execute('INSERT INTO "'+probe+'" (v) VALUES (1)')
+  try: db.execute('INSERT INTO "'+probe+'" (v) VALUES (0)'); raise AssertionError("boolean CHECK accepted false")
+  except sqlite3.IntegrityError: pass
 def source_index_parts(definition):
  mm=re.search(r"\((.*)\)\s*$",definition);assert mm,definition
  out=[]
