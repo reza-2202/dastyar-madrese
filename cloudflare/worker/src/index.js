@@ -4,6 +4,7 @@ import { handleReplicationAuthUsers, handleReplicationAuthSyncStart } from "./re
 import { handleReplicationFailback } from "./replication-failback.js";
 import { handleStorageReplication, handleStorageBaselineComplete } from "./storage-replication.js";
 import { handlePostgrestRead } from "./postgrest-read.js";
+import { handlePostgrestMutation } from "./postgrest-mutation.js";
 
 const ALLOWED_ORIGINS = new Set(["https://reza-2202.github.io"]);
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -13,7 +14,7 @@ const PBKDF2_ITERATIONS = 310000;
 const MAX_MIGRATION_BODY_BYTES = 256 * 1024;
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
 const CORS_ALLOWED_METHODS = "GET,POST,PUT,PATCH,DELETE,OPTIONS";
-const CORS_ALLOWED_HEADERS = "accept-profile,apikey,authorization,cache-control,content-profile,content-type,prefer,range,x-client-info,x-upsert,x-storage-bucket,x-storage-key,x-storage-event-id,x-storage-revision,x-storage-sha256,x-storage-baseline-id,x-authority-epoch";
+const CORS_ALLOWED_HEADERS = "accept-profile,apikey,authorization,cache-control,content-profile,content-type,prefer,range,x-client-info,x-upsert,x-storage-bucket,x-storage-key,x-storage-event-id,x-storage-revision,x-storage-sha256,x-storage-baseline-id,x-authority-epoch,idempotency-key,x-idempotency-key";
 
 function response(data, status = 200, origin = "") {
   const headers = {
@@ -458,10 +459,11 @@ export default {
         if (auth.mustResetPassword) {
           return response({ ok: false, error: "password_reset_required" }, 403, origin);
         }
-        if (request.method !== "GET") {
-          return response({ ok: false, error: "standby_mutation_api_not_enabled" }, 501, origin);
+        if (request.method === "GET") return await handlePostgrestRead(request, env, auth, origin);
+        if (["POST", "PATCH", "DELETE"].includes(request.method)) {
+          return await handlePostgrestMutation(request, env, auth, origin);
         }
-        return await handlePostgrestRead(request, env, auth, origin);
+        return response({ ok: false, error: "method_not_allowed" }, 405, origin);
       }
       // School data routes intentionally fail closed until schema, role scope and CRUD tests pass.
       if (url.pathname.startsWith("/rest/") || url.pathname.startsWith("/storage/") || url.pathname.startsWith("/rpc/") || url.pathname.startsWith("/functions/")) {
