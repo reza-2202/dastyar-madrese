@@ -326,3 +326,16 @@ test("teacher finance insert is pending and manager alone can approve or delete 
   ), writableEnv(existing), manager, origin);
   assert.equal(managerUpdate.status, 200, await managerUpdate.clone().text());
 });
+
+
+test("student delete is blocked until the award-certificate cleanup function is reproduced", async () => {
+  const env = writableEnv({ row_json: JSON.stringify({
+    id: "student-1", first_name: "علی", last_name: "رضایی", code: "STU-001"
+  }), row_revision: 1, is_deleted: 0 });
+  const result = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_students?id=eq.student-1", { method: "DELETE" }
+  ), env, manager, origin);
+  assert.equal(result.status, 501);
+  assert.match(await result.text(), /student_delete_requires_award_certificate_edge_function_parity/);
+  assert.equal(env.calls.some(call => call.batch === 3), false);
+});
