@@ -102,3 +102,24 @@ This revision-fencing gap is a hard activation blocker. The current baseline is 
 
 ### CI status
 The branch-only SQL migration edit was committed, but no workflow run was returned for that exact commit during this check. Therefore it is not being reported as CI-verified. No live migration, baseline export, data transfer, Worker deployment, or PWA switch occurred.
+
+
+## Branch-only revision-fenced baseline implementation
+The revision-fencing correction has now been carried through the baseline source, transfer function, D1 staging, and tests:
+
+- Supabase baseline rows now store the matching source `replication_row_revisions.revision` (or 0 when a row has not changed since capture began).
+- The PostgreSQL snapshot query captures each business row and its revision in the same single `INSERT ... SELECT` statement snapshot.
+- The baseline read RPC returns `row_revision` with each row.
+- The Supabase `replication-baseline` Edge Function validates and transfers the revision and includes it in each row hash.
+- D1 migration `0016_school_baseline_row_revisions.sql` adds a non-negative revision column to staged baseline rows.
+- The Worker rejects missing/negative revisions, hashes the revision with the row ID and payload hash, and preserves the source revision during the final merge.
+- The merge only replaces an existing mirror row when the baseline's source revision is strictly newer. A delayed older outbox event therefore cannot overwrite a newer snapshot row, and an older baseline row cannot resurrect a newer tombstone.
+- PostgreSQL and D1 fixture assertions were extended for source revision preservation and delayed-event/tombstone fencing.
+
+Relevant branch commits:
+- `05a87988da56fdf76d62c1e5accce0d0b20ac075` — single-statement MVCC snapshot.
+- `a6be629687e63f2fa6ab8b7634bf29e4c589ad61` — include source row revisions in PostgreSQL snapshot.
+- `ab2faafec5fafecf1348995ea9f604b36dafede9` — D1 staging revision column.
+- `a46196eea21672357352caf5073bbe2b4a8594bb`, `d54297be6134effb4ff87fc8dc1f36d93408298e`, `319b6e44fa210df6bb1295778dc1a9b71e6263b1`, `7216a57242bb27a3584f4ed3381576aa9a8bd1a4` — receiver, tests, and source transfer revision propagation.
+
+These are source/branch-only changes. No Supabase migration was applied, no baseline snapshot was created, and no D1 migration or Worker deployment was run against the real standby service. No workflow run was returned for the latest branch commits, so the changes remain unverified by CI at this point.
