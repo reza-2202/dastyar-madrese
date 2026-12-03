@@ -36,6 +36,15 @@ async function defaultIdempotencyKey(actor, method, url, raw) {
   for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
   return "auto-" + btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
+async function deterministicUuidFromSeed(seed) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(seed))));
+  const bytes = digest.slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  return hex.slice(0,8) + "-" + hex.slice(8,12) + "-" + hex.slice(12,16) + "-" +
+    hex.slice(16,20) + "-" + hex.slice(20);
+}
 async function executeReplayableBatch(request, env, actor, origin, plan, rowIds = null) {
   const method = request.method.toUpperCase();
   const url = new URL(request.url);
@@ -250,12 +259,15 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   if (!registry || Number(registry.enabled) !== 1) return fail("api_resource_disabled", 503, origin);
 
   const record = method === "DELETE" ? null : plan.records[0];
+  const requestedIdempotencyKey = request.headers.get("Idempotency-Key") || request.headers.get("X-Idempotency-Key");
   const operation = method === "POST"
     ? (request.headers.get("Prefer") || "").includes("resolution=merge-duplicates") ? "upsert" : "insert"
     : method === "PATCH" ? "update" : "delete";
   const conflictTarget = operation === "upsert" ? url.searchParams.get("on_conflict") : null;
+  const stableIdSeed = requestedIdempotencyKey ||
+    await defaultIdempotencyKey(actor, method, url.href, bodyResult.raw);
   if (method === "POST" && record.id === undefined && plan.table !== "sa_homework_tasks") {
-    record.id = crypto.randomUUID();
+    record.id = await deterministicUuidFromSeed(stableIdSeed);
   }
   const rowId = method === "POST" ? record.id : plan.filters[0].value;
   if (operation === "upsert" && !["guidance_id", "class_id,owner"].includes(conflictTarget || "")) {
@@ -305,7 +317,7 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
         try { existing = JSON.parse(stored.row_json); } catch { return fail("stored_row_json_invalid", 500, origin); }
         record.id = existing.id;
       } else {
-        record.id = crypto.randomUUID();
+        record.id = await deterministicUuidFromSeed(stableIdSeed);
       }
     }
     const validated = prepareSourceCompatibleRow(plan.table, record, existing);
