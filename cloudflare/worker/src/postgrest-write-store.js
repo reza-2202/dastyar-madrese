@@ -61,12 +61,17 @@ export async function commitJournaledBackupMutation({
       return result(false, 400, "row_payload_required");
     }
     const keys = Object.keys(payload);
+    if (hasSensitiveKey(payload) || new TextEncoder().encode(stableJson(payload)).byteLength > MAX_ROW_BYTES) {
+      return result(false, 400, "sensitive_or_oversized_payload_rejected");
+    }
     if (!keys.length || keys.some(key => !schema.columns.includes(key))) {
       return result(false, 400, "unknown_or_forbidden_write_column");
     }
-    if (payload[schema.primaryKey] !== rowId) return result(false, 400, "row_id_mismatch");
-    if (table === "sa_users" || Object.keys(payload).some(key => /password|token|secret|credential|api[_-]?key/i.test(key))) {
-      return result(false, 400, "sensitive_payload_rejected");
+    if (["insert", "upsert"].includes(operation) && payload[schema.primaryKey] !== rowId) {
+      return result(false, 400, "row_id_mismatch");
+    }
+    if (payload[schema.primaryKey] !== undefined && payload[schema.primaryKey] !== rowId) {
+      return result(false, 400, "row_id_mismatch");
     }
   }
 
