@@ -82,6 +82,14 @@ export async function handleRealtimeChanges(request, env, actor, origin = "") {
       changed.add(table);
       continue;
     }
+    // Message deletions intentionally carry no row payload in the journal. Send
+    // a table-only invalidation to teachers so their inbox can refresh; the
+    // subsequent PostgREST read still enforces participant/class row scope.
+    // No message id, content, recipient list, or other deleted-row data is exposed.
+    if (table === "sa_messages" && event.operation === "delete") {
+      changed.add(table);
+      continue;
+    }
     if (Number(event.is_deleted) === 1 || typeof event.row_json !== "string") continue;
     let row;
     try { row = JSON.parse(event.row_json); } catch { continue; }
