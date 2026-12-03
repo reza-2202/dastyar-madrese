@@ -10,6 +10,7 @@ function fakeDb() {
   const baselines = new Map();
   const tables = new Map();
   const fences = new Set();
+  const watermarkProofs = new Map();
   const state = {
     authority_epoch: 1,
     authority_mode: "standby",
@@ -18,13 +19,14 @@ function fakeDb() {
     baseline_complete: 0,
   };
   const db = {
-    baselines, tables, fences, state, reconciliationConflicts: 0,
+    baselines, tables, fences, watermarkProofs, state, reconciliationConflicts: 0,
     prepare(sql) {
       const statement = {
         sql, args: [],
         bind(...args) { this.args = args; return this; },
         async first() {
           if (sql.includes("FROM school_migration_state")) return { ...state };
+          if (sql.includes("FROM school_replication_watermark_proofs")) return watermarkProofs.get(statement.args[0]) || null;
           if (sql.includes("SELECT baseline_id FROM school_replication_baseline_fences")) return fences.has(statement.args[0]) ? { baseline_id: statement.args[0] } : null;
           if (sql.includes("FROM school_replication_baselines")) {
             if (sql.includes("NOT EXISTS") && fences.has(statement.args[statement.args.length - 1])) return null;
@@ -142,6 +144,8 @@ test("verifies and completes a full empty baseline manifest without enabling tea
   response = await handleReplicationBaseline(req, ENV(DB), "", "manifest");
   assert.equal(response.status, 200);
 
+  DB.watermarkProofs.set(baselineId, { source_id: SOURCE, authority_epoch: 1,
+    snapshot_start_event_seq: 0, watermark: 0, expected_events: 0 });
   req = await signedRequest(baseBody(baselineId));
   response = await handleReplicationBaseline(req, ENV(DB), "", "complete");
   const result = await response.json();
@@ -150,6 +154,27 @@ test("verifies and completes a full empty baseline manifest without enabling tea
   assert.equal(result.api_ready, false);
   assert.equal(result.teacher_traffic_enabled, false);
   assert.equal(DB.state.baseline_complete, 1);
+});
+
+
+test("refuses to complete a baseline without an exact source watermark proof", async () => {
+  const DB = fakeDb();
+  const baselineId = "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0005";
+  let req = await signedRequest(baseBody(baselineId, { tables: Array.from(SOURCE_TABLES.keys()).sort() }));
+  await handleReplicationBaseline(req, ENV(DB), "", "begin");
+  const emptyHash = await sha256("");
+  const manifest = Array.from(SOURCE_TABLES.keys()).sort().map(table_name => ({
+    table_name, expected_rows: 0, expected_hash: emptyHash,
+  }));
+  const manifestHash = await sha256(stableJson(manifest));
+  req = await signedRequest(baseBody(baselineId, { tables: manifest, manifest_hash: manifestHash }));
+  await handleReplicationBaseline(req, ENV(DB), "", "manifest");
+  req = await signedRequest(baseBody(baselineId));
+  const response = await handleReplicationBaseline(req, ENV(DB), "", "complete");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "exact_watermark_proof_required");
+  assert.equal(DB.state.baseline_complete, 0);
+  assert.equal(DB.fences.has(baselineId), false);
 });
 
 test("requires a non-negative source revision for every baseline row", async () => {
@@ -191,6 +216,8 @@ test("fails closed on equal-revision content conflicts and does not complete the
   response = await handleReplicationBaseline(req, ENV(DB), "", "manifest");
   assert.equal(response.status, 200);
 
+  DB.watermarkProofs.set(baselineId, { source_id: SOURCE, authority_epoch: 1,
+    snapshot_start_event_seq: 0, watermark: 0, expected_events: 0 });
   req = await signedRequest(baseBody(baselineId));
   response = await handleReplicationBaseline(req, ENV(DB), "", "complete");
   const result = await response.json();
