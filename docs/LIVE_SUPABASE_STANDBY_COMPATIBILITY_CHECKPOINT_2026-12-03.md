@@ -81,3 +81,24 @@ A second read-only pass inspected the current live catalog and the branch's API/
 
 ### Next branch-only engineering task
 Implement a resumable, staged baseline protocol and its isolated tests only after the snapshot watermark strategy is selected and verified against the existing Supabase outbox migration. Keep the receiver in standby-only mode and keep `baseline_complete` false until counts/hashes and outbox catch-up all pass. Do not connect this protocol to the live production project or deploy it yet.
+
+
+## Baseline implementation review and branch-only correction
+The existing baseline path was found in `cloudflare/worker/src/replication-baseline.js` and the matching Supabase migration `20261202170000_school_replication_consistent_baseline.sql`.
+
+A concrete defect was identified in the SQL source migration: the snapshot function looped over 21 tables and executed a separate INSERT/SELECT for each table, despite claiming a single statement-level MVCC snapshot. Under PostgreSQL READ COMMITTED, separate statements can observe different committed states.
+
+Branch-only correction committed in `05a87988da56fdf76d62c1e5accce0d0b20ac075`:
+- The function now validates all source tables, builds a single UNION ALL SELECT, and executes one INSERT ... SELECT statement for all 21 tables.
+- This makes the business rows in the baseline share one PostgreSQL statement snapshot.
+- The migration file is source code only; it has not been applied to the live Supabase project.
+
+### Additional critical issue still open: baseline revision fencing
+The D1 baseline merge currently assigns `row_revision=0` to every snapshot row. The primary outbox can contain an event committed before the baseline snapshot but delivered after it. If the baseline already contains the newer row state, that delayed older event may still have a positive revision and overwrite the snapshot row because the baseline revision was reset to zero.
+
+Before the baseline may be used, the snapshot protocol must carry each row's source `replication_row_revisions.revision` (default 0) alongside its payload, captured in the same PostgreSQL statement snapshot. The D1 staging table, chunk payload, per-table hash, and final merge must preserve that revision. Incremental ingest must only replace a baseline row when the incoming revision is strictly newer. The source outbox trigger writes the row and its revision in the same transaction, so the consistent statement snapshot can capture both together.
+
+This revision-fencing gap is a hard activation blocker. The current baseline is not safe to run against live school traffic until it is addressed and tested.
+
+### CI status
+The branch-only SQL migration edit was committed, but no workflow run was returned for that exact commit during this check. Therefore it is not being reported as CI-verified. No live migration, baseline export, data transfer, Worker deployment, or PWA switch occurred.
