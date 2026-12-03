@@ -78,22 +78,25 @@ async function claimFailback(body, state, env, origin) {
       SELECT change_id FROM school_change_journal
       WHERE direction='backup_to_primary' AND sync_status='pending'
         AND failback_next_attempt_at<=CURRENT_TIMESTAMP
+        AND authority_epoch=?
         AND (failback_locked_until IS NULL OR failback_locked_until<CURRENT_TIMESTAMP)
       ORDER BY table_name,row_id,row_revision,change_id
       LIMIT ?
     )
       AND direction='backup_to_primary' AND sync_status='pending'
+      AND authority_epoch=?
       AND (failback_locked_until IS NULL OR failback_locked_until<CURRENT_TIMESTAMP)
       AND EXISTS (SELECT 1 FROM school_migration_state
         WHERE id=1 AND authority_mode='failback' AND authority_epoch=?)
-  `).bind(lockToken, limit, body.authority_epoch).run();
+  `).bind(lockToken, body.authority_epoch, limit, body.authority_epoch, body.authority_epoch).run();
 
   const claimed = await env.DB.prepare(
     "SELECT change_id,table_name,row_id,operation,payload_json,occurred_at,row_revision," +
     "schema_version,authority_epoch,failback_lock_token " +
     "FROM school_change_journal WHERE failback_lock_token=? AND direction='backup_to_primary' " +
-    "AND sync_status='pending' ORDER BY table_name,row_id,row_revision,change_id"
-  ).bind(lockToken).all();
+    "AND sync_status='pending' AND authority_epoch=? " +
+    "ORDER BY table_name,row_id,row_revision,change_id"
+  ).bind(lockToken, body.authority_epoch).all();
 
   const events = (claimed.results || []).map(row => {
     let payload = null;
