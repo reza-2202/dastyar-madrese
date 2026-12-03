@@ -43,21 +43,33 @@ DECLARE
     'sa_student_guidance','sa_students','sa_teacher_parent_link_permission',
     'sa_users','sa_weekly_schedules'
   ];
+  v_selects text := '';
 BEGIN
   INSERT INTO school_private.replication_baselines(baseline_id,schema_version,status)
   VALUES (v_id,1,'loading');
 
+  -- Validate every source before building the snapshot statement.
   FOREACH v_table IN ARRAY v_tables LOOP
     IF to_regclass(format('public.%I',v_table)) IS NULL THEN
       RAISE EXCEPTION 'Required baseline source table public.% is missing', v_table;
     END IF;
-    EXECUTE format(
-      'INSERT INTO school_private.replication_baseline_rows(baseline_id,table_name,row_id,payload) ' ||
-      'SELECT $1,%L,t.id::text,school_private.strip_sensitive_jsonb(to_jsonb(t)) ' ||
-      'FROM public.%I AS t',
-      v_table,v_table
-    ) USING v_id;
+
+    -- Compose one UNION ALL SELECT. Executing the final INSERT ... SELECT once
+    -- gives every source table the same PostgreSQL statement-level MVCC snapshot.
+    v_selects := v_selects ||
+      CASE WHEN v_selects = '' THEN '' ELSE ' UNION ALL ' END ||
+      format(
+        'SELECT $1::uuid AS baseline_id, %L::text AS table_name, ' ||
+        't.id::text AS row_id, school_private.strip_sensitive_jsonb(to_jsonb(t)) AS payload ' ||
+        'FROM public.%I AS t',
+        v_table,v_table
+      );
   END LOOP;
+
+  EXECUTE
+    'INSERT INTO school_private.replication_baseline_rows(baseline_id,table_name,row_id,payload) ' ||
+    'SELECT baseline_id,table_name,row_id,payload FROM (' || v_selects || ') AS snapshot_rows'
+    USING v_id;
 
   RETURN v_id;
 END;
