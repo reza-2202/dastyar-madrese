@@ -101,7 +101,7 @@ test("fails closed on unsupported methods, tables, preferences and filters", () 
   assert.throws(() => parsePostgrestWriteRequest(request("PUT", "sa_students", {id:"s-1"})), /unsupported_write_method/);
   assert.throws(() => parsePostgrestWriteRequest(request("POST", "sa_parent_portal_packages", {id:"x"})), /table_not_allowlisted/);
   assert.throws(() => parsePostgrestWriteRequest(
-    request("POST", "sa_students", {id:"s-1"}, {"Prefer":"resolution=merge-duplicates"})
+    request("POST", "sa_students", {id:"s-1"}, {"Prefer":"return=unknown"})
   ), /unsupported_prefer/);
   assert.throws(() => parsePostgrestWriteRequest(
     request("PATCH", "sa_students?id=raw.s-1", {first_name:"x"})
