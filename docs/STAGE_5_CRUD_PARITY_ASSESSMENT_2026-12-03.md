@@ -164,3 +164,36 @@ Validation at code commit `09068c9ea659f68114bd4c2be85b9acb90eb52b1`:
 - PostgreSQL replication outbox run `47122894872`: success.
 
 **Scope boundary:** this closes only the idempotency subtask. The writer is still not connected to the HTTP `/rest/v1/*` route; no source-faithful per-table constraint/default/FK/trigger validation has been completed; no real failback apply parity or end-to-end outage/recovery test has been demonstrated. Thus Stage 5 remains OPEN and Stage 6 remains blocked. No live Supabase, deployed D1, Pages, main branch, school URL, or teacher traffic was changed.
+
+## Stage 5 implementation increment — authenticated single-row CRUD (2026-12-03)
+
+The isolated branch now contains an HTTP execution path for single-row POST, PATCH, and DELETE requests at /rest/v1/*:
+
+- cloudflare/worker/src/postgrest-mutation.js composes the mutation contract, authenticated actor, per-table authorization, source-row codec, and durable D1 writer.
+- index.js routes authenticated REST mutations to that handler. Missing/invalid sessions and password-reset-required sessions remain rejected before the handler.
+- cloudflare/worker/src/postgrest-source-validation.js validates source-derived primitive types, required/null fields, UUID/date/timestamp/JSON shapes, and known defaults for the supported subset.
+- postgrest-write-authorization.js checks student-to-class references and class existence for both managers and teachers; teachers remain constrained to assigned classes and schedule ownership.
+- postgrest-write-store.js commits the row, revision, reverse journal event, and durable idempotency receipt in one D1 batch. Source unique conflicts return 409.
+- D1 migration 0021_school_supported_crud_unique_constraints.sql mirrors source uniqueness for attendance, competencies, and scores; migration 0022_enable_stage5_supported_crud_resources.sql enables only the reviewed subset after migrations are applied.
+- The handler intentionally rejects multi-row mutations to avoid partial success. It never writes while the standby is not backup_active with a completed baseline.
+
+### Enabled CRUD subset
+
+sa_activities, sa_attendance, sa_class_homework, sa_competencies, sa_discipline, sa_evaluations, sa_scores, and sa_weekly_schedules.
+
+All other resources remain disabled/blocked because their source-side RPC, trigger, storage, credential, manager workflow, or noncanonical-table parity is not complete.
+
+### CI evidence
+
+At branch commit 909a1d9f72773c72b5cbe57fddc8c019d52d751f:
+
+- School failover Worker contract: run 47129678374 — 211 passed, 0 failed.
+- Standby Worker safety: run 47129678401 — 205 passed, 0 failed, 6 environment-dependent tests skipped.
+- PostgreSQL replication/outbox: run 47129678430 — success.
+- Added SQLite tests verify the new unique-constraint and resource-registry migrations.
+
+### Acceptance boundary
+
+This closes the authenticated single-row CRUD execution path for the eight reviewed resources on the isolated branch. It does not close full Stage 5 for the school PWA as a whole: the live PWA still uses batch operations and many core workflows use blocked resources such as sa_students, sa_classes, sa_users, finance, documents, homework task/feedback, guidance, and messages. Those require their own source-equivalent behavior and tests before the complete school app can fail over safely.
+
+No D1 production migration was applied, no Worker was deployed, no Supabase data/schema was changed, no main/Pages file was changed, and no teacher traffic was enabled. api_ready and teacher_traffic_enabled remain false until baseline, storage, reverse-sync, and full application compatibility gates pass.
