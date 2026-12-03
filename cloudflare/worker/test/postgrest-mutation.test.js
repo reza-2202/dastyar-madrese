@@ -9,10 +9,6 @@ function envWithState(state = { authority_mode: "standby", baseline_complete: 0 
     DB: {
       prepare(sql) {
         const statement = { sql, args: [], bind(...args) { this.args = args; return this; } };
-        statement.all = async () => {
-          calls.push({ sql, args: statement.args, all: true });
-          return { results: rows.bulk || [] };
-        };
         statement.first = async () => {
           calls.push({ sql, args: statement.args });
           if (sql.includes("school_migration_state")) return state;
@@ -84,6 +80,10 @@ function writableEnv(existing = null, rows = {}) {
     DB: {
       prepare(sql) {
         const statement = { sql, args: [], bind(...args) { this.args = args; return this; } };
+        statement.all = async () => {
+          calls.push({ sql, args: statement.args, all: true });
+          return { results: rows.bulk || [] };
+        };
         statement.first = async () => {
           calls.push({ sql, args: statement.args });
           if (sql.includes("school_mutation_idempotency")) return null;
