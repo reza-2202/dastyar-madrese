@@ -41,18 +41,16 @@ test("student-scoped score writes require a real student in the teacher's class"
 
 test("teacher cannot write manager-only, sensitive, unknown or ambiguous resources", async () => {
   const DB = fakeDb();
-  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",operation:"insert",payload:{id:"f1"},actor:teacher})).error,"manager_role_required");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",operation:"insert",payload:{id:"f1"},actor:teacher})).error,"write_resource_blocked");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_messages",operation:"insert",payload:{id:"m1"},actor:teacher})).error,"write_resource_blocked");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",payload:{id:"st1"},actor:teacher})).error,"write_resource_blocked");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",payload:{id:"a1",class_id:"class-a",password:"x"},actor:teacher})).error,"sensitive_column_forbidden");
 });
 
-test("document and schedule writes require matching owner and assigned class", async () => {
+test("document writes remain blocked until storage parity; schedule writes enforce owner and class", async () => {
   const DB = fakeDb();
   assert.equal((await authorizeBackupMutation({DB,table:"sa_documents",operation:"insert",
-    payload:{id:"d1",teacher_username:"teacher.one",class_id:"class-a"},actor:teacher})).ok,true);
-  assert.equal((await authorizeBackupMutation({DB,table:"sa_documents",operation:"insert",
-    payload:{id:"d2",teacher_username:"other",class_id:"class-a"},actor:teacher})).error,"document_owner_mismatch");
+    payload:{id:"d1",teacher_username:"teacher.one",class_id:"class-a"},actor:teacher})).error,"write_resource_blocked");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_weekly_schedules",operation:"insert",
     payload:{id:"w1",owner:"teacher.one",class_id:"class-b"},actor:teacher})).error,"class_scope_denied");
 });
