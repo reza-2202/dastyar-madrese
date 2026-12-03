@@ -123,3 +123,25 @@ Relevant branch commits:
 - `a46196eea21672357352caf5073bbe2b4a8594bb`, `d54297be6134effb4ff87fc8dc1f36d93408298e`, `319b6e44fa210df6bb1295778dc1a9b71e6263b1`, `7216a57242bb27a3584f4ed3381576aa9a8bd1a4` — receiver, tests, and source transfer revision propagation.
 
 These are source/branch-only changes. No Supabase migration was applied, no baseline snapshot was created, and no D1 migration or Worker deployment was run against the real standby service. No workflow run was returned for the latest branch commits, so the changes remain unverified by CI at this point.
+
+
+
+## CI verification and next safety review — 2026-12-03
+
+### Confirmed isolated CI results on branch head `afdae69631d3dc7bda3566ecbc03c68e1aaedf80`
+- PostgreSQL + D1 workflow run `47043054720`: completed successfully. The isolated PostgreSQL fixture applied the transactional outbox, consistent baseline, and failback migrations; its assertions for transactional capture, redaction, row revisions, dispatcher lease, baseline snapshot, and private outbox access passed. The isolated D1 fixture applied the replication migrations and assertions successfully.
+- Worker/PWA safety workflow run `47043054794`: completed successfully. All listed steps passed, including PWA/cache guardrails, worker safety contracts, scheduled dispatcher tests, source-schema preflight, auth-bridge type checks, baseline exporter type checks, failback orchestrator type checks, and Storage exporter type checks.
+- These are isolated CI fixtures only. They do not prove live-project migration compatibility, actual data transfer, Worker deployment, API parity, or production failover readiness.
+
+### Additional source review: activation blockers remain
+A review of the current baseline receiver and transactional outbox found that row-revision fencing is necessary but not sufficient to declare the standby fully caught up:
+
+1. The source outbox has per-row revisions and UUID event IDs, but no globally ordered commit watermark or snapshot-boundary token. The baseline receiver marks `baseline_complete=1` after staged row counts/hashes pass; it does not prove that every outbox event committed after the snapshot boundary has been delivered and applied before that flag is set.
+2. The receiver's baseline merge only upserts rows present in the new snapshot. It does not reconcile pre-existing active mirror rows that are absent from a later verified snapshot. Existing tombstones must remain authoritative; absence must never be translated into deletion until a safe snapshot-generation and event-catch-up protocol is proven.
+3. Current Worker baseline tests include a full empty-manifest completion path and chunk validation, but the inspected fake D1 fixture does not model a non-empty staged snapshot merged against pre-existing rows and concurrent/out-of-order outbox events. Passing CI therefore does not yet verify those end-to-end cases.
+4. The outbox dispatcher currently claims pending events ordered by `created_at,event_id`; this is not a reliable global commit-order watermark under concurrent PostgreSQL transactions. It must not be treated as proof of a complete catch-up boundary.
+
+### Required next engineering step (branch-only)
+Design and test an explicit source-side snapshot/catch-up fence before allowing the receiver to set `baseline_complete=1`. The design must establish a provable boundary between the consistent snapshot and all subsequent committed writes, drain/apply every event through that boundary, and only then atomically publish baseline completion. It must also define safe reconciliation of rows absent from a replacement snapshot without erasing valid newer events or tombstones. Add non-empty D1 integration fixtures for delayed/replayed events, concurrent writes, existing rows, deletions, retries, and interrupted/resumed snapshots.
+
+Until this protocol and its tests are complete, keep `baseline_complete` false for any real activation, keep the Worker in standby-only mode, and do not deploy, migrate, export, or connect teacher traffic.
