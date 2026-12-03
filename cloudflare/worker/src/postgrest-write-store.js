@@ -7,7 +7,6 @@ import { stableJson } from "./replication-ingest.js";
 const BLOCKED_TABLES = new Set([
   "sa_users", "sa_parent_contacts", "sa_messages", "sa_students",
   "sa_finance", "sa_classes", "sa_documents", "sa_student_guidance",
-  "sa_homework_tasks", "sa_homework_feedback", "sa_class_homework_feedback",
   "sa_achievements",
 ]);
 const BACKUP_SOURCE_ID = "cloudflare-school-backup";
