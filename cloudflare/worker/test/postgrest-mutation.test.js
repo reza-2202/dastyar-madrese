@@ -71,3 +71,67 @@ test("unsupported resources remain fail-closed instead of bypassing source workf
   assert.match(await result.text(), /student_master_data_requires_source_constraints_and_manager_workflow/);
   assert.equal(env.calls.length, 0);
 });
+
+
+function writableEnv(existing = null) {
+  const calls = [];
+  return {
+    calls,
+    DB: {
+      prepare(sql) {
+        const statement = { sql, args: [], bind(...args) { this.args = args; return this; } };
+        statement.first = async () => {
+          calls.push({ sql, args: statement.args });
+          if (sql.includes("school_mutation_idempotency")) return null;
+          if (sql.includes("school_migration_state")) return { authority_mode: "backup_active", baseline_complete: 1, authority_epoch: 7 };
+          if (sql.includes("school_api_schema_registry")) return { enabled: 1 };
+          if (sql.includes("FROM school_rows")) return existing;
+          return null;
+        };
+        return statement;
+      },
+      async batch(statements) {
+        calls.push({ batch: statements.length });
+        return statements.map(() => ({ meta: { changes: 1 } }));
+      }
+    }
+  };
+}
+const manager = { userId: "manager-1", username: "manager", role: "manager", classScope: [] };
+
+test("POST inserts one authorized row and returns the committed representation", async () => {
+  const env = writableEnv();
+  const row = { id: "attendance-post-1", student_id: "student-1", class_id: "class-1", date: "2026-12-03", status: "present" };
+  const request = new Request("https://worker.invalid/rest/v1/sa_attendance", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify(row)
+  });
+  const result = await handlePostgrestMutation(request, env, manager, origin);
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), [row]);
+  assert.ok(env.calls.some(call => call.batch === 3));
+});
+
+test("PATCH updates one row without allowing primary-key changes", async () => {
+  const original = { id: "attendance-patch-1", student_id: "student-1", class_id: "class-1", date: "2026-12-03", status: "present" };
+  const env = writableEnv({ row_json: JSON.stringify(original), row_revision: 3, is_deleted: 0 });
+  const request = new Request("https://worker.invalid/rest/v1/sa_attendance?id=eq.attendance-patch-1", {
+    method: "PATCH", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify({ status: "absent" })
+  });
+  const result = await handlePostgrestMutation(request, env, manager, origin);
+  assert.equal(result.status, 200);
+  const rows = await result.json();
+  assert.equal(rows[0].id, original.id);
+  assert.equal(rows[0].status, "absent");
+});
+
+test("DELETE writes a tombstone and never physically deletes the mirrored row", async () => {
+  const original = { id: "attendance-delete-1", student_id: "student-1", class_id: "class-1", date: "2026-12-03", status: "present" };
+  const env = writableEnv({ row_json: JSON.stringify(original), row_revision: 4, is_deleted: 0 });
+  const request = new Request("https://worker.invalid/rest/v1/sa_attendance?id=eq.attendance-delete-1", { method: "DELETE" });
+  const result = await handlePostgrestMutation(request, env, manager, origin);
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), []);
+  assert.ok(env.calls.some(call => call.batch === 3));
+});
