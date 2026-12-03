@@ -36,3 +36,8 @@ Finance is included with its observed PWA workflow: teachers may create only pen
 
 
 Student master-data operations are deliberately partial: manager-only INSERT and UPDATE are enabled, but DELETE is disabled until the PWA's `award-certificate` Edge Function action `delete-student` is reproduced. The live PWA calls that cleanup first and aborts student deletion if it fails; bypassing it would leave achievement records inconsistent.
+
+
+## Classwide homework task support
+
+The Worker now supports classwide `sa_homework_tasks` upsert by unique `guidance_id` and bounded updates by the exact `source_type=classwide` + `source_id` pair. It verifies the deterministic guidance ID, student/class scope, and the parent `sa_class_homework` row. UUID defaults are generated deterministically from the idempotency key so retries retain the same primary key. Guidance-triggered tasks remain denied, and direct task DELETE remains disabled; the PWA archive/restore flow uses `active` updates instead.
