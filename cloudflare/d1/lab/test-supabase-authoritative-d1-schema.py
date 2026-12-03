@@ -3,7 +3,7 @@ p=pathlib.Path(__file__).parent;m=json.loads((p/"supabase_authoritative_schema_2
 for t in m["tables"]:
  info=db.execute('PRAGMA table_info("'+t["name"]+'")').fetchall();cols=sorted([c for c in m["columns"] if c["table"]==t["name"]],key=lambda c:c["ordinal"]);assert [r[1] for r in info]==[c["name"] for c in cols],t["name"]
  for r,c in zip(info,cols):
-  assert bool(r[3])==not c["nullable"],t["name"]+"."+c["name"]
+  assert bool(r[3]) == (not c["nullable"]),t["name"]+"."+c["name"]
   typ={"text":"TEXT","uuid":"TEXT","timestamp with time zone":"TEXT","date":"TEXT","numeric":"TEXT","jsonb":"TEXT","ARRAY":"TEXT","boolean":"INTEGER","bigint":"INTEGER","integer":"INTEGER","double precision":"REAL"}[c["type"]];assert r[2].upper()==typ,(t["name"],c["name"],r[2],typ)
 for c in m["constraints"]:
  if c["type"]=="FOREIGN KEY":
