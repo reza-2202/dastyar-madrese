@@ -6,7 +6,6 @@ const BLOCKED_TABLES = new Map([
   ["sa_documents", "storage_metadata_requires_storage_parity"],
   ["sa_messages", "message_visibility_and_read_state_require_rpc_parity"],
   ["sa_student_guidance", "guidance_homework_trigger_parity_not_implemented"],
-  ["sa_homework_tasks", "guidance_trigger_and_completion_rules_not_implemented"],
   ["sa_achievements", "manager_teacher_rpc_rules_not_implemented"],
   ["sa_parent_contacts", "not_a_live_supabase_relation"],
 ]);
