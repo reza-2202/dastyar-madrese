@@ -1,0 +1,79 @@
+import { PWA_API_SCHEMA } from "./live-api-schema.js";
+import { parsePostgrestReadRequest } from "./postgrest-query.js";
+
+const BLOCKED_TABLES = new Map([
+  ["sa_users", "account_credentials_are_managed_by_auth_sync"],
+  ["sa_documents", "storage_metadata_requires_storage_parity"],
+  ["sa_messages", "message_visibility_and_read_state_require_rpc_parity"],
+  ["sa_student_guidance", "guidance_homework_trigger_parity_not_implemented"],
+  ["sa_homework_tasks", "guidance_trigger_and_completion_rules_not_implemented"],
+  ["sa_achievements", "manager_teacher_rpc_rules_not_implemented"],
+  ["sa_parent_contacts", "not_a_live_supabase_relation"],
+  ["sa_finance", "manager_approval_workflow_not_implemented"],
+]);
+const MAX_BODY_BYTES = 50 * 1024;
+const MAX_ROWS = 100;
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function fail(reason) {
+  const error = new TypeError(reason);
+  error.code = "invalid_postgrest_mutation";
+  throw error;
+}
+
+function allowedColumns(table) {
+  const schema = PWA_API_SCHEMA[table];
+  if (!schema) return null;
+  return new Set(schema.columns.filter(column => !(schema.excludedColumns || []).includes(column)));
+}
+
+/**
+ * Parses and validates a deliberately inert mutation plan.
+ * This module is not an HTTP write handler: callers must not execute a plan
+ * until source-equivalent row authorization, constraints, triggers and
+ * failback delivery have been accepted for that resource.
+ */
+export function buildPostgrestMutationPlan({ method, url, body, contentLength = null, contentType = "application/json" }) {
+  const verb = String(method || "").toUpperCase();
+  if (!["POST", "PATCH", "DELETE"].includes(verb)) return fail("unsupported_mutation_method");
+  if (contentType.split(";")[0].trim().toLowerCase() !== "application/json") return fail("json_content_type_required");
+  if (contentLength !== null && (!Number.isSafeInteger(contentLength) || contentLength < 0 || contentLength > MAX_BODY_BYTES)) {
+    return fail("mutation_payload_too_large");
+  }
+  const parsed = parsePostgrestReadRequest(url);
+  const table = parsed.table;
+  if (BLOCKED_TABLES.has(table)) return fail(BLOCKED_TABLES.get(table));
+  const columns = allowedColumns(table);
+  if (!columns) return fail("table_not_allowlisted");
+  if (verb === "DELETE" && (parsed.filters.length < 1 || parsed.filters.some(filter => filter.column === "id" && filter.operator === "neq"))) {
+    return fail("delete_requires_bounded_positive_filter");
+  }
+  if (verb === "PATCH" && parsed.filters.length < 1) return fail("update_requires_filter");
+  if (verb === "POST" && parsed.filters.length) return fail("insert_does_not_accept_filters");
+
+  const records = verb === "DELETE" ? [] : (Array.isArray(body) ? body : [body]);
+  if (verb !== "DELETE" && (!records.length || records.length > MAX_ROWS)) return fail("invalid_mutation_record_count");
+  for (const record of records) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) return fail("mutation_record_must_be_object");
+    const keys = Object.keys(record);
+    if (!keys.length || keys.some(key => !IDENTIFIER.test(key) || !columns.has(key))) return fail("unknown_or_forbidden_mutation_column");
+    if (keys.some(key => /password|token|secret|credential|service_role|api_key/i.test(key))) return fail("sensitive_mutation_field");
+    if (verb === "PATCH" && Object.prototype.hasOwnProperty.call(record, "id")) return fail("primary_key_update_forbidden");
+    if (verb === "POST" && typeof record.id !== "string") return fail("string_primary_key_required");
+  }
+  return Object.freeze({
+    accepted_for_execution: false,
+    reason: "source_crud_parity_and_failback_acceptance_required",
+    method: verb,
+    table,
+    filters: parsed.filters,
+    records,
+    max_body_bytes: MAX_BODY_BYTES,
+    max_records: MAX_ROWS
+  });
+}
+
+export function getPostgrestMutationBlockReason(table) {
+  if (BLOCKED_TABLES.has(table)) return BLOCKED_TABLES.get(table);
+  return PWA_API_SCHEMA[table] ? "source_crud_parity_and_failback_acceptance_required" : "table_not_allowlisted";
+}
