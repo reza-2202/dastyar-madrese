@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { authorizeBackupMutation } from "../src/postgrest-write-authorization.js";
+
+function fakeDb(rows = {}) {
+  return { prepare(sql) {
+    let args = [];
+    const q = { bind(...values) { args = values; return q; }, async first() {
+      if (sql.includes("table_name='sa_students'")) return rows["sa_students:"+args[0]] || null;
+      if (sql.includes("FROM school_rows")) return rows[args[0]+":"+args[1]] || null;
+      return null;
+    }};
+    return q;
+  }};
+}
+const teacher = { userId:"t-1", username:"teacher.one", role:"teacher", classScope:["class-a"] };
+const stored = (row) => ({ row_json:JSON.stringify(row), is_deleted:0 });
+
+test("teacher can write only within an assigned class", async () => {
+  const DB = fakeDb();
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",
+    payload:{id:"a1",class_id:"class-a",status:"present"},actor:teacher})).ok,true);
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",
+    payload:{id:"a2",class_id:"class-b",status:"present"},actor:teacher})).error,"class_scope_denied");
+});
+
+test("student_id is resolved against authoritative student row, not payload class_id", async () => {
+  const DB = fakeDb({"sa_students:student-1":stored({id:"student-1",class_id:"class-b"})});
+  const result = await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",
+    payload:{id:"a1",student_id:"student-1",class_id:"class-a"},actor:teacher});
+  assert.equal(result.error,"student_class_mismatch");
+});
+
+test("student-scoped score writes require a real student in the teacher's class", async () => {
+  const DB = fakeDb({"sa_students:student-1":stored({id:"student-1",class_id:"class-a"})});
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_scores",operation:"insert",
+    payload:{id:"s1",student_id:"student-1",score:18},actor:teacher})).ok,true);
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_scores",operation:"insert",
+    payload:{id:"s2",student_id:"missing",score:18},actor:teacher})).error,"student_not_found_or_unassigned");
+});
+
+test("teacher cannot write manager-only, sensitive, unknown or ambiguous resources", async () => {
+  const DB = fakeDb();
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",operation:"insert",payload:{id:"f1"},actor:teacher})).error,"manager_role_required");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_messages",operation:"insert",payload:{id:"m1"},actor:teacher})).error,"write_resource_blocked");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",payload:{id:"st1"},actor:teacher})).error,"write_resource_blocked");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",payload:{id:"a1",class_id:"class-a",password:"x"},actor:teacher})).error,"sensitive_column_forbidden");
+});
+
+test("document and schedule writes require matching owner and assigned class", async () => {
+  const DB = fakeDb();
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_documents",operation:"insert",
+    payload:{id:"d1",teacher_username:"teacher.one",class_id:"class-a"},actor:teacher})).ok,true);
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_documents",operation:"insert",
+    payload:{id:"d2",teacher_username:"other",class_id:"class-a"},actor:teacher})).error,"document_owner_mismatch");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_weekly_schedules",operation:"insert",
+    payload:{id:"w1",owner:"teacher.one",class_id:"class-b"},actor:teacher})).error,"class_scope_denied");
+});
+
+test("updates and deletes require an existing row and authorize its merged/current scope", async () => {
+  const DB = fakeDb({"sa_attendance:a1":stored({id:"a1",class_id:"class-b",status:"present"})});
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",rowId:"a1",operation:"delete",actor:teacher})).error,"class_scope_denied");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",rowId:"missing",operation:"update",
+    payload:{status:"absent"},actor:teacher})).error,"row_not_found");
+});
