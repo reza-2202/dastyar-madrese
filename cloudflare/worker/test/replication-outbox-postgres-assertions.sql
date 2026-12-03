@@ -100,6 +100,21 @@ BEGIN
   IF v_watermark_pending <> 0 THEN
     RAISE EXCEPTION 'watermark still reports undelivered source events after acknowledgement';
   END IF;
+  
+  SELECT count(*) INTO v_count
+  FROM public.sa_replication_read_watermark_manifest(
+    v_claimed_event_seqs[cardinality(v_claimed_event_seqs)],0,100
+  );
+  IF v_count <> 5 THEN
+    RAISE EXCEPTION 'bounded watermark manifest did not return all 5 source events';
+  END IF;
+  SELECT count(DISTINCT event_seq) INTO v_event_seq_unique
+  FROM public.sa_replication_read_watermark_manifest(
+    v_claimed_event_seqs[cardinality(v_claimed_event_seqs)],0,100
+  );
+  IF v_event_seq_unique <> 5 THEN
+    RAISE EXCEPTION 'watermark manifest contains duplicate event sequences';
+  END IF;
 
   -- One SQL function call captures all allowlisted tables under a single
   -- PostgreSQL statement snapshot, and never includes legacy passwords.
