@@ -1,4 +1,4 @@
-import { handleReplicationIngest, readReceiverWatermarkInventory, verifyReceiverWatermarkManifestPage } from "./replication-ingest.js";
+import { handleReplicationIngest, readReceiverWatermarkInventory, verifyReceiverWatermarkManifestPage, recordVerifiedWatermarkProof } from "./replication-ingest.js";
 import { handleReplicationBaseline } from "./replication-baseline.js";
 import { handleReplicationAuthUsers, handleReplicationAuthSyncStart } from "./replication-auth-users.js";
 import { handleReplicationFailback } from "./replication-failback.js";
@@ -360,6 +360,9 @@ export default {
       }
       if (url.pathname === "/replication/watermark-manifest/page" && request.method === "POST") {
         return await verifyReceiverWatermarkManifestPage(request, env, origin);
+      }
+      if (url.pathname === "/replication/watermark-manifest/complete" && request.method === "POST") {
+        return await recordVerifiedWatermarkProof(request, env, origin);
       }
       if (url.pathname === "/replication/ingest" && request.method === "POST") {
         return await handleReplicationIngest(request, env, origin);
