@@ -41,7 +41,7 @@ export function buildPostgrestMutationPlan({ method, url, body, contentLength = 
   if (contentLength !== null && (!Number.isSafeInteger(contentLength) || contentLength < 0 || contentLength > MAX_BODY_BYTES)) {
     return fail("mutation_payload_too_large");
   }
-  const parsed = parsePostgrestReadRequest(url);
+  const parsed = parsePostgrestReadRequest(url, { allowMutationParams: true });
   const table = parsed.table;
   if (BLOCKED_TABLES.has(table)) return fail(BLOCKED_TABLES.get(table));
   const columns = allowedColumns(table);
