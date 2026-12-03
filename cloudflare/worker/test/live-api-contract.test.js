@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   PWA_RPC_CONTRACT,
   SOURCE_PUBLIC_RPC_CATALOG,
@@ -8,19 +9,29 @@ import {
   LIVE_EDGE_FUNCTIONS
 } from "../src/live-api-contract.js";
 
-test("RPC inventory matches the ten live PWA functions and exact argument names", () => {
+test("RPC inventory matches all fourteen live PWA functions and exact argument names", () => {
   assert.deepEqual(Object.keys(PWA_RPC_CONTRACT).sort(), [
     "get_parent_portal_package_mode",
     "get_teacher_parent_link_permission",
     "issue_sa_student_photo_token",
     "publish_parent_portal_package",
     "refresh_parent_portal_package",
+    "sa_achievements_delete",
+    "sa_achievements_list",
+    "sa_achievements_manager_hide",
+    "sa_achievements_review",
     "sa_achievements_save",
     "sa_birthday_reminders_dismiss",
     "sa_birthday_reminders_list",
     "set_parent_portal_access",
     "set_teacher_parent_link_permission"
   ].sort());
+  const pwaSource = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
+  const sourceRpcNames = [...new Set([...pwaSource.matchAll(/(?:\\.rpc|\\brpc)\\s*\\(\\s*(['"`])([^'"`]+)\\1/g)].map(match => match[2]))].sort();
+  assert.deepEqual(Object.keys(PWA_RPC_CONTRACT).sort(), sourceRpcNames);
+  assert.deepEqual(PWA_RPC_CONTRACT.sa_achievements_delete, ["p_username", "p_password", "p_id"]);
+  assert.deepEqual(PWA_RPC_CONTRACT.sa_achievements_manager_hide, ["p_username", "p_password", "p_id", "p_hidden"]);
+  assert.deepEqual(PWA_RPC_CONTRACT.sa_achievements_review, ["p_username", "p_password", "p_id", "p_status", "p_decision_text", "p_award_type", "p_medal_level", "p_medal_image_url"]);
   assert.deepEqual(PWA_RPC_CONTRACT.sa_birthday_reminders_dismiss, ["p_username", "p_password", "p_ids"]);
   assert.deepEqual(PWA_RPC_CONTRACT.sa_achievements_save, ["p_username", "p_password", "p_record"]);
 });
