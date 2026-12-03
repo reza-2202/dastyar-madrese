@@ -127,7 +127,8 @@ async function receiveChunk(body, env, origin) {
   const normalized = [];
   for (const row of body.rows) {
     if (!row || typeof row.row_id !== "string" || !row.row_id.trim() ||
-        row.row_id.length > 256 || !row.payload || typeof row.payload !== "object" ||
+        row.row_id.length > 256 || !Number.isSafeInteger(row.row_revision) || row.row_revision < 0 ||
+        !row.payload || typeof row.payload !== "object" ||
         Array.isArray(row.payload) || String(row.payload.id) !== row.row_id ||
         containsSensitiveKey(row.payload) || stableJson(row.payload).length > 50 * 1024 ||
         seen.has(row.row_id)) {
@@ -136,6 +137,7 @@ async function receiveChunk(body, env, origin) {
     seen.add(row.row_id);
     normalized.push({
       row_id: row.row_id,
+      row_revision: row.row_revision,
       row_json: stableJson(row.payload),
       row_hash: await sha256(stableJson(row.payload)),
     });
@@ -164,13 +166,13 @@ async function receiveChunk(body, env, origin) {
       body.baseline_id, body.source_id, body.authority_epoch),
     ...normalized.map(row => env.DB.prepare(`
       INSERT INTO school_replication_baseline_rows
-        (baseline_id,table_name,row_id,row_json,row_hash)
-      SELECT ?,?,?,?,?
+        (baseline_id,table_name,row_id,row_json,row_hash,row_revision)
+      SELECT ?,?,?,?,?,?
       WHERE EXISTS (SELECT 1 FROM school_replication_baseline_chunks
         WHERE baseline_id=? AND table_name=? AND chunk_id=? AND chunk_hash=?)
       ON CONFLICT(baseline_id,table_name,row_id) DO UPDATE SET
         row_json=excluded.row_json,row_hash=excluded.row_hash
-    `).bind(body.baseline_id, body.table_name, row.row_id, row.row_json, row.row_hash,
+    `).bind(body.baseline_id, body.table_name, row.row_id, row.row_json, row.row_hash, row.row_revision,
       body.baseline_id, body.table_name, body.chunk_id, chunkHash)),
   ];
   const results = await env.DB.batch(statements);
@@ -244,10 +246,10 @@ async function hashStagedTable(DB, baselineId, tableName) {
   let canonical = "";
   for (let offset = 0; offset < count; offset += PAGE_SIZE) {
     const page = await DB.prepare(
-      "SELECT row_id,row_hash FROM school_replication_baseline_rows " +
+      "SELECT row_id,row_hash,row_revision FROM school_replication_baseline_rows " +
       "WHERE baseline_id=? AND table_name=? ORDER BY row_id LIMIT ? OFFSET ?"
     ).bind(baselineId, tableName, PAGE_SIZE, offset).all();
-    for (const row of page.results || []) canonical += row.row_id + ":" + row.row_hash + "\n";
+    for (const row of page.results || []) canonical += row.row_id + ":" + row.row_revision + ":" + row.row_hash + "\n";
   }
   return { count, hash: await sha256(canonical) };
 }
@@ -287,17 +289,17 @@ async function completeBaseline(body, env, origin) {
   const mergeStatements = tables.map(table => env.DB.prepare(`
     INSERT INTO school_rows
       (table_name,row_id,row_json,source_updated_at,row_revision,is_deleted,last_event_id,row_hash)
-    SELECT table_name,row_id,row_json,CURRENT_TIMESTAMP,0,0,NULL,row_hash
+    SELECT table_name,row_id,row_json,CURRENT_TIMESTAMP,row_revision,0,NULL,row_hash
     FROM school_replication_baseline_rows
     WHERE baseline_id=? AND table_name=?
     ON CONFLICT(table_name,row_id) DO UPDATE SET
       row_json=excluded.row_json,
       source_updated_at=excluded.source_updated_at,
       row_hash=excluded.row_hash,
-      row_revision=0,
+      row_revision=excluded.row_revision,
       is_deleted=0,
       last_event_id=NULL
-    WHERE school_rows.row_revision=0 AND school_rows.is_deleted=0
+    WHERE excluded.row_revision > school_rows.row_revision
       AND EXISTS (SELECT 1 FROM school_migration_state
         WHERE id=1 AND authority_mode='standby' AND authority_epoch=? AND replication_source_id=?)
   `).bind(body.baseline_id, table.table_name, body.authority_epoch, body.source_id));
