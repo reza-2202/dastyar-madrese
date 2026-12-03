@@ -197,3 +197,14 @@ At branch commit 909a1d9f72773c72b5cbe57fddc8c019d52d751f:
 This closes the authenticated single-row CRUD execution path for the eight reviewed resources on the isolated branch. It does not close full Stage 5 for the school PWA as a whole: the live PWA still uses batch operations and many core workflows use blocked resources such as sa_students, sa_classes, sa_users, finance, documents, homework task/feedback, guidance, and messages. Those require their own source-equivalent behavior and tests before the complete school app can fail over safely.
 
 No D1 production migration was applied, no Worker was deployed, no Supabase data/schema was changed, no main/Pages file was changed, and no teacher traffic was enabled. api_ready and teacher_traffic_enabled remain false until baseline, storage, reverse-sync, and full application compatibility gates pass.
+
+
+## Latest Stage 5 branch update — 2026-12-03
+
+The implementation has since expanded beyond the initial eight-table increment. The current isolated branch supports bounded, replayable single- and multi-row CRUD for 13 source relations: classes, students (insert/update only), finance, activities, attendance, class homework, both homework-feedback tables, competencies, discipline, evaluations, scores, and weekly schedules.
+
+The Worker now enforces the source-reviewed primitive types/defaults/nullability/checks and the mirrored unique keys for attendance, competencies, scores, student codes, and weekly schedule class-owner. It enforces class/student references and delete restrictions, manager-only class/student lifecycle, teacher-pending/manager-approval finance workflow, teacher attribution/approval-field controls, feedback status/FK rules, and deterministic per-row idempotency/journal writes for bounded batch operations.
+
+Student DELETE remains deliberately disabled until the PWA's award-certificate Edge Function cleanup action is reproduced. Other blocked dependencies remain: guidance/homework task trigger parity, achievements RPCs, documents/Storage, messages/read-state behavior, and auth-managed user lifecycle.
+
+The current implementation is still **not production-ready**: a bounded batch is replay-safe per row but not one all-or-nothing transaction; full PWA end-to-end testing against the actual reverse-sync/failback apply path and storage/edge/RPC compatibility remain required. No production D1 migration, Worker deployment, Supabase mutation, main-branch change, or live Pages change has been performed.
