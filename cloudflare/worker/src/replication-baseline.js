@@ -286,6 +286,62 @@ async function completeBaseline(body, env, origin) {
     }
   }
 
+  // Reconcile against rows already present in the standby before declaring
+  // the snapshot complete. Never delete rows absent from the source snapshot:
+  // they may be newer local state, tombstones, or historical records.
+  const reconciliation = {
+    tables: tables.length,
+    equal_revision_conflicts: 0,
+    preserved_newer_rows: 0,
+    preserved_rows_absent_from_snapshot: 0,
+  };
+  for (const table of tables) {
+    const audit = await env.DB.prepare(`
+      SELECT
+        (SELECT COUNT(*) FROM school_replication_baseline_rows b
+          JOIN school_rows s ON s.table_name=b.table_name AND s.row_id=b.row_id
+          WHERE b.baseline_id=? AND b.table_name=?
+            AND s.row_revision=b.row_revision AND s.row_hash<>b.row_hash
+        ) AS equal_revision_conflicts,
+        (SELECT COUNT(*) FROM school_replication_baseline_rows b
+          JOIN school_rows s ON s.table_name=b.table_name AND s.row_id=b.row_id
+          WHERE b.baseline_id=? AND b.table_name=?
+            AND s.row_revision>b.row_revision
+        ) AS preserved_newer_rows,
+        (SELECT COUNT(*) FROM school_rows s
+          WHERE s.table_name=? AND NOT EXISTS (
+            SELECT 1 FROM school_replication_baseline_rows b
+            WHERE b.baseline_id=? AND b.table_name=s.table_name AND b.row_id=s.row_id
+          )
+        ) AS preserved_rows_absent_from_snapshot
+    `).bind(
+      body.baseline_id, table.table_name,
+      body.baseline_id, table.table_name,
+      table.table_name, body.baseline_id,
+    ).first();
+    const conflicts = Number(audit?.equal_revision_conflicts || 0);
+    if (!Number.isSafeInteger(conflicts) || conflicts < 0) {
+      return json({ ok: false, error: "baseline_reconciliation_audit_failed", table_name: table.table_name }, 409, origin);
+    }
+    if (conflicts > 0) {
+      return json({
+        ok: false,
+        error: "baseline_equal_revision_conflict",
+        table_name: table.table_name,
+        conflict_rows: conflicts,
+        baseline_complete: false,
+      }, 409, origin);
+    }
+    const newer = Number(audit?.preserved_newer_rows || 0);
+    const absent = Number(audit?.preserved_rows_absent_from_snapshot || 0);
+    if (!Number.isSafeInteger(newer) || newer < 0 || !Number.isSafeInteger(absent) || absent < 0) {
+      return json({ ok: false, error: "baseline_reconciliation_audit_failed", table_name: table.table_name }, 409, origin);
+    }
+    reconciliation.equal_revision_conflicts += conflicts;
+    reconciliation.preserved_newer_rows += newer;
+    reconciliation.preserved_rows_absent_from_snapshot += absent;
+  }
+
   const mergeStatements = tables.map(table => env.DB.prepare(`
     INSERT INTO school_rows
       (table_name,row_id,row_json,source_updated_at,row_revision,is_deleted,last_event_id,row_hash)
@@ -340,6 +396,7 @@ async function completeBaseline(body, env, origin) {
     baseline_id: body.baseline_id,
     baseline_complete: true,
     tables_verified: tables.length,
+    reconciliation,
     api_ready: false,
     teacher_traffic_enabled: false,
   }, 200, origin);
