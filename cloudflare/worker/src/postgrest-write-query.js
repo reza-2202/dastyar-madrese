@@ -7,6 +7,9 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_ROWS = 100;
 const MAX_FILTERS = 100;
+// The live primary relation was absent in the read-only schema inventory.
+// Keep writes closed until its real source schema and failback mapping are proven.
+const UNRESOLVED_WRITE_TABLES = new Set(["sa_parent_contacts"]);
 const OPERATORS = new Set(["eq","neq","gt","gte","lt","lte","like","ilike","is","in"]);
 const CONFLICT_TARGETS = Object.freeze({
   sa_homework_tasks: new Set(["guidance_id"]),
@@ -111,6 +114,7 @@ export function parsePostgrestWriteRequest(requestLike, body) {
   const table = parts.length === 4 && parts[1] === "rest" && parts[2] === "v1" ? parts[3] : "";
   const schema = PWA_API_SCHEMA[table];
   if (!schema) return invalid("table_not_allowlisted");
+  if (UNRESOLVED_WRITE_TABLES.has(table)) return invalid("write_resource_schema_unresolved");
 
   const filters = [];
   let select = url.searchParams.get("select") || "*";
