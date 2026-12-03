@@ -32,6 +32,10 @@ def source_index_parts(definition):
 for ix in m["indexes"]:
  wanted=source_index_parts(ix["definition"]);unique=ix["definition"].startswith("CREATE UNIQUE INDEX")
  found=False
+ if ix["name"].endswith("_pkey") and len(wanted)==1:
+  ti=db.execute('PRAGMA table_info("'+ix["table"]+'")').fetchall()
+  pk=next((r for r in ti if r[1]==wanted[0][0] and r[5]),None)
+  if pk and pk[2].upper()=="INTEGER": found=True
  for row in db.execute('PRAGMA index_list("'+ix["table"]+'")').fetchall():
   details=[x for x in db.execute('PRAGMA index_xinfo("'+row[1]+'")').fetchall() if x[5]]
   actual=[(x[2],bool(x[3])) for x in details]
