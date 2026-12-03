@@ -454,6 +454,11 @@ export default {
         }
         return response({ ok: false, error: "method_not_allowed" }, 405, origin);
       }
+      // Supabase RPC lives under /rest/v1/rpc/, not only the legacy /rpc/ path.
+      // Keep it explicitly closed until credential-safe RPC compatibility is implemented.
+      if (url.pathname === "/rest/v1/rpc" || url.pathname.startsWith("/rest/v1/rpc/")) {
+        return response({ ok: false, error: "service_not_implemented", retryable: false }, 501, origin);
+      }
       if (url.pathname.startsWith("/rest/v1/")) {
         const auth = await authenticate(request, env);
         if (!auth) return response({ ok: false, error: "unauthorized" }, 401, origin);
