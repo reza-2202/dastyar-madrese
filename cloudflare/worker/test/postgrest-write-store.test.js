@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { commitJournaledBackupMutation } from "../src/postgrest-write-store.js";
 
 function fakeDb({ mode = "backup_active", baseline = 1, epoch = 9, existing = null,
-  batchChanges = [1,1], batchError = false } = {}) {
+  batchChanges = [1,1,1], batchError = false } = {}) {
   const calls = [];
   const state = { authority_mode: mode, baseline_complete: baseline, authority_epoch: epoch };
   return {
@@ -29,18 +29,18 @@ const row = { id: "att-1", student_id: "student-1", class_id: "class-1", date: "
 
 test("inserts a row and its reverse journal in one D1 batch", async () => {
   const DB = fakeDb();
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor
   });
   assert.equal(result.ok, true);
   assert.equal(result.rowRevision, 1);
   assert.equal(result.authorityEpoch, 9);
-  assert.equal(result.syncStatus, "pending");
+  assert.equal(result.syncStatus, "pending");\n  assert.equal(result.replayed, undefined);
   assert.equal(DB.calls.length, 1);
-  assert.equal(DB.calls[0].length, 2);
+  assert.equal(DB.calls[0].length, 3);
   assert.match(DB.calls[0][0].sql, /INSERT INTO school_rows/);
   assert.match(DB.calls[0][1].sql, /backup_to_primary/);
-  assert.match(DB.calls[0][1].sql, /last_event_id=\\?/);
+  assert.match(DB.calls[0][1].sql, /last_event_id=\\?/);\n  assert.match(DB.calls[0][2].sql, /school_mutation_idempotency/);
 });
 
 test("updates use revision compare-and-swap and journal the complete merged row", async () => {
@@ -231,5 +231,15 @@ test("durable writer independently blocks unimplemented source workflows for man
     assert.equal(result.ok, false, table);
     assert.equal(result.error, "write_resource_blocked", table);
   }
+  assert.equal(DB.calls.length, 0);
+});
+
+test("requires a bounded caller idempotency key before touching authority state", async () => {
+  const DB = fakeDb();
+  const result = await commitJournaledBackupMutation({
+    DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "valid_idempotency_key_required");
   assert.equal(DB.calls.length, 0);
 });
