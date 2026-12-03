@@ -6,7 +6,7 @@ test("source codec enables only the reviewed CRUD subset", () => {
   assert.deepEqual(SOURCE_CRUD_TABLES, [
     "sa_classes", "sa_students", "sa_activities", "sa_attendance", "sa_class_homework",
     "sa_class_homework_feedback", "sa_competencies", "sa_finance", "sa_discipline", "sa_evaluations",
-    "sa_homework_feedback", "sa_scores", "sa_weekly_schedules"
+    "sa_homework_tasks", "sa_homework_feedback", "sa_scores", "sa_weekly_schedules"
   ]);
 });
 
@@ -111,4 +111,21 @@ test("finance amount is a positive safe integer and status defaults to pending",
     id: "finance-3", student_id: "student-1", class_id: "class-1",
     date: "2026-12-03", amount: "125000", topic: "شهریه"
   }).error, "source_type_violation:amount");
+});
+
+
+test("classwide homework tasks validate UUIDs, due dates, activity flags and defaults", () => {
+  const valid = prepareSourceCompatibleRow("sa_homework_tasks", {
+    id: "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+    guidance_id: "classwide-task-1-student-1", student_id: "student-1",
+    class_id: "class-1", source_type: "classwide", source_id: "task-1",
+    homework: "تمرین ریاضی", due_date: "2026-12-04"
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.row.active, true);
+  assert.equal(valid.row.guidance, "");
+  assert.equal(prepareSourceCompatibleRow("sa_homework_tasks", {
+    id: "bad", guidance_id: "g1", student_id: "s1", class_id: "c1",
+    homework: "task", due_date: "2026-12-04"
+  }).error, "source_type_violation:id");
 });
