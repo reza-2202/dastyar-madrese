@@ -181,7 +181,6 @@ export async function commitJournaledBackupMutation({
     return result(false, 404, "row_not_found");
   }
   if (operation === "upsert" && deleted) return result(false, 409, "deleted_row_restore_requires_explicit_flow");
-  if (operation === "upsert" && exists && revision < 1) return result(false, 409, "invalid_upsert_revision");
 
   let nextPayload = payload;
   if (operation === "upsert" && conflictColumns && !exists) {
