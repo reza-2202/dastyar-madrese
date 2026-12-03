@@ -59,3 +59,25 @@ Stage 5 can be closed only after the following are implemented and tested on the
 **Stage 5 status: OPEN — assessment complete; implementation and acceptance tests remain.**
 
 This is an intentional fail-closed result. Do not enable mutation routes or promote D1 until the closure work above passes. Stages 6 (RPC parity) and 10 (failback) must remain coordinated with this work; no production cutover is implied.
+
+
+## Additional implementation completed after the initial assessment
+
+A strict, side-effect-free mutation contract validator was added:
+
+- `cloudflare/worker/src/postgrest-mutation-contract.js`
+- `cloudflare/worker/test/postgrest-mutation-contract.test.js`
+
+It validates allowed table/column names against the canonical PWA schema, bounds payload size and record count, requires explicit string primary keys for inserts, requires filters for update/delete, blocks primary-key changes, rejects non-JSON content and unsupported methods, and explicitly blocks high-risk/noncanonical resources such as `sa_users`, `sa_documents`, `sa_messages`, `sa_student_guidance`, `sa_homework_tasks`, `sa_achievements`, `sa_finance`, and the D1-only `sa_parent_contacts`.
+
+**Important:** this produces an inert validation plan with `accepted_for_execution=false`. It is not connected to the HTTP route and cannot write D1 rows. This is intentional until row-level write authorization, source constraints/triggers, and atomic backup-to-primary journaling are complete.
+
+### CI evidence for this increment
+
+At commit `dc0e02ecacc87c55b449bdcf98055dac652cd85a`:
+
+- Standby Worker safety tests: 192 passed, 0 failed, 0 skipped.
+- Schema/Worker contract workflow: 192 passed, 0 failed, 0 skipped; SQLite semantic DDL parity passed for 25 tables, 290 columns, 53 constraints and 49 indexes.
+- PostgreSQL transactional-outbox workflow: run `47079933284` was still running when this report was updated; do not treat it as passed until its completed result is checked.
+
+Stage 5 remains **OPEN**. No mutation route is enabled, and no production deployment or Supabase write occurred.
