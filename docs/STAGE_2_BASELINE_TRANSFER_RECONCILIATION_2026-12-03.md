@@ -39,4 +39,11 @@ Before the receiver marks a baseline complete, it now audits each table against 
 
 The Worker baseline tests include a fail-closed case for equal-revision content conflicts. The pre-existing baseline suite also covers source/table manifest rejection, empty-manifest verification, non-negative revisions, and credential-bearing row rejection.
 
-The branch's Worker safety and PostgreSQL/D1 workflows must pass on the final stage-2 commit before this stage can be declared verified. A code commit alone is not a successful test run.
+## Stage 2 completion evidence
+
+Stage 2 is complete for implementation and isolated CI verification on the experimental branch. The final stage-2 commit was checked by GitHub Actions:
+
+- Worker safety workflow run `47068598080`: success. The Worker test command reported 184 passed, 0 failed, 0 skipped. The baseline-specific tests passed, including full empty-manifest completion, revision validation, equal-revision conflict rejection, and credential-bearing row rejection.
+- PostgreSQL/D1 workflow run `47068598158`: success. The isolated PostgreSQL fixture applied the consistent baseline snapshot, snapshot/catch-up fence, event-sequence, watermark-status, bounded-manifest, and failback migrations; the source baseline and concurrency-fence assertions passed; D1 replication migrations also applied successfully.
+
+This is sufficient to close Stage 2 as an engineering milestone and proceed to Stage 3. It is not a claim that real school records have already been copied: no production credentials were configured and no real Supabase-to-D1 transfer was run. That first real-data rehearsal must happen only after the later compatibility/security gates and with explicit approval. It must not be used to hold up the next isolated development stage.
