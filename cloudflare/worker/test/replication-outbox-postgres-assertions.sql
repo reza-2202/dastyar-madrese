@@ -13,7 +13,7 @@ DO $assertions$
 DECLARE
   v_count integer;
   v_ids uuid[];
-  v_tokens uuid[];
+  v_tokens uuid[];\n  v_claimed_event_seqs bigint[];
   v_password_leaks integer;
   v_deleted integer;
   v_revision bigint;
@@ -65,7 +65,7 @@ BEGIN
   SELECT array_agg(event_id),array_agg(lock_token)
   INTO v_ids,v_tokens
   FROM public.sa_replication_claim_batch(20);
-  IF cardinality(v_ids) <> 5 THEN RAISE EXCEPTION 'expected to claim 5 events'; END IF;
+  IF cardinality(v_ids) <> 5 THEN RAISE EXCEPTION 'expected to claim 5 events'; END IF;\n  IF v_claimed_event_seqs IS NULL OR cardinality(v_claimed_event_seqs) <> 5 OR\n     v_claimed_event_seqs[1] >= v_claimed_event_seqs[2] OR\n     v_claimed_event_seqs[2] >= v_claimed_event_seqs[3] THEN\n    RAISE EXCEPTION 'claim API did not return events in source sequence order';\n  END IF;
 
   SELECT public.sa_replication_ack_batch(v_ids,v_tokens,true,NULL) INTO v_count;
   IF v_count <> 5 THEN RAISE EXCEPTION 'expected to acknowledge 5 events, got %',v_count; END IF;
