@@ -110,9 +110,10 @@ test("POST inserts one authorized row and returns the committed representation",
   assert.equal(result.status, 200);
   const returned = await result.json();
   assert.equal(returned.length, 1);
-  assert.deepEqual({ ...returned[0], notice_approved: undefined, created_at: undefined }, row);
-  assert.equal(returned[0].notice_approved, false);
-  assert.equal(typeof returned[0].created_at, "string");
+  const { notice_approved, created_at, ...baseRow } = returned[0];
+  assert.deepEqual(baseRow, row);
+  assert.equal(notice_approved, false);
+  assert.equal(typeof created_at, "string");
   assert.ok(env.calls.some(call => call.batch === 3));
 });
 
