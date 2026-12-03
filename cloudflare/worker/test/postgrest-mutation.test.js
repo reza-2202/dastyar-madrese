@@ -396,7 +396,7 @@ test("classwide homework task upsert uses guidance_id and source-generated UUID"
   const result = await handlePostgrestMutation(new Request(
     "https://worker.invalid/rest/v1/sa_homework_tasks?on_conflict=guidance_id",
     { method: "POST", headers: { "Content-Type": "application/json",
-      "Prefer": "resolution=merge-duplicates,return=representation" },
+      "Prefer": "resolution=merge-duplicates,return=representation", "Idempotency-Key": "classwide-task-idempotency-0001" },
       body: JSON.stringify({
         guidance_id: guidanceId, student_id: "student-1", class_id: "class-1",
         source_type: "classwide", source_id: parentId, subject: "تمرین",
@@ -412,7 +412,7 @@ test("classwide homework task upsert uses guidance_id and source-generated UUID"
   const retry = await handlePostgrestMutation(new Request(
     "https://worker.invalid/rest/v1/sa_homework_tasks?on_conflict=guidance_id",
     { method: "POST", headers: { "Content-Type": "application/json",
-      "Prefer": "resolution=merge-duplicates,return=representation" },
+      "Prefer": "resolution=merge-duplicates,return=representation", "Idempotency-Key": "classwide-task-idempotency-0001" },
       body: JSON.stringify({
         guidance_id: guidanceId, student_id: "student-1", class_id: "class-1",
         source_type: "classwide", source_id: parentId, subject: "تمرین",
