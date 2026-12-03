@@ -34,8 +34,8 @@ test("unknown data routes fail closed instead of accepting writes", async () => 
   const DB = fakeDb();
   for (const path of ["/rest/v1/sa_students", "/storage/v1/object/teacher-documents/a", "/rpc/sa_achievements_save", "/functions/v1/student-photos"]) {
     const res = await worker.fetch(new Request("https://worker.test" + path, { method: "POST", body: "{}" }), { DB });
-    assert.equal(res.status, 501, path);
-    assert.equal((await res.json()).error, path.startsWith("/rest/v1/") ? "read_only_api_stage" : "service_not_implemented");
+    assert.equal(res.status, path.startsWith("/rest/v1/") ? 401 : 501, path);
+    assert.equal((await res.json()).error, path.startsWith("/rest/v1/") ? "unauthorized" : "service_not_implemented");
   }
 });
 
@@ -47,10 +47,8 @@ test("all PWA REST verbs remain fail-closed until authenticated CRUD is implemen
       headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
       body: method === "GET" ? undefined : JSON.stringify({ username: "teacher" })
     }), { DB });
-    assert.equal(res.status, method === "GET" ? 401 : 501, method);
-    assert.deepEqual(await res.json(), method === "GET"
-      ? { ok: false, error: "unauthorized" }
-      : { ok: false, error: "read_only_api_stage" });
+    assert.equal(res.status, 401, method);
+    assert.deepEqual(await res.json(), { ok: false, error: "unauthorized" });
   }
 });
 
@@ -199,8 +197,8 @@ test("CORS method expansion does not enable unimplemented PWA routes", async () 
       headers: { Origin: "https://reza-2202.github.io", "Content-Type": "application/json" },
       body: method === "GET" ? undefined : "{}"
     }), { DB });
-    assert.equal(res.status, method === "GET" ? 401 : 501, method);
-    assert.equal((await res.json()).error, method === "GET" ? "unauthorized" : "read_only_api_stage");
+    assert.equal(res.status, 401, method);
+    assert.equal((await res.json()).error, "unauthorized");
   }
 });
 
@@ -241,7 +239,8 @@ test("password change fails closed for malformed stored KDF parameters", async (
                   session_id: "session-1", user_id: "user-1",
                   expires_at: new Date(Date.now() + 60_000).toISOString(),
                   username_norm: "teacher", role: "teacher",
-                  class_scope_json: "[]", enabled: 1, must_reset_password: 0
+                  class_scope_json: "[]", enabled: 1, must_reset_password: 0,
+                  source_revision: 3, session_source_revision: 3
                 };
               }
               if (sql.includes("SELECT attempts,window_started_at")) {
