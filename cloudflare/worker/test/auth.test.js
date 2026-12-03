@@ -364,3 +364,16 @@ test("a session is invalidated when the mirrored Supabase account revision advan
   const me = await worker.fetch(request("/auth/me", { token }), { DB });
   assert.equal(me.status, 401);
 });
+
+test("authenticated REST reads require a completed password reset", async () => {
+  const { DB, user } = await makeDb();
+  user.must_reset_password = 0;
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  const response = await worker.fetch(request("/rest/v1/sa_students", { token, method: "POST", body: { id: "s1" } }), { DB });
+  assert.equal(response.status, 501);
+  assert.deepEqual(await response.json(), { ok: false, error: "standby_mutation_api_not_enabled" });
+});
