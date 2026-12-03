@@ -40,7 +40,7 @@ function fakeDb(overrides = {}) {
         const insert = statements[i];
         const a = insert.args;
         const [eventId, sourceId, tableName, rowId, operation, payloadJson, occurredAt,
-          digest, rowRevision, schemaVersion, epoch, expectedEpoch, expectedSource, expectedSchema] = a;
+          digest, rowRevision, eventSeq, schemaVersion, epoch, expectedEpoch, expectedSource, expectedSchema] = a;
         let inserted = 0;
         const rowKey = tableName + "\\u0000" + rowId;
         const revisionExists = Array.from(journal.values()).some(row =>
@@ -53,7 +53,7 @@ function fakeDb(overrides = {}) {
           journal.set(eventId, {
             change_id: eventId, source_device: sourceId, table_name: tableName, row_id: rowId,
             operation, payload_json: payloadJson, occurred_at: occurredAt, payload_hash: digest,
-            row_revision: rowRevision, schema_version: schemaVersion, authority_epoch: epoch,
+            row_revision: rowRevision, event_seq: eventSeq, schema_version: schemaVersion, authority_epoch: epoch,
             direction: "primary_to_backup", sync_status: "applied"
           });
           inserted = 1;
