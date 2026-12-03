@@ -213,7 +213,7 @@ async function deriveWorkerCredential(password: string) {
 
 async function mirrorBaselineAuthUsers() {
   const { data, error } = await admin.from("sa_users")
-    .select("id,username,password,role,class_ids")
+    .select("id,username,full_name,password,role,class_ids,auth_revision")
     .order("id", { ascending: true });
   if (error) throw new Error("could_not_read_baseline_auth_users");
   const rows: any[] = data || [];
@@ -222,17 +222,23 @@ async function mirrorBaselineAuthUsers() {
     for (const row of rows.slice(offset, offset + 50)) {
       const username = typeof row.username === "string" ? row.username.trim() : "";
       const password = typeof row.password === "string" ? row.password : "";
+      const displayName = typeof row.full_name === "string" && row.full_name.trim()
+        ? row.full_name.trim() : username;
+      const sourceRevision = Number(row.auth_revision);
       const role = row.role === "admin" ? "manager" : row.role;
       const classScope = Array.isArray(row.class_ids) ? row.class_ids.map(String) : [];
-      if (!username || !password || !["manager", "teacher"].includes(role) ||
+      if (!username || !password || !displayName || displayName.length > 160 ||
+          !Number.isSafeInteger(sourceRevision) || sourceRevision < 1 ||
+          !["manager", "teacher"].includes(role) ||
           classScope.length > 100 || classScope.some((value: string) => !value || value.length > 128)) {
         throw new Error("baseline_auth_user_not_eligible");
       }
       users.push({
         user_id: String(row.id),
         action: "upsert",
-        source_revision: 0,
+        source_revision: sourceRevision,
         username,
+        display_name: displayName,
         role,
         class_scope: classScope,
         enabled: true,
