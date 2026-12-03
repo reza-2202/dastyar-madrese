@@ -3,6 +3,15 @@
 // Supabase catalog manifest dated 2026-12-03. Do not widen without catalog review.
 const NOW = () => new Date().toISOString();
 const SCHEMA = Object.freeze({
+  sa_classes: {
+    required: ["id","label","grade","section"],
+    text: ["id","label","grade","section","teacher_name","teacher_user"]
+  },
+  sa_students: {
+    required: ["id","first_name","last_name","code"],
+    text: ["id","first_name","last_name","code","class_id","father_name","shad_phone","emergency_phone_1","emergency_phone_2","emergency_phone_3","nationality","birth_date","photo_path"],
+    timestamp: ["created_at"], defaults: { created_at: NOW }
+  },
   sa_activities: {
     required: ["id","student_id","class_id"],
     text: ["id","student_id","class_id","type","subject","weekday","date","level","notes","recorded_by","teacher_group"],
