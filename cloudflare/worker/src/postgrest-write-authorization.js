@@ -114,6 +114,28 @@ export async function authorizeBackupMutation({
   }
   if (actor.role === "manager") return { ok: true, policy: "manager_with_reference_checks" };
 
+  const incomingKeys = payload && typeof payload === "object" ? Object.keys(payload) : [];
+  const managerApprovalFields = table === "sa_attendance"
+    ? ["notice_approved","notice_approved_by","notice_approved_at"]
+    : table === "sa_discipline" ? ["approved_by","approved_at","decision_text"] : [];
+  if (incomingKeys.some(key => managerApprovalFields.includes(key))) {
+    return deny("manager_approval_fields_forbidden_for_teacher");
+  }
+  if (table === "sa_discipline" && incomingKeys.includes("status") && payload.status !== "pending") {
+    return deny("teacher_discipline_status_must_remain_pending");
+  }
+  if (["update","delete"].includes(operation) && table === "sa_discipline" &&
+      existing && existing.status && existing.status !== "pending") {
+    return deny("manager_reviewed_discipline_record_locked");
+  }
+  for (const field of ["recorded_by","created_by","assigned_by","teacher_name"]) {
+    if (incomingKeys.includes(field) && payload[field] !== null && payload[field] !== undefined &&
+        String(payload[field]).trim() !== actor.username &&
+        String(payload[field]).trim() !== actor.displayName) {
+      return deny("teacher_identity_mismatch");
+    }
+  }
+
   if (table === "sa_documents") {
     if (proposed.teacher_username !== actor.username) return deny("document_owner_mismatch");
     if (!inScope(actor, proposed.class_id)) return deny("class_scope_denied");
