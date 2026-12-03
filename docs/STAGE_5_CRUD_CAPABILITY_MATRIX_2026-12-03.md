@@ -33,3 +33,6 @@ This remains a **bounded CRUD increment**. Batch processing is replay-safe per r
 
 
 Finance is included with its observed PWA workflow: teachers may create only pending entries for their assigned class and cannot set approval fields; only managers may update/approve/unapprove or delete. The source positive-amount constraint is mirrored as a positive safe integer in Toman, matching the PWA's whole-Toman input.
+
+
+Student master-data operations are deliberately partial: manager-only INSERT and UPDATE are enabled, but DELETE is disabled until the PWA's `award-certificate` Edge Function action `delete-student` is reproduced. The live PWA calls that cleanup first and aborts student deletion if it fails; bypassing it would leave achievement records inconsistent.
