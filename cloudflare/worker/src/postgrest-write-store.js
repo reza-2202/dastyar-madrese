@@ -3,6 +3,14 @@ import { stableJson } from "./replication-ingest.js";
 
 const BLOCKED_TABLES = new Set(["sa_users", "sa_parent_contacts"]);
 const BACKUP_SOURCE_ID = "cloudflare-school-backup";
+const MAX_ROW_BYTES = 256 * 1024;
+const SENSITIVE_KEY = /password|token|secret|authorization|credential|service[_-]?role|api[_-]?key/i;
+
+function hasSensitiveKey(value, depth = 0) {
+  if (depth > 20 || value === null || typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.some(item => hasSensitiveKey(item, depth + 1));
+  return Object.entries(value).some(([key, item]) => SENSITIVE_KEY.test(key) || hasSensitiveKey(item, depth + 1));
+}
 
 function result(ok, status, error, extra = {}) {
   return { ok, status, error, ...extra };
