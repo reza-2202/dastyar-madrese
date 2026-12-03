@@ -296,3 +296,33 @@ test("student update by its source-unique code resolves one row and uses the sam
   assert.equal(returned[0].last_name, "احمدی");
   assert.ok(env.calls.some(call => call.batch === 3));
 });
+
+
+test("teacher finance insert is pending and manager alone can approve or delete it", async () => {
+  const row = {
+    id: "finance-teacher-1", student_id: "student-1", class_id: "class-1",
+    date: "2026-12-03", amount: 125000, topic: "شهریه", notes: "",
+    created_by: "teacher", created_role: "teacher", status: "pending",
+    approved_by: null, approved_at: null, approval_text: null
+  };
+  const teacherEnv = writableEnv();
+  const inserted = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_finance", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify(row)
+  }), teacherEnv, actor, origin);
+  assert.equal(inserted.status, 200, await inserted.clone().text());
+  assert.equal((await inserted.json())[0].status, "pending");
+  const existing = { row_json: JSON.stringify(row), row_revision: 1, is_deleted: 0 };
+  const teacherUpdate = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_finance?id=eq.finance-teacher-1",
+    { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "approved" }) }
+  ), writableEnv(existing), actor, origin);
+  assert.equal(teacherUpdate.status, 403);
+  assert.match(await teacherUpdate.text(), /finance_update_delete_manager_only/);
+  const managerUpdate = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_finance?id=eq.finance-teacher-1",
+    { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "approved", approved_by: "مدیر", approved_at: "2026-12-03", approval_text: "تأیید شد" }) }
+  ), writableEnv(existing), manager, origin);
+  assert.equal(managerUpdate.status, 200, await managerUpdate.clone().text());
+});
