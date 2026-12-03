@@ -128,7 +128,7 @@ test("rejects sensitive nested payloads, oversized rows and primary-key mutation
   assert.equal(result.error, "sensitive_or_oversized_payload_rejected");
   result = await commitJournaledBackupMutation({
     DB, table: "sa_attendance", rowId: "att-1", operation: "insert",
-    payload: { ...row, notes: "x".repeat(300000) }, actor
+    payload: { ...row, weekday: "x".repeat(300000) }, actor
   });
   assert.equal(result.error, "sensitive_or_oversized_payload_rejected");
   result = await commitJournaledBackupMutation({
