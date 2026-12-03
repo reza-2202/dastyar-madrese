@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { prepareSourceCompatibleRow, SOURCE_CRUD_TABLES } from "../src/postgrest-source-validation.js";
+
+test("source codec enables only the reviewed CRUD subset", () => {
+  assert.deepEqual(SOURCE_CRUD_TABLES, [
+    "sa_activities", "sa_attendance", "sa_class_homework", "sa_competencies",
+    "sa_discipline", "sa_evaluations", "sa_scores", "sa_weekly_schedules"
+  ]);
+});
+
+test("attendance applies source defaults and enforces not-null and primitive types", () => {
+  const valid = prepareSourceCompatibleRow("sa_attendance", {
+    id: "a1", student_id: "s1", class_id: "c1", date: "2026-12-03", status: "present"
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.row.notice_approved, false);
+  assert.equal(typeof valid.row.created_at, "string");
+  assert.equal(prepareSourceCompatibleRow("sa_attendance", {
+    id: "a1", student_id: "s1", class_id: "c1", date: "2026-12-03", status: 1
+  }).error, "source_type_violation:status");
+  assert.equal(prepareSourceCompatibleRow("sa_attendance", {
+    id: "a1", class_id: "c1", date: "2026-12-03", status: "present"
+  }).error, "source_not_null_violation:student_id");
+});
+
+test("class homework enforces UUID, JSON array, date and boolean source types", () => {
+  const row = {
+    id: "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233", class_id: "c1", due_date: "2026-12-04",
+    items: [{ text: "تمرین" }]
+  };
+  const valid = prepareSourceCompatibleRow("sa_class_homework", row);
+  assert.equal(valid.ok, true);
+  assert.equal(valid.row.active, true);
+  assert.equal(valid.row.title, "تکالیف امروز کلاس");
+  assert.equal(prepareSourceCompatibleRow("sa_class_homework", { ...row, items: {} }).error,
+    "source_type_violation:items");
+  assert.equal(prepareSourceCompatibleRow("sa_class_homework", { ...row, due_date: "1405/09/13" }).error,
+    "source_type_violation:due_date");
+  assert.equal(prepareSourceCompatibleRow("sa_class_homework", { ...row, id: "not-a-uuid" }).error,
+    "source_type_violation:id");
+});
+
+test("updates validate the merged row and preserve unchanged source fields", () => {
+  const existing = {
+    id: "score-1", student_id: "student-1", subject: "ریاضی", score: 18, level: "خوب"
+  };
+  const updated = prepareSourceCompatibleRow("sa_scores", { score: 19 }, existing);
+  assert.equal(updated.ok, true);
+  assert.equal(updated.row.subject, "ریاضی");
+  assert.equal(updated.row.score, 19);
+  assert.equal(prepareSourceCompatibleRow("sa_scores", { score: "19" }, existing).error,
+    "source_type_violation:score");
+});
+
+test("unknown tables are denied instead of receiving generic JSON writes", () => {
+  assert.deepEqual(prepareSourceCompatibleRow("sa_students", { id: "s1" }), {
+    ok: false, error: "source_crud_schema_not_enabled"
+  });
+});
