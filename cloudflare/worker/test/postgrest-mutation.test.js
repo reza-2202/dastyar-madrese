@@ -9,6 +9,10 @@ function envWithState(state = { authority_mode: "standby", baseline_complete: 0 
     DB: {
       prepare(sql) {
         const statement = { sql, args: [], bind(...args) { this.args = args; return this; } };
+        statement.all = async () => {
+          calls.push({ sql, args: statement.args, all: true });
+          return { results: rows.bulk || [] };
+        };
         statement.first = async () => {
           calls.push({ sql, args: statement.args });
           if (sql.includes("school_migration_state")) return state;
@@ -196,4 +200,40 @@ test("class homework delete is restricted while feedback rows still reference it
   assert.equal(result.status, 409);
   assert.match(await result.text(), /source_fk_restrict:sa_class_homework_feedback/);
   assert.equal(env.calls.some(call => call.batch === 3), false);
+});
+
+
+test("multi-row POST is durably journaled per row with deterministic replay keys", async () => {
+  const env = writableEnv();
+  const records = [
+    { id: "batch-attendance-1", student_id: "student-1", class_id: "class-1", date: "2026-12-03", status: "present" },
+    { id: "batch-attendance-2", student_id: "student-1", class_id: "class-1", date: "2026-12-04", status: "absent" }
+  ];
+  const result = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_attendance", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify(records)
+  }), env, manager, origin);
+  assert.equal(result.status, 200);
+  const returned = await result.json();
+  assert.equal(returned.length, 2);
+  assert.deepEqual(returned.map(row => row.id), records.map(row => row.id));
+  assert.equal(env.calls.filter(call => call.batch === 3).length, 2);
+});
+
+test("bulk attendance deletion by exact class and date enumerates and journals every row", async () => {
+  const first = { id: "attendance-bulk-1", student_id: "student-1", class_id: "class-1", date: "2026-12-03", status: "present" };
+  const second = { id: "attendance-bulk-2", student_id: "student-1", class_id: "class-1", date: "2026-12-03", status: "absent" };
+  const rows = {
+    bulk: [{ row_id: first.id }, { row_id: second.id }],
+    ["sa_attendance:" + first.id]: { row_json: JSON.stringify(first), row_revision: 1, is_deleted: 0 },
+    ["sa_attendance:" + second.id]: { row_json: JSON.stringify(second), row_revision: 1, is_deleted: 0 }
+  };
+  const env = writableEnv(null, rows);
+  const result = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_attendance?class_id=eq.class-1&date=eq.2026-12-03",
+    { method: "DELETE" }
+  ), env, manager, origin);
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), []);
+  assert.equal(env.calls.filter(call => call.batch === 3).length, 2);
 });
