@@ -89,7 +89,7 @@ test("signed put verifies content hash and writes R2 plus D1 manifest", async ()
 });
 
 
-test("accepts live bucket MIME types for WEBP and teacher-document MP4", async () => {
+test("accepts live bucket MIME types for WEBP and teacher-document MP4 with signed payloads", async () => {
   const cases = [
     { bucket: "teacher-documents", type: "image/webp", key: "folder/image.webp" },
     { bucket: "teacher-documents", type: "video/mp4", key: "folder/video.mp4" },
