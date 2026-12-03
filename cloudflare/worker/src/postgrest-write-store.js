@@ -268,7 +268,7 @@ export async function commitJournaledBackupMutation({
     committed = await DB.batch([mutation, journal]);
   } catch {
     // D1 batch is transactional; any SQL failure rolls back both row and journal.
-    return result(false, 409, "atomic_backup_write_conflict_or_sql_failure");
+    return result(false, 500, "atomic_backup_write_failed");
   }
   const rowChanges = Number(committed?.[0]?.meta?.changes || 0);
   const journalChanges = Number(committed?.[1]?.meta?.changes || 0);
