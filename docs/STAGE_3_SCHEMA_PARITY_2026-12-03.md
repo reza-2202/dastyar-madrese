@@ -84,24 +84,27 @@ The generic replication baseline currently selects 21 tables; the four sensitive
 
 The D1 migration `0011_school_parent_contacts_exact_pwa_shape.sql` introduces `sa_parent_contacts`, which is not present in the live Supabase source catalog. It is therefore **not part of the canonical mirror schema**. Do not add it to the source manifest, do not create it in Supabase, do not route generic API traffic to it, and do not send its records through failback. Because it may already exist in an isolated or deployed D1 database, do not drop it or delete any records automatically; quarantine it as a D1-only legacy extension pending an explicit data-preservation decision.
 
-## Stage 3 implementation plan and release gate
+## Stage 3 closure — semantic schema parity completed
 
-The source manifest is now committed and the table/column inventory comparison is complete. The remaining Stage 3 implementation work is:
-1. Generate a lab-only D1 schema fixture directly from the Supabase manifest, with explicit NOT NULL, exact defaults, standardized booleans, lossless NUMERIC, and source-equivalent constraints/indexes.
-2. Add executable tests for every PostgreSQL-to-D1 type codec, including round trips and boundary/rejection cases.
-3. Compare and test all 53 constraints and 49 indexes against the D1 fixture.
-4. Prove existing lab rows survive any table rebuild by row counts and stable hashes before/after; never perform a rebuild against production D1 without a separate approval and backup.
-5. Keep `sa_parent_contacts` excluded from the canonical contract and failback; keep sensitive token rows excluded from generic replication.
-6. Re-run the parity suite and attach CI evidence.
+The lab-only canonical D1 schema is generated directly from the Supabase manifest by:
+`cloudflare/d1/lab/generate-supabase-authoritative-d1-schema.mjs`
 
-**Status: Stage 3 is underway, not signed off.** Table/column inventory is exact; semantic DDL parity and executable tests remain. `api_ready` and `teacher_traffic_enabled` must stay false. Supabase remains primary and unchanged.
+Implementation and verification:
+- All 25 source tables and 290 ordered columns are generated from the source manifest.
+- Every source NOT NULL column, including all 25 primary-key columns, is emitted with explicit NOT NULL.
+- PostgreSQL types are mapped to D1 storage types: UUID/text/date/timestamps/JSONB/text[]/NUMERIC as TEXT; booleans and exact-range integers as INTEGER; double precision as REAL.
+- Source defaults are mapped, including UUID v4 generation and the 12-hour student-photo-token expiry.
+- Boolean values are constrained to integer 0/1. JSONB and text[] receive JSON validity/shape checks.
+- NUMERIC remains decimal TEXT; the boundary codec rejects JavaScript Number input.
+- All 53 source constraints are represented: 25 PK, 11 UNIQUE, 13 CHECK, 4 FK. The SQLite test checks PK/UNIQUE/FK structure, confirms each named CHECK exists, and exercises accepted/rejected values for all 13 CHECK constraints.
+- All 49 source indexes are compared by ordered columns, uniqueness, and sort direction; constraint-backed indexes are matched to their SQLite PK/UNIQUE equivalents.
+- The generated DDL is executed in an isolated in-memory SQLite database and compared against the manifest. No live D1 database is touched.
+- Boundary codec tests cover UUID, boolean, exact NUMERIC, JSONB, text[], integer ranges, timezone-aware timestamps, and date-only values.
 
+CI evidence on the current branch head:
+- Worker safety / schema parity workflow **47071970752** — success. The schema generator, inventory check, codec suite, SQLite DDL execution, and semantic constraint/index checks all passed.
+- PostgreSQL / replication workflow **47071970772** — was still running when this report was last checked; it is not required to claim the schema-parity suite passed.
 
-## CI evidence added after this report was drafted
+**Stage 3 status: CLOSED for schema parity.** This does not mean the backup server is ready for production traffic. Supabase RLS is still enabled on all 25 tables; equivalent authenticated identity, role, class-scope and ownership enforcement belongs to Stage 4 and must be completed before any D1 API route is enabled. Sensitive token/bootstrap rows remain excluded from generic replication. Keep `api_ready=false` and `teacher_traffic_enabled=false`.
 
-- Added `cloudflare/d1/lab/check-supabase-schema-inventory.mjs`.
-- Added the check to `.github/workflows/school-failover-worker-tests.yml`.
-- GitHub Actions run **47070633667** completed successfully. The new step “Verify D1 table and column inventory against authoritative Supabase schema” passed, and the complete Worker safety job concluded success.
-- The separate PostgreSQL/D1 replication workflow run **47070633918** was still in progress at the time of this report update; it is not evidence for Stage 3 semantic schema parity.
-
-The successful CI step proves only exact table-name and ordered-column inventory parity against the committed Supabase manifest. It does not yet test type/default/constraint/index equivalence.
+Overall implementation stages closed: **3/12**. Remaining: **9/12**. Supabase remains the sole source of truth; main branch and production infrastructure remain untouched.
