@@ -41,10 +41,7 @@ function parseFilter(column, expression, allowedColumns) {
     if (values.length > MAX_ROWS || values.some(value => !value || /[()]/.test(value))) return invalid("invalid_in_filter");
     return { column, operator, value: values };
   }
-  let value;
-  try { value = decodeURIComponent(raw.split("+").join("%20")); }
-  catch { return invalid("malformed_query_encoding"); }
-  return { column, operator, value };
+  return { column, operator, value: raw };
 }
 
 function parsePrefer(header, method) {
@@ -127,8 +124,8 @@ export function parsePostgrestWriteRequest(requestLike, body) {
 
   const requestedColumns = select.split(",").map(value => value.trim());
   const columns = requestedColumns.includes("*") ? [...schema.columns] : requestedColumns;
-  if (!requestedColumns.length || new Set(columns).size !== requestedColumns.length ||
-      columns.some(column => !IDENTIFIER.test(column) || !schema.columns.includes(column))) {
+  if (!requestedColumns.length || new Set(requestedColumns).size !== requestedColumns.length ||
+      requestedColumns.some(column => column !== "*" && (!IDENTIFIER.test(column) || !schema.columns.includes(column)))) {
     return invalid("unknown_or_forbidden_return_column");
   }
 
