@@ -47,6 +47,8 @@ jobs:
         run: deno test supabase/functions/school-auth-sync/auth-user-transform.test.ts
       - name: Type-check Supabase replication dispatcher
         run: deno check supabase/functions/replication-dispatch/index.ts
+      - name: Type-check Supabase watermark verifier
+        run: deno check supabase/functions/replication-verify-watermark/index.ts
       - name: Type-check Supabase baseline exporter
         run: deno check supabase/functions/replication-baseline/index.ts
       - name: Type-check Supabase failback orchestrator
