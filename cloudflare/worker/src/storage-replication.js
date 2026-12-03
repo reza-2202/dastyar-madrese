@@ -1,22 +1,24 @@
 import { json } from "./replication-ingest.js";
 
 const MAX_OBJECT_BYTES = 15 * 1024 * 1024;
+const MAX_OBJECT_BYTES_BY_BUCKET = Object.freeze({
+  "student-photos": 256 * 1024,
+  "teacher-documents": MAX_OBJECT_BYTES,
+  "teacher-shared-inbox": MAX_OBJECT_BYTES
+});
 const ALLOWED_BUCKETS = new Set(["student-photos", "teacher-documents", "teacher-shared-inbox"]);
+// Must match the live Supabase storage.buckets policy exactly.
 const MIME_BY_BUCKET = {
   "student-photos": new Set(["image/jpeg"]),
   "teacher-documents": new Set([
     "application/pdf", "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.ms-excel",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "image/jpeg", "image/png", "image/webp", "video/mp4"
   ]),
   "teacher-shared-inbox": new Set([
     "application/pdf", "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.ms-excel",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "image/jpeg", "image/png", "image/webp", "text/plain"
+    "image/jpeg", "image/png", "image/webp"
   ])
 };
 
@@ -58,9 +60,9 @@ async function currentAuthority(DB, epoch, source) {
   return !!state && state.authority_mode === "standby" &&
     Number(state.authority_epoch) === epoch && state.replication_source_id === source;
 }
-async function readBounded(request) {
+async function readBounded(request, maxBytes = MAX_OBJECT_BYTES) {
   const length = Number(request.headers.get("Content-Length") || 0);
-  if (!Number.isSafeInteger(length) || length < 0 || length > MAX_OBJECT_BYTES) return null;
+  if (!Number.isSafeInteger(length) || length < 0 || length > maxBytes) return null;
   if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks = [];
@@ -69,7 +71,7 @@ async function readBounded(request) {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > MAX_OBJECT_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel();
       return null;
     }
@@ -88,11 +90,12 @@ async function readBounded(request) {
 export async function handleStorageReplication(request, env, origin = "", action = "") {
   if (!env.DB || !env.BACKUP_BUCKET) return json({ ok: false, error: "storage_replication_not_configured" }, 503, origin);
   let bodyBytes = null;
+  const bucket = request.headers.get("X-Storage-Bucket") || "";
   if (action === "put") {
-    bodyBytes = await readBounded(request);
+    const bucketLimit = MAX_OBJECT_BYTES_BY_BUCKET[bucket] || 0;
+    bodyBytes = await readBounded(request, bucketLimit);
     if (!bodyBytes) return json({ ok: false, error: "invalid_or_oversized_object" }, 413, origin);
   }
-  const bucket = request.headers.get("X-Storage-Bucket") || "";
   const objectKey = request.headers.get("X-Storage-Key") || "";
   const eventId = request.headers.get("X-Storage-Event-Id") || "";
   const revision = Number(request.headers.get("X-Storage-Revision"));
