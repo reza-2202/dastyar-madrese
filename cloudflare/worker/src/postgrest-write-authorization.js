@@ -7,7 +7,7 @@ import { PWA_API_SCHEMA } from "./live-api-schema.js";
 // parity that the generic JSON-row writer does not implement. Deny them BEFORE
 // the manager fast path as well as for teachers.
 const BLOCKED = new Set([
-  "sa_users", "sa_parent_contacts", "sa_messages", "sa_students",
+  "sa_users", "sa_parent_contacts", "sa_messages",
   "sa_finance", "sa_documents", "sa_student_guidance",
   "sa_homework_tasks", "sa_achievements",
 ]);
