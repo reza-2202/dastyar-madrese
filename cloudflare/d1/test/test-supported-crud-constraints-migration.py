@@ -26,11 +26,14 @@ for table, row_id, payload in [
     ("sa_attendance", "a2", {"student_id":"s1","class_id":"c1","date":"2026-12-03"}),
     ("sa_competencies", "c2", {"student_id":"s1","name":"reading"}),
     ("sa_scores", "s2", {"student_id":"s1","subject":"math"}),
+    ("sa_students", "s2", {"code":"STU-001"}),
 ]:
     if table == "sa_competencies":
         insert(table, "c1", {"student_id":"s1","name":"reading"})
     elif table == "sa_scores":
         insert(table, "s1", {"student_id":"s1","subject":"math"})
+    elif table == "sa_students":
+        insert(table, "s1", {"code":"STU-001"})
     try:
         insert(table, row_id, payload)
         raise AssertionError(f"duplicate unique tuple unexpectedly accepted: {table}")
@@ -45,7 +48,8 @@ for index in [
     "idx_school_rows_attendance_student_class_date",
     "idx_school_rows_competencies_student_name",
     "idx_school_rows_scores_student_subject",
+    "idx_school_rows_students_code",
 ]:
     assert db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name=?", (index,)).fetchone()
 
-print("Supported CRUD unique constraints passed: attendance, competencies, scores; tombstones remain recreatable.")
+print("Supported CRUD unique constraints passed: attendance, competencies, scores, student codes; tombstones remain recreatable.")
