@@ -117,6 +117,10 @@ export async function authorizeBackupMutation({
     if (!await loadClass(DB, String(referencedClassId))) return deny("class_not_found", 409);
   }
   const incomingKeys = payload && typeof payload === "object" ? Object.keys(payload) : [];
+  if (table === "sa_students" && incomingKeys.includes("photo_path") &&
+      String(payload.photo_path || "") !== String(existing?.photo_path || "")) {
+    return deny("student_photo_storage_not_enabled", 501);
+  }
   if (table === "sa_homework_tasks") {
     if (operation === "delete") return deny("homework_task_delete_requires_archive_workflow", 501);
     if (operation === "update" && existing && existing.source_type !== "classwide") {
