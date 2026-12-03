@@ -10,7 +10,7 @@ This matrix closes a gap in the Stage 5 assessment: every canonical Supabase rel
 
 - 12 PWA relations are explicitly blocked for missing RPC, trigger, storage, workflow, identity, or messaging parity.
 - 7 PWA relations are candidates for a later source-faithful CRUD implementation, but remain disabled until their per-table types/defaults/nullability/checks/foreign keys, role/scope rules, conflict behavior, delete semantics, and failback application pass end-to-end tests.
-- 6 canonical source relations outside the PWA generic table allowlist are explicitly classified; token/bootstrap resources are sensitive and never generic CRUD.
+- 7 canonical source relations outside the PWA generic table allowlist are explicitly classified; token/bootstrap resources are sensitive and never generic CRUD.
 - `sa_parent_contacts` is explicitly noncanonical (D1-only) and must never be treated as a Supabase source relation or failback target.
 
 ## Files
