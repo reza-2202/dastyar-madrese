@@ -175,3 +175,20 @@ test("student photo paths cannot change until the storage failover path is ready
     operation:"update",payload:{photo_path:"new/photo.jpg"},actor:manager});
   assert.equal(result.error,"student_photo_storage_not_enabled");
 });
+
+test("sa_messages remains fail-closed for every generic mutation verb and both roles", async () => {
+  const DB = fakeDb();
+  const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
+  for (const actor of [teacher, manager]) {
+    for (const operation of ["insert", "upsert", "update", "delete"]) {
+      const result = await authorizeBackupMutation({
+        DB, table:"sa_messages", rowId:"message-1", operation,
+        payload: operation === "delete" ? null : { id:"message-1", kind:"admin_urgent" },
+        actor
+      });
+      assert.equal(result.ok, false, actor.role + ":" + operation);
+      assert.equal(result.status, 403, actor.role + ":" + operation);
+      assert.equal(result.error, "write_resource_blocked", actor.role + ":" + operation);
+    }
+  }
+});
