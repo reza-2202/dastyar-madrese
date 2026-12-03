@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleReplicationIngest, readReceiverWatermarkInventory, verifyReceiverWatermarkManifestPage } from "../src/replication-ingest.js";
+import { handleReplicationIngest, readReceiverWatermarkInventory, verifyReceiverWatermarkManifestPage, recordVerifiedWatermarkProof } from "../src/replication-ingest.js";
 
 const SECRET = "school-primary-to-backup-test-secret-32-bytes-minimum";
 const SOURCE_ID = "supabase-school-primary";
@@ -329,4 +329,76 @@ test("watermark manifest page rejects duplicate sequences and events beyond the 
   response = await verifyReceiverWatermarkManifestPage(
     await signedRequest({ schema_version: 1, source_id: SOURCE_ID, watermark: 6, events: [a] }), env);
   assert.equal(response.status, 400);
+});
+
+
+function watermarkProofDb({ baseline = true, received = 2, unique = 2, applied = 2, unapplied = 0, highest = 2 } = {}) {
+  const proofs = new Map();
+  return {
+    proofs,
+    prepare(sql) {
+      const statement = { args: [], bind(...args) { this.args = args; return this; },
+        async first() {
+          if (sql.includes("FROM school_replication_baselines")) {
+            return baseline ? { baseline_id: this.args[0] } : null;
+          }
+          if (sql.includes("COUNT(*) AS received_events")) return {
+            received_events: received, unique_event_sequences: unique,
+            applied_events: applied, unapplied_events: unapplied, highest_event_seq: highest,
+          };
+          if (sql.includes("FROM school_replication_watermark_proofs")) return proofs.get(this.args[0]) || null;
+          return null;
+        },
+        async run() {
+          if (sql.includes("INSERT OR IGNORE INTO school_replication_watermark_proofs")) {
+            const [baselineId, sourceId, epoch, start, watermark, expected] = this.args;
+            if (!proofs.has(baselineId)) proofs.set(baselineId, {
+              source_id: sourceId, authority_epoch: epoch,
+              snapshot_start_event_seq: start, watermark, expected_events: expected,
+            });
+          }
+          return { meta: { changes: 1 } };
+        }
+      };
+      return statement;
+    }
+  };
+}
+
+test("records an exact HMAC-authenticated watermark proof for the matching active baseline", async () => {
+  const DB = watermarkProofDb();
+  const body = { schema_version: 1, source_id: SOURCE_ID,
+    baseline_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0001",
+    authority_epoch: 1, snapshot_start_event_seq: 1, watermark: 2, expected_events: 2 };
+  const response = await recordVerifiedWatermarkProof(await signedRequest(body), envFor(DB));
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.proof_recorded, true);
+  assert.equal(DB.proofs.get(body.baseline_id).watermark, 2);
+});
+
+test("refuses watermark proofs with a mismatched receiver inventory or inactive baseline", async () => {
+  const body = { schema_version: 1, source_id: SOURCE_ID,
+    baseline_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0001",
+    authority_epoch: 1, snapshot_start_event_seq: 1, watermark: 2, expected_events: 2 };
+  let DB = watermarkProofDb({ received: 1, unique: 1, applied: 1, highest: 1 });
+  let response = await recordVerifiedWatermarkProof(await signedRequest(body), envFor(DB));
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "receiver_watermark_inventory_mismatch");
+  DB = watermarkProofDb({ baseline: false });
+  response = await recordVerifiedWatermarkProof(await signedRequest(body), envFor(DB));
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "baseline_not_loading");
+});
+
+test("rejects a watermark below the fenced snapshot boundary and invalid signatures", async () => {
+  const DB = watermarkProofDb();
+  const body = { schema_version: 1, source_id: SOURCE_ID,
+    baseline_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0001",
+    authority_epoch: 1, snapshot_start_event_seq: 3, watermark: 2, expected_events: 2 };
+  let response = await recordVerifiedWatermarkProof(await signedRequest(body), envFor(DB));
+  assert.equal(response.status, 400);
+  const valid = { ...body, watermark: 3 };
+  response = await recordVerifiedWatermarkProof(await signedRequest(valid, { signature: "v1=invalid" }), envFor(DB));
+  assert.equal(response.status, 401);
 });
