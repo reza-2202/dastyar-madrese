@@ -31,6 +31,7 @@ const blocked = Object.freeze({
 });
 
 const sourceOnly = Object.freeze({
+  sa_achievements: "rpc",
   sa_parent_portal_packages: "sensitive",
   sa_shared_inbox_bootstrap: "sensitive",
   sa_shared_inbox_files: "storage",
