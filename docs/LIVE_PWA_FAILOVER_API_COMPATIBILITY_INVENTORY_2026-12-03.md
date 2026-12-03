@@ -55,3 +55,10 @@ The scan found 11 RPC call sites covering the 10 distinct names listed above. RP
 
 ## Current conclusion
 The isolated branch is materially advanced but is not yet a usable standby for the live PWA. The highest-impact blockers are RPC (11 names), Realtime (one dashboard channel), and exact PWA CRUD compatibility. No production changes were made by this inventory.
+
+
+## Follow-up — payload-free message deletion invalidation (2026-12-03)
+
+The isolated Worker change feed now emits a table-only `sa_messages` invalidation to teacher sessions when a backup-side message deletion is journaled. Delete events intentionally contain no row payload, so the feed does not disclose message IDs, text, recipients, or audio URLs. The subsequent authenticated PostgREST read remains responsible for enforcing participant/class scope. This avoids leaving a teacher's inbox stale after a manager deletes an urgent notice.
+
+Coverage added in `cloudflare/worker/test/realtime-changes.test.js`: a teacher receives only `changed_tables:["sa_messages"]` and the opaque cursor for a deletion event with a null payload. The Worker safety workflow passed on the test commit. This is a server-side feed behavior improvement only; the PWA is not yet wired to poll/subscribe to the standby feed, and message CRUD remains disabled pending its separate source authorization and read-state parity review.
