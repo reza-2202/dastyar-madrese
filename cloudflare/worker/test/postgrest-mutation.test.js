@@ -485,3 +485,22 @@ test("scores and competencies support bounded student-scoped bulk deletion", asy
     assert.equal(env.calls.filter(call => call.batch === 3).length, 1, table);
   }
 });
+
+
+test("individual homework feedback inserts generate source UUIDs and verify the referenced task", async () => {
+  const taskId = "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const env = writableEnv(null, {
+    ["sa_homework_tasks:" + taskId]: {
+      row_json: JSON.stringify({ id: taskId, student_id: "student-1", class_id: "class-1" }), is_deleted: 0
+    }
+  });
+  const result = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_homework_feedback", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify({ task_id: taskId, student_id: "student-1", class_id: "class-1", status: "done" })
+  }), env, manager, origin);
+  assert.equal(result.status, 200, await result.clone().text());
+  const row = (await result.json())[0];
+  assert.match(row.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  assert.equal(row.comment, "");
+  assert.equal(row.next_step, "");
+});
