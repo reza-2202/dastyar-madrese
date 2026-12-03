@@ -1,0 +1,57 @@
+# Live PWA failover API compatibility inventory — 2026-12-03
+
+## Safety boundary
+This is a read-only inventory of the current `index.html` and the isolated branch `school-failover-replication-core-20261202`. It changes no live application code, primary Supabase schema, Worker deployment, secrets, or school data. It is not a readiness approval.
+
+## Live PWA call surface
+Static scan of the current `index.html` found:
+- 187 direct `.from(...)` call sites across 20 distinct resource names (one is the Storage bucket alias `teacher-documents`, not a PostgREST table).
+- 11 distinct RPC names.
+- 9 Storage `.from(...)` call sites, all using bucket `teacher-documents`.
+- 1 Realtime channel name: `dastyar-school-dashboard-live-counters`.
+- No `.functions.invoke(...)` call sites detected.
+
+Direct PostgREST table resources found:
+`sa_users`, `sa_classes`, `sa_students`, `sa_attendance`, `sa_scores`, `sa_competencies`, `sa_activities`, `sa_evaluations`, `sa_discipline`, `sa_finance`, `sa_parent_contacts`, `sa_student_guidance`, `sa_documents`, `sa_messages`, `sa_weekly_schedules`, `sa_homework_tasks`, `sa_homework_feedback`, `sa_class_homework`, `sa_class_homework_feedback`.
+
+RPCs found:
+- `issue_sa_student_photo_token`
+- `sa_birthday_reminders_dismiss`
+- `sa_birthday_reminders_list`
+- `set_teacher_parent_link_permission`
+- `get_teacher_parent_link_permission`
+- `set_parent_portal_access`
+- `publish_parent_portal_package`
+- `get_parent_portal_package_mode`
+- `refresh_parent_portal_package`
+- `sa_achievements_save`
+
+The scan found 11 RPC call sites/names as reported by the regular-expression inventory; names above are the distinct names detected. RPC argument and response contracts must be reviewed individually before implementing any RPC.
+
+## Existing Worker routing and closed gates
+- `GET /rest/v1/<table>` is routed to the PostgREST read handler.
+- `POST/PATCH/DELETE /rest/v1/<table>` is routed to the mutation handler.
+- `/rest/v1/rpc/*` currently returns HTTP 501 `service_not_implemented`.
+- `/storage/*` and `/functions/*` currently return HTTP 501.
+- The PWA's Realtime channel has no equivalent Worker/WebSocket subscription route.
+- Health intentionally reports `api_ready:false`, `baseline_complete:false`, `reverse_sync_ready:false`, and `teacher_traffic_enabled:false`.
+
+## Important resource mismatches / security constraints
+1. The live PWA still references `sa_parent_contacts`, but the current primary Supabase schema inventory says that relation is absent; the live code has local fallback behavior. Do not invent a D1-only server table or silently redirect this resource.
+2. The schema contract excludes `sa_users.password`; raw passwords must never be mirrored or exposed through generic REST. Preserve the separate credential-safe auth mirror.
+3. Sensitive shared-inbox/photo token and bootstrap resources must remain outside generic replication/API exposure.
+4. `sa_finance` must remain manager-only. Teacher class scoping and message recipient scoping must be checked for every read and write operation.
+5. The Storage bucket is used for teacher documents. User scope for this temporary failover has deferred binary uploads; metadata and file availability must not be misrepresented as fully supported.
+6. The current Worker has an allowlisted read schema, but schema allowlisting alone does not establish complete parity with Supabase/PostgREST semantics.
+
+## Next implementation order
+1. Finish a call-site-by-call-site table CRUD contract matrix (HTTP verb, filters, upsert/conflict behavior, selected representation, ordering/range, role, class scope, and offline retry behavior) before changing any handler.
+2. Add/complete automated Worker contract tests for every table/verb actually used by the PWA, especially attendance, evaluations/scores, discipline, finance, messages, homework, and weekly schedules.
+3. Implement only proven-safe gaps in the isolated Worker branch; keep manager-only finance and teacher class isolation enforced in both read and write paths.
+4. Review each RPC separately. Start with low-risk, non-binary school workflows; parent portal package RPCs and photo-token RPCs require dedicated secret/token design and must not be generalized.
+5. Design a deliberate Realtime substitute for the dashboard counters (authenticated, scoped, reconnect-safe, low-frequency/low-cost) and test teacher-to-manager and manager-to-teacher visibility.
+6. Keep Storage binary transfer deferred during outage as agreed; verify metadata behavior and ensure the UI clearly retains queued local files until primary Supabase returns.
+7. Only after compatibility, security, baseline, reverse-sync, and full outage/failback tests pass should production configuration or cutover be considered, with explicit owner approval.
+
+## Current conclusion
+The isolated branch is materially advanced but is not yet a usable standby for the live PWA. The highest-impact blockers are RPC (11 names), Realtime (one dashboard channel), and exact PWA CRUD compatibility. No production changes were made by this inventory.
