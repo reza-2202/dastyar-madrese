@@ -91,6 +91,9 @@ export async function commitJournaledBackupMutation({
   }
   const schema = PWA_API_SCHEMA[table];
   if (!schema || BLOCKED_TABLES.has(table)) return result(false, 403, "write_resource_blocked");
+  if (table === "sa_students" && operation === "delete") {
+    return result(false, 501, "student_delete_requires_award_certificate_edge_function_parity");
+  }
   if (["sa_classes","sa_students"].includes(table) && actor.role !== "manager") {
     return result(false, 403, "manager_role_required");
   }
