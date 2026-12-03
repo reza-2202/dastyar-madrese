@@ -121,3 +121,21 @@ test("finance teacher inserts stay pending in their class; approval and mutation
   assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",rowId:"fin-1",operation:"update",
     payload:{status:"approved",approved_by:"مدیر",approved_at:"2026-12-03",approval_text:"تأیید شد"},actor:manager})).ok,true);
 });
+
+
+test("teachers may mutate only deterministic classwide homework tasks in their assigned class", async () => {
+  const DB = fakeDb({"sa_students:student-1":stored({id:"student-1",class_id:"class-a"})});
+  const payload = {
+    id:"0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+    guidance_id:"classwide-task-1-student-1", student_id:"student-1", class_id:"class-a",
+    source_type:"classwide", source_id:"task-1", homework:"تمرین",
+    assigned_by:"teacher.one", assigned_role:"teacher", due_date:"2026-12-04",
+    assigned_at:"2026-12-03T10:00:00Z", active:true
+  };
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_homework_tasks",operation:"upsert",
+    payload,actor:teacher})).ok,true);
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_homework_tasks",operation:"insert",
+    payload:{...payload,source_type:"guidance"},actor:teacher})).error,"homework_task_guidance_trigger_parity_required");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_homework_tasks",operation:"delete",
+    rowId:payload.id,payload:null,actor:teacher})).error,"homework_task_delete_requires_archive_workflow");
+});
