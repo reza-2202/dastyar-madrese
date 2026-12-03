@@ -48,11 +48,17 @@ export function buildPostgrestMutationPlan({ method, url, body, contentLength = 
   const primaryKeyFilter = parsed.filters.find(filter =>
     filter.column === "id" && ["eq", "in"].includes(filter.operator));
   const exactFilter = column => parsed.filters.find(filter => filter.column === column && filter.operator === "eq");
+  const attendanceComposite = table === "sa_attendance" && parsed.filters.length === 3 &&
+    exactFilter("class_id") && exactFilter("date") && exactFilter("student_id");
+  const studentCodeFilter = table === "sa_students" && parsed.filters.length === 1 && exactFilter("code");
   const supportedBulkDelete = verb === "DELETE" && (
     (table === "sa_attendance" && parsed.filters.length === 2 && exactFilter("class_id") && exactFilter("date")) ||
+    attendanceComposite || studentCodeFilter ||
     (["sa_scores","sa_competencies"].includes(table) && parsed.filters.length === 1 && exactFilter("student_id"))
   );
+  const supportedBulkPatch = verb === "PATCH" && (attendanceComposite || studentCodeFilter);
   if (verb === "DELETE" && !primaryKeyFilter && !supportedBulkDelete) return fail("delete_requires_primary_key_or_supported_bulk_filter");
+  if (verb === "PATCH" && !primaryKeyFilter && !supportedBulkPatch) return fail("update_requires_primary_key_or_supported_filter");
   if (verb === "PATCH" && !primaryKeyFilter) return fail("update_requires_primary_key_filter");
   if (primaryKeyFilter?.operator === "in" && primaryKeyFilter.value.length > MAX_ROWS) {
     return fail("too_many_primary_keys");
