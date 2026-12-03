@@ -111,6 +111,7 @@ const event = (overrides = {}) => ({
   row_id: "attendance-1",
   operation: "insert",
   row_revision: 1,
+  event_seq: 1,
   schema_version: 1,
   occurred_at: "2026-12-02T10:00:00Z",
   payload: { id: "attendance-1", student_id: "student-1", class_id: "class-1", status: "present" },
