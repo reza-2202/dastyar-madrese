@@ -14,7 +14,8 @@ const reasons = Object.freeze({
   sensitive: "sensitive_token_or_bootstrap_resource_never_generic_crud",
   noncanonical: "not_a_live_supabase_relation",
   accepted: "source_catalog_validation_authorization_and_journal_tests_passed",
-  studentDelete: "student_delete_requires_award_certificate_edge_function_parity"
+  studentDelete: "student_delete_requires_award_certificate_edge_function_parity",
+  homeworkTaskDelete: "homework_task_delete_requires_archive_workflow"
 });
 
 const blocked = Object.freeze({
@@ -38,12 +39,12 @@ const sourceOnly = Object.freeze({
 });
 
 const enabled = new Set([
-  "sa_classes", "sa_students", "sa_finance", "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
+  "sa_classes", "sa_students", "sa_finance", "sa_homework_tasks", "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
   "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
   "sa_scores", "sa_weekly_schedules"
 ]);
 
-const deleteDisabled = new Set(["sa_students"]);
+const deleteDisabled = new Set(["sa_students","sa_homework_tasks"]);
 const entries = {};
 for (const table of Object.keys(PWA_API_SCHEMA)) {
   const isEnabled = enabled.has(table);
@@ -53,8 +54,10 @@ for (const table of Object.keys(PWA_API_SCHEMA)) {
     insert: isEnabled,
     update: isEnabled,
     delete: isEnabled && !deleteDisabled.has(table),
-    reasonCode: deleteDisabled.has(table) ? "studentDelete" : reasonCode,
-    reason: reasons[deleteDisabled.has(table) ? "studentDelete" : reasonCode]
+    reasonCode: table === "sa_students" ? "studentDelete" :
+      table === "sa_homework_tasks" ? "homeworkTaskDelete" : reasonCode,
+    reason: reasons[table === "sa_students" ? "studentDelete" :
+      table === "sa_homework_tasks" ? "homeworkTaskDelete" : reasonCode]
   });
 }
 for (const [table, reasonCode] of Object.entries(sourceOnly)) {
