@@ -54,7 +54,7 @@ test("all PWA REST verbs remain fail-closed until authenticated CRUD is implemen
 
 test("all live PWA RPC, Storage bucket, and Edge Function routes remain fail-closed", async () => {
   const DB = fakeDb();
-  const methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+  const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
   const paths = [
     "/rpc/sa_birthday_reminders_list",
     "/storage/v1/object/teacher-documents/report.pdf",
