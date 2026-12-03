@@ -25,11 +25,11 @@ for c in m["constraints"]:
   assert any((r[3],r[2],r[4],r[6].upper())==wanted for r in refs),(c["name"],wanted,refs)
 # Execute each of the 13 source CHECK constraints with accepted and rejected values.
 for ck in [x for x in m["constraints"] if x["type"]=="CHECK"]:
- expr=re.search(r"CHECK\\s*\\((.*)\\)\\s*$",ck["definition"]).group(1)
+ expr=re.search(r"CHECK\s*\((.*)\)\s*$",ck["definition"]).group(1)
  col=re.search(r"([A-Za-z_][A-Za-z0-9_]*)",expr).group(1)
- expr=re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*ANY\\s*\\(ARRAY\\[([^\\]]*)\\]\\)",lambda z:"v IN ("+z.group(2).replace("::text","")+")",expr)
+ expr=re.sub(r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*ANY\s*\(ARRAY\[([^\]]*)\]\)",lambda z:"v IN ("+z.group(2).replace("::text","")+")",expr)
  expr=expr.replace("jsonb_typeof(","json_type(").replace("::text","").replace("(0)::numeric","0").replace("::numeric","")
- expr=re.sub(r"\\b"+re.escape(col)+r"\\b","v",expr)
+ expr=re.sub(r"\b"+re.escape(col)+r"\b","v",expr)
  probe="check_probe_"+str(abs(hash(ck["name"])))
  db.execute('DROP TABLE IF EXISTS "'+probe+'"')
  db.execute('CREATE TABLE "'+probe+'" (v TEXT, CHECK ('+expr+'))')
