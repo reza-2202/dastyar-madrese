@@ -5,7 +5,7 @@ import { prepareSourceCompatibleRow, SOURCE_CRUD_TABLES } from "../src/postgrest
 test("source codec enables only the reviewed CRUD subset", () => {
   assert.deepEqual(SOURCE_CRUD_TABLES, [
     "sa_classes", "sa_students", "sa_activities", "sa_attendance", "sa_class_homework",
-    "sa_class_homework_feedback", "sa_competencies", "sa_discipline", "sa_evaluations", "sa_finance",
+    "sa_class_homework_feedback", "sa_competencies", "sa_finance", "sa_discipline", "sa_evaluations",
     "sa_homework_feedback", "sa_scores", "sa_weekly_schedules"
   ]);
 });
