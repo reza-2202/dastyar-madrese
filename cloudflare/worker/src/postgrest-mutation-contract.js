@@ -57,7 +57,9 @@ export function buildPostgrestMutationPlan({ method, url, body, contentLength = 
     attendanceComposite || studentCodeFilter ||
     (["sa_scores","sa_competencies"].includes(table) && parsed.filters.length === 1 && exactFilter("student_id"))
   );
-  const supportedBulkPatch = verb === "PATCH" && (attendanceComposite || studentCodeFilter);
+  const classwideTaskFilter = table === "sa_homework_tasks" && parsed.filters.length === 2 &&
+    exactFilter("source_type")?.value === "classwide" && exactFilter("source_id");
+  const supportedBulkPatch = verb === "PATCH" && (attendanceComposite || studentCodeFilter || classwideTaskFilter);
   if (verb === "DELETE" && !primaryKeyFilter && !supportedBulkDelete) return fail("delete_requires_primary_key_or_supported_bulk_filter");
   if (verb === "PATCH" && !primaryKeyFilter && !supportedBulkPatch) return fail("update_requires_primary_key_or_supported_filter");
   if (primaryKeyFilter?.operator === "in" && primaryKeyFilter.value.length > MAX_ROWS) {
