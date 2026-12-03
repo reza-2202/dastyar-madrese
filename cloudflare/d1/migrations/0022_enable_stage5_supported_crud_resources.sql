@@ -9,9 +9,11 @@ WHERE table_name IN (
   'sa_activities',
   'sa_attendance',
   'sa_class_homework',
+  'sa_class_homework_feedback',
   'sa_competencies',
   'sa_discipline',
   'sa_evaluations',
+  'sa_homework_feedback',
   'sa_scores',
   'sa_weekly_schedules'
 );
