@@ -28,13 +28,19 @@ test("insert requires an explicit string primary key and known columns", () => {
 test("updates and deletes require positive filters and cannot change primary keys", () => {
   assert.throws(() => buildPostgrestMutationPlan({
     method: "PATCH", url: url("sa_attendance"), body: { status: "absent" }
-  }), /update_requires_filter/);
+  }), /update_requires_primary_key_filter/);
   assert.throws(() => buildPostgrestMutationPlan({
     method: "PATCH", url: url("sa_attendance", "?id=eq.a1"), body: { id: "a2", status: "absent" }
   }), /primary_key_update_forbidden/);
   assert.throws(() => buildPostgrestMutationPlan({
-    method: "DELETE", url: url("sa_attendance"), body: null
-  }), /delete_requires_bounded_positive_filter/);
+    method: "DELETE", url: url("sa_attendance", "?status=eq.absent"), body: null
+  }), /delete_requires_primary_key_filter/);
+  assert.throws(() => buildPostgrestMutationPlan({
+    method: "PATCH", url: url("sa_attendance", "?class_id=eq.class-1"), body: { status: "absent" }
+  }), /update_requires_primary_key_filter/);
+  assert.throws(() => buildPostgrestMutationPlan({
+    method: "DELETE", url: url("sa_attendance", "?id=in.(a,b,c)"), body: null
+  }), /delete_requires_primary_key_filter/);
 });
 
 test("credentials, token fields and noncanonical or special workflow tables stay blocked", () => {
