@@ -395,7 +395,7 @@ export async function recordVerifiedWatermarkProof(request, env, origin = "") {
   }
   const timestamp = request.headers.get("X-Replication-Timestamp") || "";
   const signature = request.headers.get("X-Replication-Signature") || "";
-  if (!/^\\d{10}$/.test(timestamp) ||
+  if (!/^\d{10}$/.test(timestamp) ||
       Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > MAX_CLOCK_SKEW_SECONDS) {
     return json({ ok: false, error: "invalid_timestamp" }, 401, origin);
   }
