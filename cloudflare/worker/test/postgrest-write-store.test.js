@@ -247,7 +247,7 @@ test("alternate-key upsert can advance a verified baseline row from revision zer
 
 test("durable writer independently blocks unimplemented source workflows for managers", async () => {
   const DB = fakeDb();
-  for (const table of ["sa_finance","sa_documents","sa_student_guidance",
+  for (const table of ["sa_documents","sa_student_guidance",
     "sa_homework_tasks","sa_messages"]) {
     const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
       DB, table, rowId:"x", operation:"insert", payload:{id:"x"}, actor
@@ -280,6 +280,22 @@ test("durable writer rejects teacher writes to manager-owned master data", async
     });
     assert.equal(result.ok, false, table);
     assert.equal(result.error, "manager_role_required", table);
+  }
+  assert.equal(DB.calls.length, 0);
+});
+
+
+test("durable writer rejects teacher finance update and delete operations", async () => {
+  const DB = fakeDb();
+  const teacher = { userId: "teacher-1", role: "teacher" };
+  for (const operation of ["update","delete"]) {
+    const result = await commitJournaledBackupMutation({
+      idempotencyKey: "test-finance-idempotency-0001",
+      DB, table: "sa_finance", rowId: "fin-1", operation,
+      payload: operation === "delete" ? null : { status: "approved" }, actor: teacher
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.error, "finance_update_delete_manager_only");
   }
   assert.equal(DB.calls.length, 0);
 });
