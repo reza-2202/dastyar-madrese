@@ -117,8 +117,9 @@ async function receiveChunk(body, env, origin) {
     return json({ ok: false, error: "invalid_baseline_chunk" }, 400, origin);
   }
   const baseline = await env.DB.prepare(
-    "SELECT status FROM school_replication_baselines WHERE baseline_id=? AND source_id=? AND authority_epoch=?"
-  ).bind(body.baseline_id, body.source_id, body.authority_epoch).first();
+    "SELECT status FROM school_replication_baselines WHERE baseline_id=? AND source_id=? AND authority_epoch=? " +
+    "AND NOT EXISTS (SELECT 1 FROM school_replication_baseline_fences WHERE baseline_id=?)"
+  ).bind(body.baseline_id, body.source_id, body.authority_epoch, body.baseline_id).first();
   if (!baseline || baseline.status !== "loading") {
     return json({ ok: false, error: "baseline_not_loading" }, 409, origin);
   }
@@ -162,18 +163,20 @@ async function receiveChunk(body, env, origin) {
       SELECT ?,?,?,?,?
       WHERE EXISTS (SELECT 1 FROM school_replication_baselines
         WHERE baseline_id=? AND status='loading' AND source_id=? AND authority_epoch=?)
+        AND NOT EXISTS (SELECT 1 FROM school_replication_baseline_fences WHERE baseline_id=?)
     `).bind(body.baseline_id, body.table_name, body.chunk_id, chunkHash, normalized.length,
-      body.baseline_id, body.source_id, body.authority_epoch),
+      body.baseline_id, body.source_id, body.authority_epoch, body.baseline_id),
     ...normalized.map(row => env.DB.prepare(`
       INSERT INTO school_replication_baseline_rows
         (baseline_id,table_name,row_id,row_json,row_hash,row_revision)
       SELECT ?,?,?,?,?,?
       WHERE EXISTS (SELECT 1 FROM school_replication_baseline_chunks
         WHERE baseline_id=? AND table_name=? AND chunk_id=? AND chunk_hash=?)
+        AND NOT EXISTS (SELECT 1 FROM school_replication_baseline_fences WHERE baseline_id=?)
       ON CONFLICT(baseline_id,table_name,row_id) DO UPDATE SET
         row_json=excluded.row_json,row_hash=excluded.row_hash,row_revision=excluded.row_revision
     `).bind(body.baseline_id, body.table_name, row.row_id, row.row_json, row.row_hash, row.row_revision,
-      body.baseline_id, body.table_name, body.chunk_id, chunkHash)),
+      body.baseline_id, body.table_name, body.chunk_id, chunkHash, body.baseline_id)),
   ];
   const results = await env.DB.batch(statements);
   if (!Number(results[0]?.meta?.changes || 0)) {
@@ -204,8 +207,9 @@ async function setManifest(body, env, origin) {
     return json({ ok: false, error: "baseline_manifest_hash_mismatch" }, 400, origin);
   }
   const baseline = await env.DB.prepare(
-    "SELECT status FROM school_replication_baselines WHERE baseline_id=? AND source_id=? AND authority_epoch=?"
-  ).bind(body.baseline_id, body.source_id, body.authority_epoch).first();
+    "SELECT status FROM school_replication_baselines WHERE baseline_id=? AND source_id=? AND authority_epoch=? " +
+    "AND NOT EXISTS (SELECT 1 FROM school_replication_baseline_fences WHERE baseline_id=?)"
+  ).bind(body.baseline_id, body.source_id, body.authority_epoch, body.baseline_id).first();
   if (!baseline || baseline.status !== "loading") {
     return json({ ok: false, error: "baseline_not_loading" }, 409, origin);
   }
@@ -262,6 +266,18 @@ async function completeBaseline(body, env, origin) {
   if (baseline.status === "complete") {
     return json({ ok: true, baseline_complete: true, idempotent: true, api_ready: false }, 200, origin);
   }
+
+  // Freeze incoming baseline data before verification. D1 batches serialize
+  // this fence with chunk and manifest writes, preventing late chunks from
+  // landing after row-count/hash checks but before the final merge.
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO school_replication_baseline_fences (baseline_id) " +
+    "SELECT baseline_id FROM school_replication_baselines WHERE baseline_id=? AND source_id=? AND authority_epoch=? AND status=?"
+  ).bind(body.baseline_id, body.source_id, body.authority_epoch, "loading").run();
+  const fence = await env.DB.prepare(
+    "SELECT baseline_id FROM school_replication_baseline_fences WHERE baseline_id=?"
+  ).bind(body.baseline_id).first();
+  if (!fence) return json({ ok: false, error: "baseline_fence_failed" }, 409, origin);
 
   const tablesResult = await env.DB.prepare(
     "SELECT table_name,expected_rows,expected_hash FROM school_replication_baseline_tables " +
