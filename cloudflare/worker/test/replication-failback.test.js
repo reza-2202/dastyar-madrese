@@ -39,7 +39,8 @@ function fakeDb(initialMode = "backup_active") {
         async all() {
           if (sql.includes("FROM school_change_journal WHERE failback_lock_token")) {
             return { results: journal.filter(x => x.failback_lock_token === statement.args[0] &&
-              x.direction === "backup_to_primary" && x.sync_status === "pending") };
+              x.direction === "backup_to_primary" && x.sync_status === "pending" &&
+              x.authority_epoch === statement.args[1]) };
           }
           return { results: [] };
         },
@@ -52,10 +53,12 @@ function fakeDb(initialMode = "backup_active") {
             return { meta: { changes: 0 } };
           }
           if (sql.includes("SET failback_attempts=failback_attempts+1")) {
-            const [token, limit, epoch] = a;
-            if (state.authority_mode !== "failback" || state.authority_epoch !== epoch) return { meta: { changes: 0 } };
+            const [token, claimEpoch, limit, updateEpoch, stateEpoch] = a;
+            if (state.authority_mode !== "failback" || state.authority_epoch !== stateEpoch ||
+                claimEpoch !== stateEpoch || updateEpoch !== stateEpoch) return { meta: { changes: 0 } };
             const candidates = journal.filter(x => x.direction === "backup_to_primary" &&
-              x.sync_status === "pending" && !x.failback_lock_token).slice(0, limit);
+              x.sync_status === "pending" && x.authority_epoch === claimEpoch &&
+              !x.failback_lock_token).slice(0, limit);
             for (const row of candidates) {
               row.failback_attempts++;
               row.failback_lock_token = token;
