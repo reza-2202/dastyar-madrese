@@ -86,7 +86,9 @@ jobs:
                has_function_privilege('anon','public.sa_replication_read_baseline_chunk(uuid,text,text,integer)','EXECUTE') OR
                has_function_privilege('authenticated','public.sa_replication_read_baseline_chunk(uuid,text,text,integer)','EXECUTE') OR
                has_function_privilege('anon','public.sa_replication_watermark_status(bigint)','EXECUTE') OR
-               has_function_privilege('authenticated','public.sa_replication_watermark_status(bigint)','EXECUTE') THEN
+               has_function_privilege('authenticated','public.sa_replication_watermark_status(bigint)','EXECUTE') OR
+               has_function_privilege('anon','public.sa_replication_read_watermark_manifest(bigint,bigint,integer)','EXECUTE') OR
+               has_function_privilege('authenticated','public.sa_replication_read_watermark_manifest(bigint,bigint,integer)','EXECUTE') THEN
               RAISE EXCEPTION 'public role can access private replication state or baseline functions';
             END IF;
           END $do$;
