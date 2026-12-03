@@ -52,6 +52,20 @@ test("teacher message changes require participant, recipient or assigned class",
   assert.deepEqual((await res.json()).changed_tables,["sa_messages"]);
 });
 
+test("teacher receives a payload-free inbox invalidation when a message is deleted", async()=>{
+  const DB=database({events:[
+    {cursor:31,table_name:"sa_messages",row_id:"private-message-id",operation:"delete",row_json:null,is_deleted:1}
+  ]});
+  const res=await handleRealtimeChanges(
+    new Request("https://worker.test/realtime/changes?after=30"),{DB},teacher
+  );
+  const body=await res.json();
+  assert.equal(res.status,200);
+  assert.deepEqual(body,{ok:true,cursor:31,changed_tables:["sa_messages"]});
+  assert.equal(JSON.stringify(body).includes("private-message-id"),false);
+  assert.equal(JSON.stringify(body).includes("message_text"),false);
+});
+
 test("manager change feed includes manager-only finance changes but exposes no row payload", async()=>{
   const DB=database({events:[
     {cursor:8,table_name:"sa_finance",row_id:"f1",operation:"insert",row_json:JSON.stringify({amount:100}),is_deleted:0}
