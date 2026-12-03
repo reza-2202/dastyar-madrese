@@ -36,6 +36,74 @@ async function defaultIdempotencyKey(actor, method, url, raw) {
   for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
   return "auto-" + btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
+async function executeReplayableBatch(request, env, actor, origin, plan, rowIds = null) {
+  const method = request.method.toUpperCase();
+  const url = new URL(request.url);
+  const wantsRepresentation = (request.headers.get("Prefer") || "").includes("return=representation");
+  const baseKey = request.headers.get("Idempotency-Key") ||
+    request.headers.get("X-Idempotency-Key") ||
+    await defaultIdempotencyKey(actor, method, url.href, JSON.stringify(plan.records));
+  const jobs = method === "POST"
+    ? plan.records.map((record, index) => ({ index, record, rowId: null }))
+    : (rowIds || []).map((rowId, index) => ({
+        index, rowId: String(rowId), record: method === "PATCH" ? plan.records[0] : null
+      }));
+  if (!jobs.length) return json({ ok: true, rows: [] }, 200, origin);
+  const returned = [];
+  for (const job of jobs) {
+    const target = new URL(url.origin + url.pathname);
+    if (method !== "POST") target.searchParams.set("id", "eq." + job.rowId);
+    else for (const [key,value] of url.searchParams.entries()) target.searchParams.append(key,value);
+    const headers = new Headers(request.headers);
+    const body = method === "DELETE" ? undefined : JSON.stringify(job.record);
+    const rowKey = await defaultIdempotencyKey(
+      actor, method, target.href + "#batch:" + job.index + ":" + baseKey, body || ""
+    );
+    headers.set("Idempotency-Key", rowKey);
+    const subRequest = new Request(target.href, { method, headers, body });
+    const result = await handlePostgrestMutation(subRequest, env, actor, origin);
+    if (!result.ok) {
+      let detail = {};
+      try { detail = await result.clone().json(); } catch {}
+      return json({
+        ok: false, error: detail.error || "batch_item_failed",
+        failed_index: job.index, completed_count: job.index,
+        replayable: true, partial_commit_possible: job.index > 0
+      }, result.status, origin);
+    }
+    if (wantsRepresentation && method !== "DELETE") {
+      try {
+        const rows = await result.json();
+        if (Array.isArray(rows)) returned.push(...rows);
+      } catch {}
+    }
+  }
+  return json(wantsRepresentation && method !== "DELETE" ? returned : [], 200, origin);
+}
+
+async function resolveBulkDeleteIds(DB, table, filters) {
+  let sql = "SELECT row_id FROM school_rows WHERE table_name=? AND is_deleted=0";
+  const args = [table];
+  const exact = (column) => filters.find(filter => filter.column === column && filter.operator === "eq");
+  if (filters.length === 1 && exact("id") && typeof exact("id").value === "string") {
+    return [exact("id").value];
+  }
+  if (filters.length === 1 && filters[0].column === "id" && filters[0].operator === "in") {
+    return filters[0].value;
+  }
+  if (table === "sa_attendance" && filters.length === 2 && exact("class_id") && exact("date")) {
+    sql += " AND json_extract(row_json,'$.class_id')=? AND json_extract(row_json,'$.date')=?";
+    args.push(String(exact("class_id").value), String(exact("date").value));
+  } else if (["sa_scores","sa_competencies"].includes(table) &&
+      filters.length === 1 && exact("student_id")) {
+    sql += " AND json_extract(row_json,'$.student_id')=?";
+    args.push(String(exact("student_id").value));
+  } else return null;
+  const found = await DB.prepare(sql + " LIMIT 101").bind(...args).all();
+  const rows = Array.isArray(found?.results) ? found.results : [];
+  if (rows.length > 100) return { error: "too_many_rows_for_safe_bulk_delete" };
+  return rows.map(row => row.row_id);
+}
 
 function fail(error, status, origin) {
   return json({ ok: false, error }, status, origin);
@@ -102,9 +170,27 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
     return fail(reason, reason.includes("payload_too_large") ? 413 : 400, origin);
   }
 
-  // This stage deliberately executes one row per request. It avoids partial
-  // success for multi-row PATCH/DELETE while the source RPC/trigger parity is
-  // being completed. The PWA can retry each row with a stable idempotency key.
+  // Multi-row requests are processed as individually journaled, deterministic
+  // idempotent operations. A partial response identifies the first failed row;
+  // retrying the original request safely replays committed rows and continues.
+  if (method === "POST" && plan.records.length > 1) {
+    return executeReplayableBatch(request, env, actor, origin, plan);
+  }
+  if (method === "PATCH" && plan.filters.length === 1 &&
+      plan.filters[0].column === "id" && plan.filters[0].operator === "in") {
+    return executeReplayableBatch(request, env, actor, plan, plan.filters[0].value);
+  }
+  if (method === "DELETE") {
+    const ids = await resolveBulkDeleteIds(env.DB, plan.table, plan.filters);
+    if (ids === null) return fail("delete_requires_supported_exact_filter", 400, origin);
+    if (ids.error) return fail(ids.error, 400, origin);
+    if (ids.length > 1) return executeReplayableBatch(request, env, actor, origin, plan, ids);
+    if (ids.length === 0) return json([], 200, origin);
+    if (plan.filters.length !== 1 || plan.filters[0].column !== "id" ||
+        plan.filters[0].operator !== "eq") {
+      return executeReplayableBatch(request, env, actor, origin, plan, ids);
+    }
+  }
   if (method !== "POST" && (plan.filters.length !== 1 ||
       plan.filters[0].column !== "id" || plan.filters[0].operator !== "eq" ||
       typeof plan.filters[0].value !== "string" || !plan.filters[0].value)) {
