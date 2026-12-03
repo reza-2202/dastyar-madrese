@@ -71,14 +71,14 @@ Deno.serve(async (req: Request) => {
   if (!constantTimeEqual(req.headers.get("x-replication-verify-secret") || "", VERIFY_SECRET)) {
     return reply({ ok: false, error: "unauthorized" }, 401);
   }
-  let body: any;
-  try { body = await req.json(); } catch { return reply({ ok: false, error: "invalid_json" }, 400); }
-  const watermark = body?.watermark;
-  if (!Number.isSafeInteger(watermark) || watermark < 0) {
-    return reply({ ok: false, error: "invalid_watermark" }, 400);
-  }
-
   try {
+    // Capture a fresh committed high-water mark under the source advisory-lock barrier.
+    const { data: capturedWatermark, error: captureError } =
+      await admin.rpc("sa_replication_capture_outbox_watermark");
+    const watermark = Number(capturedWatermark);
+    if (captureError || !Number.isSafeInteger(watermark) || watermark < 0) {
+      throw new Error("could_not_capture_fenced_source_watermark");
+    }
     const { data: statusRows, error: statusError } = await admin.rpc("sa_replication_watermark_status", {
       p_watermark: watermark,
     });
