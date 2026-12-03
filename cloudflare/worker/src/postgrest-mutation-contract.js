@@ -56,13 +56,23 @@ export function buildPostgrestMutationPlan({ method, url, body, contentLength = 
 
   const records = verb === "DELETE" ? [] : (Array.isArray(body) ? body : [body]);
   if (verb !== "DELETE" && (!records.length || records.length > MAX_ROWS)) return fail("invalid_mutation_record_count");
+  if (verb !== "DELETE") {
+    let serialized;
+    try { serialized = JSON.stringify(records); } catch { return fail("invalid_mutation_body"); }
+    if (new TextEncoder().encode(serialized).byteLength > MAX_BODY_BYTES) return fail("mutation_payload_too_large");
+  }
+  const insertIds = new Set();
   for (const record of records) {
     if (!record || typeof record !== "object" || Array.isArray(record)) return fail("mutation_record_must_be_object");
     const keys = Object.keys(record);
     if (!keys.length || keys.some(key => !IDENTIFIER.test(key) || !columns.has(key))) return fail("unknown_or_forbidden_mutation_column");
     if (keys.some(key => /password|token|secret|credential|service_role|api_key/i.test(key))) return fail("sensitive_mutation_field");
     if (verb === "PATCH" && Object.prototype.hasOwnProperty.call(record, "id")) return fail("primary_key_update_forbidden");
-    if (verb === "POST" && typeof record.id !== "string") return fail("string_primary_key_required");
+    if (verb === "POST") {
+      if (typeof record.id !== "string" || !record.id.trim() || record.id.length > 256) return fail("string_primary_key_required");
+      if (insertIds.has(record.id)) return fail("duplicate_primary_key_in_batch");
+      insertIds.add(record.id);
+    }
   }
   return Object.freeze({
     accepted_for_execution: false,
