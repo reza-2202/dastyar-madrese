@@ -81,3 +81,16 @@ At commit `dc0e02ecacc87c55b449bdcf98055dac652cd85a`:
 - PostgreSQL transactional-outbox workflow: run `47079933284` completed successfully; all isolated migration, transactional capture, snapshot fencing, access-denial and SQLite migration steps passed.
 
 Stage 5 remains **OPEN**. No mutation route is enabled, and no production deployment or Supabase write occurred.
+
+
+## Final verification for the current mutation-contract increment
+
+- Update and delete plans now require a positive primary-key filter (`id=eq...` or a bounded `id=in.(...)` list); non-key filters cannot authorize a mass update/delete plan.
+- Oversized primary-key lists are rejected.
+- Final current-code CI at `15c304648b62a49a0d94dab1fb94b0c0ee7c7581`:
+  - Standby Worker safety: run `47080255861` — success; 186 passed, 0 failed, 6 skipped (the six environment-dependent read API tests).
+  - Worker/schema contract: run `47080255852` — success; 192 passed, 0 failed, 0 skipped; 25 tables, 290 columns, 53 constraints and 49 indexes passed semantic DDL parity; 4 additional migration tests passed.
+  - PostgreSQL transactional outbox: run `47080255758` — success; all isolated PostgreSQL and SQLite migration/replication checks passed.
+- The mutation validator remains deliberately inert and is not wired to the Worker HTTP route. These CI results validate the current safety contract, not end-to-end live CRUD.
+
+**Final Stage 5 acceptance remains OPEN.** The missing acceptance items are execution-level CRUD parity, source-equivalent row/role/class authorization, trigger/foreign-key/unique/check behavior, and atomic write-plus-failback journal integration. No production or Supabase changes were made.
