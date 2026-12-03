@@ -131,6 +131,9 @@ BEGIN
   IF v_start_event_seq IS NULL OR v_start_event_seq < 0 THEN
     RAISE EXCEPTION 'fenced baseline did not persist its start watermark';
   END IF;
+  IF public.sa_replication_baseline_start_watermark(v_baseline) <> v_start_event_seq THEN
+    RAISE EXCEPTION 'service-role baseline start watermark RPC returned a different boundary';
+  END IF;
   SELECT public.sa_replication_capture_outbox_watermark() INTO v_watermark;
   IF v_watermark < v_start_event_seq THEN
     RAISE EXCEPTION 'outbox high-water mark moved backwards';
