@@ -7,7 +7,7 @@ function fakeDb(rows = {}) {
     let args = [];
     const q = { bind(...values) { args = values; return q; }, async first() {
       if (sql.includes("table_name='sa_students'")) return rows["sa_students:"+args[0]] || null;
-      if (sql.includes("table_name='sa_classes'")) return rows["sa_classes:"+args[0]] || stored({ id: args[0] });
+      if (sql.includes("table_name='sa_classes'")) return Object.prototype.hasOwnProperty.call(rows, "sa_classes:"+args[0]) ? rows["sa_classes:"+args[0]] : stored({ id: args[0] });
       if (sql.includes("FROM school_rows")) return rows[args[0]+":"+args[1]] || null;
       return null;
     }};
@@ -80,7 +80,7 @@ test("manager fast path cannot bypass unimplemented source workflows", async () 
 
 test("class and student master data are manager-only and student class is authoritative", async () => {
   const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
-  const DB = fakeDb();
+  const DB = fakeDb({"sa_classes:missing":null});
   assert.equal((await authorizeBackupMutation({DB,table:"sa_classes",operation:"insert",
     payload:{id:"class-a",label:"اول الف",grade:"1",section:"الف"},actor:manager})).ok,true);
   assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",
