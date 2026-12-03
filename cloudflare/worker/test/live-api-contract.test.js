@@ -27,7 +27,7 @@ test("RPC inventory matches all fourteen live PWA functions and exact argument n
     "set_teacher_parent_link_permission"
   ].sort());
   const pwaSource = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
-  const sourceRpcNames = [...new Set([...pwaSource.matchAll(/(?:\\.rpc|\\brpc)\\s*\\(\\s*(['"`])([^'"`]+)\\1/g)].map(match => match[2]))].sort();
+  const sourceRpcNames = [...new Set([...pwaSource.matchAll(/(?:\.rpc|\brpc)\s*\(\s*(['"])([^'"]+)\1/g)].map(match => match[2]))].sort();
   assert.deepEqual(Object.keys(PWA_RPC_CONTRACT).sort(), sourceRpcNames);
   assert.deepEqual(PWA_RPC_CONTRACT.sa_achievements_delete, ["p_username", "p_password", "p_id"]);
   assert.deepEqual(PWA_RPC_CONTRACT.sa_achievements_manager_hide, ["p_username", "p_password", "p_id", "p_hidden"]);
