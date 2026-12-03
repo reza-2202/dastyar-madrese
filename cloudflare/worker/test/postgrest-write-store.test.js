@@ -187,7 +187,7 @@ test("classwide homework task upsert is allowed only with deterministic source l
       active: true, created_at: "2026-12-03T10:00:00Z", updated_at: "2026-12-03T10:00:00Z" },
     actor
   });
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, true, result.error);
   assert.equal(result.row.source_type, "classwide");
   assert.equal(DB.calls.filter(call => call.sql && call.sql.includes("school_rows")).length > 0, true);
 });
