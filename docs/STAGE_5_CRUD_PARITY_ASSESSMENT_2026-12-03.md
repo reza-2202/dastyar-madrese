@@ -208,3 +208,8 @@ The Worker now enforces the source-reviewed primitive types/defaults/nullability
 Student DELETE remains deliberately disabled until the PWA's award-certificate Edge Function cleanup action is reproduced. Other blocked dependencies remain: guidance/homework task trigger parity, achievements RPCs, documents/Storage, messages/read-state behavior, and auth-managed user lifecycle.
 
 The current implementation is still **not production-ready**: a bounded batch is replay-safe per row but not one all-or-nothing transaction; full PWA end-to-end testing against the actual reverse-sync/failback apply path and storage/edge/RPC compatibility remain required. No production D1 migration, Worker deployment, Supabase mutation, main-branch change, or live Pages change has been performed.
+
+
+## Latest bounded homework completion increment
+
+The enabled set now contains fourteen resources (forty of forty-two possible CRUD operations). `sa_homework_tasks` is partial: classwide task upsert and classwide source-ID updates are enabled; direct DELETE remains denied because the PWA archives/restores tasks by updating `active`. Existing guidance-generated task rows may receive only completion/archive-field updates (`active`, `completed_at`, `completed_by`, `completed_role`, `updated_at`); guidance task creation, content changes, and `sa_student_guidance` writes remain blocked until the source trigger is reproduced. `sa_students` is also partial: manager insert/update are enabled; delete awaits award cleanup parity.
