@@ -124,7 +124,14 @@ test("finance teacher inserts stay pending in their class; approval and mutation
 
 
 test("teachers may mutate only deterministic classwide homework tasks in their assigned class", async () => {
-  const DB = fakeDb({"sa_students:student-1":stored({id:"student-1",class_id:"class-a"})});
+  const DB = fakeDb({
+    "sa_students:student-1":stored({id:"student-1",class_id:"class-a"}),
+    "sa_homework_tasks:0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233":stored({
+      id:"0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233", guidance_id:"classwide-task-1-student-1",
+      student_id:"student-1", class_id:"class-a", source_type:"classwide", source_id:"task-1",
+      homework:"تمرین", due_date:"2026-12-04", active:true
+    })
+  });
   const payload = {
     id:"0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
     guidance_id:"classwide-task-1-student-1", student_id:"student-1", class_id:"class-a",
