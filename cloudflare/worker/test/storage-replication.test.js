@@ -88,6 +88,31 @@ test("signed put verifies content hash and writes R2 plus D1 manifest", async ()
   assert.equal(state.rows.get("teacher-documents/folder/report.pdf").byte_size, OBJECT.byteLength);
 });
 
+
+test("accepts live bucket MIME types for WEBP and teacher-document MP4", async () => {
+  const cases = [
+    { bucket: "teacher-documents", type: "image/webp", key: "folder/image.webp" },
+    { bucket: "teacher-documents", type: "video/mp4", key: "folder/video.mp4" },
+    { bucket: "teacher-shared-inbox", type: "image/webp", key: "folder/image.webp" }
+  ];
+  for (const item of cases) {
+    const state = fakeEnvironment();
+    const response = await handleStorageReplication(await makeRequest("put", {
+      bytes: OBJECT, bucket: item.bucket, type: item.type, key: item.key
+    }), state.env, "", "put");
+    assert.equal(response.status, 200, item.bucket + " " + item.type);
+  }
+});
+
+test("does not allow MP4 in buckets whose live policy excludes video", async () => {
+  const state = fakeEnvironment();
+  const response = await handleStorageReplication(await makeRequest("put", {
+    bytes: OBJECT, bucket: "teacher-shared-inbox", type: "video/mp4", key: "folder/video.mp4"
+  }), state.env, "", "put");
+  assert.equal(response.status, 400);
+  assert.equal(state.objects.size, 0);
+});
+
 test("rejects path traversal and content hash mismatch before R2 writes", async () => {
   const state = fakeEnvironment();
   let response = await handleStorageReplication(await makeRequest("put", { bytes: OBJECT, key: "../secret.pdf" }), state.env, "", "put");
