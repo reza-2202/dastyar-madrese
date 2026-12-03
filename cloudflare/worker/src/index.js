@@ -295,7 +295,7 @@ export default {
       if (url.pathname === "/health" && request.method === "GET") {
         await env.DB.prepare("SELECT 1").first();
         // Infrastructure health is not the same as school API readiness.
-        // Binary baseline is reported only after R2 HEAD/hash reconciliation.
+        // Binary storage is explicitly deferred for this school failover scope.
         let storageComplete = false;
         try {
           const storageState = await env.DB.prepare(
