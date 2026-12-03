@@ -25,7 +25,7 @@ function fakeDb() {
         bind(...args) { this.args = args; return this; },
         async first() {
           if (sql.includes("FROM school_migration_state")) return { ...state };
-          if (sql.includes("FROM school_replication_baseline_fences")) return fences.has(statement.args[0]) ? { baseline_id: statement.args[0] } : null;
+          if (sql.includes("SELECT baseline_id FROM school_replication_baseline_fences")) return fences.has(statement.args[0]) ? { baseline_id: statement.args[0] } : null;
           if (sql.includes("FROM school_replication_baselines")) {
             if (sql.includes("NOT EXISTS") && fences.has(statement.args[statement.args.length - 1])) return null;
             return baselines.get(statement.args[0]) || null;
