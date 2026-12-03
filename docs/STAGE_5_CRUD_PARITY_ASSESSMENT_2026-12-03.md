@@ -129,3 +129,15 @@ CI at code commit `585cba5284996fd6f92c9d51869aa51a179ba80a`:
 - PostgreSQL replication/outbox: run `47086267432` — success.
 
 **Stage 5 remains OPEN.** This increment closes a manager authorization bypass and strengthens defense in depth, but it does not establish source-equivalent defaults, constraints, foreign-key behavior, triggers, or complete failback compatibility. The write modules remain intentionally disconnected from the HTTP route. No production deployment, Supabase write, real school data mutation, or teacher traffic change occurred.
+
+## Final closure audit (2026-12-03)
+
+A further code-level review was performed before considering Stage 5 closure. It found three release-blocking gaps that the passing unit suites do not cover:
+
+1. **No HTTP execution path:** `cloudflare/worker/src/index.js` still returns HTTP 501 `standby_mutation_api_not_enabled` for every non-GET `/rest/v1/*` request. The parser, authorization module, and durable writer are not composed into a request handler. Therefore no end-to-end authenticated PostgREST CRUD operation exists.
+2. **Retry idempotency is not implemented for client mutations:** `commitJournaledBackupMutation` generates a fresh random event ID on each call and has no caller-supplied idempotency key or durable replay-response lookup. Retrying the same logical PATCH/POST can create another revision/event. This fails the required exactly-once logical mutation acceptance test even though each individual D1 row+journal pair is atomic.
+3. **Per-table source constraint/default parity is incomplete:** the generic JSON-row writer checks column names and payload size, but does not yet validate the live source table's SQL types, nullability, defaults, CHECK constraints, and FK semantics before committing a pending failback event. The primary failback function can reject such an event, so atomicity at D1 alone is not enough to claim safe CRUD parity.
+
+Because of these gaps, connecting the writer to `/rest/v1/*` or declaring Stage 5 complete would be unsafe. The current 501 behavior and disconnected writer are intentionally retained. This audit does not change `main`, Supabase, deployed D1, Pages, or teacher traffic.
+
+**Acceptance decision: Stage 5 remains OPEN. Stage 6 must not start.** Closure requires a durable idempotency contract and replay tests, a request handler with authenticated actor/scope wiring, and source-equivalent validation for every enabled table before end-to-end POST/PATCH/DELETE tests can pass.
