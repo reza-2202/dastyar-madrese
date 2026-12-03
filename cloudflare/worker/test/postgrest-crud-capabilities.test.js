@@ -25,15 +25,15 @@ test("only the ten reviewed resources expose the three implemented CRUD operatio
   ]);
   for (const [table, capability] of Object.entries(POSTGREST_CRUD_CAPABILITIES)) {
     const expected = enabled.has(table);
-    assert.equal(capability.status, expected ? "enabled" : "disabled", table);
+    assert.equal(capability.status, expected ? (table === "sa_students" ? "partial" : "enabled") : "disabled", table);
     assert.equal(capability.insert, expected, table);
     assert.equal(capability.update, expected, table);
-    assert.equal(capability.delete, expected, table);
+    assert.equal(capability.delete, expected && table !== "sa_students", table);
     assert.ok(capability.reasonCode, table);
     assert.ok(capability.reason, table);
   }
   assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledTables, 13);
-  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledOperations, 39);
+  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledOperations, 38);
 });
 
 test("noncanonical and sensitive resources have explicit non-generic classifications", () => {
