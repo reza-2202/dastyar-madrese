@@ -44,7 +44,7 @@ test("teacher cannot write manager-only, sensitive, unknown or ambiguous resourc
   const DB = fakeDb();
   assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",operation:"insert",payload:{id:"f1"},actor:teacher})).error,"write_resource_blocked");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_messages",operation:"insert",payload:{id:"m1"},actor:teacher})).error,"write_resource_blocked");
-  assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",payload:{id:"st1"},actor:teacher})).error,"write_resource_blocked");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",payload:{id:"st1"},actor:teacher})).error,"manager_role_required");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",payload:{id:"a1",class_id:"class-a",password:"x"},actor:teacher})).error,"sensitive_column_forbidden");
 });
 
@@ -67,7 +67,7 @@ test("updates and deletes require an existing row and authorize its merged/curre
 test("manager fast path cannot bypass unimplemented source workflows", async () => {
   const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
   const DB = fakeDb();
-  for (const table of ["sa_finance","sa_classes","sa_documents","sa_student_guidance",
+  for (const table of ["sa_finance","sa_documents","sa_student_guidance",
     "sa_homework_tasks","sa_messages"]) {
     const result = await authorizeBackupMutation({
       DB, table, operation:"insert", payload:{id:"x"}, actor:manager
@@ -75,4 +75,16 @@ test("manager fast path cannot bypass unimplemented source workflows", async () 
     assert.equal(result.ok, false, table);
     assert.equal(result.error, "write_resource_blocked", table);
   }
+});
+
+
+test("class and student master data are manager-only and student class is authoritative", async () => {
+  const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
+  const DB = fakeDb();
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_classes",operation:"insert",
+    payload:{id:"class-a",label:"اول الف",grade:"1",section:"الف"},actor:manager})).ok,true);
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",
+    payload:{id:"student-1",first_name:"علی",last_name:"رضایی",code:"STU-1",class_id:"class-a"},actor:manager})).ok,true);
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",
+    payload:{id:"student-2",first_name:"سارا",last_name:"رضایی",code:"STU-2",class_id:"missing"},actor:manager})).error,"class_not_found");
 });
