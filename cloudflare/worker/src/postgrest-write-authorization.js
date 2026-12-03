@@ -3,7 +3,15 @@
 // call authorizeBackupMutation with the authenticated session actor before writes.
 import { PWA_API_SCHEMA } from "./live-api-schema.js";
 
-const BLOCKED = new Set(["sa_users", "sa_parent_contacts", "sa_messages", "sa_students"]);
+// These resources require source-side RPC, trigger, storage, or manager workflow
+// parity that the generic JSON-row writer does not implement. Deny them BEFORE
+// the manager fast path as well as for teachers.
+const BLOCKED = new Set([
+  "sa_users", "sa_parent_contacts", "sa_messages", "sa_students",
+  "sa_finance", "sa_classes", "sa_documents", "sa_student_guidance",
+  "sa_homework_tasks", "sa_homework_feedback", "sa_class_homework_feedback",
+  "sa_achievements",
+]);
 const MANAGER_ONLY = new Set(["sa_finance", "sa_classes"]);
 const CLASS_SCOPED = new Set([
   "sa_activities", "sa_attendance", "sa_class_homework",
