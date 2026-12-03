@@ -104,3 +104,6 @@ Although manager-only student INSERT/UPDATE are enabled with the source `code` u
 ## Classwide homework task source behavior
 
 Classwide homework task rows are now enabled only when `source_type=classwide`, `source_id` points to a live `sa_class_homework` parent, and `guidance_id` exactly equals `classwide-${source_id}-${student_id}`. The D1 mirror enforces unique `guidance_id`. Upserts require `on_conflict=guidance_id`; source UUID defaults are generated deterministically from the request idempotency key. Teachers may update classwide task fields and archive/restore state only inside their assigned class. Bounded updates by the exact classwide `source_id` filter are individually authorized and journaled. Direct task DELETE and all non-classwide/guidance-triggered task writes remain denied.
+
+
+Existing guidance-generated task rows from the verified baseline can be marked completed/restored using only `active`, `completed_at`, `completed_by`, `completed_role`, and `updated_at`. Guidance-generated task creation and content edits remain blocked because their source-side `sa_student_guidance` trigger is not yet reproduced. This preserves existing task history without fabricating trigger effects.
