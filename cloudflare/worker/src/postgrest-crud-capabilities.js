@@ -1,8 +1,7 @@
 import { PWA_API_SCHEMA } from "./live-api-schema.js";
 
-// Stage 5 source-parity gate. This is intentionally metadata-only: no table is
-// writable until its source constraints, role/scope rules, side effects and
-// failback apply contract have independent passing acceptance tests.
+// Stage 5 source-parity matrix. Only explicitly reviewed resources are enabled;
+// partial capabilities retain their source workflow blockers as operation-level denials.
 const reasons = Object.freeze({
   candidate: "source_parity_and_end_to_end_crud_not_yet_accepted",
   rpc: "source_rpc_role_and_business_rules_not_reproduced",
