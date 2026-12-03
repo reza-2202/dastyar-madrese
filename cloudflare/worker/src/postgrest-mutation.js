@@ -155,7 +155,7 @@ async function validateSourceReferences(DB, table, operation, row) {
     const parentClass = await findLiveRow(DB, "sa_classes", row.class_id);
     if (!parentClass || Number(parentClass.is_deleted) === 1) return "source_fk_violation:class_id";
   }
-  if (table === "sa_homework_tasks") {
+  if (table === "sa_homework_tasks" && row.source_type === "classwide") {
     const parent = await findLiveRow(DB, "sa_class_homework", row.source_id);
     if (!parent || Number(parent.is_deleted) === 1) return "source_fk_violation:source_id";
     let parentRow;
