@@ -95,3 +95,13 @@ The source manifest is now committed and the table/column inventory comparison i
 6. Re-run the parity suite and attach CI evidence.
 
 **Status: Stage 3 is underway, not signed off.** Table/column inventory is exact; semantic DDL parity and executable tests remain. `api_ready` and `teacher_traffic_enabled` must stay false. Supabase remains primary and unchanged.
+
+
+## CI evidence added after this report was drafted
+
+- Added `cloudflare/d1/lab/check-supabase-schema-inventory.mjs`.
+- Added the check to `.github/workflows/school-failover-worker-tests.yml`.
+- GitHub Actions run **47070633667** completed successfully. The new step “Verify D1 table and column inventory against authoritative Supabase schema” passed, and the complete Worker safety job concluded success.
+- The separate PostgreSQL/D1 replication workflow run **47070633918** was still in progress at the time of this report update; it is not evidence for Stage 3 semantic schema parity.
+
+The successful CI step proves only exact table-name and ordered-column inventory parity against the committed Supabase manifest. It does not yet test type/default/constraint/index equivalence.
