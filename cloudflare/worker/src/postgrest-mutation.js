@@ -60,6 +60,10 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
     });
   } catch (error) {
     const reason = error?.message || "invalid_postgrest_mutation";
+    const table = url.pathname.split("/").pop() || "";
+    const blockedReason = getPostgrestMutationBlockReason(table);
+    if (blockedReason !== "source_crud_parity_and_failback_acceptance_required" &&
+        blockedReason !== "table_not_allowlisted") return fail(blockedReason, 501, origin);
     return fail(reason, reason.includes("payload_too_large") ? 413 : 400, origin);
   }
 
