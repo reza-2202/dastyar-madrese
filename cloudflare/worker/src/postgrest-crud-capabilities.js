@@ -13,7 +13,8 @@ const reasons = Object.freeze({
   messaging: "message_visibility_and_read_state_rules_not_reproduced",
   sensitive: "sensitive_token_or_bootstrap_resource_never_generic_crud",
   noncanonical: "not_a_live_supabase_relation",
-  accepted: "source_catalog_validation_authorization_and_journal_tests_passed"
+  accepted: "source_catalog_validation_authorization_and_journal_tests_passed",
+  studentDelete: "student_delete_requires_award_certificate_edge_function_parity"
 });
 
 const blocked = Object.freeze({
@@ -42,17 +43,18 @@ const enabled = new Set([
   "sa_scores", "sa_weekly_schedules"
 ]);
 
+const deleteDisabled = new Set(["sa_students"]);
 const entries = {};
 for (const table of Object.keys(PWA_API_SCHEMA)) {
   const isEnabled = enabled.has(table);
   const reasonCode = isEnabled ? "accepted" : (blocked[table] || "candidate");
   entries[table] = Object.freeze({
-    status: isEnabled ? "enabled" : "disabled",
+    status: isEnabled ? (deleteDisabled.has(table) ? "partial" : "enabled") : "disabled",
     insert: isEnabled,
     update: isEnabled,
-    delete: isEnabled,
-    reasonCode,
-    reason: reasons[reasonCode]
+    delete: isEnabled && !deleteDisabled.has(table),
+    reasonCode: deleteDisabled.has(table) ? "studentDelete" : reasonCode,
+    reason: reasons[deleteDisabled.has(table) ? "studentDelete" : reasonCode]
   });
 }
 for (const [table, reasonCode] of Object.entries(sourceOnly)) {
@@ -72,5 +74,5 @@ export const POSTGREST_CRUD_CAPABILITY_SUMMARY = Object.freeze({
   pwaSchemaEntries: Object.keys(PWA_API_SCHEMA).length,
   sourceOnlyEntries: Object.keys(sourceOnly).length,
   enabledTables: enabled.size,
-  enabledOperations: enabled.size * 3
+  enabledOperations: enabled.size * 3 - deleteDisabled.size
 });
