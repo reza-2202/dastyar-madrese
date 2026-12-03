@@ -368,6 +368,15 @@ test("source UUID defaults generate deterministic IDs for class homework and fee
   const homeworkRow = (await homework.json())[0];
   assert.match(homeworkRow.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.equal(homeworkRow.active, true);
+  const homeworkRetry = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_class_homework", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify({
+      class_id: "class-1", class_name: "اول الف", title: "تمرین", items: ["۱"],
+      assigned_by: "مدیر", assigned_username: "manager", due_date: "2026-12-04"
+    })
+  }), env, manager, origin);
+  assert.equal(homeworkRetry.status, 200);
+  assert.equal((await homeworkRetry.json())[0].id, homeworkRow.id);
   const feedback = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_class_homework_feedback", {
     method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
     body: JSON.stringify({ task_id: parentId, class_id: "class-1", student_id: "student-1", status: "done" })
