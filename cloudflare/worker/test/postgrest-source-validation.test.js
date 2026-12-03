@@ -4,8 +4,9 @@ import { prepareSourceCompatibleRow, SOURCE_CRUD_TABLES } from "../src/postgrest
 
 test("source codec enables only the reviewed CRUD subset", () => {
   assert.deepEqual(SOURCE_CRUD_TABLES, [
-    "sa_activities", "sa_attendance", "sa_class_homework", "sa_competencies",
-    "sa_discipline", "sa_evaluations", "sa_scores", "sa_weekly_schedules"
+    "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
+    "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
+    "sa_scores", "sa_weekly_schedules"
   ]);
 });
 
@@ -57,4 +58,20 @@ test("unknown tables are denied instead of receiving generic JSON writes", () =>
   assert.deepEqual(prepareSourceCompatibleRow("sa_students", { id: "s1" }), {
     ok: false, error: "source_crud_schema_not_enabled"
   });
+});
+
+
+test("homework feedback enforces source status CHECKs and UUID task references", () => {
+  const valid = prepareSourceCompatibleRow("sa_class_homework_feedback", {
+    id: "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+    task_id: "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+    class_id: "class-1", student_id: "student-1", status: "done"
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.row.comment, "");
+  assert.equal(prepareSourceCompatibleRow("sa_class_homework_feedback", {
+    id: "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+    task_id: "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+    class_id: "class-1", student_id: "student-1", status: "finished"
+  }).error, "source_check_violation:status");
 });
