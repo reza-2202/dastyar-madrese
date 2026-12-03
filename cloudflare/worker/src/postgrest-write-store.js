@@ -81,18 +81,44 @@ async function findConflictRow(DB, table, target, payload) {
  */
 export async function commitJournaledBackupMutation({
   DB, table, rowId, operation, payload = null, actor, schemaVersion = 1,
-  conflictTarget = null,
+  conflictTarget = null, idempotencyKey = null,
 }) {
   if (!DB || typeof DB.prepare !== "function" || typeof DB.batch !== "function") {
     return result(false, 503, "backup_database_unavailable");
   }
   if (!validActor(actor)) return result(false, 401, "authenticated_actor_required");
+  if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{16,128}$/.test(idempotencyKey)) {
+    return result(false, 400, "valid_idempotency_key_required");
+  }
   const schema = PWA_API_SCHEMA[table];
   if (!schema || BLOCKED_TABLES.has(table)) return result(false, 403, "write_resource_blocked");
   if (!["insert", "upsert", "update", "delete"].includes(operation)) {
     return result(false, 400, "unsupported_mutation");
   }
   if (schemaVersion !== 1) return result(false, 409, "unsupported_schema_version");
+  const requestHash = await digest(stableJson({
+    actorUserId: actor.userId, table, rowId: rowId ?? null, operation,
+    payload, schemaVersion, conflictTarget,
+  }));
+  const readIdempotency = async () => DB.prepare(
+    "SELECT request_hash,response_json FROM school_mutation_idempotency WHERE actor_user_id=? AND idempotency_key=?"
+  ).bind(actor.userId, idempotencyKey).first();
+  const replayIdempotency = async () => {
+    const saved = await readIdempotency();
+    if (!saved) return null;
+    if (saved.request_hash !== requestHash) return result(false, 409, "idempotency_key_reused_with_different_request");
+    try {
+      const cached = JSON.parse(saved.response_json);
+      if (!cached || typeof cached !== "object" || Array.isArray(cached)) {
+        return result(false, 500, "stored_idempotency_response_invalid");
+      }
+      return { ...cached, replayed: true };
+    } catch {
+      return result(false, 500, "stored_idempotency_response_invalid");
+    }
+  };
+  const replay = await replayIdempotency();
+  if (replay) return replay;
   const conflictKey = conflictTarget === null ? null : table + ":" + conflictTarget;
   const conflictColumns = conflictKey ? CONFLICT_TARGETS[conflictKey] : null;
   if (conflictTarget !== null && (operation !== "upsert" || !conflictColumns)) {
@@ -257,6 +283,11 @@ export async function commitJournaledBackupMutation({
       table,resolvedRowId,revision,epoch);
   }
 
+  const successResponse = result(true, 200, null, {
+    rowId: resolvedRowId, eventId, rowRevision: nextRevision, authorityEpoch: epoch,
+    row: operation === "delete" ? null : nextPayload,
+    syncStatus: "pending",
+  });
   const journal = DB.prepare(`
     INSERT INTO school_change_journal
       (change_id,source_device,table_name,row_id,operation,payload_json,occurred_at,
@@ -269,22 +300,32 @@ export async function commitJournaledBackupMutation({
   `).bind(eventId,sourceDevice,table,resolvedRowId,event.operation,
     operation === "delete" ? null : rowJson,occurredAt,eventHash,nextRevision,schemaVersion,epoch,
     table,resolvedRowId,eventId,nextRevision,rowHash,epoch);
+  const idempotency = DB.prepare(`
+    INSERT INTO school_mutation_idempotency
+      (actor_user_id,idempotency_key,request_hash,response_json,authority_epoch,created_at)
+    SELECT ?,?,?,?,?,?
+    WHERE EXISTS (SELECT 1 FROM school_change_journal
+      WHERE change_id=? AND direction='backup_to_primary' AND sync_status='pending')
+      AND NOT EXISTS (SELECT 1 FROM school_mutation_idempotency
+        WHERE actor_user_id=? AND idempotency_key=?)
+  `).bind(actor.userId,idempotencyKey,requestHash,JSON.stringify(successResponse),epoch,occurredAt,
+    eventId,actor.userId,idempotencyKey);
 
   let committed;
   try {
-    committed = await DB.batch([mutation, journal]);
+    committed = await DB.batch([mutation, journal, idempotency]);
   } catch {
-    // D1 batch is transactional; any SQL failure rolls back both row and journal.
+    const concurrentReplay = await replayIdempotency();
+    if (concurrentReplay) return concurrentReplay;
     return result(false, 500, "atomic_backup_write_failed");
   }
   const rowChanges = Number(committed?.[0]?.meta?.changes || 0);
   const journalChanges = Number(committed?.[1]?.meta?.changes || 0);
-  if (rowChanges !== 1 || journalChanges !== 1) {
+  const idempotencyChanges = Number(committed?.[2]?.meta?.changes || 0);
+  if (rowChanges !== 1 || journalChanges !== 1 || idempotencyChanges !== 1) {
+    const concurrentReplay = await replayIdempotency();
+    if (concurrentReplay) return concurrentReplay;
     return result(false, 409, "concurrent_write_or_authority_change");
   }
-  return result(true, 200, null, {
-    rowId: resolvedRowId, eventId, rowRevision: nextRevision, authorityEpoch: epoch,
-    row: operation === "delete" ? null : nextPayload,
-    syncStatus: "pending",
-  });
+  return successResponse;
 }
