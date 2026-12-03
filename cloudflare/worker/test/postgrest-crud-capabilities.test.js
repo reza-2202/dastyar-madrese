@@ -19,7 +19,7 @@ test("Stage 5 CRUD matrix explicitly classifies all 25 canonical source tables p
 
 test("only the ten reviewed resources expose the three implemented CRUD operations", () => {
   const enabled = new Set([
-    "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
+    "sa_classes", "sa_students", "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
     "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
     "sa_scores", "sa_weekly_schedules"
   ]);
@@ -32,8 +32,8 @@ test("only the ten reviewed resources expose the three implemented CRUD operatio
     assert.ok(capability.reasonCode, table);
     assert.ok(capability.reason, table);
   }
-  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledTables, 10);
-  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledOperations, 30);
+  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledTables, 12);
+  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledOperations, 36);
 });
 
 test("noncanonical and sensitive resources have explicit non-generic classifications", () => {
