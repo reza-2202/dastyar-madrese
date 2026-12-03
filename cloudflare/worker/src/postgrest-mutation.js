@@ -57,7 +57,7 @@ async function executeReplayableBatch(request, env, actor, origin, plan, rowIds 
     const headers = new Headers(request.headers);
     const body = method === "DELETE" ? undefined : JSON.stringify(job.record);
     const rowKey = await defaultIdempotencyKey(
-      actor, method, target.href + "#batch:" + job.index + ":" + baseKey, body || ""
+      actor, method, target.href + "#batch:" + job.index + ":" + baseKey, ""
     );
     headers.set("Idempotency-Key", rowKey);
     const subRequest = new Request(target.href, { method, headers, body });
