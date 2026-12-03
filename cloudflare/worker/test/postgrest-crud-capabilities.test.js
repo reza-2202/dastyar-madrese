@@ -14,7 +14,7 @@ test("Stage 5 CRUD matrix explicitly classifies all 25 canonical source tables p
   assert.equal(Object.keys(entries).length, 26);
   assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.sourceCanonicalTables, 25);
   assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.pwaSchemaEntries, 19);
-  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.sourceOnlyEntries, 6);
+  assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.sourceOnlyEntries, 7);
 });
 
 test("every table and every generic CRUD operation stays explicitly fail-closed", () => {
