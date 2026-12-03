@@ -237,3 +237,40 @@ test("bulk attendance deletion by exact class and date enumerates and journals e
   assert.deepEqual(await result.json(), []);
   assert.equal(env.calls.filter(call => call.batch === 3).length, 2);
 });
+
+
+test("manager can create a student only with an existing class reference", async () => {
+  const rows = {
+    "sa_classes:class-1": { row_json: JSON.stringify({ id: "class-1" }), is_deleted: 0 }
+  };
+  const env = writableEnv(null, rows);
+  const row = { id: "student-new-1", first_name: "علی", last_name: "رضایی", code: "STU-NEW-1", class_id: "class-1" };
+  const result = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_students", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify(row)
+  }), env, manager, origin);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json())[0].code, row.code);
+});
+
+test("teacher cannot create or change class/student master data", async () => {
+  const env = writableEnv();
+  const result = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_students", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "student-t1", first_name: "Test", last_name: "Teacher", code: "T-1" })
+  }), env, actor, origin);
+  assert.equal(result.status, 403);
+  assert.match(await result.text(), /manager_role_required/);
+  assert.equal(env.calls.some(call => call.batch === 3), false);
+});
+
+test("class deletion is restricted while students reference that class", async () => {
+  const existing = { row_json: JSON.stringify({ id: "class-1", label: "اول الف", grade: "1", section: "الف" }), row_revision: 2, is_deleted: 0 };
+  const env = writableEnv(existing, { "child:sa_students": { row_id: "student-1" } });
+  const result = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_classes?id=eq.class-1", { method: "DELETE" }
+  ), env, manager, origin);
+  assert.equal(result.status, 409);
+  assert.match(await result.text(), /source_fk_restrict:sa_students/);
+  assert.equal(env.calls.some(call => call.batch === 3), false);
+});
