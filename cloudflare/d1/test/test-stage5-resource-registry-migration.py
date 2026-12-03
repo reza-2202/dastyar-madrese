@@ -24,9 +24,10 @@ db.executescript((root / "migrations/0022_enable_stage5_supported_crud_resources
 
 enabled = {row[0] for row in db.execute("SELECT table_name FROM school_api_schema_registry WHERE enabled=1")}
 expected = {
-    "sa_activities", "sa_attendance", "sa_class_homework", "sa_competencies",
-    "sa_discipline", "sa_evaluations", "sa_scores", "sa_weekly_schedules"
+    "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
+    "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
+    "sa_scores", "sa_weekly_schedules"
 }
 assert enabled == expected, (enabled, expected)
 assert db.execute("SELECT COUNT(*) FROM school_api_schema_registry WHERE enabled=0").fetchone()[0] == len(tables) - len(expected)
-print("Stage 5 registry migration passed: exactly eight reviewed resources enabled; all others remain disabled.")
+print("Stage 5 registry migration passed: exactly ten reviewed resources enabled; all others remain disabled.")
