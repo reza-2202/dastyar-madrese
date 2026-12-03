@@ -31,3 +31,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_school_rows_scores_student_subject
   WHERE table_name='sa_scores' AND is_deleted=0
     AND json_extract(row_json, '$.student_id') IS NOT NULL
     AND json_extract(row_json, '$.subject') IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_school_rows_students_code
+  ON school_rows(json_extract(row_json, '$.code'))
+  WHERE table_name='sa_students' AND is_deleted=0
+    AND json_extract(row_json, '$.code') IS NOT NULL;
