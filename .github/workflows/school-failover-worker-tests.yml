@@ -36,6 +36,8 @@ jobs:
         run: node cloudflare/d1/lab/test-supabase-d1-codecs.mjs
       - name: Execute canonical D1 schema in SQLite
         run: python cloudflare/d1/lab/test-supabase-authoritative-d1-schema.py
+      - name: Verify additive auth session revision migration
+        run: python cloudflare/d1/test/test-auth-session-revision-migration.py
       - name: Run Worker safety contract tests
         working-directory: cloudflare/worker
         run: npm test
