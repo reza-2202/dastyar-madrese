@@ -9,11 +9,11 @@ import { PWA_API_SCHEMA } from "./live-api-schema.js";
 const BLOCKED = new Set([
   "sa_users", "sa_parent_contacts", "sa_messages",
   "sa_documents", "sa_student_guidance",
-  "sa_homework_tasks", "sa_achievements",
+  "sa_achievements",
 ]);
 const MANAGER_ONLY = new Set(["sa_classes", "sa_students"]);
 const CLASS_SCOPED = new Set([
-  "sa_activities", "sa_attendance", "sa_class_homework", "sa_finance",
+  "sa_activities", "sa_attendance", "sa_class_homework", "sa_homework_tasks", "sa_finance",
   "sa_class_homework_feedback", "sa_discipline", "sa_evaluations",
   "sa_homework_feedback", "sa_homework_tasks", "sa_student_guidance",
   "sa_documents", "sa_weekly_schedules",
@@ -116,7 +116,20 @@ export async function authorizeBackupMutation({
   if (referencedClassId !== undefined && referencedClassId !== null && referencedClassId !== "") {
     if (!await loadClass(DB, String(referencedClassId))) return deny("class_not_found", 409);
   }
+  if (table === "sa_homework_tasks") {
+    if (operation === "delete") return deny("homework_task_delete_requires_archive_workflow", 501);
+    if (proposed.source_type !== "classwide" || !proposed.source_id || !proposed.student_id) {
+      return deny("homework_task_guidance_trigger_parity_required", 501);
+    }
+    const expectedGuidanceId = "classwide-" + String(proposed.source_id) + "-" + String(proposed.student_id);
+    if (proposed.guidance_id !== expectedGuidanceId) return deny("homework_task_guidance_id_mismatch", 409);
+  }
   if (actor.role === "manager") return { ok: true, policy: "manager_with_reference_checks" };
+  if (table === "sa_homework_tasks" && proposed.assigned_role !== undefined &&
+      proposed.assigned_role !== "teacher") return deny("homework_task_assigned_role_mismatch");
+  if (table === "sa_homework_tasks" && proposed.completed_role !== undefined &&
+      proposed.completed_role !== null && proposed.completed_role !== "" &&
+      proposed.completed_role !== "teacher") return deny("homework_task_completed_role_mismatch");
   if (table === "sa_finance" && actor.role === "teacher") {
     if (proposed.status !== undefined && proposed.status !== "pending") {
       return deny("finance_teacher_insert_must_be_pending");
@@ -145,7 +158,7 @@ export async function authorizeBackupMutation({
       existing && existing.status && existing.status !== "pending") {
     return deny("manager_reviewed_discipline_record_locked");
   }
-  for (const field of ["recorded_by","created_by","assigned_by","teacher_name"]) {
+  for (const field of ["recorded_by","created_by","assigned_by","teacher_name","completed_by"]) {
     if (incomingKeys.includes(field) && payload[field] !== null && payload[field] !== undefined &&
         String(payload[field]).trim() !== actor.username &&
         String(payload[field]).trim() !== actor.displayName) {
