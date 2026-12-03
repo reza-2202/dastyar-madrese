@@ -141,3 +141,26 @@ A further code-level review was performed before considering Stage 5 closure. It
 Because of these gaps, connecting the writer to `/rest/v1/*` or declaring Stage 5 complete would be unsafe. The current 501 behavior and disconnected writer are intentionally retained. This audit does not change `main`, Supabase, deployed D1, Pages, or teacher traffic.
 
 **Acceptance decision: Stage 5 remains OPEN. Stage 6 must not start.** Closure requires a durable idempotency contract and replay tests, a request handler with authenticated actor/scope wiring, and source-equivalent validation for every enabled table before end-to-end POST/PATCH/DELETE tests can pass.
+## Idempotency hardening progress (2026-12-03)
+
+Implemented a durable idempotency receipt for the un-routed standby mutation primitive:
+
+- New additive D1 migration: `cloudflare/d1/migrations/0020_school_mutation_idempotency.sql`.
+- New receipt key is scoped to the authenticated actor and requires a bounded 16–128 character caller key.
+- The canonical request fingerprint binds actor, table, row ID, operation, payload, schema version, and conflict target.
+- The original successful response is persisted in the same D1 batch as the row mutation and `backup_to_primary` journal event. A successful response is returned only when all three statements report one committed change.
+- An exact retry returns the saved response and original event ID without creating another row revision or journal event. Reusing the same key with a different request returns HTTP-contract status 409.
+- A concurrent unique-key race is resolved by reading the winning durable receipt; it is not acknowledged as a second write.
+- Receipts have no automatic expiry. The client must generate a new UUID/key for every logical mutation. Cleanup/retention is intentionally not automated until a safe policy is agreed.
+
+Tests added/updated:
+- `cloudflare/worker/test/postgrest-write-store.test.js`: required key, atomic third receipt statement, exact replay, same-key/different-request rejection.
+- `cloudflare/d1/test/test-mutation-idempotency-migration.py`: actor-scoped uniqueness, key constraints, request hash and JSON checks.
+- CI workflow now runs the migration test.
+
+Validation at code commit `09068c9ea659f68114bd4c2be85b9acb90eb52b1`:
+- School failover worker safety run `47122894939`: 196 passed, 0 failed; supplemental migration checks 4 passed, 0 failed.
+- Standby Worker safety run `47122894979`: success.
+- PostgreSQL replication outbox run `47122894872`: success.
+
+**Scope boundary:** this closes only the idempotency subtask. The writer is still not connected to the HTTP `/rest/v1/*` route; no source-faithful per-table constraint/default/FK/trigger validation has been completed; no real failback apply parity or end-to-end outage/recovery test has been demonstrated. Thus Stage 5 remains OPEN and Stage 6 remains blocked. No live Supabase, deployed D1, Pages, main branch, school URL, or teacher traffic was changed.
