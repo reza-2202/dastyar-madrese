@@ -107,3 +107,8 @@ Classwide homework task rows are now enabled only when `source_type=classwide`, 
 
 
 Existing guidance-generated task rows from the verified baseline can be marked completed/restored using only `active`, `completed_at`, `completed_by`, `completed_role`, and `updated_at`. Guidance-generated task creation and content edits remain blocked because their source-side `sa_student_guidance` trigger is not yet reproduced. This preserves existing task history without fabricating trigger effects.
+
+
+## Reverse-apply test evidence
+
+The PostgreSQL CI fixture now exercises the actual primary-side failback applier with 41 ordered synthetic events covering every enabled relation: full insert/update/delete cycles for the twelve full-CRUD tables and insert/update for the two partial tables. It also checks duplicate replay, password preservation for `sa_users`, delete outcomes, and the authority handoff. This validates the SQL apply contract in an isolated database, not the live school's data or a production cutover.
