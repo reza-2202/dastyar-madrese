@@ -36,7 +36,7 @@ test("insert is rejected until backup authority and baseline are explicitly acti
   assert.equal(env.calls.length, 1);
 });
 
-test("multi-row mutations are rejected to prevent partial commits", async () => {
+test("multi-row mutation does not write when the first row fails source reference validation", async () => {
   const env = envWithState({ authority_mode: "backup_active", baseline_complete: 1 });
   const request = new Request("https://worker.invalid/rest/v1/sa_attendance", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -46,9 +46,9 @@ test("multi-row mutations are rejected to prevent partial commits", async () => 
     ])
   });
   const result = await handlePostgrestMutation(request, env, actor, origin);
-  assert.equal(result.status, 400);
-  assert.match(await result.text(), /single_record_mutation_required/);
-  assert.equal(env.calls.length, 0);
+  assert.equal(result.status, 409);
+  assert.match(await result.text(), /student_not_found_or_unassigned/);
+  assert.equal(env.calls.some(call => call.batch), false);
 });
 
 test("delete without a single exact primary-key filter is rejected", async () => {
