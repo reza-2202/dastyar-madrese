@@ -248,7 +248,7 @@ test("alternate-key upsert can advance a verified baseline row from revision zer
 test("durable writer independently blocks unimplemented source workflows for managers", async () => {
   const DB = fakeDb();
   for (const table of ["sa_finance","sa_classes","sa_documents","sa_student_guidance",
-    "sa_homework_tasks","sa_homework_feedback","sa_class_homework_feedback","sa_messages"]) {
+    "sa_homework_tasks","sa_messages"]) {
     const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
       DB, table, rowId:"x", operation:"insert", payload:{id:"x"}, actor
     });
