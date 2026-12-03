@@ -71,7 +71,25 @@ Deno.serve(async (req: Request) => {
   if (!constantTimeEqual(req.headers.get("x-replication-verify-secret") || "", VERIFY_SECRET)) {
     return reply({ ok: false, error: "unauthorized" }, 401);
   }
+  let requestBody: any;
+  try { requestBody = await req.json(); } catch { return reply({ ok: false, error: "invalid_json" }, 400); }
+  const baselineId = typeof requestBody?.baseline_id === "string" ? requestBody.baseline_id : "";
+  const authorityEpoch = Number(requestBody?.authority_epoch);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(baselineId) ||
+      !Number.isSafeInteger(authorityEpoch) || authorityEpoch < 1) {
+    return reply({ ok: false, error: "baseline_identity_required" }, 400);
+  }
+
   try {
+    // The source itself supplies the immutable start boundary for this active baseline.
+    const { data: capturedStart, error: startError } = await admin.rpc(
+      "sa_replication_baseline_start_watermark", { p_baseline_id: baselineId },
+    );
+    const snapshotStartEventSeq = Number(capturedStart);
+    if (startError || !Number.isSafeInteger(snapshotStartEventSeq) || snapshotStartEventSeq < 0) {
+      throw new Error("baseline_start_watermark_unavailable");
+    }
+
     // Capture a fresh committed high-water mark under the source advisory-lock barrier.
     const { data: capturedWatermark, error: captureError } =
       await admin.rpc("sa_replication_capture_outbox_watermark");
@@ -138,11 +156,31 @@ Deno.serve(async (req: Request) => {
     const exact = inventoryResponse.ok && inventoryBody?.ok === true &&
       inventory?.inventory_consistent === true && inventory?.count_matches_expected === true &&
       Number(inventory?.received_events) === expectedCount;
-    if (!exact) return reply({ ok: false, exact_source_event_set_proven: false,
+    if (!exact || watermark < snapshotStartEventSeq) return reply({ ok: false, exact_source_event_set_proven: false,
       verified_source_events: verifiedEvents, expected_source_events: expectedCount,
-      receiver_inventory: inventory || null }, 409);
+      receiver_inventory: inventory || null, snapshot_start_event_seq: snapshotStartEventSeq }, 409);
 
-    return reply({ ok: true, exact_source_event_set_proven: true, watermark,
+    const proofBody = {
+      schema_version: 1, source_id: SOURCE_ID, baseline_id: baselineId,
+      authority_epoch: authorityEpoch, snapshot_start_event_seq: snapshotStartEventSeq,
+      watermark, expected_events: expectedCount,
+    };
+    const proofRaw = JSON.stringify(proofBody);
+    const proofTimestamp = String(Math.floor(Date.now() / 1000));
+    const proofResponse = await fetch(TARGET_BASE_URL + "/replication/watermark-manifest/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Replication-Timestamp": proofTimestamp,
+        "X-Replication-Signature": await signature(proofTimestamp, proofRaw) },
+      body: proofRaw,
+      signal: AbortSignal.timeout(15000),
+    });
+    const proofResult = await proofResponse.json().catch(() => null);
+    if (!proofResponse.ok || proofResult?.ok !== true || proofResult?.proof_recorded !== true) {
+      throw new Error("receiver_rejected_exact_watermark_proof");
+    }
+
+    return reply({ ok: true, exact_source_event_set_proven: true, proof_recorded: true,
+      baseline_id: baselineId, snapshot_start_event_seq: snapshotStartEventSeq, watermark,
       verified_source_events: verifiedEvents, source_pending_events: 0,
       receiver_inventory: inventory,
       baseline_complete_changed: false,
