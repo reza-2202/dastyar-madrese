@@ -79,6 +79,7 @@ function validEvent(event) {
       typeof event.row_id !== "string" || !event.row_id.trim() || event.row_id.length > 256 ||
       !["insert", "update", "delete"].includes(event.operation) ||
       !Number.isSafeInteger(event.row_revision) || event.row_revision < 1 ||
+      !Number.isSafeInteger(event.event_seq) || event.event_seq < 1 ||
       event.schema_version !== 1 ||
       typeof event.occurred_at !== "string" || !TIMESTAMP_RE.test(event.occurred_at) ||
       !Number.isFinite(Date.parse(event.occurred_at))) return false;
@@ -198,8 +199,8 @@ export async function handleReplicationIngest(request, env, origin = "") {
     statements.push(env.DB.prepare(`
       INSERT OR IGNORE INTO school_change_journal
         (change_id,source_device,table_name,row_id,operation,payload_json,occurred_at,
-         sync_status,payload_hash,row_revision,schema_version,authority_epoch,direction)
-      SELECT ?,?,?,?,?,?,?,'applied',?,?,?,?,'primary_to_backup'
+         sync_status,payload_hash,row_revision,event_seq,schema_version,authority_epoch,direction)
+      SELECT ?,?,?,?,?,?,?,'applied',?,?,?,?, 'primary_to_backup'
       WHERE EXISTS (
         SELECT 1 FROM school_migration_state
         WHERE id=1 AND authority_mode='standby' AND authority_epoch=? AND
@@ -207,7 +208,7 @@ export async function handleReplicationIngest(request, env, origin = "") {
       )
     `).bind(
       event.event_id, body.source_id, event.table_name, event.row_id, event.operation,
-      payloadJson, event.occurred_at, digest, event.row_revision, event.schema_version,
+      payloadJson, event.occurred_at, digest, event.row_revision, event.event_seq, event.schema_version,
       body.authority_epoch, body.authority_epoch, body.source_id, body.schema_version
     ));
 
@@ -236,7 +237,7 @@ export async function handleReplicationIngest(request, env, origin = "") {
   const batchResults = await env.DB.batch(statements);
   const placeholders = body.events.map(() => "?").join(",");
   const acceptedRows = await env.DB.prepare(
-    "SELECT change_id,payload_hash,row_revision,schema_version,authority_epoch,direction " +
+    "SELECT change_id,payload_hash,row_revision,event_seq,schema_version,authority_epoch,direction " +
     "FROM school_change_journal WHERE change_id IN (" + placeholders + ")"
   ).bind(...body.events.map(event => event.event_id)).all();
   const acceptedById = new Map((acceptedRows.results || []).map(row => [row.change_id, row]));
@@ -247,6 +248,7 @@ export async function handleReplicationIngest(request, env, origin = "") {
     const digest = await sha256(stableJson(event));
     if (!accepted || accepted.payload_hash !== digest ||
         Number(accepted.row_revision) !== event.row_revision ||
+        Number(accepted.event_seq) !== event.event_seq ||
         Number(accepted.schema_version) !== event.schema_version ||
         Number(accepted.authority_epoch) !== body.authority_epoch ||
         accepted.direction !== "primary_to_backup") {
