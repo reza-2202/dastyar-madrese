@@ -63,3 +63,17 @@ test("updates and deletes require an existing row and authorize its merged/curre
   assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",rowId:"missing",operation:"update",
     payload:{status:"absent"},actor:teacher})).error,"row_not_found");
 });
+
+
+test("manager fast path cannot bypass unimplemented source workflows", async () => {
+  const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
+  const DB = fakeDb();
+  for (const table of ["sa_finance","sa_classes","sa_documents","sa_student_guidance",
+    "sa_homework_tasks","sa_homework_feedback","sa_class_homework_feedback","sa_messages"]) {
+    const result = await authorizeBackupMutation({
+      DB, table, operation:"insert", payload:{id:"x"}, actor:manager
+    });
+    assert.equal(result.ok, false, table);
+    assert.equal(result.error, "write_resource_blocked", table);
+  }
+});
