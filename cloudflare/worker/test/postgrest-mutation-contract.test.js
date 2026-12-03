@@ -57,6 +57,21 @@ test("credentials, token fields and noncanonical or special workflow tables stay
   assert.equal(getPostgrestMutationBlockReason("unreviewed_table"), "table_not_allowlisted");
 });
 
+test("actual serialized body size and duplicate or malformed insert IDs are rejected", () => {
+  assert.throws(() => buildPostgrestMutationPlan({
+    method: "POST", url: url("sa_attendance"), body: { id: "x", notes: "a".repeat(51 * 1024) }
+  }), /mutation_payload_too_large/);
+  assert.throws(() => buildPostgrestMutationPlan({
+    method: "POST", url: url("sa_attendance"), body: [{ id: "same" }, { id: "same" }]
+  }), /duplicate_primary_key_in_batch/);
+  assert.throws(() => buildPostgrestMutationPlan({
+    method: "POST", url: url("sa_attendance"), body: { id: "   " }
+  }), /string_primary_key_required/);
+  assert.throws(() => buildPostgrestMutationPlan({
+    method: "POST", url: url("sa_attendance"), body: { id: "x".repeat(257) }
+  }), /string_primary_key_required/);
+});
+
 test("payload size, record count, content type and method are bounded", () => {
   assert.throws(() => buildPostgrestMutationPlan({
     method: "POST", url: url("sa_attendance"), contentLength: 51201, body: { id: "x" }
