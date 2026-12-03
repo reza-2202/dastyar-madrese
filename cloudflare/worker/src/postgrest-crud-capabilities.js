@@ -19,7 +19,6 @@ const reasons = Object.freeze({
 const blocked = Object.freeze({
   sa_achievements: "rpc",
   sa_documents: "storage",
-  sa_finance: "workflow",
   sa_homework_tasks: "trigger",
   sa_messages: "messaging",
   sa_parent_contacts: "noncanonical",
@@ -38,7 +37,7 @@ const sourceOnly = Object.freeze({
 });
 
 const enabled = new Set([
-  "sa_classes", "sa_students", "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
+  "sa_classes", "sa_students", "sa_finance", "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
   "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
   "sa_scores", "sa_weekly_schedules"
 ]);
