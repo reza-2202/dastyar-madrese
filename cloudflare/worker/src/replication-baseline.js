@@ -225,20 +225,23 @@ async function setManifest(body, env, origin) {
       return json({ ok: false, error: "baseline_manifest_conflict" }, 409, origin);
     }
   }
-  await env.DB.batch([
-    ...tables.map(item => env.DB.prepare(`
-      UPDATE school_replication_baseline_tables
-      SET expected_rows=?,expected_hash=?
-      WHERE baseline_id=? AND table_name=? AND (expected_rows=-1 OR
-        (expected_rows=? AND expected_hash=?))
-    `).bind(item.expected_rows, item.expected_hash, body.baseline_id,
-      item.table_name, item.expected_rows, item.expected_hash)),
+  const manifestWrites = await env.DB.batch([
+    ...tables.map(item => env.DB.prepare(
+      "UPDATE school_replication_baseline_tables SET expected_rows=?,expected_hash=? " +
+      "WHERE baseline_id=? AND table_name=? AND (expected_rows=-1 OR (expected_rows=? AND expected_hash=?)) " +
+      "AND NOT EXISTS (SELECT 1 FROM school_replication_baseline_fences WHERE baseline_id=?)"
+    ).bind(item.expected_rows, item.expected_hash, body.baseline_id,
+      item.table_name, item.expected_rows, item.expected_hash, body.baseline_id)),
     env.DB.prepare(
       "UPDATE school_replication_baselines SET manifest_hash=?,expected_tables=?,expected_rows=? " +
-      "WHERE baseline_id=? AND status='loading'"
+      "WHERE baseline_id=? AND status='loading' " +
+      "AND NOT EXISTS (SELECT 1 FROM school_replication_baseline_fences WHERE baseline_id=?)"
     ).bind(manifestHash, tables.length,
-      tables.reduce((sum, item) => sum + item.expected_rows, 0), body.baseline_id),
+      tables.reduce((sum, item) => sum + item.expected_rows, 0), body.baseline_id, body.baseline_id),
   ]);
+  if (manifestWrites.some(result => !Number(result?.meta?.changes || 0))) {
+    return json({ ok: false, error: "baseline_not_loading" }, 409, origin);
+  }
   return json({ ok: true, manifest_hash: manifestHash, tables: tables.length }, 200, origin);
 }
 
