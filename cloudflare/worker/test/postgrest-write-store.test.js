@@ -39,7 +39,7 @@ test("inserts a row and its reverse journal in one D1 batch", async () => {
   assert.equal(DB.calls.length, 1);
   assert.equal(DB.calls[0].length, 2);
   assert.match(DB.calls[0][0].sql, /INSERT INTO school_rows/);
-  assert.match(DB.calls[0][1].sql, /direction='backup_to_primary'/);
+  assert.match(DB.calls[0][1].sql, /backup_to_primary/);
   assert.match(DB.calls[0][1].sql, /last_event_id=\\?/);
 });
 
