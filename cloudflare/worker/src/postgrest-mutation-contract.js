@@ -12,6 +12,9 @@ const BLOCKED_TABLES = new Map([
 ]);
 const MAX_BODY_BYTES = 50 * 1024;
 const MAX_ROWS = 100;
+const DATABASE_UUID_DEFAULT_TABLES = new Set([
+  "sa_class_homework", "sa_class_homework_feedback", "sa_homework_feedback", "sa_homework_tasks"
+]);
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function fail(reason) {
@@ -78,9 +81,15 @@ export function buildPostgrestMutationPlan({ method, url, body, contentLength = 
     if (keys.some(key => /password|token|secret|credential|service_role|api_key/i.test(key))) return fail("sensitive_mutation_field");
     if (verb === "PATCH" && Object.prototype.hasOwnProperty.call(record, "id")) return fail("primary_key_update_forbidden");
     if (verb === "POST") {
-      if (typeof record.id !== "string" || !record.id.trim() || record.id.length > 256) return fail("string_primary_key_required");
-      if (insertIds.has(record.id)) return fail("duplicate_primary_key_in_batch");
-      insertIds.add(record.id);
+      if (record.id === undefined && DATABASE_UUID_DEFAULT_TABLES.has(table)) {
+        if (table === "sa_homework_tasks" && url.searchParams.get("on_conflict") !== "guidance_id") {
+          return fail("homework_task_upsert_requires_guidance_conflict_target");
+        }
+      } else {
+        if (typeof record.id !== "string" || !record.id.trim() || record.id.length > 256) return fail("string_primary_key_required");
+        if (insertIds.has(record.id)) return fail("duplicate_primary_key_in_batch");
+        insertIds.add(record.id);
+      }
     }
   }
   return Object.freeze({
