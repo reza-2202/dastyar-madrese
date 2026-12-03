@@ -1,0 +1,72 @@
+import { PWA_API_SCHEMA } from "./live-api-schema.js";
+
+// Stage 5 source-parity gate. This is intentionally metadata-only: no table is
+// writable until its source constraints, role/scope rules, side effects and
+// failback apply contract have independent passing acceptance tests.
+const reasons = Object.freeze({
+  candidate: "source_parity_and_end_to_end_crud_not_yet_accepted",
+  rpc: "source_rpc_role_and_business_rules_not_reproduced",
+  trigger: "source_trigger_and_related_row_semantics_not_reproduced",
+  storage: "storage_object_and_metadata_parity_not_reproduced",
+  workflow: "manager_or_approval_workflow_not_reproduced",
+  identity: "identity_and_auth_lifecycle_not_reproduced",
+  messaging: "message_visibility_and_read_state_rules_not_reproduced",
+  sensitive: "sensitive_token_or_bootstrap_resource_never_generic_crud",
+  noncanonical: "not_a_live_supabase_relation"
+});
+
+const blocked = Object.freeze({
+  sa_achievements: "rpc",
+  sa_class_homework_feedback: "workflow",
+  sa_classes: "identity",
+  sa_documents: "storage",
+  sa_finance: "workflow",
+  sa_homework_feedback: "workflow",
+  sa_homework_tasks: "trigger",
+  sa_messages: "messaging",
+  sa_parent_contacts: "noncanonical",
+  sa_student_guidance: "trigger",
+  sa_students: "identity",
+  sa_users: "identity"
+});
+
+const sourceOnly = Object.freeze({
+  sa_parent_portal_packages: "sensitive",
+  sa_shared_inbox_bootstrap: "sensitive",
+  sa_shared_inbox_files: "storage",
+  sa_shared_inbox_tokens: "sensitive",
+  sa_student_photo_tokens: "sensitive",
+  sa_teacher_parent_link_permission: "identity"
+});
+
+const entries = {};
+for (const table of Object.keys(PWA_API_SCHEMA)) {
+  const reasonCode = blocked[table] || "candidate";
+  entries[table] = Object.freeze({
+    status: "disabled",
+    insert: false,
+    update: false,
+    delete: false,
+    reasonCode,
+    reason: reasons[reasonCode]
+  });
+}
+for (const [table, reasonCode] of Object.entries(sourceOnly)) {
+  entries[table] = Object.freeze({
+    status: "disabled",
+    insert: false,
+    update: false,
+    delete: false,
+    reasonCode,
+    reason: reasons[reasonCode]
+  });
+}
+
+export const POSTGREST_CRUD_CAPABILITIES = Object.freeze(entries);
+export const POSTGREST_CRUD_CAPABILITY_SUMMARY = Object.freeze({
+  sourceCanonicalTables: 25,
+  pwaSchemaEntries: Object.keys(PWA_API_SCHEMA).length,
+  sourceOnlyEntries: Object.keys(sourceOnly).length,
+  enabledTables: 0,
+  enabledOperations: 0
+});
