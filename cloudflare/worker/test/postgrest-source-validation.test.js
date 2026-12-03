@@ -5,7 +5,7 @@ import { prepareSourceCompatibleRow, SOURCE_CRUD_TABLES } from "../src/postgrest
 test("source codec enables only the reviewed CRUD subset", () => {
   assert.deepEqual(SOURCE_CRUD_TABLES, [
     "sa_classes", "sa_students", "sa_activities", "sa_attendance", "sa_class_homework",
-    "sa_class_homework_feedback", "sa_competencies", "sa_discipline", "sa_evaluations",
+    "sa_class_homework_feedback", "sa_competencies", "sa_discipline", "sa_evaluations", "sa_finance",
     "sa_homework_feedback", "sa_scores", "sa_weekly_schedules"
   ]);
 });
@@ -93,4 +93,22 @@ test("class and student master rows match source required columns and types", ()
   assert.equal(prepareSourceCompatibleRow("sa_students", {
     id: "student-1", first_name: "علی", last_name: "رضایی"
   }).error, "source_not_null_violation:code");
+});
+
+
+test("finance amount is a positive safe integer and status defaults to pending", () => {
+  const valid = prepareSourceCompatibleRow("sa_finance", {
+    id: "finance-1", student_id: "student-1", class_id: "class-1",
+    date: "2026-12-03", amount: 125000, topic: "شهریه"
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.row.status, "pending");
+  assert.equal(prepareSourceCompatibleRow("sa_finance", {
+    id: "finance-2", student_id: "student-1", class_id: "class-1",
+    date: "2026-12-03", amount: 0, topic: "شهریه"
+  }).error, "source_check_violation:amount");
+  assert.equal(prepareSourceCompatibleRow("sa_finance", {
+    id: "finance-3", student_id: "student-1", class_id: "class-1",
+    date: "2026-12-03", amount: "125000", topic: "شهریه"
+  }).error, "source_type_violation:amount");
 });
