@@ -78,3 +78,14 @@ The HTTP handler and capability matrix are wired for this exact ten-table subset
 - The primary-side reverse apply has not yet been demonstrated with actual failover-generated test events against a disposable PostgreSQL fixture and then verified for idempotent retry and conflict behavior. CI's outbox SQL tests are not a substitute for that full CRUD failback acceptance.
 
 No production D1 migration, Worker deployment, Pages change, Supabase DDL/DML, or teacher-traffic enablement occurred.
+
+
+## Implementation update — expanded master-data and batch support (2026-12-03)
+
+The isolated branch now enables twelve source relations for authenticated CRUD: `sa_classes`, `sa_students`, `sa_activities`, `sa_attendance`, `sa_class_homework`, `sa_class_homework_feedback`, `sa_competencies`, `sa_discipline`, `sa_evaluations`, `sa_homework_feedback`, `sa_scores`, and `sa_weekly_schedules`.
+
+Class and student mutations are manager-only. Student writes verify the referenced class, student code uniqueness is mirrored in D1, and class deletion is restricted while students still reference the class. Teachers cannot mutate class/student master data, spoof record attribution, or set manager approval fields on attendance/discipline records.
+
+The HTTP handler now supports bounded replayable multi-row POST/upsert, PATCH by ID lists, and DELETE by ID lists. It also supports the exact offline queue filters observed in the PWA: attendance by class/date and class/date/student, scores/competencies by student ID, and students by unique code. Each row is separately authorized and separately journaled with its own stable idempotency receipt. If a later row fails, the response identifies the failed index and the completed count; retrying the original batch replays completed rows and continues. This guarantees retryability, **not an all-or-nothing transaction across the entire batch**. Unsupported filter shapes and batches above 100 rows are rejected.
+
+The class-homework and homework-feedback source CHECK/FK rules remain enforced. The full application is still not ready for failover: the guidance-to-homework trigger, achievements RPCs, documents/Storage, messages, finance approval, and user/auth lifecycle remain blocked; full reverse application of failover-generated CRUD events to a disposable primary PostgreSQL target is still an acceptance requirement. No live deployment or production migration was performed.
