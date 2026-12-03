@@ -40,6 +40,40 @@ async function defaultIdempotencyKey(actor, method, url, raw) {
 function fail(error, status, origin) {
   return json({ ok: false, error }, status, origin);
 }
+async function findLiveRow(DB, table, rowId) {
+  return DB.prepare(
+    "SELECT row_id,row_json,is_deleted FROM school_rows WHERE table_name=? AND row_id=?"
+  ).bind(table, String(rowId)).first();
+}
+async function hasLiveChild(DB, table, jsonField, parentId) {
+  const row = await DB.prepare(`
+    SELECT row_id FROM school_rows
+    WHERE table_name=? AND is_deleted=0
+      AND json_extract(row_json, ?) = ? LIMIT 1
+  `).bind(table, "$." + jsonField, String(parentId)).first();
+  return !!row;
+}
+async function validateSourceReferences(DB, table, operation, row) {
+  if (operation === "delete") {
+    if (table === "sa_class_homework" &&
+        await hasLiveChild(DB, "sa_class_homework_feedback", "task_id", row.id)) {
+      return "source_fk_restrict:sa_class_homework_feedback";
+    }
+    return null;
+  }
+  if (table === "sa_class_homework_feedback" || table === "sa_homework_feedback") {
+    const parentTable = table === "sa_class_homework_feedback" ? "sa_class_homework" : "sa_homework_tasks";
+    const parent = await findLiveRow(DB, parentTable, row.task_id);
+    if (!parent || Number(parent.is_deleted) === 1) return "source_fk_violation:task_id";
+    let parentRow;
+    try { parentRow = JSON.parse(parent.row_json); } catch { return "stored_parent_row_invalid"; }
+    if (String(parentRow.class_id) !== String(row.class_id)) return "source_fk_scope_mismatch:class_id";
+    if (table === "sa_homework_feedback" && String(parentRow.student_id) !== String(row.student_id)) {
+      return "source_fk_scope_mismatch:student_id";
+    }
+  }
+  return null;
+}
 
 export async function handlePostgrestMutation(request, env, actor, origin = "") {
   const method = request.method.toUpperCase();
@@ -115,6 +149,14 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   if (!authorization.ok) return fail(authorization.error, authorization.status, origin);
 
   let writePayload = record;
+  let existingForDelete = null;
+  if (operation === "delete") {
+    const stored = await env.DB.prepare(
+      "SELECT row_json,is_deleted FROM school_rows WHERE table_name=? AND row_id=?"
+    ).bind(plan.table, rowId).first();
+    if (!stored || Number(stored.is_deleted) === 1) return fail("row_not_found", 404, origin);
+    try { existingForDelete = JSON.parse(stored.row_json); } catch { return fail("stored_row_json_invalid", 500, origin); }
+  }
   if (operation !== "delete") {
     let existing = null;
     if (operation === "update") {
@@ -138,6 +180,9 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
     if (!validated.ok) return fail(validated.error, 400, origin);
     writePayload = validated.row;
   }
+  const referenceError = await validateSourceReferences(env.DB, plan.table, operation,
+    operation === "delete" ? existingForDelete : writePayload);
+  if (referenceError) return fail(referenceError, 409, origin);
 
   const suppliedKey = request.headers.get("Idempotency-Key") || request.headers.get("X-Idempotency-Key");
   const idempotencyKey = suppliedKey || await defaultIdempotencyKey(actor, method, url.href, bodyResult.raw);
