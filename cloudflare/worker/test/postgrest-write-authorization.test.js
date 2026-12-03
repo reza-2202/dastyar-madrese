@@ -42,7 +42,7 @@ test("student-scoped score writes require a real student in the teacher's class"
 
 test("teacher cannot write manager-only, sensitive, unknown or ambiguous resources", async () => {
   const DB = fakeDb();
-  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",operation:"insert",payload:{id:"f1"},actor:teacher})).error,"write_resource_blocked");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",operation:"update",rowId:"f1",payload:{status:"approved"},actor:teacher})).error,"finance_update_delete_manager_only");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_messages",operation:"insert",payload:{id:"m1"},actor:teacher})).error,"write_resource_blocked");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_students",operation:"insert",payload:{id:"st1"},actor:teacher})).error,"manager_role_required");
   assert.equal((await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",payload:{id:"a1",class_id:"class-a",password:"x"},actor:teacher})).error,"sensitive_column_forbidden");
@@ -67,7 +67,7 @@ test("updates and deletes require an existing row and authorize its merged/curre
 test("manager fast path cannot bypass unimplemented source workflows", async () => {
   const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
   const DB = fakeDb();
-  for (const table of ["sa_finance","sa_documents","sa_student_guidance",
+  for (const table of ["sa_documents","sa_student_guidance",
     "sa_homework_tasks","sa_messages"]) {
     const result = await authorizeBackupMutation({
       DB, table, operation:"insert", payload:{id:"x"}, actor:manager
