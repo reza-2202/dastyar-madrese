@@ -55,7 +55,7 @@ test("updates validate the merged row and preserve unchanged source fields", () 
 });
 
 test("unknown tables are denied instead of receiving generic JSON writes", () => {
-  assert.deepEqual(prepareSourceCompatibleRow("sa_students", { id: "s1" }), {
+  assert.deepEqual(prepareSourceCompatibleRow("sa_messages", { id: "m1" }), {
     ok: false, error: "source_crud_schema_not_enabled"
   });
 });
