@@ -149,3 +149,69 @@ test("does not resurrect tombstones or pretend missing updates succeeded", async
   });
   assert.equal(result.error, "row_not_found");
 });
+
+
+test("homework upsert resolves the live guidance_id conflict target and generates a stable primary key", async () => {
+  const DB = fakeDb();
+  const result = await commitJournaledBackupMutation({
+    DB, table: "sa_homework_tasks", operation: "upsert",
+    conflictTarget: "guidance_id",
+    payload: { guidance_id: "classwide-task-1-student-1", student_id: "student-1",
+      class_id: "class-1", homework: "تمرین", due_date: "2026-12-04" },
+    actor
+  });
+  assert.equal(result.ok, true);
+  assert.equal(typeof result.rowId, "string");
+  assert.ok(result.rowId.length > 10);
+  assert.equal(result.row.id, result.rowId);
+  assert.equal(result.row.guidance_id, "classwide-task-1-student-1");
+  assert.match(DB.calls[0][0].sql, /INSERT INTO school_rows/);
+});
+
+test("weekly schedule upsert resolves class_id+owner and preserves the existing primary key", async () => {
+  const weekly = { id: "weekly-1", class_id: "class-1", owner: "teacher-1",
+    owner_name: "معلم", updated_at: "2026-12-03T08:00:00Z", slots: { "شنبه_1": "ریاضی" } };
+  const DB = fakeDb({ existing: {
+    row_id: "weekly-1", row_json: JSON.stringify(weekly), row_revision: 3, is_deleted: 0
+  }});
+  const result = await commitJournaledBackupMutation({
+    DB, table: "sa_weekly_schedules", operation: "upsert",
+    conflictTarget: "class_id,owner",
+    payload: { id: "weekly-1", class_id: "class-1", owner: "teacher-1",
+      slots: { "شنبه_1": "علوم" } },
+    actor
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.rowId, "weekly-1");
+  assert.equal(result.row.id, "weekly-1");
+  assert.equal(result.row.owner_name, "معلم");
+  assert.equal(result.row.slots["شنبه_1"], "علوم");
+  assert.match(DB.calls[0][0].sql, /UPDATE school_rows/);
+});
+
+test("alternate conflict targets are exact, require values, and reject primary-key drift", async () => {
+  const DB = fakeDb();
+  let result = await commitJournaledBackupMutation({
+    DB, table: "sa_weekly_schedules", operation: "upsert",
+    conflictTarget: "owner,class_id",
+    payload: { class_id: "class-1", owner: "teacher-1" }, actor
+  });
+  assert.equal(result.error, "unsupported_conflict_target");
+  result = await commitJournaledBackupMutation({
+    DB, table: "sa_homework_tasks", operation: "upsert",
+    conflictTarget: "guidance_id",
+    payload: { class_id: "class-1", homework: "تمرین" }, actor
+  });
+  assert.equal(result.error, "conflict_target_values_required");
+  const existing = { id: "task-1", guidance_id: "g-1", student_id: "student-1",
+    class_id: "class-1", homework: "old", due_date: "2026-12-04" };
+  const matched = fakeDb({ existing: { row_id: "task-1", row_json: JSON.stringify(existing),
+    row_revision: 2, is_deleted: 0 } });
+  result = await commitJournaledBackupMutation({
+    DB: matched, table: "sa_homework_tasks", operation: "upsert",
+    conflictTarget: "guidance_id",
+    payload: { id: "task-other", guidance_id: "g-1", class_id: "class-1",
+      student_id: "student-1", homework: "new", due_date: "2026-12-04" }, actor
+  });
+  assert.equal(result.error, "conflict_target_primary_key_mismatch");
+});
