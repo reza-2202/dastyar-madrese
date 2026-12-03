@@ -6,7 +6,7 @@ import { stableJson } from "./replication-ingest.js";
 // reproduced. This check is not delegated to the HTTP caller.
 const BLOCKED_TABLES = new Set([
   "sa_users", "sa_parent_contacts", "sa_messages",
-  "sa_finance", "sa_documents", "sa_student_guidance",
+  "sa_documents", "sa_student_guidance",
   "sa_homework_tasks", "sa_achievements",
 ]);
 const BACKUP_SOURCE_ID = "cloudflare-school-backup";
@@ -93,6 +93,9 @@ export async function commitJournaledBackupMutation({
   if (!schema || BLOCKED_TABLES.has(table)) return result(false, 403, "write_resource_blocked");
   if (["sa_classes","sa_students"].includes(table) && actor.role !== "manager") {
     return result(false, 403, "manager_role_required");
+  }
+  if (table === "sa_finance" && operation !== "insert" && actor.role !== "manager") {
+    return result(false, 403, "finance_update_delete_manager_only");
   }
   if (!["insert", "upsert", "update", "delete"].includes(operation)) {
     return result(false, 400, "unsupported_mutation");
