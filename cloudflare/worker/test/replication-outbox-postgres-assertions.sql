@@ -210,9 +210,49 @@ BEGIN
     )
   );
 
+  v_failback_events := v_failback_events || jsonb_build_array(
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2001','authority_epoch',1,'schema_version',1,'table_name','sa_classes','row_id','fb-sa_classes','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_classes','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2002','authority_epoch',1,'schema_version',1,'table_name','sa_classes','row_id','fb-sa_classes','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_classes','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2003','authority_epoch',1,'schema_version',1,'table_name','sa_classes','row_id','fb-sa_classes','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2004','authority_epoch',1,'schema_version',1,'table_name','sa_students','row_id','fb-sa_students','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_students','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2005','authority_epoch',1,'schema_version',1,'table_name','sa_students','row_id','fb-sa_students','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_students','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2006','authority_epoch',1,'schema_version',1,'table_name','sa_finance','row_id','fb-sa_finance','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_finance','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2007','authority_epoch',1,'schema_version',1,'table_name','sa_finance','row_id','fb-sa_finance','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_finance','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2008','authority_epoch',1,'schema_version',1,'table_name','sa_finance','row_id','fb-sa_finance','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2009','authority_epoch',1,'schema_version',1,'table_name','sa_activities','row_id','fb-sa_activities','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_activities','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2010','authority_epoch',1,'schema_version',1,'table_name','sa_activities','row_id','fb-sa_activities','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_activities','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2011','authority_epoch',1,'schema_version',1,'table_name','sa_activities','row_id','fb-sa_activities','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2012','authority_epoch',1,'schema_version',1,'table_name','sa_class_homework','row_id','fb-sa_class_homework','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_class_homework','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2013','authority_epoch',1,'schema_version',1,'table_name','sa_class_homework','row_id','fb-sa_class_homework','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_class_homework','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2014','authority_epoch',1,'schema_version',1,'table_name','sa_class_homework','row_id','fb-sa_class_homework','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2015','authority_epoch',1,'schema_version',1,'table_name','sa_class_homework_feedback','row_id','fb-sa_class_homework_feedback','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_class_homework_feedback','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2016','authority_epoch',1,'schema_version',1,'table_name','sa_class_homework_feedback','row_id','fb-sa_class_homework_feedback','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_class_homework_feedback','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2017','authority_epoch',1,'schema_version',1,'table_name','sa_class_homework_feedback','row_id','fb-sa_class_homework_feedback','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2018','authority_epoch',1,'schema_version',1,'table_name','sa_competencies','row_id','fb-sa_competencies','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_competencies','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2019','authority_epoch',1,'schema_version',1,'table_name','sa_competencies','row_id','fb-sa_competencies','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_competencies','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2020','authority_epoch',1,'schema_version',1,'table_name','sa_competencies','row_id','fb-sa_competencies','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2021','authority_epoch',1,'schema_version',1,'table_name','sa_discipline','row_id','fb-sa_discipline','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_discipline','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2022','authority_epoch',1,'schema_version',1,'table_name','sa_discipline','row_id','fb-sa_discipline','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_discipline','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2023','authority_epoch',1,'schema_version',1,'table_name','sa_discipline','row_id','fb-sa_discipline','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2024','authority_epoch',1,'schema_version',1,'table_name','sa_evaluations','row_id','fb-sa_evaluations','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_evaluations','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2025','authority_epoch',1,'schema_version',1,'table_name','sa_evaluations','row_id','fb-sa_evaluations','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_evaluations','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2026','authority_epoch',1,'schema_version',1,'table_name','sa_evaluations','row_id','fb-sa_evaluations','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2027','authority_epoch',1,'schema_version',1,'table_name','sa_homework_feedback','row_id','fb-sa_homework_feedback','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_homework_feedback','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2028','authority_epoch',1,'schema_version',1,'table_name','sa_homework_feedback','row_id','fb-sa_homework_feedback','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_homework_feedback','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2029','authority_epoch',1,'schema_version',1,'table_name','sa_homework_feedback','row_id','fb-sa_homework_feedback','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2030','authority_epoch',1,'schema_version',1,'table_name','sa_homework_tasks','row_id','fb-sa_homework_tasks','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_homework_tasks','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2031','authority_epoch',1,'schema_version',1,'table_name','sa_homework_tasks','row_id','fb-sa_homework_tasks','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_homework_tasks','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2032','authority_epoch',1,'schema_version',1,'table_name','sa_scores','row_id','fb-sa_scores','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_scores','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2033','authority_epoch',1,'schema_version',1,'table_name','sa_scores','row_id','fb-sa_scores','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_scores','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2034','authority_epoch',1,'schema_version',1,'table_name','sa_scores','row_id','fb-sa_scores','operation','delete','row_revision',3,'payload',NULL),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2035','authority_epoch',1,'schema_version',1,'table_name','sa_weekly_schedules','row_id','fb-sa_weekly_schedules','operation','insert','row_revision',1,'payload',jsonb_build_object('id','fb-sa_weekly_schedules','payload','v1')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2036','authority_epoch',1,'schema_version',1,'table_name','sa_weekly_schedules','row_id','fb-sa_weekly_schedules','operation','update','row_revision',2,'payload',jsonb_build_object('id','fb-sa_weekly_schedules','payload','v2')),
+    jsonb_build_object('event_id','8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b2037','authority_epoch',1,'schema_version',1,'table_name','sa_weekly_schedules','row_id','fb-sa_weekly_schedules','operation','delete','row_revision',3,'payload',NULL)
+  );
+
   SELECT applied,duplicates INTO v_failback_applied,v_failback_duplicates
   FROM public.sa_replication_apply_backup_batch(1,v_failback_events);
-  IF v_failback_applied <> 4 OR v_failback_duplicates <> 0 THEN
+  IF v_failback_applied <> 41 OR v_failback_duplicates <> 0 THEN
     RAISE EXCEPTION 'unexpected failback apply counts: %, %',v_failback_applied,v_failback_duplicates;
   END IF;
 
@@ -229,8 +269,25 @@ BEGIN
   IF v_stored_password <> 'plaintext-must-not-replicate' THEN
     RAISE EXCEPTION 'failback changed the primary legacy password';
   END IF;
+  SELECT payload INTO v_stored_password FROM public.sa_students WHERE id='fb-sa_students';
+  IF v_stored_password <> 'v2' THEN RAISE EXCEPTION 'student update did not replay'; END IF;
+  SELECT payload INTO v_stored_password FROM public.sa_homework_tasks WHERE id='fb-sa_homework_tasks';
+  IF v_stored_password <> 'v2' THEN RAISE EXCEPTION 'homework task update did not replay'; END IF;
+  IF EXISTS (SELECT 1 FROM public.sa_classes WHERE id='fb-sa_classes') OR
+     EXISTS (SELECT 1 FROM public.sa_finance WHERE id='fb-sa_finance') OR
+     EXISTS (SELECT 1 FROM public.sa_activities WHERE id='fb-sa_activities') OR
+     EXISTS (SELECT 1 FROM public.sa_class_homework WHERE id='fb-sa_class_homework') OR
+     EXISTS (SELECT 1 FROM public.sa_class_homework_feedback WHERE id='fb-sa_class_homework_feedback') OR
+     EXISTS (SELECT 1 FROM public.sa_competencies WHERE id='fb-sa_competencies') OR
+     EXISTS (SELECT 1 FROM public.sa_discipline WHERE id='fb-sa_discipline') OR
+     EXISTS (SELECT 1 FROM public.sa_evaluations WHERE id='fb-sa_evaluations') OR
+     EXISTS (SELECT 1 FROM public.sa_homework_feedback WHERE id='fb-sa_homework_feedback') OR
+     EXISTS (SELECT 1 FROM public.sa_scores WHERE id='fb-sa_scores') OR
+     EXISTS (SELECT 1 FROM public.sa_weekly_schedules WHERE id='fb-sa_weekly_schedules') THEN
+    RAISE EXCEPTION 'one or more supported CRUD delete events were not replayed';
+  END IF;
 
-  SELECT public.sa_replication_finish_failback(1,4) INTO v_finish;
+  SELECT public.sa_replication_finish_failback(1,41) INTO v_finish;
   IF NOT v_finish THEN RAISE EXCEPTION 'failback authority handoff did not complete'; END IF;
   SELECT authority_epoch INTO v_authority_epoch
   FROM school_private.replication_control WHERE id=1 AND authority_mode='primary';
