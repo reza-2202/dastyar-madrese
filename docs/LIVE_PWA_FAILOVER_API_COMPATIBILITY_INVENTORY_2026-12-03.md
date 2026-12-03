@@ -6,7 +6,7 @@ This is a read-only inventory of the current `index.html` and the isolated branc
 ## Live PWA call surface
 Static scan of the current `index.html` found:
 - 187 direct `.from(...)` call sites across 20 distinct resource names (one is the Storage bucket alias `teacher-documents`, not a PostgREST table).
-- 11 distinct RPC names.
+- 11 RPC call sites covering 10 distinct RPC names.
 - 9 Storage `.from(...)` call sites, all using bucket `teacher-documents`.
 - 1 Realtime channel name: `dastyar-school-dashboard-live-counters`.
 - No `.functions.invoke(...)` call sites detected.
@@ -26,7 +26,7 @@ RPCs found:
 - `refresh_parent_portal_package`
 - `sa_achievements_save`
 
-The scan found 11 RPC call sites/names as reported by the regular-expression inventory; names above are the distinct names detected. RPC argument and response contracts must be reviewed individually before implementing any RPC.
+The scan found 11 RPC call sites covering the 10 distinct names listed above. RPC argument and response contracts must be reviewed individually before implementing any RPC. RPC argument and response contracts must be reviewed individually before implementing any RPC.
 
 ## Existing Worker routing and closed gates
 - `GET /rest/v1/<table>` is routed to the PostgREST read handler.
