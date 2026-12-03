@@ -274,3 +274,25 @@ test("class deletion is restricted while students reference that class", async (
   assert.match(await result.text(), /source_fk_restrict:sa_students/);
   assert.equal(env.calls.some(call => call.batch === 3), false);
 });
+
+
+test("student update by its source-unique code resolves one row and uses the same guarded PATCH path", async () => {
+  const student = { id: "student-1", first_name: "علی", last_name: "رضایی", code: "STU-001", class_id: "class-1", created_at: "2026-12-01T10:00:00.000Z" };
+  const rows = {
+    bulk: [{ row_id: student.id }],
+    ["sa_students:" + student.id]: { row_json: JSON.stringify(student), row_revision: 3, is_deleted: 0 },
+    "sa_classes:class-1": { row_json: JSON.stringify({ id: "class-1" }), is_deleted: 0 }
+  };
+  const env = writableEnv(null, rows);
+  const result = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_students?code=eq.STU-001",
+    { method: "PATCH", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+      body: JSON.stringify({ last_name: "احمدی" }) }
+  ), env, manager, origin);
+  assert.equal(result.status, 200);
+  const returned = await result.json();
+  assert.equal(returned.length, 1);
+  assert.equal(returned[0].id, student.id);
+  assert.equal(returned[0].last_name, "احمدی");
+  assert.ok(env.calls.some(call => call.batch === 3));
+});
