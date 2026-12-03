@@ -64,3 +64,22 @@ test("change feed rejects malformed cursors", async()=>{
   assert.equal(res.status,400);
   assert.equal((await res.json()).error,"invalid_cursor");
 });
+
+test("teacher shared inbox notifications are scoped to owner or assigned class", async()=> {
+  const DB=database({events:[
+    {cursor:21,table_name:"sa_shared_inbox_files",row_json:JSON.stringify({teacher_username:"teacher.a",class_ids:[]}),is_deleted:0},
+    {cursor:22,table_name:"sa_shared_inbox_files",row_json:JSON.stringify({teacher_username:"other",class_ids:["class-2"]}),is_deleted:0},
+    {cursor:23,table_name:"sa_shared_inbox_files",row_json:JSON.stringify({teacher_username:"other",class_ids:["class-1"]}),is_deleted:0},
+    {cursor:24,table_name:"sa_teacher_parent_link_permission",row_json:JSON.stringify({id:true,enabled:true}),is_deleted:0}
+  ]});
+  const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes"),{DB},teacher);
+  assert.deepEqual((await res.json()).changed_tables,["sa_shared_inbox_files"]);
+});
+
+test("manager receives permission-setting change notifications", async()=> {
+  const DB=database({events:[
+    {cursor:25,table_name:"sa_teacher_parent_link_permission",row_json:JSON.stringify({id:true,enabled:true}),is_deleted:0}
+  ]});
+  const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes"),{DB},manager);
+  assert.deepEqual((await res.json()).changed_tables,["sa_teacher_parent_link_permission"]);
+});
