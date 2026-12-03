@@ -16,6 +16,7 @@ WHERE table_name IN (
   'sa_evaluations',
   'sa_finance',
   'sa_homework_feedback',
+  'sa_homework_tasks',
   'sa_scores',
   'sa_students',
   'sa_weekly_schedules'
