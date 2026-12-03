@@ -9,7 +9,6 @@ const BLOCKED_TABLES = new Map([
   ["sa_homework_tasks", "guidance_trigger_and_completion_rules_not_implemented"],
   ["sa_achievements", "manager_teacher_rpc_rules_not_implemented"],
   ["sa_parent_contacts", "not_a_live_supabase_relation"],
-  ["sa_finance", "manager_approval_workflow_not_implemented"],
 ]);
 const MAX_BODY_BYTES = 50 * 1024;
 const MAX_ROWS = 100;
