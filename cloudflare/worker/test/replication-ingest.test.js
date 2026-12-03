@@ -135,6 +135,7 @@ test("accepts authenticated primary changes into the standby journal and row mir
   assert.equal(body.accepted, 1);
   assert.equal(body.rows_applied, 1);
   assert.equal(DB.rows.get("sa_attendance\\u0000attendance-1").row_revision, 1);
+  assert.equal(DB.journal.get("8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0001").event_seq, 1);
   assert.equal(DB.rows.get("sa_attendance\\u0000attendance-1").is_deleted, 0);
 });
 
@@ -217,7 +218,7 @@ test("fences stale epochs and refuses writes after backup promotion", async () =
   assert.equal(DB.journal.size, 0);
 });
 
-test("rejects duplicate row revisions in one batch and bad signatures", async () => {
+test("rejects missing or invalid source event sequence", async () => {\n  const DB = fakeDb();\n  const response = await handleReplicationIngest(\n    await signedRequest({ schema_version: 1, source_id: SOURCE_ID, authority_epoch: 1, events: [event({ event_seq: 0 })] }),\n    envFor(DB));\n  assert.equal(response.status, 400);\n  assert.equal(DB.journal.size, 0);\n});\n\ntest("rejects duplicate row revisions in one batch and bad signatures", async () => {
   const DB = fakeDb(), env = envFor(DB);
   const duplicate = event({
     event_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0004",
