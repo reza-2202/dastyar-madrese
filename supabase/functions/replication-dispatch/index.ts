@@ -56,6 +56,7 @@ function encodeEvent(row: any) {
     row_id: row.row_id,
     operation: row.operation,
     row_revision: Number(row.row_revision),
+    event_seq: Number(row.event_seq),
     schema_version: Number(row.schema_version),
     occurred_at: row.occurred_at,
     payload: row.payload,
