@@ -146,3 +146,22 @@ test("teachers may mutate only deterministic classwide homework tasks in their a
   assert.equal((await authorizeBackupMutation({DB,table:"sa_homework_tasks",operation:"delete",
     rowId:payload.id,payload:null,actor:teacher})).error,"homework_task_delete_requires_archive_workflow");
 });
+
+
+test("existing guidance-triggered homework tasks allow completion state only, not task creation or content edits", async () => {
+  const taskId = "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const DB = fakeDb({
+    "sa_students:student-1":stored({id:"student-1",class_id:"class-a"}),
+    ["sa_homework_tasks:" + taskId]:stored({
+      id:taskId, guidance_id:"guidance-1", student_id:"student-1", class_id:"class-a",
+      source_type:"guidance", source_id:"guidance-1", homework:"تمرین قبلی", active:true
+    })
+  });
+  const completion = { active:false, completed_at:"2026-12-03T11:00:00Z",
+    completed_by:"teacher.one", completed_role:"teacher", updated_at:"2026-12-03T11:00:00Z" };
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_homework_tasks",rowId:taskId,
+    operation:"update",payload:completion,actor:teacher})).ok,true);
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_homework_tasks",rowId:taskId,
+    operation:"update",payload:{homework:"تکلیف تغییر یافته"},actor:teacher})).error,
+    "homework_task_guidance_trigger_parity_required");
+});
