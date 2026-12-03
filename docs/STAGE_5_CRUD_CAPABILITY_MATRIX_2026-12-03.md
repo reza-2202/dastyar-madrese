@@ -41,3 +41,6 @@ Student master-data operations are deliberately partial: manager-only INSERT and
 ## Classwide homework task support
 
 The Worker now supports classwide `sa_homework_tasks` upsert by unique `guidance_id` and bounded updates by the exact `source_type=classwide` + `source_id` pair. It verifies the deterministic guidance ID, student/class scope, and the parent `sa_class_homework` row. UUID defaults are generated deterministically from the idempotency key so retries retain the same primary key. Guidance-triggered tasks remain denied, and direct task DELETE remains disabled; the PWA archive/restore flow uses `active` updates instead.
+
+
+Existing guidance-generated homework task rows may still be marked completed or restored using only the five completion/archive fields. Creation and content edits for guidance-generated tasks remain blocked because their source-side `sa_student_guidance` trigger has not been reproduced.
