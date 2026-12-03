@@ -7,6 +7,7 @@ function fakeDb(rows = {}) {
     let args = [];
     const q = { bind(...values) { args = values; return q; }, async first() {
       if (sql.includes("table_name='sa_students'")) return rows["sa_students:"+args[0]] || null;
+      if (sql.includes("table_name='sa_classes'")) return rows["sa_classes:"+args[0]] || stored({ id: args[0] });
       if (sql.includes("FROM school_rows")) return rows[args[0]+":"+args[1]] || null;
       return null;
     }};
