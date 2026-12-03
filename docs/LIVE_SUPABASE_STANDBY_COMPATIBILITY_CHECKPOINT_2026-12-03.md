@@ -57,3 +57,27 @@ The compatible fast path is:
 
 ## Current conclusion
 A fast initial data baseline is feasible and should be prioritized, but a table-only copy is not sufficient for compatibility. No production activation is authorized by this checkpoint. The original PWA URL and live app must remain unchanged until every gate above passes.
+
+
+## Follow-up review: baseline compatibility details
+A second read-only pass inspected the current live catalog and the branch's API/replication contracts.
+
+### Confirmed findings
+- The live catalog has 25 `sa_*` tables. The current transactional replication allowlist contains 21 entries.
+- The allowlist intentionally omits the four token/access-state tables: `sa_parent_portal_packages`, `sa_shared_inbox_bootstrap`, `sa_shared_inbox_tokens`, and `sa_student_photo_tokens`. These must be handled through invalidation/re-issuance rather than copied as active credentials.
+- The branch API schema includes a definition for `sa_parent_contacts`, although the live Supabase catalog does not contain that table. It must be removed from any claim of live-schema parity or explicitly resolved as an unsupported/local-only PWA path before activation.
+- The branch API schema excludes `sa_users.password`; preserve this exclusion in every snapshot and generic API path.
+- The replication ingest validator has a special-case for `sa_teacher_parent_link_permission`: its payload key is treated as boolean `true` and row ID as `true`, despite the source table allowlist declaring `id` as its key. This unusual singleton representation needs explicit baseline and event-contract tests so the initial snapshot and incremental stream cannot disagree.
+- The current ingest receiver reports `baseline_complete: false`; therefore incremental event ingestion alone does not establish a complete standby copy.
+
+### Baseline implementation requirements
+- The baseline must be a consistent snapshot tied to a known source watermark/LSN or equivalent transaction boundary. A series of unrelated table reads is not sufficient while teachers may still be writing.
+- The baseline must carry per-table counts, stable primary-key ordering, per-row hashes, and a snapshot identifier/watermark. The receiver must stage and verify the snapshot before marking it complete.
+- Changes committed after the snapshot boundary must be replayed from the source outbox in revision order; no gap is allowed between snapshot and stream.
+- Snapshot apply must be resumable and idempotent. It must not delete existing standby rows until the replacement snapshot is fully verified.
+- A complete baseline must explicitly represent tombstones/deletions and the singleton permission table semantics.
+- Do not use D1 SQL schema cloning as a substitute for preserving the exact JSON row contract. D1's internal mirror schema remains an implementation detail; the Worker API must reproduce the PWA-visible Supabase contract.
+- No live snapshot/export or data copy was run in this review. No production or standby data was written.
+
+### Next branch-only engineering task
+Implement a resumable, staged baseline protocol and its isolated tests only after the snapshot watermark strategy is selected and verified against the existing Supabase outbox migration. Keep the receiver in standby-only mode and keep `baseline_complete` false until counts/hashes and outbox catch-up all pass. Do not connect this protocol to the live production project or deploy it yet.
