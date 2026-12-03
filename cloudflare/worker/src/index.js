@@ -1,4 +1,4 @@
-import { handleReplicationIngest, readReceiverWatermarkInventory } from "./replication-ingest.js";
+import { handleReplicationIngest, readReceiverWatermarkInventory, verifyReceiverWatermarkManifestPage } from "./replication-ingest.js";
 import { handleReplicationBaseline } from "./replication-baseline.js";
 import { handleReplicationAuthUsers, handleReplicationAuthSyncStart } from "./replication-auth-users.js";
 import { handleReplicationFailback } from "./replication-failback.js";
@@ -354,7 +354,7 @@ export default {
           note: "Count and sequence uniqueness are necessary checks only; compare a source-generated event manifest before declaring watermark catch-up complete."
         }, 200, origin);
       }
-      if (url.pathname === "/replication/ingest" && request.method === "POST") {
+      if (url.pathname === "/replication/watermark-manifest/page" && request.method === "POST") {\n        return await verifyReceiverWatermarkManifestPage(request, env, origin);\n      }\n      if (url.pathname === "/replication/ingest" && request.method === "POST") {
         return await handleReplicationIngest(request, env, origin);
       }
       if (request.method === "POST" && url.pathname.startsWith("/replication/baseline/")) {
