@@ -30,12 +30,13 @@ test("health exposes every failover readiness gate as explicitly closed", async 
   assert.equal(body.reverse_sync_ready, false);
   assert.equal(body.teacher_traffic_enabled, false);
   assert.deepEqual(body.readiness_blockers, [
-    "postgrest_write_api_not_implemented",
+    "postgrest_write_api_partial_crud_scope",
+    "pwa_write_resource_coverage_incomplete",
     "postgrest_read_api_requires_verified_baseline_and_resource_enablement",
     "rpc_compatibility_not_implemented",
     "edge_functions_not_implemented",
     "realtime_replacement_not_implemented",
-    "role_and_class_scope_not_verified",
+    "role_and_class_scope_partial_resource_coverage",
     "pwa_password_login_bridge_not_implemented",
     "parent_contacts_primary_mapping_unresolved",
     "baseline_not_verified",
