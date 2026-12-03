@@ -52,24 +52,31 @@ test("all PWA REST verbs remain fail-closed until authenticated CRUD is implemen
   }
 });
 
-test("PostgREST RPC and Storage endpoints remain fail-closed for every access method", async () => {
+test("all live PWA RPC, Storage bucket, and Edge Function routes remain fail-closed", async () => {
   const DB = fakeDb();
-  for (const [path, methods] of [
-    ["/rpc/sa_birthday_reminders_list", ["GET", "POST"]],
-    ["/storage/v1/object/teacher-documents/report.pdf", ["GET", "POST", "DELETE"]],
-    ["/functions/v1/student-photos", ["GET", "POST", "DELETE"]]
-  ]) {
+  const methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+  const paths = [
+    "/rpc/sa_birthday_reminders_list",
+    "/storage/v1/object/teacher-documents/report.pdf",
+    "/storage/v1/object/student-photos/students/1/photo.jpg",
+    "/storage/v1/object/teacher-shared-inbox/1/file.pdf",
+    "/functions/v1/student-photos",
+    "/functions/v1/teacher-shared-inbox",
+    "/functions/v1/award-certificate"
+  ];
+  for (const path of paths) {
     for (const method of methods) {
       const res = await worker.fetch(new Request("https://worker.test" + path, {
         method, headers: { "Content-Type": "application/json" },
-        body: method === "GET" ? undefined : "{}"
+        body: ["GET", "HEAD", "OPTIONS"].includes(method) ? undefined : "{}"
       }), { DB });
       assert.equal(res.status, 501, method + " " + path);
-      assert.equal((await res.json()).retryable, false);
+      assert.deepEqual(await res.json(), {
+        ok: false, error: "service_not_implemented", retryable: false
+      });
     }
   }
 });
-
 test("Supabase-standard /rest/v1/rpc routes remain explicitly fail-closed", async () => {
   const DB = fakeDb();
   for (const path of ["/rest/v1/rpc", "/rest/v1/rpc/sa_birthday_reminders_list"]) {
