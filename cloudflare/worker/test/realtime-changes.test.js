@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import { handleRealtimeChanges } from "../src/realtime-changes.js";
 
 function database({ state={authority_mode:"backup_active",baseline_complete:1}, events=[] }={}) {
@@ -159,4 +160,112 @@ test("real SQLite query rejects events from the primary-to-backup direction", as
   const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes"),{DB},manager);
   assert.deepEqual(await res.json(),{ok:true,cursor:0,changed_tables:[]});
   DB.sqlite.close();
+});
+
+
+test("change feed runs on the canonical D1 schema after the complete committed migration chain", async()=> {
+  const DB = new DatabaseSync(":memory:");
+  try {
+    const snapshot = readFileSync(
+      new URL("../../d1/lab/20261201_school_d1_current_schema_snapshot.sql", import.meta.url),
+      "utf8"
+    );
+    DB.exec(snapshot);
+
+    const migrations = [
+      "0001_school_failover_bootstrap.sql",
+      "0002_school_auth_rate_limits.sql",
+      "0003_school_failover_indexes.sql",
+      "0004_school_replication_core.sql",
+      "0005_school_replication_baseline.sql",
+      "0006_school_auth_replication_revision.sql",
+      "0007_school_failback_queue.sql",
+      "0008_school_api_registry_live_tables.sql",
+      "0009_school_storage_mirror_manifest.sql",
+      "0010_school_storage_baseline_completion.sql",
+      "0011_school_parent_contacts_exact_pwa_shape.sql",
+      "0012_school_auth_snapshot_fencing.sql",
+      "0013_school_auth_sync_generation_lease.sql",
+      "0014_school_auth_display_name.sql",
+      "0015_school_pwa_alternate_conflict_targets.sql",
+      "0016_school_baseline_row_revisions.sql",
+      "0017_school_replication_event_sequence.sql",
+      "0018_school_replication_event_sequence_unique.sql",
+      "0019_school_auth_session_source_revision.sql",
+      "0020_school_mutation_idempotency.sql",
+      "0021_school_supported_crud_unique_constraints.sql",
+      "0022_enable_stage5_supported_crud_resources.sql",
+      "0023_school_replication_baseline_input_fence.sql",
+      "0024_school_replication_watermark_proofs.sql"
+    ];
+    for (const migration of migrations) {
+      DB.exec(readFileSync(new URL(`../../d1/migrations/${migration}`, import.meta.url), "utf8"));
+    }
+
+    const columns = (table) => new Set(
+      DB.prepare(`PRAGMA table_info(${table})`).all().map(column => column.name)
+    );
+    assert.ok(columns("school_change_journal").has("direction"));
+    assert.ok(columns("school_change_journal").has("event_seq"));
+    assert.ok(columns("school_rows").has("is_deleted"));
+    assert.ok(columns("school_migration_state").has("authority_mode"));
+    assert.ok(columns("school_migration_state").has("baseline_complete"));
+
+    DB.prepare(
+      "INSERT INTO school_migration_state(id,baseline_complete,authority_mode) VALUES(1,1,'backup_active')"
+    ).run();
+
+    const putRow = DB.prepare(
+      "INSERT INTO school_rows(table_name,row_id,row_json,is_deleted) VALUES(?,?,?,?)"
+    );
+    putRow.run("sa_attendance","a1",JSON.stringify({id:"a1",class_id:"class-1"}),0);
+    putRow.run("sa_attendance","a2",JSON.stringify({id:"a2",class_id:"class-2"}),0);
+    putRow.run("sa_finance","f1",JSON.stringify({id:"f1",class_id:"class-1",amount:900000}),0);
+    putRow.run("sa_students","s1",JSON.stringify({id:"s1",class_id:"class-1"}),0);
+    putRow.run("sa_scores","sc1",JSON.stringify({id:"sc1",student_id:"s1",score:20}),0);
+    putRow.run("sa_attendance","gone",JSON.stringify({id:"gone",class_id:"class-1"}),1);
+
+    const putEvent = DB.prepare(
+      "INSERT INTO school_change_journal(change_id,source_device,table_name,row_id,operation,payload_json,occurred_at,direction) VALUES(?,?,?,?,?,?,?,?)"
+    );
+    const occurred = "2026-12-03T12:00:00Z";
+    putEvent.run("e1","standby","sa_attendance","a1","update","{}",occurred,"backup_to_primary");
+    putEvent.run("e2","standby","sa_attendance","a2","update","{}",occurred,"backup_to_primary");
+    putEvent.run("e3","standby","sa_finance","f1","update","{}",occurred,"backup_to_primary");
+    putEvent.run("e4","standby","sa_scores","sc1","update","{}",occurred,"backup_to_primary");
+    putEvent.run("e5","standby","sa_attendance","gone","delete","{}",occurred,"backup_to_primary");
+    putEvent.run("e6","primary","sa_attendance","a1","update","{}",occurred,"primary_to_backup");
+
+    const adapter = {
+      prepare(sql) {
+        let args = [];
+        return {
+          bind(...values) { args = values; return this; },
+          first() { return DB.prepare(sql).get(...args) || null; },
+          all() { return { results: DB.prepare(sql).all(...args) }; }
+        };
+      }
+    };
+
+    const teacherResponse = await handleRealtimeChanges(
+      new Request("https://worker.test/realtime/changes?after=0"),
+      {DB:adapter},
+      {role:"teacher",username:"teacher.a",classScope:["class-1"]}
+    );
+    assert.equal(teacherResponse.status,200);
+    assert.deepEqual(await teacherResponse.json(),{
+      ok:true,cursor:5,changed_tables:["sa_attendance","sa_scores"]
+    });
+
+    const managerResponse = await handleRealtimeChanges(
+      new Request("https://worker.test/realtime/changes?after=0"),
+      {DB:adapter},
+      manager
+    );
+    assert.deepEqual(await managerResponse.json(),{
+      ok:true,cursor:5,changed_tables:["sa_attendance","sa_finance","sa_scores"]
+    });
+  } finally {
+    DB.close();
+  }
 });
