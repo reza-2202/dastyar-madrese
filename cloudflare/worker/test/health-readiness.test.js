@@ -15,7 +15,7 @@ function env(storageComplete = 0) {
   };
 }
 
-test("health exposes every failover readiness gate as explicitly closed", async () => {
+test("health exposes data readiness as closed and explicitly defers binary storage", async () => {
   const response = await worker.fetch(new Request("https://backup.test/health", {
     headers: { Origin: "https://reza-2202.github.io" }
   }), env());
@@ -27,6 +27,7 @@ test("health exposes every failover readiness gate as explicitly closed", async 
   assert.equal(body.baseline_complete, false);
   assert.equal(body.storage_complete, false);
   assert.equal(body.storage_change_sync_ready, false);
+  assert.equal(body.binary_storage_deferred, true);
   assert.equal(body.reverse_sync_ready, false);
   assert.equal(body.teacher_traffic_enabled, false);
   assert.deepEqual(body.readiness_blockers, [
@@ -40,8 +41,6 @@ test("health exposes every failover readiness gate as explicitly closed", async 
     "pwa_password_login_bridge_not_implemented",
     "parent_contacts_primary_mapping_unresolved",
     "baseline_not_verified",
-    "storage_replication_not_verified",
-    "storage_change_sync_not_enabled",
     "reverse_sync_not_enabled"
   ]);
 });
@@ -82,13 +81,18 @@ test("storage baseline completion endpoint stays disabled until provisioned", as
   assert.equal((await response.json()).error, "storage_replication_disabled");
 });
 
-test("verified initial file baseline is not confused with continuous storage readiness", async () => {
+test("binary storage deferral does not imply database or reverse-sync readiness", async () => {
   const response = await worker.fetch(new Request("https://backup.test/health"), env(1));
   const body = await response.json();
   assert.equal(body.storage_complete, true);
   assert.equal(body.storage_change_sync_ready, false);
+  assert.equal(body.binary_storage_deferred, true);
+  assert.equal(body.api_ready, false);
+  assert.equal(body.baseline_complete, false);
+  assert.equal(body.reverse_sync_ready, false);
   assert.equal(body.teacher_traffic_enabled, false);
-  assert.ok(body.readiness_blockers.includes("storage_change_sync_not_enabled"));
+  assert.ok(!body.readiness_blockers.includes("storage_change_sync_not_enabled"));
+  assert.ok(body.readiness_blockers.includes("reverse_sync_not_enabled"));
 });
 
 test("CORS preflight allows only the configured storage PUT headers and method", async () => {
