@@ -313,6 +313,7 @@ export default {
           baseline_complete: false,
           storage_complete: storageComplete,
           storage_change_sync_ready: false,
+          binary_storage_deferred: true,
           reverse_sync_ready: false,
           teacher_traffic_enabled: false,
           readiness_blockers: [
@@ -326,11 +327,9 @@ export default {
             "pwa_password_login_bridge_not_implemented",
             "parent_contacts_primary_mapping_unresolved",
             "baseline_not_verified",
-            ...(storageComplete ? [] : ["storage_replication_not_verified"]),
-            "storage_change_sync_not_enabled",
             "reverse_sync_not_enabled"
           ],
-          readiness_reason: "school_api_contract_schema_authorization_baseline_storage_and_reverse_sync_not_ready"
+          readiness_reason: "school_api_contract_schema_authorization_baseline_and_reverse_sync_not_ready_binary_storage_deferred"
         }, 200, origin);
       }
       if (url.pathname === "/replication/watermark-inventory" && request.method === "GET") {
