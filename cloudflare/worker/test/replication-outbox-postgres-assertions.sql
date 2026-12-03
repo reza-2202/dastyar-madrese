@@ -28,6 +28,7 @@ DECLARE
   v_failback_duplicates integer;
   v_failback_events jsonb;
   v_stored_password text;
+  v_auth_revision bigint;
   v_authority_epoch bigint;
   v_start_event_seq bigint;
   v_watermark bigint;
@@ -268,6 +269,10 @@ BEGIN
   SELECT password INTO v_stored_password FROM public.sa_users WHERE id='teacher-1';
   IF v_stored_password <> 'plaintext-must-not-replicate' THEN
     RAISE EXCEPTION 'failback changed the primary legacy password';
+  END IF;
+  SELECT auth_revision INTO v_auth_revision FROM public.sa_users WHERE id='teacher-1';
+  IF v_auth_revision <> 1 THEN
+    RAISE EXCEPTION 'failback changed or nulled the primary auth revision';
   END IF;
   SELECT payload INTO v_stored_password FROM public.sa_students WHERE id='fb-sa_students';
   IF v_stored_password <> 'v2' THEN RAISE EXCEPTION 'student update did not replay'; END IF;
