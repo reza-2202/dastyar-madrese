@@ -8,12 +8,12 @@ import { PWA_API_SCHEMA } from "./live-api-schema.js";
 // the manager fast path as well as for teachers.
 const BLOCKED = new Set([
   "sa_users", "sa_parent_contacts", "sa_messages",
-  "sa_finance", "sa_documents", "sa_student_guidance",
+  "sa_documents", "sa_student_guidance",
   "sa_homework_tasks", "sa_achievements",
 ]);
-const MANAGER_ONLY = new Set(["sa_finance", "sa_classes", "sa_students"]);
+const MANAGER_ONLY = new Set(["sa_classes", "sa_students"]);
 const CLASS_SCOPED = new Set([
-  "sa_activities", "sa_attendance", "sa_class_homework",
+  "sa_activities", "sa_attendance", "sa_class_homework", "sa_finance",
   "sa_class_homework_feedback", "sa_discipline", "sa_evaluations",
   "sa_homework_feedback", "sa_homework_tasks", "sa_student_guidance",
   "sa_documents", "sa_weekly_schedules",
@@ -113,6 +113,20 @@ export async function authorizeBackupMutation({
     if (!await loadClass(DB, String(referencedClassId))) return deny("class_not_found", 409);
   }
   if (actor.role === "manager") return { ok: true, policy: "manager_with_reference_checks" };
+  if (table === "sa_finance") {
+    if (operation !== "insert") return deny("finance_update_delete_manager_only");
+    if (proposed.status !== undefined && proposed.status !== "pending") {
+      return deny("finance_teacher_insert_must_be_pending");
+    }
+    if (proposed.created_role !== undefined && proposed.created_role !== "teacher") {
+      return deny("finance_created_role_must_be_teacher");
+    }
+    for (const field of ["approved_by","approved_at","approval_text"]) {
+      if (proposed[field] !== undefined && proposed[field] !== null && proposed[field] !== "") {
+        return deny("finance_approval_fields_manager_only");
+      }
+    }
+  }
 
   const incomingKeys = payload && typeof payload === "object" ? Object.keys(payload) : [];
   const managerApprovalFields = table === "sa_attendance"
