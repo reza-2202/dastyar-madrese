@@ -66,6 +66,8 @@ test("rejects passwords, unknown columns, and the unresolved custom_fields contr
     /unknown_or_forbidden_write_column/);
   assert.throws(() => parse("POST", "sa_students", {id:"s-1",made_up:"x"}),
     /unknown_or_forbidden_write_column/);
+  assert.throws(() => parse("POST", "sa_parent_contacts", {id:"p-1",student_id:"s-1"}),
+    /write_resource_schema_unresolved/);
   assert.throws(() => parse("POST", "sa_students?select=id,password", {id:"s-1"}),
     /unknown_or_forbidden_return_column/);
 });
@@ -73,6 +75,8 @@ test("rejects passwords, unknown columns, and the unresolved custom_fields contr
 test("rejects malformed or oversized write payloads", () => {
   assert.throws(() => parse("POST", "sa_students", "{"), /invalid_json/);
   assert.throws(() => parse("POST", "sa_students", []), /invalid_write_row_count/);
+  assert.throws(() => parse("POST", "sa_students", {id:"s-1",notes:"x".repeat(300000)}), /payload_too_large/);
+  assert.throws(() => parse("POST", "sa_students", Array.from({length:101},(_,i)=>({id:"s-"+i}))), /invalid_write_row_count/);
   assert.throws(() => parse("POST", "sa_students", {id:""}), /invalid_primary_key/);
   assert.throws(() => parse("PATCH", "sa_students?id=eq.s-1", {}), /empty_patch/);
   assert.throws(() => parse("PATCH", "sa_students?id=eq.s-1", [{first_name:"x"}]), /patch_requires_object/);
