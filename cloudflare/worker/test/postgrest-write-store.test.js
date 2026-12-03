@@ -151,7 +151,7 @@ test("does not resurrect tombstones or pretend missing updates succeeded", async
 });
 
 
-test("homework upsert resolves the live guidance_id conflict target and generates a stable primary key", async () => {
+test("homework task upsert remains blocked until source trigger parity is implemented", async () => {
   const DB = fakeDb();
   const result = await commitJournaledBackupMutation({
     DB, table: "sa_homework_tasks", operation: "upsert",
@@ -160,12 +160,9 @@ test("homework upsert resolves the live guidance_id conflict target and generate
       class_id: "class-1", homework: "تمرین", due_date: "2026-12-04" },
     actor
   });
-  assert.equal(result.ok, true);
-  assert.equal(typeof result.rowId, "string");
-  assert.ok(result.rowId.length > 10);
-  assert.equal(result.row.id, result.rowId);
-  assert.equal(result.row.guidance_id, "classwide-task-1-student-1");
-  assert.match(DB.calls[0][0].sql, /INSERT INTO school_rows/);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "write_resource_blocked");
+  assert.equal(DB.calls.length, 0);
 });
 
 test("weekly schedule upsert resolves class_id+owner and preserves the existing primary key", async () => {
@@ -202,18 +199,7 @@ test("alternate conflict targets are exact, require values, and reject primary-k
     conflictTarget: "guidance_id",
     payload: { class_id: "class-1", homework: "تمرین" }, actor
   });
-  assert.equal(result.error, "conflict_target_values_required");
-  const existing = { id: "task-1", guidance_id: "g-1", student_id: "student-1",
-    class_id: "class-1", homework: "old", due_date: "2026-12-04" };
-  const matched = fakeDb({ existing: { row_id: "task-1", row_json: JSON.stringify(existing),
-    row_revision: 2, is_deleted: 0 } });
-  result = await commitJournaledBackupMutation({
-    DB: matched, table: "sa_homework_tasks", operation: "upsert",
-    conflictTarget: "guidance_id",
-    payload: { id: "task-other", guidance_id: "g-1", class_id: "class-1",
-      student_id: "student-1", homework: "new", due_date: "2026-12-04" }, actor
-  });
-  assert.equal(result.error, "conflict_target_primary_key_mismatch");
+  assert.equal(result.error, "write_resource_blocked");
 });
 
 
