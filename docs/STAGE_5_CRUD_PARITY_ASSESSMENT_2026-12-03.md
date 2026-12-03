@@ -104,3 +104,28 @@ The inert mutation-plan validator now also measures the actual UTF-8 serialized 
 - Workflow runs for the latest commit were not yet returned by GitHub at the time of this update.
 
 This remains validation-only hardening. It does not authorize or execute D1 writes and does not change the Stage 5 acceptance state: **OPEN**.
+
+## Additional write-path defense-in-depth (2026-12-03)
+
+Review of the existing isolated write modules found that the manager authorization fast path could reach resources whose source-side workflows are not implemented (including finance, classes, documents/storage, guidance/homework trigger tables, and feedback/message workflows). The durable writer also had a narrower independent denylist than the authorization layer.
+
+The following changes were made on this experimental branch:
+
+- Expanded the authorization-layer denylist so unsupported workflow resources are denied **before** the manager fast path.
+- Expanded the durable D1 writer's own denylist independently; callers cannot bypass this check.
+- Added regression tests proving managers cannot write those resources through either layer.
+- Updated prior tests that expected unsupported document/homework operations to succeed; they now assert fail-closed behavior.
+- The HTTP `/rest/v1/*` route remains unchanged and continues returning 501 for every non-GET method. No route was connected and no D1 writes can be initiated through the Worker.
+
+Commits:
+- Authorization denylist: `4e1519b3d7b5f2b7b3a8f4c535eacda6b36b63b0`
+- Durable-writer denylist: `c45c4f5d8884287c87b7b6f4442acb4b9e55e746`
+- Authorization regression tests: `2f890de23b2a2443f7fb74fd4905d106099bdd1b`
+- Updated authorization/store tests: `716d44a77d4ce7a967edc4aba108563ab56296dd`, `585cba5284996fd6f92c9d51869aa51a179ba80a`
+
+CI at code commit `585cba5284996fd6f92c9d51869aa51a179ba80a`:
+- Worker contract: run `47086267147` — 195 passed, 0 failed; supplemental schema/migration checks 4 passed, 0 failed.
+- Standby Worker safety: run `47086267233` — 189 passed, 0 failed, 6 environment-dependent tests skipped.
+- PostgreSQL replication/outbox: run `47086267432` — success.
+
+**Stage 5 remains OPEN.** This increment closes a manager authorization bypass and strengthens defense in depth, but it does not establish source-equivalent defaults, constraints, foreign-key behavior, triggers, or complete failback compatibility. The write modules remain intentionally disconnected from the HTTP route. No production deployment, Supabase write, real school data mutation, or teacher traffic change occurred.
