@@ -189,7 +189,8 @@ test("classwide homework task upsert is allowed only with deterministic source l
   });
   assert.equal(result.ok, true, result.error);
   assert.equal(result.row.source_type, "classwide");
-  assert.equal(DB.calls.filter(call => call.sql && call.sql.includes("school_rows")).length > 0, true);
+  assert.equal(DB.calls.length, 1);
+  assert.equal(DB.calls[0].length, 3);
 });
 
 test("weekly schedule upsert resolves class_id+owner and preserves the existing primary key", async () => {
