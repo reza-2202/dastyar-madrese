@@ -99,3 +99,8 @@ The PWA finance workflow is now represented explicitly: teachers may insert a po
 ## Student delete safety boundary
 
 Although manager-only student INSERT/UPDATE are enabled with the source `code` uniqueness and `class_id` FK semantics, student DELETE remains explicitly disabled. The live PWA first calls the `award-certificate` Edge Function with action `delete-student`, then removes dependent attendance, score, competency, activity, evaluation, discipline, and finance rows, and only then deletes the student. The Edge Function implementation is not present in this repository/standby, so the Worker rejects direct student DELETE with `student_delete_requires_award_certificate_edge_function_parity`. This avoids leaving award records behind.
+
+
+## Classwide homework task source behavior
+
+Classwide homework task rows are now enabled only when `source_type=classwide`, `source_id` points to a live `sa_class_homework` parent, and `guidance_id` exactly equals `classwide-${source_id}-${student_id}`. The D1 mirror enforces unique `guidance_id`. Upserts require `on_conflict=guidance_id`; source UUID defaults are generated deterministically from the request idempotency key. Teachers may update classwide task fields and archive/restore state only inside their assigned class. Bounded updates by the exact classwide `source_id` filter are individually authorized and journaled. Direct task DELETE and all non-classwide/guidance-triggered task writes remain denied.
