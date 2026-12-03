@@ -218,6 +218,16 @@ test("multi-row POST is durably journaled per row with deterministic replay keys
   assert.equal(returned.length, 2);
   assert.deepEqual(returned.map(row => row.id), records.map(row => row.id));
   assert.equal(env.calls.filter(call => call.batch === 3).length, 2);
+  const firstKeys = env.calls.filter(call => call.sql && call.sql.includes("school_mutation_idempotency"))
+    .map(call => call.args[1]);
+  const replay = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_attendance", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify(records)
+  }), env, manager, origin);
+  assert.equal(replay.status, 200);
+  const allKeys = env.calls.filter(call => call.sql && call.sql.includes("school_mutation_idempotency"))
+    .map(call => call.args[1]);
+  assert.deepEqual(allKeys.slice(2, 4), firstKeys.slice(0, 2));
 });
 
 test("bulk attendance deletion by exact class and date enumerates and journals every row", async () => {
