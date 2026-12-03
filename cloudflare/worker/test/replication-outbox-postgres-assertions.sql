@@ -28,6 +28,10 @@ DECLARE
   v_failback_events jsonb;
   v_stored_password text;
   v_authority_epoch bigint;
+  v_start_event_seq bigint;
+  v_watermark bigint;
+  v_event_seq_count integer;
+  v_event_seq_unique integer;
 BEGIN
   SELECT count(*) INTO v_count FROM school_private.replication_outbox;
   IF v_count <> 5 THEN RAISE EXCEPTION 'expected 5 outbox events, got %',v_count; END IF;
@@ -72,7 +76,26 @@ BEGIN
 
   -- One SQL function call captures all allowlisted tables under a single
   -- PostgreSQL statement snapshot, and never includes legacy passwords.
-  v_baseline := public.sa_replication_create_baseline_snapshot();
+  SELECT count(*),count(DISTINCT event_seq) INTO v_event_seq_count,v_event_seq_unique
+  FROM school_private.replication_outbox;
+  IF v_event_seq_count <> v_event_seq_unique OR EXISTS (
+    SELECT 1 FROM school_private.replication_outbox WHERE event_seq IS NULL OR event_seq < 1
+  ) THEN RAISE EXCEPTION 'outbox stream positions are missing or duplicated'; END IF;
+
+  v_baseline := public.sa_replication_create_fenced_baseline_snapshot();
+  SELECT start_event_seq INTO v_start_event_seq
+  FROM school_private.replication_baselines WHERE baseline_id=v_baseline;
+  IF v_start_event_seq IS NULL OR v_start_event_seq < 0 THEN
+    RAISE EXCEPTION 'fenced baseline did not persist its start watermark';
+  END IF;
+  SELECT public.sa_replication_capture_outbox_watermark() INTO v_watermark;
+  IF v_watermark < v_start_event_seq THEN
+    RAISE EXCEPTION 'outbox high-water mark moved backwards';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+    WHERE c.relname='sa_attendance' AND t.tgname='school_replication_writer_barrier' AND NOT t.tgisinternal
+  ) THEN RAISE EXCEPTION 'source writer barrier trigger is missing'; END IF;
   SELECT count(*) INTO v_baseline_tables
   FROM public.sa_replication_baseline_manifest(v_baseline);
   IF v_baseline_tables <> 21 THEN
