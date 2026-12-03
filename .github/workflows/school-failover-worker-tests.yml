@@ -28,8 +28,14 @@ jobs:
         run: node scripts/test-attendance-fetch-dedup.mjs
       - name: Run homework query-scope runtime tests
         run: node scripts/test-homework-query-scope.mjs
+      - name: Generate Supabase-authoritative D1 lab schema
+        run: node cloudflare/d1/lab/generate-supabase-authoritative-d1-schema.mjs
       - name: Verify D1 table and column inventory against authoritative Supabase schema
         run: node cloudflare/d1/lab/check-supabase-schema-inventory.mjs
+      - name: Test Supabase D1 codecs
+        run: node cloudflare/d1/lab/test-supabase-d1-codecs.mjs
+      - name: Execute canonical D1 schema in SQLite
+        run: python cloudflare/d1/lab/test-supabase-authoritative-d1-schema.py
       - name: Run Worker safety contract tests
         working-directory: cloudflare/worker
         run: npm test
