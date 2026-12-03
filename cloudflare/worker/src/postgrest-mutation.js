@@ -2,6 +2,7 @@ import { buildPostgrestMutationPlan, getPostgrestMutationBlockReason } from "./p
 import { authorizeBackupMutation } from "./postgrest-write-authorization.js";
 import { commitJournaledBackupMutation } from "./postgrest-write-store.js";
 import { json } from "./replication-ingest.js";
+import { prepareSourceCompatibleRow } from "./postgrest-source-validation.js";
 
 const MAX_BODY_BYTES = 50 * 1024;
 
@@ -113,10 +114,35 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   });
   if (!authorization.ok) return fail(authorization.error, authorization.status, origin);
 
+  let writePayload = record;
+  if (operation !== "delete") {
+    let existing = null;
+    if (operation === "update") {
+      const stored = await env.DB.prepare(
+        "SELECT row_json,is_deleted FROM school_rows WHERE table_name=? AND row_id=?"
+      ).bind(plan.table, rowId).first();
+      if (!stored || Number(stored.is_deleted) === 1) return fail("row_not_found", 404, origin);
+      try { existing = JSON.parse(stored.row_json); } catch { return fail("stored_row_json_invalid", 500, origin); }
+    } else if (operation === "upsert" && conflictTarget === "class_id,owner") {
+      const stored = await env.DB.prepare(`
+        SELECT row_json,is_deleted FROM school_rows
+        WHERE table_name=? AND is_deleted=0
+          AND json_extract(row_json,'$.class_id')=?
+          AND json_extract(row_json,'$.owner')=? LIMIT 1
+      `).bind(plan.table, String(record.class_id), String(record.owner)).first();
+      if (stored) {
+        try { existing = JSON.parse(stored.row_json); } catch { return fail("stored_row_json_invalid", 500, origin); }
+      }
+    }
+    const validated = prepareSourceCompatibleRow(plan.table, record, existing);
+    if (!validated.ok) return fail(validated.error, 400, origin);
+    writePayload = validated.row;
+  }
+
   const suppliedKey = request.headers.get("Idempotency-Key") || request.headers.get("X-Idempotency-Key");
   const idempotencyKey = suppliedKey || await defaultIdempotencyKey(actor, method, url.href, bodyResult.raw);
   const committed = await commitJournaledBackupMutation({
-    DB: env.DB, table: plan.table, rowId, operation, payload: record, actor,
+    DB: env.DB, table: plan.table, rowId, operation, payload: writePayload, actor,
     conflictTarget, idempotencyKey
   });
   if (!committed.ok) return fail(committed.error || "backup_mutation_failed", committed.status || 500, origin);
