@@ -68,6 +68,6 @@ test("unsupported resources remain fail-closed instead of bypassing source workf
   });
   const result = await handlePostgrestMutation(request, env, actor, origin);
   assert.equal(result.status, 501);
-  assert.match(await result.text(), /write_resource_blocked/);
+  assert.match(await result.text(), /student_master_data_requires_source_constraints_and_manager_workflow/);
   assert.equal(env.calls.length, 0);
 });
