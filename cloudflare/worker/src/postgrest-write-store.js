@@ -1,7 +1,15 @@
 import { PWA_API_SCHEMA } from "./live-api-schema.js";
 import { stableJson } from "./replication-ingest.js";
 
-const BLOCKED_TABLES = new Set(["sa_users", "sa_parent_contacts"]);
+// Defense in depth: the durable writer independently denies resources whose
+// source-side business rules, triggers, storage, or role workflows are not
+// reproduced. This check is not delegated to the HTTP caller.
+const BLOCKED_TABLES = new Set([
+  "sa_users", "sa_parent_contacts", "sa_messages", "sa_students",
+  "sa_finance", "sa_classes", "sa_documents", "sa_student_guidance",
+  "sa_homework_tasks", "sa_homework_feedback", "sa_class_homework_feedback",
+  "sa_achievements",
+]);
 const BACKUP_SOURCE_ID = "cloudflare-school-backup";
 const MAX_ROW_BYTES = 256 * 1024;
 const SENSITIVE_KEY = /password|token|secret|authorization|credential|service[_-]?role|api[_-]?key/i;
