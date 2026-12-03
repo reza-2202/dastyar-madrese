@@ -220,3 +220,14 @@ The enabled set now contains fourteen resources (forty of forty-two possible CRU
 The isolated PostgreSQL failback fixture now replays 41 synthetic backup-originated events through the actual `sa_replication_apply_backup_batch` function: insert/update/delete for the twelve full-CRUD relations, insert/update for the two partial relations, and the existing protected `sa_users` update. It verifies final row states, physical delete application, exact-event idempotent replay, preservation of the primary legacy password, and the final authority-epoch handoff. Run 47137703371 completed successfully.
 
 At branch commit `555285725b9af641a232a6bd37db701ab3a02263`, the Worker contract suite passed 239/239, the four migration assertions passed 4/4, the standby Worker safety suite passed, and the PostgreSQL failback/outbox suite passed. This is isolated CI evidence only; it is not a production failover rehearsal against the live school data.
+
+
+## Final verification snapshot for this branch head
+
+Branch head `b0e7a02b1609144213da9cb6e3835f39e60b39e2`:
+- Worker contract/safety: run 47137993769 — 240 passed, 0 failed.
+- D1 migration assertions: 4 passed, 0 failed (same Worker workflow).
+- PostgreSQL outbox + 41-event failback apply: run 47137993761 — success.
+- Standby Worker safety: run 47137703384 — success.
+
+Student `photo_path` changes remain denied while Storage failover is not ready. The Worker health endpoint deliberately continues to report `api_ready=false` and `teacher_traffic_enabled=false` because full RPC/Edge Function/Storage/realtime/resource coverage and a live baseline/reverse-sync rehearsal have not passed.
