@@ -1,0 +1,33 @@
+-- Source-catalog UNIQUE constraints for the supported Stage 5 CRUD subset.
+-- These partial expression indexes mirror live Supabase uniqueness while allowing
+-- a later recreation after a tombstone. All writes still require backup authority
+-- and a completed baseline; this migration alone does not enable teacher traffic.
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_school_rows_attendance_student_class_date
+  ON school_rows(
+    json_extract(row_json, '$.student_id'),
+    json_extract(row_json, '$.class_id'),
+    json_extract(row_json, '$.date')
+  )
+  WHERE table_name='sa_attendance' AND is_deleted=0
+    AND json_extract(row_json, '$.student_id') IS NOT NULL
+    AND json_extract(row_json, '$.class_id') IS NOT NULL
+    AND json_extract(row_json, '$.date') IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_school_rows_competencies_student_name
+  ON school_rows(
+    json_extract(row_json, '$.student_id'),
+    json_extract(row_json, '$.name')
+  )
+  WHERE table_name='sa_competencies' AND is_deleted=0
+    AND json_extract(row_json, '$.student_id') IS NOT NULL
+    AND json_extract(row_json, '$.name') IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_school_rows_scores_student_subject
+  ON school_rows(
+    json_extract(row_json, '$.student_id'),
+    json_extract(row_json, '$.subject')
+  )
+  WHERE table_name='sa_scores' AND is_deleted=0
+    AND json_extract(row_json, '$.student_id') IS NOT NULL
+    AND json_extract(row_json, '$.subject') IS NOT NULL;
