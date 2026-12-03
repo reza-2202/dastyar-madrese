@@ -91,3 +91,10 @@ The main PWA directly uploads and verifies objects in `teacher-documents`. The E
 ## Verification boundary
 
 This audit is based on live catalog reads, the three currently deployed Edge Function source bundles, current bucket metadata, and the pinned main PWA source. It is not proof of standby parity. No live behavior was changed and no teacher traffic was enabled.
+
+
+## Parent-contact discrepancy and migration boundary
+
+The standby repository has a D1-only typed relation for `sa_parent_contacts` in `cloudflare/d1/migrations/0011_school_parent_contacts_exact_pwa_shape.sql`. That migration explicitly records that the source relation was absent from the live Supabase inventory and keeps the D1 API registry entry disabled. This is a local backup model only; it is not evidence that the source table exists, and it must not be replayed into Supabase or treated as a valid reverse-sync target.
+
+The current connected Supabase migration history ends at `20261128111602_enable_realtime_classwide_homework_tables`. The later replication-related SQL files present in the GitHub repository are not listed as applied migrations in the live project. This audit did not apply any of them. Treat GitHub migration files and the live migration ledger as separate facts; only the connected live catalog and migration ledger establish current production state.
