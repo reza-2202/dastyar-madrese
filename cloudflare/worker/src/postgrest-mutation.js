@@ -132,11 +132,22 @@ async function validateSourceReferences(DB, table, operation, row) {
         await hasLiveChild(DB, "sa_students", "class_id", row.id)) {
       return "source_fk_restrict:sa_students";
     }
+    if (table === "sa_class_homework" &&
+        await hasLiveChild(DB, "sa_homework_tasks", "source_id", row.id)) {
+      return "source_fk_restrict:sa_homework_tasks";
+    }
     return null;
   }
   if (table === "sa_students" && row.class_id) {
     const parentClass = await findLiveRow(DB, "sa_classes", row.class_id);
     if (!parentClass || Number(parentClass.is_deleted) === 1) return "source_fk_violation:class_id";
+  }
+  if (table === "sa_homework_tasks") {
+    const parent = await findLiveRow(DB, "sa_class_homework", row.source_id);
+    if (!parent || Number(parent.is_deleted) === 1) return "source_fk_violation:source_id";
+    let parentRow;
+    try { parentRow = JSON.parse(parent.row_json); } catch { return "stored_parent_row_invalid"; }
+    if (String(parentRow.class_id) !== String(row.class_id)) return "source_fk_scope_mismatch:class_id";
   }
   if (table === "sa_class_homework_feedback" || table === "sa_homework_feedback") {
     const parentTable = table === "sa_class_homework_feedback" ? "sa_class_homework" : "sa_homework_tasks";
@@ -239,11 +250,14 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   if (!registry || Number(registry.enabled) !== 1) return fail("api_resource_disabled", 503, origin);
 
   const record = method === "DELETE" ? null : plan.records[0];
-  const rowId = method === "POST" ? record.id : plan.filters[0].value;
   const operation = method === "POST"
     ? (request.headers.get("Prefer") || "").includes("resolution=merge-duplicates") ? "upsert" : "insert"
     : method === "PATCH" ? "update" : "delete";
   const conflictTarget = operation === "upsert" ? url.searchParams.get("on_conflict") : null;
+  if (method === "POST" && record.id === undefined && plan.table !== "sa_homework_tasks") {
+    record.id = crypto.randomUUID();
+  }
+  const rowId = method === "POST" ? record.id : plan.filters[0].value;
   if (operation === "upsert" && !["guidance_id", "class_id,owner"].includes(conflictTarget || "")) {
     return fail("unsupported_conflict_target", 400, origin);
   }
@@ -280,6 +294,18 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
       `).bind(plan.table, String(record.class_id), String(record.owner)).first();
       if (stored) {
         try { existing = JSON.parse(stored.row_json); } catch { return fail("stored_row_json_invalid", 500, origin); }
+      }
+    } else if (operation === "upsert" && conflictTarget === "guidance_id") {
+      const stored = await env.DB.prepare(`
+        SELECT row_json,is_deleted FROM school_rows
+        WHERE table_name=? AND is_deleted=0
+          AND json_extract(row_json,'$.guidance_id')=? LIMIT 1
+      `).bind(plan.table, String(record.guidance_id)).first();
+      if (stored) {
+        try { existing = JSON.parse(stored.row_json); } catch { return fail("stored_row_json_invalid", 500, origin); }
+        record.id = existing.id;
+      } else {
+        record.id = crypto.randomUUID();
       }
     }
     const validated = prepareSourceCompatibleRow(plan.table, record, existing);
