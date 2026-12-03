@@ -1,4 +1,4 @@
-import { handleReplicationIngest } from "./replication-ingest.js";
+import { handleReplicationIngest, readReceiverWatermarkInventory } from "./replication-ingest.js";
 import { handleReplicationBaseline } from "./replication-baseline.js";
 import { handleReplicationAuthUsers, handleReplicationAuthSyncStart } from "./replication-auth-users.js";
 import { handleReplicationFailback } from "./replication-failback.js";
@@ -326,6 +326,32 @@ export default {
             "reverse_sync_not_enabled"
           ],
           readiness_reason: "school_api_contract_schema_authorization_baseline_storage_and_reverse_sync_not_ready"
+        }, 200, origin);
+      }
+      if (url.pathname === "/replication/watermark-inventory" && request.method === "GET") {
+        if (!env.MIGRATION_TOKEN) return response({ ok: false, error: "migration_auth_not_configured" }, 503, origin);
+        const supplied = request.headers.get("Authorization") || "";
+        if (!safeEqual(supplied, "Bearer " + env.MIGRATION_TOKEN)) {
+          return response({ ok: false, error: "unauthorized" }, 401, origin);
+        }
+        const watermarkRaw = url.searchParams.get("watermark");
+        const expectedRaw = url.searchParams.get("expected_count");
+        if (!watermarkRaw || !/^\\d+$/.test(watermarkRaw) ||
+            (expectedRaw !== null && !/^\\d+$/.test(expectedRaw))) {
+          return response({ ok: false, error: "invalid_watermark_inventory_arguments" }, 400, origin);
+        }
+        const watermark = Number(watermarkRaw);
+        const expectedCount = expectedRaw === null ? null : Number(expectedRaw);
+        if (!Number.isSafeInteger(watermark) ||
+            (expectedCount !== null && !Number.isSafeInteger(expectedCount))) {
+          return response({ ok: false, error: "invalid_watermark_inventory_arguments" }, 400, origin);
+        }
+        const inventory = await readReceiverWatermarkInventory(env.DB, watermark, expectedCount);
+        return response({
+          ok: true,
+          inventory,
+          exact_source_event_set_proven: false,
+          note: "Count and sequence uniqueness are necessary checks only; compare a source-generated event manifest before declaring watermark catch-up complete."
         }, 200, origin);
       }
       if (url.pathname === "/replication/ingest" && request.method === "POST") {
