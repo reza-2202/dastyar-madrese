@@ -132,6 +132,7 @@ DECLARE
   v_current_revision bigint;
   v_payload jsonb;
   v_existing_password text;
+  v_existing_auth_revision bigint;
   v_columns text;
   v_sql text;
   v_count integer := 0;
@@ -208,12 +209,15 @@ BEGIN
       -- intentionally absent from D1; preserve the primary's existing value
       -- during a metadata/role update and never synthesize or reset it here.
       IF v_table='sa_users' THEN
-        EXECUTE 'SELECT password FROM public.sa_users WHERE id::text=$1'
-          INTO v_existing_password USING v_row_id;
+        EXECUTE 'SELECT password,auth_revision FROM public.sa_users WHERE id::text=$1'
+          INTO v_existing_password,v_existing_auth_revision USING v_row_id;
         IF NOT FOUND THEN
           RAISE EXCEPTION 'New sa_users records cannot be created during failback';
         END IF;
-        v_payload := v_payload || jsonb_build_object('password',v_existing_password);
+        v_payload := v_payload || jsonb_build_object(
+          'password',v_existing_password,
+          'auth_revision',v_existing_auth_revision
+        );
       END IF;
 
       SELECT string_agg(format('%I=EXCLUDED.%I',column_name,column_name),', ' ORDER BY ordinal_position)
