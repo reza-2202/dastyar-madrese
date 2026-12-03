@@ -3,10 +3,14 @@ import { parsePostgrestReadRequest } from "./postgrest-query.js";
 
 const BLOCKED_TABLES = new Map([
   ["sa_users", "account_credentials_are_managed_by_auth_sync"],
+  ["sa_students", "student_master_data_requires_source_constraints_and_manager_workflow"],
+  ["sa_classes", "class_master_data_requires_source_constraints_and_manager_workflow"],
   ["sa_documents", "storage_metadata_requires_storage_parity"],
   ["sa_messages", "message_visibility_and_read_state_require_rpc_parity"],
   ["sa_student_guidance", "guidance_homework_trigger_parity_not_implemented"],
   ["sa_homework_tasks", "guidance_trigger_and_completion_rules_not_implemented"],
+  ["sa_homework_feedback", "homework_completion_and_archive_workflow_not_implemented"],
+  ["sa_class_homework_feedback", "homework_feedback_visibility_and_completion_workflow_not_implemented"],
   ["sa_achievements", "manager_teacher_rpc_rules_not_implemented"],
   ["sa_parent_contacts", "not_a_live_supabase_relation"],
   ["sa_finance", "manager_approval_workflow_not_implemented"],
