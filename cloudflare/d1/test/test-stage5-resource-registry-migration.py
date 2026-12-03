@@ -26,8 +26,8 @@ enabled = {row[0] for row in db.execute("SELECT table_name FROM school_api_schem
 expected = {
     "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
     "sa_classes", "sa_competencies", "sa_discipline", "sa_evaluations",
-    "sa_finance", "sa_homework_feedback", "sa_scores", "sa_students", "sa_weekly_schedules"
+    "sa_finance", "sa_homework_feedback", "sa_homework_tasks", "sa_scores", "sa_students", "sa_weekly_schedules"
 }
 assert enabled == expected, (enabled, expected)
 assert db.execute("SELECT COUNT(*) FROM school_api_schema_registry WHERE enabled=0").fetchone()[0] == len(tables) - len(expected)
-print("Stage 5 registry migration passed: exactly thirteen reviewed resources enabled; all others remain disabled.")
+print("Stage 5 registry migration passed: exactly fourteen reviewed resources enabled; all others remain disabled.")
