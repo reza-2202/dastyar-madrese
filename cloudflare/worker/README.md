@@ -177,3 +177,10 @@ The current suite is a first safety-contract suite, not a production acceptance 
 - Projection is performed on parsed JSON without mutating mirrored records.
 - Unit tests cover registry gating, SQL injection resistance, IN/IS predicates, projection and malformed mirror rows.
 - **Not connected to HTTP routes.** All registry entries remain disabled, the Worker health gate remains false, and REST continues to fail closed. This is not yet a substitute for PostgreSQL column typing, PostgREST error/return semantics, RLS or teacher/manager authorization.
+
+
+## School-approved failover scope clarification (2026-12-03)
+
+The current school scope explicitly defers photos and uploaded binary files during a Supabase outage; they may remain queued until Supabase returns. R2 is therefore not a prerequisite for the narrowed database-only pilot. The isolated policy test now models this with an explicit `binary_storage_deferred: true` readiness declaration. Missing or false declarations remain fail-closed.
+
+This is only a policy-contract correction. The current Worker health endpoint does not yet publish that declaration, still reports `api_ready`, `baseline_complete`, and `reverse_sync_ready` as false, and does not enable teacher traffic. Database API compatibility, complete essential-record baseline, server-side authorization, realtime/live communication, durable reverse sync, and end-to-end outage/failback tests remain mandatory. No R2, production data, live Pages source, or Supabase primary resource was changed by this clarification.
