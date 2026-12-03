@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleReplicationIngest } from "../src/replication-ingest.js";
+import { handleReplicationIngest, readReceiverWatermarkInventory } from "../src/replication-ingest.js";
 
 const SECRET = "school-primary-to-backup-test-secret-32-bytes-minimum";
 const SOURCE_ID = "supabase-school-primary";
@@ -241,4 +241,41 @@ test("rejects duplicate row revisions in one batch and bad signatures", async ()
     await signedRequest({ schema_version: 1, source_id: SOURCE_ID, authority_epoch: 1, events: [event()] },
       { signature: "v1=invalid" }), env);
   assert.equal(response.status, 401);
+});
+
+
+test("watermark inventory detects missing, unapplied, and duplicate sequence rows", async () => {
+  let inventoryRow = {
+    received_events: 3, unique_event_sequences: 3, applied_events: 3,
+    unapplied_events: 0, highest_event_seq: 9
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) { this.args = args; return this; },
+        async first() {
+          assert.match(sql, /event_seq <= \?/);
+          assert.deepEqual(this.args, [9]);
+          return inventoryRow;
+        }
+      };
+    }
+  };
+  let result = await readReceiverWatermarkInventory(db, 9, 3);
+  assert.equal(result.inventory_consistent, true);
+  assert.equal(result.count_matches_expected, true);
+
+  inventoryRow = { ...inventoryRow, received_events: 2, unique_event_sequences: 2, applied_events: 2 };
+  result = await readReceiverWatermarkInventory(db, 9, 3);
+  assert.equal(result.inventory_consistent, false);
+  assert.equal(result.count_matches_expected, false);
+
+  inventoryRow = { ...inventoryRow, received_events: 3, unique_event_sequences: 2, applied_events: 2, unapplied_events: 1 };
+  result = await readReceiverWatermarkInventory(db, 9, 3);
+  assert.equal(result.inventory_consistent, false);
+});
+
+test("watermark inventory rejects unsafe arguments", async () => {
+  await assert.rejects(() => readReceiverWatermarkInventory({}, -1), TypeError);
+  await assert.rejects(() => readReceiverWatermarkInventory({}, 1, 1.5), TypeError);
 });
