@@ -5,8 +5,8 @@ import { stableJson } from "./replication-ingest.js";
 // source-side business rules, triggers, storage, or role workflows are not
 // reproduced. This check is not delegated to the HTTP caller.
 const BLOCKED_TABLES = new Set([
-  "sa_users", "sa_parent_contacts", "sa_messages", "sa_students",
-  "sa_finance", "sa_classes", "sa_documents", "sa_student_guidance",
+  "sa_users", "sa_parent_contacts", "sa_messages",
+  "sa_finance", "sa_documents", "sa_student_guidance",
   "sa_homework_tasks", "sa_achievements",
 ]);
 const BACKUP_SOURCE_ID = "cloudflare-school-backup";
@@ -91,6 +91,9 @@ export async function commitJournaledBackupMutation({
   }
   const schema = PWA_API_SCHEMA[table];
   if (!schema || BLOCKED_TABLES.has(table)) return result(false, 403, "write_resource_blocked");
+  if (["sa_classes","sa_students"].includes(table) && actor.role !== "manager") {
+    return result(false, 403, "manager_role_required");
+  }
   if (!["insert", "upsert", "update", "delete"].includes(operation)) {
     return result(false, 400, "unsupported_mutation");
   }
