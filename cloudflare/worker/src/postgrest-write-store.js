@@ -38,8 +38,44 @@ async function digest(value) {
  * D1 batch() executes both statements in one transaction: row CAS + reverse
  * journal insert. A response is successful only when both statements commit.
  */
+const CONFLICT_TARGETS = Object.freeze({
+  "sa_homework_tasks:guidance_id": ["guidance_id"],
+  "sa_weekly_schedules:class_id,owner": ["class_id", "owner"],
+});
+
+function nonEmptyConflictValue(value) {
+  return value !== undefined && value !== null && String(value).trim() !== "";
+}
+
+async function findConflictRow(DB, table, target, payload) {
+  if (target === "guidance_id") {
+    return DB.prepare(`
+      SELECT row_id,row_json,row_revision,is_deleted FROM school_rows
+      WHERE table_name=? AND is_deleted=0
+        AND json_extract(row_json,'$.guidance_id')=?
+      LIMIT 1
+    `).bind(table, String(payload.guidance_id)).first();
+  }
+  return DB.prepare(`
+    SELECT row_id,row_json,row_revision,is_deleted FROM school_rows
+    WHERE table_name=? AND is_deleted=0
+      AND json_extract(row_json,'$.class_id')=?
+      AND json_extract(row_json,'$.owner')=?
+    LIMIT 1
+  `).bind(table, String(payload.class_id), String(payload.owner)).first();
+}
+
+/**
+ * Durable D1 mutation primitive for a caller that has ALREADY completed
+ * per-table role/class/ownership authorization.
+ *
+ * Supports the two exact PostgREST alternate unique targets used by the PWA.
+ * Matching rows are resolved by the same unique columns; D1 unique expression
+ * indexes provide the final concurrency guard. This remains un-routed.
+ */
 export async function commitJournaledBackupMutation({
   DB, table, rowId, operation, payload = null, actor, schemaVersion = 1,
+  conflictTarget = null,
 }) {
   if (!DB || typeof DB.prepare !== "function" || typeof DB.batch !== "function") {
     return result(false, 503, "backup_database_unavailable");
@@ -47,13 +83,15 @@ export async function commitJournaledBackupMutation({
   if (!validActor(actor)) return result(false, 401, "authenticated_actor_required");
   const schema = PWA_API_SCHEMA[table];
   if (!schema || BLOCKED_TABLES.has(table)) return result(false, 403, "write_resource_blocked");
-  if (typeof rowId !== "string" || !rowId.trim() || rowId.length > 256) {
-    return result(false, 400, "invalid_row_id");
-  }
   if (!["insert", "upsert", "update", "delete"].includes(operation)) {
     return result(false, 400, "unsupported_mutation");
   }
   if (schemaVersion !== 1) return result(false, 409, "unsupported_schema_version");
+  const conflictKey = conflictTarget === null ? null : table + ":" + conflictTarget;
+  const conflictColumns = conflictKey ? CONFLICT_TARGETS[conflictKey] : null;
+  if (conflictTarget !== null && (operation !== "upsert" || !conflictColumns)) {
+    return result(false, 400, "unsupported_conflict_target");
+  }
   if (operation === "delete") {
     if (payload !== null) return result(false, 400, "delete_payload_must_be_null");
   } else {
@@ -67,11 +105,23 @@ export async function commitJournaledBackupMutation({
     if (!keys.length || keys.some(key => !schema.columns.includes(key))) {
       return result(false, 400, "unknown_or_forbidden_write_column");
     }
-    if (["insert", "upsert"].includes(operation) && payload[schema.primaryKey] !== rowId) {
-      return result(false, 400, "row_id_mismatch");
+    if (conflictColumns && conflictColumns.some(key => !nonEmptyConflictValue(payload[key]))) {
+      return result(false, 400, "conflict_target_values_required");
     }
-    if (payload[schema.primaryKey] !== undefined && payload[schema.primaryKey] !== rowId) {
-      return result(false, 400, "row_id_mismatch");
+    if (payload[schema.primaryKey] !== undefined &&
+        (typeof payload[schema.primaryKey] !== "string" || !payload[schema.primaryKey].trim() || payload[schema.primaryKey].length > 256)) {
+      return result(false, 400, "invalid_row_id");
+    }
+    if (operation !== "upsert" || !conflictColumns) {
+      if (typeof rowId !== "string" || !rowId.trim() || rowId.length > 256) {
+        return result(false, 400, "invalid_row_id");
+      }
+      if (["insert", "upsert"].includes(operation) && payload[schema.primaryKey] !== resolvedRowId) {
+        return result(false, 400, "row_id_mismatch");
+      }
+      if (payload[schema.primaryKey] !== undefined && payload[schema.primaryKey] !== resolvedRowId) {
+        return result(false, 400, "row_id_mismatch");
+      }
     }
   }
 
@@ -83,9 +133,43 @@ export async function commitJournaledBackupMutation({
     return result(false, 409, "backup_not_write_authority");
   }
   const epoch = Number(state.authority_epoch);
-  const existing = await DB.prepare(
-    "SELECT row_json,row_revision,is_deleted FROM school_rows WHERE table_name=? AND row_id=?"
-  ).bind(table, rowId).first();
+  let resolvedRowId = rowId;
+  let existing = null;
+  if (conflictColumns) {
+    const byConflict = await findConflictRow(DB, table, conflictTarget, payload);
+    if (byConflict) {
+      let matched;
+      try { matched = JSON.parse(byConflict.row_json); } catch {
+        return result(false, 500, "stored_row_json_invalid");
+      }
+      if (!matched || typeof matched !== "object" || Array.isArray(matched) ||
+          typeof matched[schema.primaryKey] !== "string") {
+        return result(false, 500, "stored_conflict_row_invalid");
+      }
+      if (payload[schema.primaryKey] !== undefined &&
+          payload[schema.primaryKey] !== matched[schema.primaryKey]) {
+        return result(false, 409, "conflict_target_primary_key_mismatch");
+      }
+      resolvedRowId = matched[schema.primaryKey];
+      existing = byConflict;
+    } else {
+      resolvedRowId = payload[schema.primaryKey] || crypto.randomUUID();
+      if (rowId && rowId !== resolvedRowId) return result(false, 400, "row_id_mismatch");
+    }
+  } else {
+    existing = await DB.prepare(
+      "SELECT row_json,row_revision,is_deleted FROM school_rows WHERE table_name=? AND row_id=?"
+    ).bind(table, resolvedRowId).first();
+  }
+  if (typeof resolvedRowId !== "string" || !resolvedRowId.trim() || resolvedRowId.length > 256) {
+    return result(false, 400, "invalid_row_id");
+  }
+  if (conflictColumns && !existing && payload[schema.primaryKey] !== undefined) {
+    const byPrimary = await DB.prepare(
+      "SELECT row_json,row_revision,is_deleted FROM school_rows WHERE table_name=? AND row_id=?"
+    ).bind(table, resolvedRowId).first();
+    if (byPrimary) return result(false, 409, "primary_key_conflict_outside_target");
+  }
   const exists = Boolean(existing);
   const deleted = exists && Number(existing.is_deleted) === 1;
   const revision = exists ? Number(existing.row_revision) : 0;
@@ -123,7 +207,7 @@ export async function commitJournaledBackupMutation({
     authority_epoch: epoch,
     schema_version: schemaVersion,
     table_name: table,
-    row_id: rowId,
+    row_id: resolvedRowId,
     operation: operation === "upsert" ? (exists ? "update" : "insert") : operation,
     row_revision: nextRevision,
     occurred_at: occurredAt,
@@ -141,7 +225,7 @@ export async function commitJournaledBackupMutation({
       WHERE EXISTS (SELECT 1 FROM school_migration_state
         WHERE id=1 AND authority_mode='backup_active' AND baseline_complete=1 AND authority_epoch=?)
       ON CONFLICT(table_name,row_id) DO NOTHING
-    `).bind(table,rowId,rowJson,occurredAt,nextRevision,eventId,rowHash,epoch);
+    `).bind(table,resolvedRowId,rowJson,occurredAt,nextRevision,eventId,rowHash,epoch);
   } else if (operation === "upsert" && !exists) {
     mutation = DB.prepare(`
       INSERT INTO school_rows
@@ -150,7 +234,7 @@ export async function commitJournaledBackupMutation({
       WHERE EXISTS (SELECT 1 FROM school_migration_state
         WHERE id=1 AND authority_mode='backup_active' AND baseline_complete=1 AND authority_epoch=?)
       ON CONFLICT(table_name,row_id) DO NOTHING
-    `).bind(table,rowId,rowJson,occurredAt,nextRevision,eventId,rowHash,epoch);
+    `).bind(table,resolvedRowId,rowJson,occurredAt,nextRevision,eventId,rowHash,epoch);
   } else {
     mutation = DB.prepare(`
       UPDATE school_rows SET row_json=?,source_updated_at=?,row_revision=?,
@@ -159,7 +243,7 @@ export async function commitJournaledBackupMutation({
         AND EXISTS (SELECT 1 FROM school_migration_state
           WHERE id=1 AND authority_mode='backup_active' AND baseline_complete=1 AND authority_epoch=?)
     `).bind(rowJson,occurredAt,nextRevision,operation === "delete" ? 1 : 0,eventId,rowHash,
-      table,rowId,revision,epoch);
+      table,resolvedRowId,revision,epoch);
   }
 
   const journal = DB.prepare(`
@@ -171,16 +255,16 @@ export async function commitJournaledBackupMutation({
       WHERE table_name=? AND row_id=? AND last_event_id=? AND row_revision=? AND row_hash=?)
       AND EXISTS (SELECT 1 FROM school_migration_state
         WHERE id=1 AND authority_mode='backup_active' AND baseline_complete=1 AND authority_epoch=?)
-  `).bind(eventId,sourceDevice,table,rowId,event.operation,
+  `).bind(eventId,sourceDevice,table,resolvedRowId,event.operation,
     operation === "delete" ? null : rowJson,occurredAt,eventHash,nextRevision,schemaVersion,epoch,
-    table,rowId,eventId,nextRevision,rowHash,epoch);
+    table,resolvedRowId,eventId,nextRevision,rowHash,epoch);
 
   let committed;
   try {
     committed = await DB.batch([mutation, journal]);
   } catch {
     // D1 batch is transactional; any SQL failure rolls back both row and journal.
-    return result(false, 500, "atomic_backup_write_failed");
+    return result(false, 409, "atomic_backup_write_conflict_or_sql_failure");
   }
   const rowChanges = Number(committed?.[0]?.meta?.changes || 0);
   const journalChanges = Number(committed?.[1]?.meta?.changes || 0);
@@ -188,7 +272,7 @@ export async function commitJournaledBackupMutation({
     return result(false, 409, "concurrent_write_or_authority_change");
   }
   return result(true, 200, null, {
-    eventId, rowRevision: nextRevision, authorityEpoch: epoch,
+    rowId: resolvedRowId, eventId, rowRevision: nextRevision, authorityEpoch: epoch,
     row: operation === "delete" ? null : nextPayload,
     syncStatus: "pending",
   });
