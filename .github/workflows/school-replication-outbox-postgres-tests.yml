@@ -103,6 +103,8 @@ jobs:
           sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-fixture.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0004_school_replication_core.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0005_school_replication_baseline.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0023_school_replication_baseline_input_fence.sql
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='school_replication_baseline_fences'")" = "1"
           sqlite3 "$DB" < cloudflare/d1/migrations/0016_school_baseline_row_revisions.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0017_school_replication_event_sequence.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0018_school_replication_event_sequence_unique.sql
