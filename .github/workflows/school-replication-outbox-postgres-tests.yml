@@ -58,6 +58,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202150000_school_primary_replication_outbox.sql
       - name: Apply consistent source baseline snapshot migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202170000_school_replication_consistent_baseline.sql
+      - name: Apply guarded backup-to-primary failback migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202190000_school_replication_failback_apply.sql
+      - name: Apply secure auth revision migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202224200_school_auth_replication_revision.sql
       - name: Apply snapshot and catch-up fence migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203100000_school_replication_snapshot_fence.sql
       - name: Apply event sequence transport migration to isolated PostgreSQL
@@ -66,10 +70,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203130000_school_replication_watermark_status.sql
       - name: Apply bounded source watermark manifest migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203150000_school_replication_watermark_manifest.sql
-      - name: Apply fenced backup-to-primary failback migration to isolated PostgreSQL
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202190000_school_replication_failback_apply.sql
       - name: Verify transactional capture, redaction, revisions, dispatcher lease and baseline snapshot
         run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-assertions.sql
+      - name: Verify secure auth revision bumping and password redaction
+        run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/school-auth-revision-assertions.sql
       - name: Verify concurrent writers are fenced by the snapshot watermark barrier
         run: bash cloudflare/worker/test/replication-snapshot-barrier-concurrency.sh
       - name: Verify private outbox is not readable by anon or authenticated
