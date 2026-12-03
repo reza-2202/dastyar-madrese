@@ -34,7 +34,7 @@ function parseOrder(raw) {
     return { column: parts[0], direction, nulls };
   });
 }
-export function parsePostgrestReadRequest(urlLike, { maxLimit = 500 } = {}) {
+export function parsePostgrestReadRequest(urlLike, { maxLimit = 500, allowMutationParams = false } = {}) {
   const url = urlLike instanceof URL ? urlLike : new URL(String(urlLike), "https://worker.invalid");
   const segments = url.pathname.split("/");
   const table = segments.length === 4 && segments[1] === "rest" && segments[2] === "v1" ? segments[3] : "";
@@ -51,7 +51,7 @@ export function parsePostgrestReadRequest(urlLike, { maxLimit = 500 } = {}) {
   if (new Set(columns).size !== columns.length || columns.some(value => !schema.columns.includes(value))) return invalid("unknown_or_forbidden_column");
   const filters = [];
   for (const [key,value] of params.entries()) {
-    if (["select","order","limit","offset"].includes(key)) continue;
+    if (["select","order","limit","offset"].includes(key) || (allowMutationParams && key === "on_conflict")) continue;
     if (!schema.columns.includes(key)) return invalid("unknown_or_forbidden_filter_column");
     if (!IDENTIFIER.test(key)) return invalid("invalid_filter_column");
     filters.push(parseFilter(key+"."+value));
