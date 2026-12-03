@@ -130,7 +130,7 @@ async function mirrorAuthUsers(events: any[]) {
 
   const ids = [...latest.keys()];
   const { data, error } = await admin.from("sa_users")
-    .select("id,username,password,role,class_ids")
+    .select("id,username,full_name,password,role,class_ids,auth_revision")
     .in("id", ids);
   if (error) throw new Error("could_not_read_auth_source_rows");
 
@@ -144,17 +144,23 @@ async function mirrorAuthUsers(events: any[]) {
     }
     const username = typeof row.username === "string" ? row.username.trim() : "";
     const password = typeof row.password === "string" ? row.password : "";
+    const displayName = typeof row.full_name === "string" && row.full_name.trim()
+      ? row.full_name.trim() : username;
+    const sourceRevision = Number(row.auth_revision);
     const role = row.role === "admin" ? "manager" : row.role;
     const classScope = Array.isArray(row.class_ids) ? row.class_ids.map(String) : [];
-    if (!username || !password || !["manager", "teacher"].includes(role) ||
+    if (!username || !password || !displayName || displayName.length > 160 ||
+        !Number.isSafeInteger(sourceRevision) || sourceRevision < 1 ||
+        !["manager", "teacher"].includes(role) ||
         classScope.length > 100 || classScope.some((value: string) => !value || value.length > 128)) {
       throw new Error("auth_source_row_not_eligible_for_backup");
     }
     users.push({
       user_id: userId,
       action: "upsert",
-      source_revision: Number(event.row_revision),
+      source_revision: sourceRevision,
       username,
+      display_name: displayName,
       role,
       class_scope: classScope,
       enabled: true,
