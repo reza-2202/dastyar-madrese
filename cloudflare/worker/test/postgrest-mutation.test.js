@@ -85,6 +85,8 @@ function writableEnv(existing = null) {
           if (sql.includes("school_mutation_idempotency")) return null;
           if (sql.includes("school_migration_state")) return { authority_mode: "backup_active", baseline_complete: 1, authority_epoch: 7 };
           if (sql.includes("school_api_schema_registry")) return { enabled: 1 };
+          if (sql.includes("table_name='sa_students'")) return { row_json: JSON.stringify({ id: "student-1", class_id: "class-1" }), is_deleted: 0 };
+          if (sql.includes("table_name='sa_classes'")) return { row_json: JSON.stringify({ id: "class-1" }), is_deleted: 0 };
           if (sql.includes("FROM school_rows")) return existing;
           return null;
         };
