@@ -70,6 +70,23 @@ test("PostgREST RPC and Storage endpoints remain fail-closed for every access me
   }
 });
 
+test("Supabase-standard /rest/v1/rpc routes remain explicitly fail-closed", async () => {
+  const DB = fakeDb();
+  for (const path of ["/rest/v1/rpc", "/rest/v1/rpc/sa_birthday_reminders_list"]) {
+    for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+      const res = await worker.fetch(new Request("https://worker.test" + path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: method === "GET" ? undefined : "{}"
+      }), { DB });
+      assert.equal(res.status, 501, method + " " + path);
+      assert.deepEqual(await res.json(), {
+        ok: false, error: "service_not_implemented", retryable: false
+      });
+    }
+  }
+});
+
 test("login rejects malformed credentials without database auth writes", async () => {
   const DB = fakeDb();
   const res = await worker.fetch(new Request("https://worker.test/auth/login", {
