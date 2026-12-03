@@ -9,8 +9,6 @@ const BLOCKED_TABLES = new Map([
   ["sa_messages", "message_visibility_and_read_state_require_rpc_parity"],
   ["sa_student_guidance", "guidance_homework_trigger_parity_not_implemented"],
   ["sa_homework_tasks", "guidance_trigger_and_completion_rules_not_implemented"],
-  ["sa_homework_feedback", "homework_completion_and_archive_workflow_not_implemented"],
-  ["sa_class_homework_feedback", "homework_feedback_visibility_and_completion_workflow_not_implemented"],
   ["sa_achievements", "manager_teacher_rpc_rules_not_implemented"],
   ["sa_parent_contacts", "not_a_live_supabase_relation"],
   ["sa_finance", "manager_approval_workflow_not_implemented"],
