@@ -380,3 +380,71 @@ export async function verifyReceiverWatermarkManifestPage(request, env, origin =
     note: "This proves only the submitted page. Verify every source page and reconcile total counts before declaring the watermark complete."
   }, mismatches.length === 0 && bySeq.size === body.events.length ? 200 : 409, origin);
 }
+
+
+/**
+ * Persist the source's final exact-manifest proof for one loading baseline.
+ * The HMAC-authenticated caller is the source verifier; inventory is checked
+ * again here so a proof cannot be recorded against a different D1 journal.
+ */
+export async function recordVerifiedWatermarkProof(request, env, origin = "") {
+  if (!env.DB || typeof env.REPLICATION_HMAC_SECRET !== "string" ||
+      env.REPLICATION_HMAC_SECRET.length < 32 ||
+      typeof env.REPLICATION_SOURCE_ID !== "string" || !env.REPLICATION_SOURCE_ID.trim()) {
+    return json({ ok: false, error: "replication_receiver_not_configured" }, 503, origin);
+  }
+  const timestamp = request.headers.get("X-Replication-Timestamp") || "";
+  const signature = request.headers.get("X-Replication-Signature") || "";
+  if (!/^\\d{10}$/.test(timestamp) ||
+      Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > MAX_CLOCK_SKEW_SECONDS) {
+    return json({ ok: false, error: "invalid_timestamp" }, 401, origin);
+  }
+  const raw = await readLimitedBody(request);
+  if (raw === null) return json({ ok: false, error: "payload_too_large" }, 413, origin);
+  if (!await verifySignature(env.REPLICATION_HMAC_SECRET, timestamp, raw, signature)) {
+    return json({ ok: false, error: "invalid_signature" }, 401, origin);
+  }
+  let body;
+  try { body = JSON.parse(raw); } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
+  if (!body || body.schema_version !== 1 || body.source_id !== env.REPLICATION_SOURCE_ID ||
+      typeof body.baseline_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.baseline_id) ||
+      !Number.isSafeInteger(body.authority_epoch) || body.authority_epoch < 1 ||
+      !Number.isSafeInteger(body.snapshot_start_event_seq) || body.snapshot_start_event_seq < 0 ||
+      !Number.isSafeInteger(body.watermark) || body.watermark < body.snapshot_start_event_seq ||
+      !Number.isSafeInteger(body.expected_events) || body.expected_events < 0) {
+    return json({ ok: false, error: "invalid_watermark_proof" }, 400, origin);
+  }
+
+  const baseline = await env.DB.prepare(
+    "SELECT baseline_id FROM school_replication_baselines " +
+    "WHERE baseline_id=? AND source_id=? AND authority_epoch=? AND status='loading'"
+  ).bind(body.baseline_id, body.source_id, body.authority_epoch).first();
+  if (!baseline) return json({ ok: false, error: "baseline_not_loading" }, 409, origin);
+
+  const inventory = await readReceiverWatermarkInventory(env.DB, body.watermark, body.expected_events);
+  if (!inventory.inventory_consistent || !inventory.count_matches_expected ||
+      inventory.received_events !== body.expected_events) {
+    return json({ ok: false, error: "receiver_watermark_inventory_mismatch", inventory }, 409, origin);
+  }
+
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO school_replication_watermark_proofs " +
+    "(baseline_id,source_id,authority_epoch,snapshot_start_event_seq,watermark,expected_events) " +
+    "VALUES(?,?,?,?,?,?)"
+  ).bind(body.baseline_id, body.source_id, body.authority_epoch,
+    body.snapshot_start_event_seq, body.watermark, body.expected_events).run();
+
+  const proof = await env.DB.prepare(
+    "SELECT source_id,authority_epoch,snapshot_start_event_seq,watermark,expected_events " +
+    "FROM school_replication_watermark_proofs WHERE baseline_id=?"
+  ).bind(body.baseline_id).first();
+  const matches = proof && proof.source_id === body.source_id &&
+    Number(proof.authority_epoch) === body.authority_epoch &&
+    Number(proof.snapshot_start_event_seq) === body.snapshot_start_event_seq &&
+    Number(proof.watermark) === body.watermark &&
+    Number(proof.expected_events) === body.expected_events;
+  if (!matches) return json({ ok: false, error: "watermark_proof_conflict" }, 409, origin);
+
+  return json({ ok: true, proof_recorded: true, baseline_id: body.baseline_id,
+    watermark: body.watermark, expected_events: body.expected_events }, 200, origin);
+}
