@@ -9,6 +9,7 @@ const SOURCE = "supabase-school-primary";
 function fakeDb() {
   const baselines = new Map();
   const tables = new Map();
+  const fences = new Set();
   const state = {
     authority_epoch: 1,
     authority_mode: "standby",
@@ -17,14 +18,18 @@ function fakeDb() {
     baseline_complete: 0,
   };
   const db = {
-    baselines, tables, state, reconciliationConflicts: 0,
+    baselines, tables, fences, state, reconciliationConflicts: 0,
     prepare(sql) {
       const statement = {
         sql, args: [],
         bind(...args) { this.args = args; return this; },
         async first() {
           if (sql.includes("FROM school_migration_state")) return { ...state };
-          if (sql.includes("FROM school_replication_baselines")) return baselines.get(statement.args[0]) || null;
+          if (sql.includes("FROM school_replication_baseline_fences")) return fences.has(statement.args[0]) ? { baseline_id: statement.args[0] } : null;
+          if (sql.includes("FROM school_replication_baselines")) {
+            if (sql.includes("NOT EXISTS") && fences.has(statement.args[statement.args.length - 1])) return null;
+            return baselines.get(statement.args[0]) || null;
+          }
           if (sql.includes("AS equal_revision_conflicts")) return {
             equal_revision_conflicts: db.reconciliationConflicts,
             preserved_newer_rows: 2,
@@ -33,6 +38,14 @@ function fakeDb() {
           if (sql.includes("COUNT(*) AS count FROM school_replication_baseline_rows")) return { count: 0 };
           if (sql.includes("FROM school_replication_baseline_chunks")) return null;
           return null;
+        },
+        async run() {
+          if (sql.includes("INSERT OR IGNORE INTO school_replication_baseline_fences")) {
+            const baseline = baselines.get(statement.args[0]);
+            if (baseline && baseline.status === "loading") fences.add(statement.args[0]);
+            return { meta: { changes: fences.has(statement.args[0]) ? 1 : 0 } };
+          }
+          return { meta: { changes: 1 } };
         },
         async all() {
           if (sql.includes("FROM school_replication_baseline_tables")) {
@@ -185,6 +198,14 @@ test("fails closed on equal-revision content conflicts and does not complete the
   assert.equal(result.error, "baseline_equal_revision_conflict");
   assert.equal(result.baseline_complete, false);
   assert.equal(DB.state.baseline_complete, 0);
+  assert.equal(DB.fences.has(baselineId), true);
+  req = await signedRequest(baseBody(baselineId, {
+    table_name: "sa_students", chunk_id: "late-chunk",
+    rows: [{ row_id: "student-late", row_revision: 1, payload: { id: "student-late" } }],
+  }));
+  response = await handleReplicationBaseline(req, ENV(DB), "", "chunk");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "baseline_not_loading");
 });
 
 test("rejects credential-bearing rows before staging", async () => {
