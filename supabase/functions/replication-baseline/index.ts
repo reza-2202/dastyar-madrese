@@ -263,7 +263,7 @@ Deno.serve(async (req: Request) => {
 
   let baselineId = "";
   try {
-    const snapshot = await admin.rpc("sa_replication_create_baseline_snapshot");
+    const snapshot = await admin.rpc("sa_replication_create_fenced_baseline_snapshot");
     if (snapshot.error || typeof snapshot.data !== "string") {
       throw new Error("could_not_create_consistent_baseline_snapshot");
     }
