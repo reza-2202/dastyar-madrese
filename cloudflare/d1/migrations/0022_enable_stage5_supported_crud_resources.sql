@@ -14,6 +14,7 @@ WHERE table_name IN (
   'sa_competencies',
   'sa_discipline',
   'sa_evaluations',
+  'sa_finance',
   'sa_homework_feedback',
   'sa_scores',
   'sa_students',
