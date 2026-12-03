@@ -28,6 +28,7 @@ async function makeDb({ username = "teacher1", password = "Strong-Test-Password-
     class_scope_json: JSON.stringify(classScope),
     enabled: 1,
     must_reset_password: 1,
+    source_revision: 7,
     last_login_at: null
   };
   const sessions = new Map();
@@ -66,7 +67,9 @@ async function makeDb({ username = "teacher1", password = "Strong-Test-Password-
                   role: user.role,
                   class_scope_json: user.class_scope_json,
                   enabled: user.enabled,
-                  must_reset_password: user.must_reset_password
+                  must_reset_password: user.must_reset_password,
+                  source_revision: user.source_revision,
+                  session_source_revision: session.source_revision
                 };
               }
               return null;
@@ -79,8 +82,8 @@ async function makeDb({ username = "teacher1", password = "Strong-Test-Password-
                   windowStartedAt = now;
                 } else attempts++;
               } else if (sql.includes("INSERT INTO school_auth_sessions")) {
-                const [session_id, user_id, token_hash, expires_at, user_agent_hash] = args;
-                sessions.set(session_id, { session_id, user_id, token_hash, expires_at, user_agent_hash, revoked_at: null });
+                const [session_id, user_id, token_hash, expires_at, user_agent_hash, source_revision] = args;
+                sessions.set(session_id, { session_id, user_id, token_hash, expires_at, user_agent_hash, source_revision, revoked_at: null });
               } else if (sql.includes("UPDATE school_auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE session_id")) {
                 const session = sessions.get(args[0]);
                 if (session) session.revoked_at = new Date().toISOString();
@@ -331,4 +334,33 @@ test("login rejects malformed or oversized class scopes before issuing a session
     assert.deepEqual(await res.json(), { ok: false, error: "invalid_credentials" });
     assert.equal(DB.sessions.size, 0);
   }
+});
+
+test("forced password reset blocks school data routes but leaves password change available", async () => {
+  const { DB } = await makeDb();
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  const blocked = await worker.fetch(request("/rest/v1/sa_students", { token }), { DB });
+  assert.equal(blocked.status, 403);
+  assert.deepEqual(await blocked.json(), { ok: false, error: "password_reset_required" });
+  const changed = await worker.fetch(request("/auth/password", {
+    method: "POST", token,
+    body: { current_password: "Strong-Test-Password-2026", new_password: "Another-Strong-Password-2026" }
+  }), { DB });
+  assert.equal(changed.status, 200);
+});
+
+test("a session is invalidated when the mirrored Supabase account revision advances", async () => {
+  const { DB, user } = await makeDb();
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher1", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  user.source_revision++;
+  const me = await worker.fetch(request("/auth/me", { token }), { DB });
+  assert.equal(me.status, 401);
 });
