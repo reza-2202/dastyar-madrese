@@ -270,6 +270,18 @@ async function completeBaseline(body, env, origin) {
     return json({ ok: true, baseline_complete: true, idempotent: true, api_ready: false }, 200, origin);
   }
 
+  const watermarkProof = await env.DB.prepare(
+    "SELECT source_id,authority_epoch,snapshot_start_event_seq,watermark,expected_events " +
+    "FROM school_replication_watermark_proofs WHERE baseline_id=?"
+  ).bind(body.baseline_id).first();
+  if (!watermarkProof || watermarkProof.source_id !== body.source_id ||
+      Number(watermarkProof.authority_epoch) !== body.authority_epoch ||
+      Number(watermarkProof.watermark) < Number(watermarkProof.snapshot_start_event_seq) ||
+      !Number.isSafeInteger(Number(watermarkProof.expected_events)) ||
+      Number(watermarkProof.expected_events) < 0) {
+    return json({ ok: false, error: "exact_watermark_proof_required", baseline_complete: false }, 409, origin);
+  }
+
   // Freeze incoming baseline data before verification. D1 batches serialize
   // this fence with chunk and manifest writes, preventing late chunks from
   // landing after row-count/hash checks but before the final merge.
