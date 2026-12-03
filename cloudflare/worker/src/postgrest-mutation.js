@@ -84,18 +84,19 @@ async function executeReplayableBatch(request, env, actor, origin, plan, rowIds 
 async function resolveBulkDeleteIds(DB, table, filters) {
   let sql = "SELECT row_id FROM school_rows WHERE table_name=? AND is_deleted=0";
   const args = [table];
-  const exact = (column) => filters.find(filter => filter.column === column && filter.operator === "eq");
-  if (filters.length === 1 && exact("id") && typeof exact("id").value === "string") {
-    return [exact("id").value];
-  }
-  if (filters.length === 1 && filters[0].column === "id" && filters[0].operator === "in") {
-    return filters[0].value;
-  }
-  if (table === "sa_attendance" && filters.length === 2 && exact("class_id") && exact("date")) {
+  const exact = column => filters.find(filter => filter.column === column && filter.operator === "eq");
+  if (filters.length === 1 && exact("id") && typeof exact("id").value === "string") return [exact("id").value];
+  if (filters.length === 1 && filters[0].column === "id" && filters[0].operator === "in") return filters[0].value;
+  if (table === "sa_students" && filters.length === 1 && exact("code")) {
+    sql += " AND json_extract(row_json,'$.code')=?";
+    args.push(String(exact("code").value));
+  } else if (table === "sa_attendance" && filters.length === 3 && exact("class_id") && exact("date") && exact("student_id")) {
+    sql += " AND json_extract(row_json,'$.class_id')=? AND json_extract(row_json,'$.date')=? AND json_extract(row_json,'$.student_id')=?";
+    args.push(String(exact("class_id").value), String(exact("date").value), String(exact("student_id").value));
+  } else if (table === "sa_attendance" && filters.length === 2 && exact("class_id") && exact("date")) {
     sql += " AND json_extract(row_json,'$.class_id')=? AND json_extract(row_json,'$.date')=?";
     args.push(String(exact("class_id").value), String(exact("date").value));
-  } else if (["sa_scores","sa_competencies"].includes(table) &&
-      filters.length === 1 && exact("student_id")) {
+  } else if (["sa_scores","sa_competencies"].includes(table) && filters.length === 1 && exact("student_id")) {
     sql += " AND json_extract(row_json,'$.student_id')=?";
     args.push(String(exact("student_id").value));
   } else return null;
@@ -187,6 +188,14 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   if (method === "PATCH" && plan.filters.length === 1 &&
       plan.filters[0].column === "id" && plan.filters[0].operator === "in") {
     return executeReplayableBatch(request, env, actor, plan, plan.filters[0].value);
+  }
+  if (method === "PATCH" && !(plan.filters.length === 1 &&
+      plan.filters[0].column === "id" && ["eq","in"].includes(plan.filters[0].operator))) {
+    const ids = await resolveBulkDeleteIds(env.DB, plan.table, plan.filters);
+    if (ids === null) return fail("update_requires_supported_exact_filter", 400, origin);
+    if (ids.error) return fail(ids.error, 400, origin);
+    if (ids.length !== 1) return fail("update_filter_must_match_exactly_one_row", 409, origin);
+    return executeReplayableBatch(request, env, actor, origin, plan, ids);
   }
   if (method === "DELETE") {
     const ids = await resolveBulkDeleteIds(env.DB, plan.table, plan.filters);
