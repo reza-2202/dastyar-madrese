@@ -44,22 +44,7 @@ ON CONFLICT(table_name,row_id) DO UPDATE SET
   last_event_id=NULL
 WHERE excluded.row_revision > school_rows.row_revision;
 
-DO $
-BEGIN
-  IF (SELECT row_json FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1')
-       <> '{"id":"att-1","status":"present"}' THEN
-    RAISE EXCEPTION 'baseline overwrote a newer primary event';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM school_rows WHERE table_name='sa_attendance'
-      AND row_id='att-deleted' AND is_deleted=1 AND row_revision=2) THEN
-    RAISE EXCEPTION 'baseline resurrected a newer tombstone';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM school_rows WHERE table_name='sa_attendance'
-      AND row_id='att-new' AND is_deleted=0 AND row_revision=0) THEN
-    RAISE EXCEPTION 'baseline failed to seed a new revision-zero row';
-  END IF;
-END $;
-
+-- Assertions for the baseline merge are performed by the workflow's sqlite3 test commands.
 UPDATE school_replication_baselines
 SET status='complete',expected_tables=1,expected_rows=3,completed_at=CURRENT_TIMESTAMP
 WHERE baseline_id='baseline-test';
