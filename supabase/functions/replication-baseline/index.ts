@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const BASELINE_SECRET = Deno.env.get("REPLICATION_BASELINE_SECRET") || "";
+const VERIFY_SECRET = Deno.env.get("REPLICATION_VERIFY_SECRET") || "";
 const HMAC_SECRET = Deno.env.get("REPLICATION_HMAC_SECRET") || "";
 const TARGET_BASE_URL = Deno.env.get("REPLICATION_TARGET_BASE_URL") || "";
 const SOURCE_ID = Deno.env.get("REPLICATION_SOURCE_ID") || "supabase-school-primary";
@@ -259,6 +260,7 @@ async function mirrorBaselineAuthUsers() {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
   if (!BASELINE_SECRET || BASELINE_SECRET.length < 32 ||
+      !VERIFY_SECRET || VERIFY_SECRET.length < 32 ||
       !HMAC_SECRET || HMAC_SECRET.length < 32 || !TARGET_BASE_URL ||
       !Number.isSafeInteger(AUTHORITY_EPOCH) || AUTHORITY_EPOCH < 1) {
     return reply({ error: "baseline_not_configured" }, 503);
@@ -302,6 +304,26 @@ Deno.serve(async (req: Request) => {
     // Passwords are never included in the baseline row payloads. Build
     // PBKDF2 credential mirrors separately and complete this before readiness.
     await mirrorBaselineAuthUsers();
+
+    // Require the source verifier to prove every outbox event from the fenced
+    // snapshot boundary through a fresh watermark is applied on D1. The Worker
+    // persists this signed proof and refuses baseline completion without it.
+    const verifyResponse = await fetch(SUPABASE_URL.replace(/\\/$/, "") + "/functions/v1/replication-verify-watermark", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + SERVICE_ROLE,
+        "apikey": SERVICE_ROLE,
+        "x-replication-verify-secret": VERIFY_SECRET,
+      },
+      body: JSON.stringify({ baseline_id: baselineId, authority_epoch: AUTHORITY_EPOCH }),
+      signal: AbortSignal.timeout(120000),
+    });
+    const verifyResult = await verifyResponse.json().catch(() => null);
+    if (!verifyResponse.ok || verifyResult?.ok !== true ||
+        verifyResult?.exact_source_event_set_proven !== true || verifyResult?.proof_recorded !== true) {
+      throw new Error("exact_source_watermark_proof_failed");
+    }
 
     const completed = await postSigned("/replication/baseline/complete", {
       schema_version: 1,
