@@ -1,78 +1,97 @@
-# Stage 3 — Schema parity audit (2026-12-03)
+# Stage 3 — Supabase-authoritative schema parity (2026-12-03)
 
-## Scope and safety
+## Non-negotiable direction
 
-Read-only audit of the connected primary Supabase project's `public` schema and the experimental D1 schema on branch `school-failover-replication-core-20261202`.
+**Supabase is the sole schema authority. D1 must conform to the live Supabase catalog.** The PWA contract, D1 snapshot, and previous D1 design notes are not schema authorities and must never be used to change or extend Supabase.
 
-No DDL was executed on Supabase. No D1 production database was modified. No school rows, credentials, tokens, or files were copied. No deployment, endpoint switch, or teacher traffic activation occurred.
+This report supersedes the earlier Stage 3 draft. The earlier claim that `sa_parent_contacts` was the missing 19th live PWA table was not a valid basis for schema parity. The authoritative comparison is all live `public.sa_*` tables below.
 
-This report is a schema inventory and compatibility decision record. It is not proof of a real data transfer or operational API readiness.
+## Safety boundary
 
-## Verified inventory
+- Read-only catalog inspection of the connected primary Supabase project.
+- All new work is branch-only on `school-failover-replication-core-20261202`.
+- No Supabase DDL, data writes, policy changes, migrations, or cleanup.
+- No production D1 migration, Worker deployment, Pages deployment, endpoint switch, or teacher traffic.
+- No school rows, passwords, bearer tokens, bootstrap tokens, or files were exported. The committed manifest contains schema metadata only.
+- Existing D1 data must be preserved; no table is dropped or rebuilt by this audit.
 
-- Primary Supabase contains **25 `public.sa_*` tables**.
-- The PWA's direct PostgREST contract contains **19 resources**.
-- **18 of those 19 resources exist** in the live primary. Their column names and primary keys match the checked-in PWA contract: **212 columns** total.
-- The PWA contract's 19th resource, `sa_parent_contacts`, is absent from the live primary. Its 14-column shape exists only in D1 through migration `0011_school_parent_contacts_exact_pwa_shape.sql`. It must remain D1-only until the owner approves a real primary-side destination or mapping. Do not create a guessed Supabase table and do not silently drop these records during failback.
-- The source baseline manifest contains **21 tables**. All 21 currently exist in the live primary.
-- Four live tables are intentionally outside that generic baseline manifest because they contain bearer/bootstrap/token state:
-  - `sa_parent_portal_packages`
-  - `sa_shared_inbox_tokens`
-  - `sa_shared_inbox_bootstrap`
-  - `sa_student_photo_tokens`
-- The separate D1 schema snapshot contains the 21 baseline relations plus those four sensitive relations and the required platform/auth support tables. D1 migration 0011 adds the D1-only `sa_parent_contacts` relation.
+## Captured source of truth
 
-## Direct PWA column contract
+The live Supabase catalog was captured into:
 
-For the 18 resources that exist in Supabase, the current `cloudflare/worker/src/live-api-schema.js` allowlist has an exact column-name and primary-key match against the live metadata inventory. The legacy `sa_users.password` field is the one intentional exclusion: it is not part of generic REST reads/writes or the generic row payload.
+`cloudflare/d1/lab/supabase_authoritative_schema_2026-12-03.json`
 
-The `sa_parent_contacts` entry is a local compatibility shape only, not a live-primary relation. The Worker API registry remains disabled; this inventory does not authorize exposing any table.
+It records the source table inventory, ordered columns, PostgreSQL types, nullability, defaults, primary/unique/check/foreign-key constraints, indexes, and RLS flags. It is schema metadata only.
 
-## Type and serialization mapping
+Verified live source inventory:
+- **25** `public.sa_*` tables.
+- **290** columns.
+- **53** declared constraints (including primary keys).
+- **49** indexes.
+- All 25 source tables have RLS enabled.
 
-The D1 typed-schema snapshot uses SQLite-compatible representations. These mappings require explicit, tested serialization at the replication/API boundary; matching column names alone is insufficient:
+The checked-in D1 schema snapshot was compared against this captured Supabase manifest:
+- **25/25** table names match.
+- **290/290** column names match, in their source tables.
+- No source table is missing from this lab snapshot.
+- No extra `sa_*` table appears in this lab snapshot.
 
-| Primary PostgreSQL type | D1 typed-schema representation | Required rule |
+This is only table/column inventory parity. It does **not** establish semantic DDL parity, API compatibility, or safe data replication.
+
+## Required Supabase-to-D1 mapping
+
+The D1 representation must preserve Supabase values losslessly and restore the expected PostgREST JSON shape. The intended mapping is:
+
+| Supabase type | D1 storage | Mandatory behavior |
 |---|---|---|
-| `uuid` | `TEXT` | Canonical UUID string; never numeric coercion |
-| `timestamptz` / `date` | `TEXT` | Preserve source timestamp/date string and timezone semantics |
-| `boolean` | `INTEGER` | Normalize strictly to 0/1 and return JSON booleans at the API boundary |
-| `jsonb` | `TEXT` with JSON validation | Parse/serialize valid JSON; preserve array/object/scalar shape |
-| `text[]` | `TEXT` JSON representation in D1 | Preserve array ordering and element strings; do not treat as comma-separated text |
-| `numeric` | `REAL` in the checked-in D1 snapshot for `sa_finance.amount` | **Unresolved precision risk**; do not rely on REAL for exact money values |
+| `text` | `TEXT` | Preserve exact string |
+| `uuid` | `TEXT` | Canonical UUID string; preserve source default generation in the write layer |
+| `timestamp with time zone` | `TEXT` | Preserve full ISO timestamp and timezone/offset; do not reinterpret as local time |
+| `date` | `TEXT` | Preserve date-only value |
+| `boolean` | `INTEGER` | Store only 0/1; emit JSON booleans, never strings such as `"0"` or `"false"` |
+| `jsonb` | `TEXT` | Valid JSON; preserve object/array/scalar type and exact logical value |
+| `text[]` | `TEXT` JSON array | Preserve array ordering and element strings; never comma-join |
+| `bigint` / `integer` | `INTEGER` | Range-check before write and JSON output |
+| `double precision` | `REAL` | IEEE-754 semantics; validate finite values |
+| `numeric` | **Exact decimal text** | Do not use SQLite REAL or silently coerce to INTEGER; preserve arbitrary PostgreSQL NUMERIC precision |
 
-The lab-only `cloudflare/d1/lab/004_finance_integer_toman.sql` explores an integer amount table, but it is not an active D1 migration and does not prove that the Worker validates or round-trips the amount safely. The finance representation is therefore still a gate, not a completed fix.
+In particular, `sa_finance.amount` is PostgreSQL `numeric`. The lab's earlier integer-Toman experiment is not a valid replacement for the source type contract: the live CHECK only requires amount > 0 and does not prohibit fractional values. A future D1 implementation must use lossless decimal text plus an exact decimal codec (or another demonstrably lossless representation). It must not round, truncate, or convert through JavaScript Number.
 
-The replication baseline currently stores replicated records in the generic `school_rows.row_json` envelope. That preserves JSON values differently from inserting into the typed D1 tables. Typed-table DDL parity must not be mistaken for generic row-store constraint or API parity.
+## Concrete gaps found in the current D1 lab snapshot
 
-## Keys, constraints, and relationship findings
+1. **25 primary-key columns lack an explicit D1 `NOT NULL` declaration.** SQLite's historical rowid-table behavior does not guarantee PostgreSQL-style NOT NULL semantics for every non-integer primary key. Rebuild/define the lab tables with explicit `NOT NULL` on every source primary-key column.
+2. **Eight source defaults are missing in the D1 snapshot:**
+   - UUID defaults: `sa_class_homework.id`, `sa_class_homework_feedback.id`, `sa_homework_feedback.id`, `sa_homework_tasks.id`, `sa_shared_inbox_files.id`, `sa_shared_inbox_tokens.id`, `sa_student_photo_tokens.id`.
+   - `sa_student_photo_tokens.expires_at` source default is 12 hours after current time.
+   These defaults must be implemented in a safe D1 write/default layer or a verified SQLite-compatible expression. Do not generate incompatible UUIDs or change expiration semantics.
+3. **Boolean storage is inconsistent:** some source booleans are declared D1 INTEGER (`active`) while others are TEXT (`manager_hidden`, `notice_approved`, `share_enabled`, `enabled`, `used`, etc.). Standardize to integer 0/1 in D1 and convert to/from JSON booleans at the API boundary.
+4. **Finance numeric precision is not preserved:** the snapshot uses REAL for `sa_finance.amount`. Replace only in the isolated lab with exact decimal text + codec tests; do not apply a blanket integer conversion.
+5. **JSONB and text-array fields are TEXT in SQLite.** Add strict JSON parse/shape/round-trip tests for every affected field. Text affinity alone is not JSONB/array parity.
+6. **Constraints and indexes need semantic parity tests.** The source manifest records all 53 constraints and 49 indexes. Compare each D1 constraint/index by ordered columns, uniqueness, CHECK accepted/rejected values, FK target and ON DELETE/UPDATE action, sort direction, and partial predicate. Do not infer parity from matching names or counts.
+7. **RLS is not reproduced by SQLite.** Preserve source RLS as the reference policy contract; enforce equivalent server-side identity, role, class-scope and row ownership checks before any D1 API route can be enabled.
 
-The live primary has these material non-primary-key invariants that a future D1 write path must preserve:
+## Source-only / sensitive tables
 
-- Unique natural keys: attendance `(student_id,class_id,date)`; competencies `(student_id,name)`; homework tasks `guidance_id`; scores `(student_id,subject)`; students `code`; users `username`; weekly schedules `(class_id,owner)`.
-- Additional sensitive-table uniqueness: parent portal package `token`; shared-inbox file `storage_path`; shared-inbox token `token_hash`; student-photo token `token`.
-- Check constraints include allowed role/status/kind values, homework feedback statuses, class-homework JSON array shape, positive finance amount, and singleton ID checks.
-- Foreign keys include student-to-class, class-homework feedback-to-class-homework, individual homework feedback-to-homework task, and shared-inbox file-to-shared-inbox-token.
+All 25 source tables are part of the Supabase schema contract, including:
+- `sa_parent_portal_packages`
+- `sa_shared_inbox_tokens`
+- `sa_shared_inbox_bootstrap`
+- `sa_student_photo_tokens`
 
-The typed D1 snapshot contains several matching constraints and indexes, but the live generic replication path writes to `school_rows`, not those typed relations. The generic D1 store currently has dedicated alternate-key indexes for homework-task `guidance_id` and weekly-schedule `(class_id,owner)`; the other natural-key uniqueness and check semantics still need to be enforced in the future CRUD layer or by a proven typed-table design. Do not enable writes until all applicable invariants are covered by tests.
+Their schema must be represented in D1, but their bearer/bootstrap/token **rows are not to be copied by generic replication**. Any reissue/invalidation or metadata dependency must be handled in the relevant security/storage stages.
 
-### Sensitive dependency exception
+The generic replication baseline currently selects 21 tables; the four sensitive tables above are a **data replication exclusion**, not a schema exclusion.
 
-`sa_shared_inbox_files` is in the 21-table replication manifest, while its parent `sa_shared_inbox_tokens` is intentionally excluded. The live schema has a foreign key from file metadata to the token row. The generic JSON row store does not enforce that PostgreSQL foreign key, but the D1 typed table does. Shared-inbox metadata must therefore remain non-operational until Stage 7 defines safe token invalidation/reissue and verifies the file-metadata relationship. Never copy raw bearer/bootstrap tokens to solve this dependency.
+The D1 migration `0011_school_parent_contacts_exact_pwa_shape.sql` introduces `sa_parent_contacts`, which is not present in the live Supabase source catalog. It is therefore **not part of the canonical mirror schema**. Do not add it to the source manifest, do not create it in Supabase, do not route generic API traffic to it, and do not send its records through failback. Because it may already exist in an isolated or deployed D1 database, do not drop it or delete any records automatically; quarantine it as a D1-only legacy extension pending an explicit data-preservation decision.
 
-## Security and policy boundary
+## Stage 3 implementation plan and release gate
 
-All 25 live `sa_*` tables report RLS enabled. That fact alone does not establish policy parity: PostgreSQL RLS policies are not automatically reproduced by D1. D1 access must continue to be enforced by server-side authenticated manager/teacher sessions, role checks, class-scope checks, and resource-specific rules. No generic route may expose `sa_users.password` or the four token/bootstrap tables.
+The source manifest is now committed and the table/column inventory comparison is complete. The remaining Stage 3 implementation work is:
+1. Generate a lab-only D1 schema fixture directly from the Supabase manifest, with explicit NOT NULL, exact defaults, standardized booleans, lossless NUMERIC, and source-equivalent constraints/indexes.
+2. Add executable tests for every PostgreSQL-to-D1 type codec, including round trips and boundary/rejection cases.
+3. Compare and test all 53 constraints and 49 indexes against the D1 fixture.
+4. Prove existing lab rows survive any table rebuild by row counts and stable hashes before/after; never perform a rebuild against production D1 without a separate approval and backup.
+5. Keep `sa_parent_contacts` excluded from the canonical contract and failback; keep sensitive token rows excluded from generic replication.
+6. Re-run the parity suite and attach CI evidence.
 
-## Stage 3 outcome
-
-**Completed in this stage:** live inventory; direct-PWA column/primary-key comparison; baseline table membership comparison; sensitive-table classification; D1 type-mapping and key/constraint gap register.
-
-**Still blocking full schema-parity sign-off:**
-1. Add executable round-trip tests for UUID, timestamps/dates, booleans, JSONB, arrays, and finance amounts across source JSON, D1 storage, and API JSON.
-2. Enforce every relevant natural-key unique constraint and CHECK invariant in the actual D1 write path, not only in the unused typed-schema snapshot.
-3. Resolve `sa_parent_contacts` reverse mapping before failback can include its writes.
-4. Define safe shared-inbox metadata/token lifecycle handling before that feature is considered available on standby.
-5. Verify the complete index/constraint behavior against the actual deployed D1 schema in an isolated integration run.
-
-Until these are completed, `api_ready` and `teacher_traffic_enabled` must remain false. Stage 3 is **audit completed, implementation verification still open**; no production action is authorized by this report.
+**Status: Stage 3 is underway, not signed off.** Table/column inventory is exact; semantic DDL parity and executable tests remain. `api_ready` and `teacher_traffic_enabled` must stay false. Supabase remains primary and unchanged.
