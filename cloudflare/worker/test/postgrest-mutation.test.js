@@ -450,3 +450,38 @@ test("classwide homework tasks can be archived by source_id as a bounded replaya
   assert.equal(returned.length, 1);
   assert.equal(returned[0].active, false);
 });
+
+
+test("weekly schedule upsert accepts the exact class_id,owner conflict target", async () => {
+  const env = writableEnv();
+  const result = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_weekly_schedules?on_conflict=class_id,owner",
+    { method: "POST", headers: { "Content-Type": "application/json",
+      "Prefer": "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ id: "weekly-1", class_id: "class-1", owner: "teacher",
+        owner_name: "معلم", slots: { "شنبه_1": "ریاضی" } }) }
+  ), env, actor, origin);
+  assert.equal(result.status, 200, await result.clone().text());
+  const row = (await result.json())[0];
+  assert.equal(row.id, "weekly-1");
+  assert.deepEqual(row.slots, { "شنبه_1": "ریاضی" });
+});
+
+test("scores and competencies support bounded student-scoped bulk deletion", async () => {
+  for (const table of ["sa_scores","sa_competencies"]) {
+    const rowId = table + "-1";
+    const original = table === "sa_scores"
+      ? { id: rowId, student_id: "student-1", subject: "ریاضی", score: 18 }
+      : { id: rowId, student_id: "student-1", name: "خواندن", level: "خوب" };
+    const env = writableEnv(null, {
+      bulk: [{ row_id: rowId }],
+      [table + ":" + rowId]: { row_json: JSON.stringify(original), row_revision: 1, is_deleted: 0 }
+    });
+    const result = await handlePostgrestMutation(new Request(
+      "https://worker.invalid/rest/v1/" + table + "?student_id=eq.student-1", { method: "DELETE" }
+    ), env, actor, origin);
+    assert.equal(result.status, 200, table + ": " + await result.clone().text());
+    assert.deepEqual(await result.json(), []);
+    assert.equal(env.calls.filter(call => call.batch === 3).length, 1, table);
+  }
+});
