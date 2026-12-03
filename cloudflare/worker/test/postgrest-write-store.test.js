@@ -50,7 +50,7 @@ test("updates use revision compare-and-swap and journal the complete merged row"
     row_json: JSON.stringify({ ...row, notes: "قدیمی" }),
     row_revision: 4, is_deleted: 0
   }});
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "update",
     payload: { status: "absent" }, actor
   });
@@ -63,7 +63,7 @@ test("updates use revision compare-and-swap and journal the complete merged row"
 
 test("delete creates a tombstone instead of physically removing the row", async () => {
   const DB = fakeDb({ existing: { row_json: JSON.stringify(row), row_revision: 2, is_deleted: 0 } });
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "delete", payload: null, actor
   });
   assert.equal(result.ok, true);
@@ -75,7 +75,7 @@ test("delete creates a tombstone instead of physically removing the row", async 
 
 test("upsert uses primary-key conflict semantics and increments the row revision", async () => {
   const DB = fakeDb({ existing: { row_json: JSON.stringify(row), row_revision: 8, is_deleted: 0 } });
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "upsert",
     payload: { ...row, status: "absent" }, actor
   });
@@ -87,7 +87,7 @@ test("upsert uses primary-key conflict semantics and increments the row revision
 test("does not journal when compare-and-swap loses a race", async () => {
   const DB = fakeDb({ existing: { row_json: JSON.stringify(row), row_revision: 2, is_deleted: 0 },
     batchChanges: [0,0] });
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "update",
     payload: { status: "absent" }, actor
   });
@@ -98,7 +98,7 @@ test("does not journal when compare-and-swap loses a race", async () => {
 
 test("a D1 transaction error is not acknowledged as a successful write", async () => {
   const DB = fakeDb({ batchError: true });
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor
   });
   assert.equal(result.ok, false);
@@ -107,33 +107,33 @@ test("a D1 transaction error is not acknowledged as a successful write", async (
 
 test("write authority, baseline, actor and schema are fail-closed", async () => {
   let DB = fakeDb({ mode: "standby" });
-  let result = await commitJournaledBackupMutation({ DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor });
+  let result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001", DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor });
   assert.equal(result.error, "backup_not_write_authority");
   DB = fakeDb({ baseline: 0 });
-  result = await commitJournaledBackupMutation({ DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor });
+  result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001", DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor });
   assert.equal(result.error, "backup_not_write_authority");
   DB = fakeDb();
-  result = await commitJournaledBackupMutation({ DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor: { userId:"x", role:"student" } });
+  result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001", DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor: { userId:"x", role:"student" } });
   assert.equal(result.error, "authenticated_actor_required");
-  result = await commitJournaledBackupMutation({ DB, table: "sa_users", rowId: "u-1", operation: "insert", payload: {id:"u-1"}, actor });
+  result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001", DB, table: "sa_users", rowId: "u-1", operation: "insert", payload: {id:"u-1"}, actor });
   assert.equal(result.error, "write_resource_blocked");
-  result = await commitJournaledBackupMutation({ DB, table: "sa_parent_contacts", rowId: "p-1", operation: "insert", payload: {id:"p-1"}, actor });
+  result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001", DB, table: "sa_parent_contacts", rowId: "p-1", operation: "insert", payload: {id:"p-1"}, actor });
   assert.equal(result.error, "write_resource_blocked");
 });
 
 test("rejects sensitive nested payloads, oversized rows and primary-key mutation", async () => {
   const DB = fakeDb();
-  let result = await commitJournaledBackupMutation({
+  let result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "insert",
     payload: { ...row, metadata: { access_token: "do-not-store" } }, actor
   });
   assert.equal(result.error, "sensitive_or_oversized_payload_rejected");
-  result = await commitJournaledBackupMutation({
+  result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "insert",
     payload: { ...row, weekday: "x".repeat(300000) }, actor
   });
   assert.equal(result.error, "sensitive_or_oversized_payload_rejected");
-  result = await commitJournaledBackupMutation({
+  result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "update",
     payload: { id: "att-2" }, actor
   });
@@ -142,11 +142,11 @@ test("rejects sensitive nested payloads, oversized rows and primary-key mutation
 
 test("does not resurrect tombstones or pretend missing updates succeeded", async () => {
   const DB = fakeDb({ existing: { row_json: "null", row_revision: 3, is_deleted: 1 } });
-  let result = await commitJournaledBackupMutation({
+  let result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "upsert", payload: row, actor
   });
   assert.equal(result.error, "deleted_row_restore_requires_explicit_flow");
-  result = await commitJournaledBackupMutation({
+  result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "update", payload: { status:"absent" }, actor
   });
   assert.equal(result.error, "row_not_found");
@@ -155,7 +155,7 @@ test("does not resurrect tombstones or pretend missing updates succeeded", async
 
 test("homework task upsert remains blocked until source trigger parity is implemented", async () => {
   const DB = fakeDb();
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_homework_tasks", operation: "upsert",
     conflictTarget: "guidance_id",
     payload: { guidance_id: "classwide-task-1-student-1", student_id: "student-1",
@@ -173,7 +173,7 @@ test("weekly schedule upsert resolves class_id+owner and preserves the existing 
   const DB = fakeDb({ existing: {
     row_id: "weekly-1", row_json: JSON.stringify(weekly), row_revision: 3, is_deleted: 0
   }});
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_weekly_schedules", operation: "upsert",
     conflictTarget: "class_id,owner",
     payload: { id: "weekly-1", class_id: "class-1", owner: "teacher-1",
@@ -190,13 +190,13 @@ test("weekly schedule upsert resolves class_id+owner and preserves the existing 
 
 test("alternate conflict targets are exact, require values, and reject primary-key drift", async () => {
   const DB = fakeDb();
-  let result = await commitJournaledBackupMutation({
+  let result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_weekly_schedules", operation: "upsert",
     conflictTarget: "owner,class_id",
     payload: { class_id: "class-1", owner: "teacher-1" }, actor
   });
   assert.equal(result.error, "unsupported_conflict_target");
-  result = await commitJournaledBackupMutation({
+  result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_homework_tasks", operation: "upsert",
     conflictTarget: "guidance_id",
     payload: { class_id: "class-1", homework: "تمرین" }, actor
@@ -210,7 +210,7 @@ test("alternate-key upsert can advance a verified baseline row from revision zer
     owner_name: "معلم", updated_at: "2026-12-02T08:00:00Z", slots: {} };
   const DB = fakeDb({ existing: { row_id: "weekly-base-1",
     row_json: JSON.stringify(baselineRow), row_revision: 0, is_deleted: 0 } });
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_weekly_schedules", operation: "upsert",
     conflictTarget: "class_id,owner",
     payload: { class_id: "class-1", owner: "teacher-1", slots: { "شنبه_1": "فارسی" } },
@@ -227,7 +227,7 @@ test("durable writer independently blocks unimplemented source workflows for man
   const DB = fakeDb();
   for (const table of ["sa_finance","sa_classes","sa_documents","sa_student_guidance",
     "sa_homework_tasks","sa_homework_feedback","sa_class_homework_feedback","sa_messages"]) {
-    const result = await commitJournaledBackupMutation({
+    const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
       DB, table, rowId:"x", operation:"insert", payload:{id:"x"}, actor
     });
     assert.equal(result.ok, false, table);
@@ -238,7 +238,7 @@ test("durable writer independently blocks unimplemented source workflows for man
 
 test("requires a bounded caller idempotency key before touching authority state", async () => {
   const DB = fakeDb();
-  const result = await commitJournaledBackupMutation({
+  const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_attendance", rowId: "att-1", operation: "insert", payload: row, actor
   });
   assert.equal(result.ok, false);
