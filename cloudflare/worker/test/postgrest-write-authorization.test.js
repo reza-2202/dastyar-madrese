@@ -165,3 +165,13 @@ test("existing guidance-triggered homework tasks allow completion state only, no
     operation:"update",payload:{homework:"تکلیف تغییر یافته"},actor:teacher})).error,
     "homework_task_guidance_trigger_parity_required");
 });
+
+
+test("student photo paths cannot change until the storage failover path is ready", async () => {
+  const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
+  const existing = stored({id:"student-1",first_name:"علی",last_name:"رضایی",code:"STU-1",photo_path:"old/photo.jpg"});
+  const DB = fakeDb({"sa_students:student-1":existing});
+  const result = await authorizeBackupMutation({DB,table:"sa_students",rowId:"student-1",
+    operation:"update",payload:{photo_path:"new/photo.jpg"},actor:manager});
+  assert.equal(result.error,"student_photo_storage_not_enabled");
+});
