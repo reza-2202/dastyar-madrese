@@ -8,8 +8,8 @@ This matrix closes a gap in the Stage 5 assessment: every canonical Supabase rel
 
 **Ten relations now have authenticated single-row INSERT, UPDATE, and DELETE enabled on this isolated branch.** The 25 canonical Supabase tables are enumerated, plus the D1-only legacy alias `sa_parent_contacts`. Enablement is restricted to the source-reviewed list below; no other table is writable.
 
-- Enabled (12): `sa_classes`, `sa_students`, `sa_activities`, `sa_attendance`, `sa_class_homework`, `sa_class_homework_feedback`, `sa_competencies`, `sa_discipline`, `sa_evaluations`, `sa_homework_feedback`, `sa_scores`, and `sa_weekly_schedules`.
-- 7 PWA relations remain blocked, plus the D1-only legacy alias, because RPC, trigger, storage, workflow, identity, or messaging parity is still incomplete.
+- Enabled (13): `sa_classes`, `sa_students`, `sa_finance`, `sa_activities`, `sa_attendance`, `sa_class_homework`, `sa_class_homework_feedback`, `sa_competencies`, `sa_discipline`, `sa_evaluations`, `sa_homework_feedback`, `sa_scores`, and `sa_weekly_schedules`.
+- 6 PWA relations remain blocked, plus the D1-only legacy alias, because RPC, trigger, storage, workflow, identity, or messaging parity is still incomplete.
 - 7 canonical source relations outside the PWA generic table allowlist are explicitly classified; token/bootstrap resources are sensitive and never generic CRUD.
 - `sa_parent_contacts` is explicitly noncanonical (D1-only) and must never be treated as a Supabase source relation or failback target.
 
@@ -30,3 +30,6 @@ No Supabase, deployed D1, Worker/Pages deployment, main branch, school URL, or t
 The ten enabled resources are now reflected in the executable matrix and D1 registry migration. Source-derived validation covers each enabled table's required fields, primitive types, defaults, UUID/date/timestamp/JSON shapes, plus the source CHECK constraints for class-homework items and both homework-feedback status columns. The two feedback relations enforce their source task references; deleting class homework is rejected while class feedback rows reference it.
 
 This remains a **bounded CRUD increment**. Batch processing is replay-safe per row, not all-or-nothing; unsupported bulk filter shapes are rejected. The complete homework-trigger, achievements, documents/storage, messaging, finance approval, and user-auth lifecycle remain blocked. No production migration or deployment has been performed.
+
+
+Finance is included with its observed PWA workflow: teachers may create only pending entries for their assigned class and cannot set approval fields; only managers may update/approve/unapprove or delete. The source positive-amount constraint is mirrored as a positive safe integer in Toman, matching the PWA's whole-Toman input.
