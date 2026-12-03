@@ -122,6 +122,9 @@ export async function commitJournaledBackupMutation({
       }
     }
   }
+  if (operation === "delete" && (typeof rowId !== "string" || !rowId.trim() || rowId.length > 256)) {
+    return result(false, 400, "invalid_row_id");
+  }
 
   const state = await DB.prepare(
     "SELECT authority_epoch,authority_mode,baseline_complete FROM school_migration_state WHERE id=1"
