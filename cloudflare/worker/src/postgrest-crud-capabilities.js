@@ -21,7 +21,6 @@ const reasons = Object.freeze({
 const blocked = Object.freeze({
   sa_achievements: "rpc",
   sa_documents: "storage",
-  sa_homework_tasks: "trigger",
   sa_messages: "messaging",
   sa_parent_contacts: "noncanonical",
   sa_student_guidance: "trigger",
