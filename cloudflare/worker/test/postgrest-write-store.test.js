@@ -175,18 +175,21 @@ test("does not resurrect tombstones or pretend missing updates succeeded", async
 });
 
 
-test("homework task upsert remains blocked until source trigger parity is implemented", async () => {
+test("classwide homework task upsert is allowed only with deterministic source linkage", async () => {
   const DB = fakeDb();
   const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
     DB, table: "sa_homework_tasks", operation: "upsert",
     conflictTarget: "guidance_id",
-    payload: { guidance_id: "classwide-task-1-student-1", student_id: "student-1",
-      class_id: "class-1", homework: "تمرین", due_date: "2026-12-04" },
+    payload: { id: "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+      guidance_id: "classwide-task-1-student-1", student_id: "student-1",
+      class_id: "class-1", source_type: "classwide", source_id: "task-1",
+      homework: "تمرین", assigned_at: "2026-12-03T10:00:00Z", due_date: "2026-12-04",
+      active: true, created_at: "2026-12-03T10:00:00Z", updated_at: "2026-12-03T10:00:00Z" },
     actor
   });
-  assert.equal(result.ok, false);
-  assert.equal(result.error, "write_resource_blocked");
-  assert.equal(DB.calls.length, 0);
+  assert.equal(result.ok, true);
+  assert.equal(result.row.source_type, "classwide");
+  assert.equal(DB.calls.filter(call => call.sql && call.sql.includes("school_rows")).length > 0, true);
 });
 
 test("weekly schedule upsert resolves class_id+owner and preserves the existing primary key", async () => {
@@ -223,7 +226,7 @@ test("alternate conflict targets are exact, require values, and reject primary-k
     conflictTarget: "guidance_id",
     payload: { class_id: "class-1", homework: "تمرین" }, actor
   });
-  assert.equal(result.error, "write_resource_blocked");
+  assert.equal(result.error, "homework_task_guidance_trigger_parity_required");
 });
 
 
@@ -248,7 +251,7 @@ test("alternate-key upsert can advance a verified baseline row from revision zer
 test("durable writer independently blocks unimplemented source workflows for managers", async () => {
   const DB = fakeDb();
   for (const table of ["sa_documents","sa_student_guidance",
-    "sa_homework_tasks","sa_messages"]) {
+    "sa_messages"]) {
     const result = await commitJournaledBackupMutation({ idempotencyKey: "test-idempotency-key-0001",
       DB, table, rowId:"x", operation:"insert", payload:{id:"x"}, actor
     });
