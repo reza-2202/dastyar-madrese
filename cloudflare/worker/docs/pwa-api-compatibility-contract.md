@@ -47,9 +47,13 @@ Directly named RPCs found in the PWA:
 - `get_parent_portal_package_mode`
 - `refresh_parent_portal_package`
 - `sa_achievements_save`
+- `sa_achievements_list`
+- `sa_achievements_delete`
+- `sa_achievements_manager_hide`
+- `sa_achievements_review`
 - `issue_sa_student_photo_token`
 
-A source scan found 10 literal RPC names, including the student-photo token function above. The app also wraps RPC calls through a dynamic helper (`rpc(name,args)`), so callers and argument shapes must be checked as part of the end-to-end trace before declaring RPC compatibility complete. The replication-only RPCs are not a substitute for these application RPCs.
+A fresh source scan on 2026-12-03 found 14 distinct literal RPC names (the earlier inventory of 10 was incomplete), including the student-photo token function above. The app also wraps RPC calls through a dynamic helper (`rpc(name,args)`), so callers and argument shapes must be checked as part of the end-to-end trace before declaring RPC compatibility complete. The replication-only RPCs are not a substitute for these application RPCs.
 
 ## 3. Storage and Edge Functions
 
@@ -105,3 +109,16 @@ The connected Supabase project currently reports three ACTIVE Edge Functions, al
 Security-sensitive tables involved include `sa_student_photo_tokens`, `sa_shared_inbox_tokens`, `sa_shared_inbox_bootstrap`, and `sa_shared_inbox_files`. Do not expose token tables through ordinary PostgREST table routes or copy raw bearer/bootstrap tokens into the generic replicated row API.
 
 The current Worker has no equivalent implementations for these three functions. They remain a hard blocker for `api_ready`.
+
+
+## 7. Source rescan correction (read-only, 2026-12-03)
+
+A second literal-call scan of the same branch's `index.html` found **14 distinct RPC names**, not 10. Four achievement operations were missing from the earlier list: `sa_achievements_list`, `sa_achievements_delete`, `sa_achievements_manager_hide`, and `sa_achievements_review`. The list in section 2 has been corrected.
+
+The three application Edge Function paths were also confirmed directly in the PWA source:
+
+- `/functions/v1/student-photos`: JSON action requests use the student-photo session token; photo upload uses multipart form data with token, student ID, and JPEG file.
+- `/functions/v1/teacher-shared-inbox`: the PWA has a separate manager/teacher token workflow; it is not interchangeable with ordinary Worker bearer sessions.
+- `/functions/v1/award-certificate`: requests carry action, record ID, username/password credentials, and optionally certificate image data.
+
+This is an inventory correction only. It does not implement these APIs, does not enable any resource, and does not change the live PWA or Supabase. Each operation still requires its own request/response, authorization, scope, idempotency, and outage/failback tests before the Worker can claim compatibility.
