@@ -40,7 +40,7 @@ test("inserts a row and its reverse journal in one D1 batch", async () => {
   assert.equal(DB.calls[0].length, 2);
   assert.match(DB.calls[0][0].sql, /INSERT INTO school_rows/);
   assert.match(DB.calls[0][1].sql, /direction='backup_to_primary'/);
-  assert.match(DB.calls[0][1].sql, /last_event_id=?/);
+  assert.match(DB.calls[0][1].sql, /last_event_id=\\?/);
 });
 
 test("updates use revision compare-and-swap and journal the complete merged row", async () => {
@@ -68,6 +68,18 @@ test("delete creates a tombstone instead of physically removing the row", async 
   assert.equal(result.row, null);
   assert.match(DB.calls[0][0].sql, /is_deleted=\?/);
   assert.match(DB.calls[0][1].sql, /operation/);
+});
+
+
+test("upsert uses primary-key conflict semantics and increments the row revision", async () => {
+  const DB = fakeDb({ existing: { row_json: JSON.stringify(row), row_revision: 8, is_deleted: 0 } });
+  const result = await commitJournaledBackupMutation({
+    DB, table: "sa_attendance", rowId: "att-1", operation: "upsert",
+    payload: { ...row, status: "absent" }, actor
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.rowRevision, 9);
+  assert.equal(result.row.status, "absent");
 });
 
 test("does not journal when compare-and-swap loses a race", async () => {
