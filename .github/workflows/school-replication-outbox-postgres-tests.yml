@@ -70,6 +70,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203130000_school_replication_watermark_status.sql
       - name: Apply bounded source watermark manifest migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203150000_school_replication_watermark_manifest.sql
+      - name: Apply active baseline start watermark read migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203170000_school_replication_baseline_start_watermark_read.sql
       - name: Verify transactional capture, redaction, revisions, dispatcher lease and baseline snapshot
         run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-assertions.sql
       - name: Verify secure auth revision bumping and password redaction
@@ -105,6 +107,8 @@ jobs:
           sqlite3 "$DB" < cloudflare/d1/migrations/0005_school_replication_baseline.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0023_school_replication_baseline_input_fence.sql
           test "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='school_replication_baseline_fences'")" = "1"
+          sqlite3 "$DB" < cloudflare/d1/migrations/0024_school_replication_watermark_proofs.sql
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='school_replication_watermark_proofs'")" = "1"
           sqlite3 "$DB" < cloudflare/d1/migrations/0016_school_baseline_row_revisions.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0017_school_replication_event_sequence.sql
           sqlite3 "$DB" < cloudflare/d1/migrations/0018_school_replication_event_sequence_unique.sql
