@@ -200,7 +200,7 @@ export async function handleReplicationIngest(request, env, origin = "") {
       INSERT OR IGNORE INTO school_change_journal
         (change_id,source_device,table_name,row_id,operation,payload_json,occurred_at,
          sync_status,payload_hash,row_revision,event_seq,schema_version,authority_epoch,direction)
-      SELECT ?,?,?,?,?,?,?,'applied',?,?,?,?, 'primary_to_backup'
+      SELECT ?,?,?,?,?,?,?,'applied',?,?,?,?,?,'primary_to_backup'
       WHERE EXISTS (
         SELECT 1 FROM school_migration_state
         WHERE id=1 AND authority_mode='standby' AND authority_epoch=? AND
