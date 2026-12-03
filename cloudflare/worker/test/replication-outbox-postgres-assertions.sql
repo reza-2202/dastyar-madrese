@@ -21,6 +21,7 @@ DECLARE
   v_baseline_rows integer;
   v_baseline_tables integer;
   v_baseline_password_leaks integer;
+  v_baseline_revision bigint;
   v_finish boolean;
   v_failback_applied integer;
   v_failback_duplicates integer;
@@ -82,6 +83,12 @@ BEGIN
   FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_users',NULL,25);
   IF v_baseline_rows <> 1 THEN
     RAISE EXCEPTION 'expected one baseline user, got %',v_baseline_rows;
+  END IF;
+
+  SELECT max(b.row_revision) INTO v_baseline_revision
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_users',NULL,25) b;
+  IF v_baseline_revision <> 1 THEN
+    RAISE EXCEPTION 'baseline did not preserve source row revision 1, got %',v_baseline_revision;
   END IF;
 
   SELECT count(*) INTO v_baseline_password_leaks
