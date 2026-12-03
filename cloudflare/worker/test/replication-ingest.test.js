@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleReplicationIngest, readReceiverWatermarkInventory } from "../src/replication-ingest.js";
+import { handleReplicationIngest, readReceiverWatermarkInventory, verifyReceiverWatermarkManifestPage } from "../src/replication-ingest.js";
 
 const SECRET = "school-primary-to-backup-test-secret-32-bytes-minimum";
 const SOURCE_ID = "supabase-school-primary";
@@ -278,4 +278,55 @@ test("watermark inventory detects missing, unapplied, and duplicate sequence row
 test("watermark inventory rejects unsafe arguments", async () => {
   await assert.rejects(() => readReceiverWatermarkInventory({}, -1), TypeError);
   await assert.rejects(() => readReceiverWatermarkInventory({}, 1, 1.5), TypeError);
+});
+
+
+test("watermark manifest page accepts exact event id and canonical event hash", async () => {
+  const item = { event_seq: 7, event_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0001", event_hash: "A".repeat(43) };
+  const DB = { prepare(sql) {
+    return { bind(...args) { this.args = args; return this; }, async all() {
+      assert.match(sql, /event_seq IN/);
+      assert.deepEqual(this.args, [7]);
+      return { results: [{ event_seq: 7, change_id: item.event_id, payload_hash: item.event_hash, sync_status: "applied" }] };
+    } };
+  } };
+  const response = await verifyReceiverWatermarkManifestPage(
+    await signedRequest({ schema_version: 1, source_id: SOURCE_ID, watermark: 9, events: [item] }),
+    { DB, REPLICATION_HMAC_SECRET: SECRET, REPLICATION_SOURCE_ID: SOURCE_ID }
+  );
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.page_match, true);
+  assert.equal(body.exact_source_event_set_proven, false);
+});
+
+test("watermark manifest page rejects missing, altered and unapplied receiver events", async () => {
+  const item = { event_seq: 7, event_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0001", event_hash: "B".repeat(43) };
+  for (const receiverRow of [
+    null,
+    { event_seq: 7, change_id: item.event_id, payload_hash: "C".repeat(43), sync_status: "applied" },
+    { event_seq: 7, change_id: item.event_id, payload_hash: item.event_hash, sync_status: "pending" }
+  ]) {
+    const DB = { prepare() {
+      return { bind() { return this; }, async all() { return { results: receiverRow ? [receiverRow] : [] }; } };
+    } };
+    const response = await verifyReceiverWatermarkManifestPage(
+      await signedRequest({ schema_version: 1, source_id: SOURCE_ID, watermark: 9, events: [item] }),
+      { DB, REPLICATION_HMAC_SECRET: SECRET, REPLICATION_SOURCE_ID: SOURCE_ID }
+    );
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).page_match, false);
+  }
+});
+
+test("watermark manifest page rejects duplicate sequences and events beyond the watermark", async () => {
+  const DB = { prepare() { throw new Error("database must not be queried"); } };
+  const env = { DB, REPLICATION_HMAC_SECRET: SECRET, REPLICATION_SOURCE_ID: SOURCE_ID };
+  const a = { event_seq: 7, event_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0001", event_hash: "A".repeat(43) };
+  let response = await verifyReceiverWatermarkManifestPage(
+    await signedRequest({ schema_version: 1, source_id: SOURCE_ID, watermark: 9, events: [a, { ...a, event_id: "8a7a5a2e-8e0b-4e31-9c2a-0c1eaa8b0002" }] }), env);
+  assert.equal(response.status, 400);
+  response = await verifyReceiverWatermarkManifestPage(
+    await signedRequest({ schema_version: 1, source_id: SOURCE_ID, watermark: 6, events: [a] }), env);
+  assert.equal(response.status, 400);
 });
