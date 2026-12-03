@@ -308,7 +308,7 @@ Deno.serve(async (req: Request) => {
     // Require the source verifier to prove every outbox event from the fenced
     // snapshot boundary through a fresh watermark is applied on D1. The Worker
     // persists this signed proof and refuses baseline completion without it.
-    const verifyResponse = await fetch(SUPABASE_URL.replace(/\\/$/, "") + "/functions/v1/replication-verify-watermark", {
+    const verifyResponse = await fetch(SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/replication-verify-watermark", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
