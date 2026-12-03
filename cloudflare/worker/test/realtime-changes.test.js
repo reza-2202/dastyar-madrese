@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { handleRealtimeChanges } from "../src/realtime-changes.js";
 
 function database({ state={authority_mode:"backup_active",baseline_complete:1}, events=[] }={}) {
@@ -82,4 +83,80 @@ test("manager receives permission-setting change notifications", async()=> {
   ]});
   const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes"),{DB},manager);
   assert.deepEqual((await res.json()).changed_tables,["sa_teacher_parent_link_permission"]);
+});
+
+
+function sqliteD1() {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(`
+    CREATE TABLE school_migration_state (
+      id INTEGER PRIMARY KEY, authority_mode TEXT NOT NULL, baseline_complete INTEGER NOT NULL
+    );
+    INSERT INTO school_migration_state VALUES (1,'backup_active',1);
+    CREATE TABLE school_rows (
+      table_name TEXT NOT NULL, row_id TEXT NOT NULL, row_json TEXT NOT NULL,
+      is_deleted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(table_name,row_id)
+    );
+    CREATE TABLE school_change_journal (
+      change_id TEXT PRIMARY KEY, table_name TEXT NOT NULL, row_id TEXT NOT NULL,
+      operation TEXT NOT NULL, direction TEXT NOT NULL
+    );
+  `);
+  return {
+    sqlite,
+    prepare(sql) {
+      let args=[];
+      return {
+        bind(...values) { args=values; return this; },
+        first() { return sqlite.prepare(sql).get(...args) || null; },
+        all() { return { results: sqlite.prepare(sql).all(...args) }; }
+      };
+    }
+  };
+}
+
+test("change feed executes against real SQLite schema, scopes rows, and paginates by journal rowid", async()=> {
+  const DB=sqliteD1();
+  const insertRow=(table,id,row,deleted=0)=>DB.sqlite.prepare(
+    "INSERT INTO school_rows(table_name,row_id,row_json,is_deleted) VALUES(?,?,?,?)"
+  ).run(table,id,JSON.stringify(row),deleted);
+  const event=DB.sqlite.prepare(
+    "INSERT INTO school_change_journal(change_id,table_name,row_id,operation,direction) VALUES(?,?,?,?,?)"
+  );
+  insertRow("sa_attendance","a1",{id:"a1",class_id:"class-1"});
+  insertRow("sa_attendance","a2",{id:"a2",class_id:"class-2"});
+  insertRow("sa_finance","f1",{id:"f1",class_id:"class-1",amount:900000});
+  insertRow("sa_students","s1",{id:"s1",class_id:"class-1"});
+  insertRow("sa_scores","sc1",{id:"sc1",student_id:"s1",score:20});
+  event.run("e1","sa_attendance","a1","update","backup_to_primary");
+  event.run("e2","sa_attendance","a2","update","backup_to_primary");
+  event.run("e3","sa_finance","f1","update","backup_to_primary");
+  event.run("e4","sa_scores","sc1","update","backup_to_primary");
+  event.run("e5","sa_attendance","gone","delete","backup_to_primary");
+  event.run("e6","sa_attendance","ignored","update","primary_to_backup");
+
+  const first=await handleRealtimeChanges(
+    new Request("https://worker.test/realtime/changes?after=0"),
+    {DB},{role:"teacher",username:"teacher.a",classScope:["class-1"]}
+  );
+  const firstBody=await first.json();
+  assert.equal(first.status,200);
+  assert.deepEqual(firstBody,{ok:true,cursor:5,changed_tables:["sa_attendance","sa_scores"]});
+  assert.equal(JSON.stringify(firstBody).includes("900000"),false);
+
+  const next=await handleRealtimeChanges(
+    new Request("https://worker.test/realtime/changes?after=5"),
+    {DB},{role:"manager",username:"manager",classScope:[]}
+  );
+  assert.deepEqual(await next.json(),{ok:true,cursor:5,changed_tables:[]});
+  DB.sqlite.close();
+});
+
+test("real SQLite query rejects events from the primary-to-backup direction", async()=> {
+  const DB=sqliteD1();
+  DB.sqlite.prepare("INSERT INTO school_change_journal(change_id,table_name,row_id,operation,direction) VALUES(?,?,?,?,?)")
+    .run("primary-event","sa_attendance","a1","insert","primary_to_backup");
+  const res=await handleRealtimeChanges(new Request("https://worker.test/realtime/changes"),{DB},manager);
+  assert.deepEqual(await res.json(),{ok:true,cursor:0,changed_tables:[]});
+  DB.sqlite.close();
 });
