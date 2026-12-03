@@ -100,3 +100,21 @@ test("teacher cannot spoof record attribution or write manager approval fields",
   assert.equal((await authorizeBackupMutation({DB:withStudent,table:"sa_discipline",operation:"insert",
     payload:{id:"d1",class_id:"class-a",student_id:"student-1",date:"2026-12-03",details:"note",status:"approved"},actor:teacher})).error,"teacher_discipline_status_must_remain_pending");
 });
+
+
+test("finance teacher inserts stay pending in their class; approval and mutations are manager-only", async () => {
+  const DB = fakeDb({"sa_students:student-1":stored({id:"student-1",class_id:"class-a"})});
+  const payload = {
+    id:"fin-1", student_id:"student-1", class_id:"class-a", date:"2026-12-03",
+    amount:1000, topic:"شهریه", created_by:"teacher.one", created_role:"teacher",
+    status:"pending", approved_by:null, approved_at:null, approval_text:null
+  };
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",operation:"insert",payload,actor:teacher})).ok,true);
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",operation:"insert",
+    payload:{...payload,status:"approved"},actor:teacher})).error,"finance_teacher_insert_must_be_pending");
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",rowId:"fin-1",operation:"update",
+    payload:{status:"approved"},actor:teacher})).error,"finance_update_delete_manager_only");
+  const manager = { userId:"m-1", username:"manager", role:"manager", classScope:[] };
+  assert.equal((await authorizeBackupMutation({DB,table:"sa_finance",rowId:"fin-1",operation:"update",
+    payload:{status:"approved",approved_by:"مدیر",approved_at:"2026-12-03",approval_text:"تأیید شد"},actor:manager})).ok,true);
+});
