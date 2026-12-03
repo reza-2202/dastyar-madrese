@@ -171,7 +171,7 @@ async function receiveChunk(body, env, origin) {
       WHERE EXISTS (SELECT 1 FROM school_replication_baseline_chunks
         WHERE baseline_id=? AND table_name=? AND chunk_id=? AND chunk_hash=?)
       ON CONFLICT(baseline_id,table_name,row_id) DO UPDATE SET
-        row_json=excluded.row_json,row_hash=excluded.row_hash
+        row_json=excluded.row_json,row_hash=excluded.row_hash,row_revision=excluded.row_revision
     `).bind(body.baseline_id, body.table_name, row.row_id, row.row_json, row.row_hash, row.row_revision,
       body.baseline_id, body.table_name, body.chunk_id, chunkHash)),
   ];
