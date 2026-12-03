@@ -215,3 +215,21 @@ test("alternate conflict targets are exact, require values, and reject primary-k
   });
   assert.equal(result.error, "conflict_target_primary_key_mismatch");
 });
+
+
+test("alternate-key upsert can advance a verified baseline row from revision zero", async () => {
+  const baselineRow = { id: "weekly-base-1", class_id: "class-1", owner: "teacher-1",
+    owner_name: "معلم", updated_at: "2026-12-02T08:00:00Z", slots: {} };
+  const DB = fakeDb({ existing: { row_id: "weekly-base-1",
+    row_json: JSON.stringify(baselineRow), row_revision: 0, is_deleted: 0 } });
+  const result = await commitJournaledBackupMutation({
+    DB, table: "sa_weekly_schedules", operation: "upsert",
+    conflictTarget: "class_id,owner",
+    payload: { class_id: "class-1", owner: "teacher-1", slots: { "شنبه_1": "فارسی" } },
+    actor
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.rowRevision, 1);
+  assert.equal(result.row.id, "weekly-base-1");
+  assert.equal(result.row.slots["شنبه_1"], "فارسی");
+});
