@@ -336,8 +336,8 @@ export default {
         }
         const watermarkRaw = url.searchParams.get("watermark");
         const expectedRaw = url.searchParams.get("expected_count");
-        if (!watermarkRaw || !/^\\d+$/.test(watermarkRaw) ||
-            (expectedRaw !== null && !/^\\d+$/.test(expectedRaw))) {
+        if (!watermarkRaw || !/^\d+$/.test(watermarkRaw) ||
+            (expectedRaw !== null && !/^\d+$/.test(expectedRaw))) {
           return response({ ok: false, error: "invalid_watermark_inventory_arguments" }, 400, origin);
         }
         const watermark = Number(watermarkRaw);
