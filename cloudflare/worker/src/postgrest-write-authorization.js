@@ -8,10 +8,10 @@ import { PWA_API_SCHEMA } from "./live-api-schema.js";
 // the manager fast path as well as for teachers.
 const BLOCKED = new Set([
   "sa_users", "sa_parent_contacts", "sa_messages", "sa_students",
-  "sa_finance", "sa_classes", "sa_documents", "sa_student_guidance",
+  "sa_finance", "sa_documents", "sa_student_guidance",
   "sa_homework_tasks", "sa_achievements",
 ]);
-const MANAGER_ONLY = new Set(["sa_finance", "sa_classes"]);
+const MANAGER_ONLY = new Set(["sa_finance", "sa_classes", "sa_students"]);
 const CLASS_SCOPED = new Set([
   "sa_activities", "sa_attendance", "sa_class_homework",
   "sa_class_homework_feedback", "sa_discipline", "sa_evaluations",
@@ -87,8 +87,8 @@ export async function authorizeBackupMutation({
   if (!validActor(actor)) return deny("authenticated_actor_required", 401);
   if (!PWA_API_SCHEMA[table] || BLOCKED.has(table)) return deny("write_resource_blocked");
   if (!["insert", "upsert", "update", "delete"].includes(operation)) return deny("unsupported_mutation", 400);
-  if (MANAGER_ONLY.has(table)) return deny("manager_role_required");
-  if (!CLASS_SCOPED.has(table) && !STUDENT_SCOPED.has(table)) return deny("teacher_write_policy_unavailable");
+  if (MANAGER_ONLY.has(table) && actor.role !== "manager") return deny("manager_role_required");
+  if (actor.role !== "manager" && !CLASS_SCOPED.has(table) && !STUDENT_SCOPED.has(table)) return deny("teacher_write_policy_unavailable");
 
   const existing = ["update", "delete"].includes(operation) || operation === "upsert"
     ? await resolveExisting(DB, table, rowId, payload) : null;
