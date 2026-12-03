@@ -1,4 +1,3 @@
-\\set ON_ERROR_STOP on
 BEGIN;
 
 INSERT INTO public.sa_users(id,username,full_name,password,role,class_ids,payload,metadata)
