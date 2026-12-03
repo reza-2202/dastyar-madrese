@@ -73,7 +73,7 @@ test("unsupported resources remain fail-closed instead of bypassing source workf
 });
 
 
-function writableEnv(existing = null) {
+function writableEnv(existing = null, rows = {}) {
   const calls = [];
   return {
     calls,
@@ -87,7 +87,8 @@ function writableEnv(existing = null) {
           if (sql.includes("school_api_schema_registry")) return { enabled: 1 };
           if (sql.includes("table_name='sa_students'")) return { row_json: JSON.stringify({ id: "student-1", class_id: "class-1" }), is_deleted: 0 };
           if (sql.includes("table_name='sa_classes'")) return { row_json: JSON.stringify({ id: "class-1" }), is_deleted: 0 };
-          if (sql.includes("FROM school_rows")) return existing;
+          if (sql.includes("json_extract(row_json, ?) = ?")) return rows["child:" + statement.args[0]] || null;
+          if (sql.includes("FROM school_rows")) return rows[statement.args[0] + ":" + statement.args[1]] || existing;
           return null;
         };
         return statement;
@@ -141,4 +142,58 @@ test("DELETE writes a tombstone and never physically deletes the mirrored row", 
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), []);
   assert.ok(env.calls.some(call => call.batch === 3));
+});
+
+
+test("class homework feedback enforces source task FK and CHECK status before commit", async () => {
+  const taskId = "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const rows = {
+    ["sa_class_homework:" + taskId]: {
+      row_json: JSON.stringify({ id: taskId, class_id: "class-1" }), is_deleted: 0
+    }
+  };
+  const env = writableEnv(null, rows);
+  const row = {
+    id: "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+    task_id: taskId, class_id: "class-1", student_id: "student-1", status: "done"
+  };
+  const request = new Request("https://worker.invalid/rest/v1/sa_class_homework_feedback", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify(row)
+  });
+  const result = await handlePostgrestMutation(request, env, manager, origin);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json())[0].status, "done");
+  assert.ok(env.calls.some(call => call.batch === 3));
+});
+
+test("homework feedback rejects missing source parent and invalid status", async () => {
+  const taskId = "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const base = {
+    id: "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233",
+    task_id: taskId, class_id: "class-1", student_id: "student-1", status: "finished"
+  };
+  const env = writableEnv();
+  const invalid = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_class_homework_feedback", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(base)
+  }), env, manager, origin);
+  assert.equal(invalid.status, 400);
+  assert.match(await invalid.text(), /source_check_violation:status/);
+  const missingParent = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_class_homework_feedback", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...base, status: "done" })
+  }), env, manager, origin);
+  assert.equal(missingParent.status, 409);
+  assert.match(await missingParent.text(), /source_fk_violation:task_id/);
+});
+
+test("class homework delete is restricted while feedback rows still reference it", async () => {
+  const taskId = "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const existing = { row_json: JSON.stringify({ id: taskId, class_id: "class-1" }), row_revision: 2, is_deleted: 0 };
+  const env = writableEnv(existing, { "child:sa_class_homework_feedback": { row_id: "feedback-1" } });
+  const result = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_class_homework?id=eq." + taskId, { method: "DELETE" }
+  ), env, manager, origin);
+  assert.equal(result.status, 409);
+  assert.match(await result.text(), /source_fk_restrict:sa_class_homework_feedback/);
+  assert.equal(env.calls.some(call => call.batch === 3), false);
 });
