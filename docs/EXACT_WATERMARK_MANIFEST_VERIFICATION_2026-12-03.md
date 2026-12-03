@@ -1,37 +1,32 @@
-# Exact source-to-receiver watermark verification (2026-12-03)
+# Exact source-to-receiver watermark proof bound to a baseline
 
 ## Scope and safety
 
-This is branch-only preparation. It does not deploy a Worker, apply a Supabase migration to the live school project, configure secrets, copy school data, change the PWA, or enable teacher traffic. Supabase remains the intended primary authority.
+Branch-only preparation. No Worker deployment, live Supabase migration, secret configuration, school-data copy, PWA change, production cutover, or teacher activation has occurred. Supabase remains the intended primary authority.
 
-## Protocol
+## Integrated proof sequence
 
-1. A fenced source watermark is captured by `sa_replication_capture_outbox_watermark()`.
-2. The caller waits for `sa_replication_watermark_status(watermark)` to report zero pending source outbox events.
-3. The service-role-only `sa_replication_read_watermark_manifest(watermark, after_event_seq, limit)` RPC returns bounded pages (maximum 100) ordered by event_seq.
-4. The verifier constructs the same event envelope used by the dispatcher:
-   `event_id, table_name, row_id, operation, row_revision, event_seq, schema_version, occurred_at, payload`.
-5. It hashes stable, recursively key-sorted JSON with SHA-256 and submits each page to the signed Worker endpoint `POST /replication/watermark-manifest/page`.
-6. The receiver checks each source event sequence against the D1 journal's event ID, event hash and applied state.
-7. Only after every page matches does the verifier compare the source total with the receiver's watermark inventory.
+1. The source creates a consistent baseline snapshot under the advisory-lock writer barrier. Its immutable `start_event_seq` is saved with the source baseline.
+2. The baseline transfer sends all 21 allowlisted table snapshots, verifies the per-table manifests, and mirrors the login credentials separately using the existing PBKDF2 process.
+3. Before calling the D1 `/replication/baseline/complete` endpoint, the baseline function calls `replication-verify-watermark` with that exact baseline ID and authority epoch.
+4. The verifier reads the active baseline's start watermark using the service-role-only `sa_replication_baseline_start_watermark(uuid)` RPC. It captures a fresh committed outbox watermark under the source advisory-lock barrier and requires the source outbox to be fully drained through it.
+5. The verifier reads every bounded source manifest page (maximum 100 events), hashes the canonical event envelope, and sends each page to the signed Worker page-verification endpoint. Each receiver event must match event sequence, event ID, payload hash, and applied state.
+6. After all pages match, the verifier compares source total events with the D1 receiver inventory and requires unique sequence numbers and all events applied. It then sends a final HMAC-signed proof bound to baseline ID, source ID, authority epoch, snapshot start sequence, watermark, and expected event count.
+7. D1 independently rechecks its inventory and persists the proof in `school_replication_watermark_proofs`. The Worker refuses `baseline/complete` without a matching persisted proof.
 
-A missing source event at the receiver, changed event ID/hash, unapplied event, duplicate source sequence in a page, or out-of-watermark sequence fails closed.
+## Required branch migrations
 
-## Manual verifier invocation (after separately approved deployment/configuration)
+- Supabase: `20261203100000_school_replication_snapshot_fence.sql`, `20261203130000_school_replication_watermark_status.sql`, `20261203150000_school_replication_watermark_manifest.sql`, and `20261203170000_school_replication_baseline_start_watermark_read.sql`.
+- D1: `0023_school_replication_baseline_input_fence.sql` and `0024_school_replication_watermark_proofs.sql`.
 
-The Supabase Edge Function `replication-verify-watermark` accepts a POST request with an empty JSON body. It captures a fresh committed watermark itself under the source advisory-lock barrier, so the caller cannot accidentally submit an unfenced value.
+These migrations are for isolated test environments only until separately reviewed and approved.
 
-It requires:
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `REPLICATION_VERIFY_SECRET` (minimum 32 characters)
-- `REPLICATION_HMAC_SECRET` (minimum 32 characters; same value configured on the receiver)
-- `REPLICATION_TARGET_BASE_URL`
-- `REPLICATION_MIGRATION_TOKEN` (same value configured on the receiver)
-- optional `REPLICATION_SOURCE_ID` (defaults to `supabase-school-primary`)
+## Required server-only configuration
 
-Send the trigger secret in `X-Replication-Verify-Secret`. The function is read-only with respect to school records; it briefly takes the source's exclusive replication barrier to capture a safe watermark, then returns `exact_source_event_set_proven: true` only when source drain, every bounded page comparison, and receiver count/uniqueness checks all pass.
+Both Supabase Edge Functions involved in the baseline process require `REPLICATION_VERIFY_SECRET` (minimum 32 characters). The verifier also requires `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `REPLICATION_HMAC_SECRET`, `REPLICATION_TARGET_BASE_URL`, and `REPLICATION_MIGRATION_TOKEN`. The HMAC secret and migration token must match the corresponding Worker secrets. The baseline function calls the verifier with its service-role authorization and the separate verification trigger secret.
 
-## Important limit
+No secret may be placed in the PWA, browser storage, logs, or repository.
 
-This proves only the outbox event set through the supplied watermark. It does **not** by itself prove the initial table baseline, table schema parity, storage-object parity, RPC/Edge Function/Realtime compatibility, reverse-sync correctness, or PWA failover/failback. It never sets `baseline_complete` and never activates the standby API or teacher traffic. Those remain separate closed gates.
+## Limits that remain
+
+This proof establishes that the receiver contains the exact source outbox event set through a committed watermark after the baseline snapshot boundary. It does not prove complete application API compatibility, RPC parity, Edge Function behavior, Realtime replacement, all role/resource authorization, storage-object parity, or reverse-sync correctness. It does not enable the standby API or teacher traffic. Those remain separate closed gates, and a full end-to-end outage/failback test is still required.
