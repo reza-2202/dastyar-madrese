@@ -349,3 +349,82 @@ test("student delete is blocked until the award-certificate cleanup function is 
   assert.match(await result.text(), /student_delete_requires_award_certificate_edge_function_parity/);
   assert.equal(env.calls.some(call => call.batch === 3), false);
 });
+
+
+test("source UUID defaults generate deterministic IDs for class homework and feedback inserts", async () => {
+  const parentId = "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const parent = { id: parentId, class_id: "class-1", title: "تمرین", items: ["۱"] };
+  const env = writableEnv(null, {
+    ["sa_class_homework:" + parentId]: { row_json: JSON.stringify(parent), is_deleted: 0 }
+  });
+  const homework = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_class_homework", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify({
+      class_id: "class-1", class_name: "اول الف", title: "تمرین", items: ["۱"],
+      assigned_by: "مدیر", assigned_username: "manager", due_date: "2026-12-04"
+    })
+  }), env, manager, origin);
+  assert.equal(homework.status, 200, await homework.clone().text());
+  const homeworkRow = (await homework.json())[0];
+  assert.match(homeworkRow.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  assert.equal(homeworkRow.active, true);
+  const feedback = await handlePostgrestMutation(new Request("https://worker.invalid/rest/v1/sa_class_homework_feedback", {
+    method: "POST", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+    body: JSON.stringify({ task_id: parentId, class_id: "class-1", student_id: "student-1", status: "done" })
+  }), env, manager, origin);
+  assert.equal(feedback.status, 200, await feedback.clone().text());
+  assert.match((await feedback.json())[0].id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+});
+
+test("classwide homework task upsert uses guidance_id and source-generated UUID", async () => {
+  const parentId = "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const guidanceId = "classwide-" + parentId + "-student-1";
+  const env = writableEnv(null, {
+    ["sa_class_homework:" + parentId]: {
+      row_json: JSON.stringify({ id: parentId, class_id: "class-1" }), is_deleted: 0
+    }
+  });
+  const result = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_homework_tasks?on_conflict=guidance_id",
+    { method: "POST", headers: { "Content-Type": "application/json",
+      "Prefer": "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({
+        guidance_id: guidanceId, student_id: "student-1", class_id: "class-1",
+        source_type: "classwide", source_id: parentId, subject: "تمرین",
+        homework: "۱\n۲", assigned_by: "مدیر", assigned_role: "admin",
+        assigned_at: "2026-12-03T10:00:00.000Z", due_date: "2026-12-04", active: true
+      }) }
+  ), env, manager, origin);
+  assert.equal(result.status, 200, await result.clone().text());
+  const row = (await result.json())[0];
+  assert.match(row.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  assert.equal(row.guidance_id, guidanceId);
+  assert.equal(row.source_type, "classwide");
+});
+
+test("classwide homework tasks can be archived by source_id as a bounded replayable PATCH", async () => {
+  const parentId = "1a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const taskId = "0a1b2c3d-4e5f-4a6b-8c7d-8e9f00112233";
+  const task = {
+    id: taskId, guidance_id: "classwide-" + parentId + "-student-1",
+    student_id: "student-1", class_id: "class-1", source_type: "classwide",
+    source_id: parentId, homework: "تمرین", assigned_at: "2026-12-03T10:00:00.000Z",
+    due_date: "2026-12-04", active: true, created_at: "2026-12-03T10:00:00.000Z",
+    updated_at: "2026-12-03T10:00:00.000Z"
+  };
+  const rows = {
+    bulk: [{ row_id: taskId }],
+    ["sa_homework_tasks:" + taskId]: { row_json: JSON.stringify(task), row_revision: 1, is_deleted: 0 },
+    ["sa_class_homework:" + parentId]: { row_json: JSON.stringify({ id: parentId, class_id: "class-1" }), is_deleted: 0 }
+  };
+  const env = writableEnv(null, rows);
+  const result = await handlePostgrestMutation(new Request(
+    "https://worker.invalid/rest/v1/sa_homework_tasks?source_type=eq.classwide&source_id=eq." + parentId,
+    { method: "PATCH", headers: { "Content-Type": "application/json", "Prefer": "return=representation" },
+      body: JSON.stringify({ active: false, completed_at: "2026-12-03T11:00:00.000Z", completed_by: "مدیر", completed_role: "admin", updated_at: "2026-12-03T11:00:00.000Z" }) }
+  ), env, manager, origin);
+  assert.equal(result.status, 200, await result.clone().text());
+  const returned = await result.json();
+  assert.equal(returned.length, 1);
+  assert.equal(returned[0].active, false);
+});
