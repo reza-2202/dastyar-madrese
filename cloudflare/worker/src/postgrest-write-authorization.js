@@ -15,7 +15,7 @@ const MANAGER_ONLY = new Set(["sa_classes", "sa_students"]);
 const CLASS_SCOPED = new Set([
   "sa_activities", "sa_attendance", "sa_class_homework", "sa_homework_tasks", "sa_finance",
   "sa_class_homework_feedback", "sa_discipline", "sa_evaluations",
-  "sa_homework_feedback", "sa_homework_tasks", "sa_student_guidance",
+  "sa_homework_feedback", "sa_student_guidance",
   "sa_documents", "sa_weekly_schedules",
 ]);
 const STUDENT_SCOPED = new Set(["sa_scores", "sa_competencies"]);
