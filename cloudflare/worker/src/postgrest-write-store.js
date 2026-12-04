@@ -36,12 +36,10 @@ async function digest(value) {
 }
 
 /**
- * Durable D1 mutation primitive for a caller that has ALREADY completed
- * per-table role/class/ownership authorization.
- *
- * This primitive is deliberately not connected to the HTTP router.
- * D1 batch() executes both statements in one transaction: row CAS + reverse
- * journal insert. A response is successful only when both statements commit.
+ * Durable D1 mutation primitive called only after the HTTP handler has completed
+ * per-table role/class/ownership authorization and source-compatible validation.
+ * D1 batch() executes row CAS + reverse-journal/idempotency statements together;
+ * a response is successful only when the complete batch commits.
  */
 const CONFLICT_TARGETS = Object.freeze({
   "sa_homework_tasks:guidance_id": ["guidance_id"],
