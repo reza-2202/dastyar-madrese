@@ -3,6 +3,7 @@ const MAX_EVENTS = 100;
 const MAX_EVENT_BYTES = 50 * 1024;
 const MAX_CLOCK_SKEW_SECONDS = 300;
 export const SOURCE_TABLES = new Map([
+  ["profiles", "id"],
   ["sa_achievements", "id"],
   ["sa_activities", "id"],
   ["sa_attendance", "id"],
@@ -11,23 +12,20 @@ export const SOURCE_TABLES = new Map([
   ["sa_classes", "id"],
   ["sa_competencies", "id"],
   ["sa_discipline", "id"],
-  ["sa_documents", "id"],
   ["sa_evaluations", "id"],
-  ["sa_finance", "id"],
   ["sa_homework_feedback", "id"],
   ["sa_homework_tasks", "id"],
   ["sa_messages", "id"],
   ["sa_scores", "id"],
-  ["sa_shared_inbox_files", "id"],
   ["sa_student_guidance", "id"],
   ["sa_students", "id"],
   ["sa_users", "id"],
   ["sa_weekly_schedules", "id"],
-  ["sa_teacher_parent_link_permission", "id"]
+  ["teacher_entries", "id"]
 ]);
 const EVENT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
-const SENSITIVE_KEY_RE = /password|token|secret|authorization|credential|service[_-]?role|api[_-]?key/i;
+const SENSITIVE_KEY_RE = /(password|token|secret|authorization|credential|service[_-]?role|api[_-]?key|photo|image|certificate|file|storage|audio|video|media|attachment|path|url)/i;
 
 export function json(data, status = 200, origin = "") {
   const headers = {
@@ -93,7 +91,7 @@ function validEvent(event) {
   if (event.table_name === "sa_teacher_parent_link_permission") {
     return keyValue === true && event.row_id === "true";
   }
-  return typeof keyValue === "string" && keyValue === event.row_id;
+  return (typeof keyValue === "string" || typeof keyValue === "number") && String(keyValue) === event.row_id;
 }
 
 /**
