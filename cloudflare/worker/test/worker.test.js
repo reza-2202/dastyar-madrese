@@ -347,3 +347,20 @@ test("scheduled auth mirror stays disabled until both server secrets are configu
     globalThis.fetch = originalFetch;
   }
 });
+
+import { PWA_RPC_CAPABILITIES } from "../src/pwa-rpc-capabilities.js";
+
+test("every inventoried live PWA RPC endpoint rejects legacy username/password payloads", async () => {
+  const DB = fakeDb();
+  for (const name of Object.keys(PWA_RPC_CAPABILITIES)) {
+    const res = await worker.fetch(new Request("https://worker.test/rest/v1/rpc/" + name, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ p_username: "teacher", p_password: "legacy-password" })
+    }), { DB });
+    assert.equal(res.status, 501, name);
+    assert.deepEqual(await res.json(), {
+      ok: false, error: "service_not_implemented", retryable: false
+    }, name);
+  }
+});
