@@ -469,7 +469,7 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
       // پس از ارسال پرسش‌وپاسخ‌های آفلاین، ارزشیابی‌های روزانه و میانگین ماهانه را از داده تأییدشده سرور بازسازی کن.
       if(sentActivities&&!left.some(function(item){return item&&String(item.table||'')==='sa_activities';})&&typeof user!=='undefined'&&user&&typeof reloadAll==='function'){
         try{
-          await reloadAll();
+          /* داده‌های آفلاین پیش از ارسال در cache محلی ثبت شده‌اند؛ reloadAll دوازده دریافت کامل جدول را تکرار می‌کرد. محاسبه خلاصه‌ها مستقیماً از cache معتبر انجام می‌شود. */
           if(typeof buildClosedMonthQaEvaluations==='function')await buildClosedMonthQaEvaluations();
           if(typeof syncQaReportCardAverages==='function')await syncQaReportCardAverages();
           if(typeof refreshDash==='function')refreshDash();
@@ -2308,7 +2308,7 @@ async function init(){
           /* ensureClass4BStudents disabled — no auto student injection */
           try{
             if(window.DastyarOffline&&window.DastyarOffline.compactQueue) await window.DastyarOffline.compactQueue();
-            if(window.DastyarOffline&&window.DastyarOffline.purgeQueueAlreadyOnServer) await window.DastyarOffline.purgeQueueAlreadyOnServer();
+            /* حذف بررسی GET جداگانه برای تک‌تک ردیف‌های صف؛ syncOne با شناسه ثابت و پاسخ 23505 تکراری‌ها را بدون GET اضافی ایمن می‌کند. */
             if(window.DastyarOffline&&window.DastyarOffline.sync) await withTimeout(window.DastyarOffline.sync(),45000,'sync');
           }catch(sq){ console.warn(sq); }
         }catch(e){
@@ -9093,9 +9093,7 @@ async function manualSyncNow(){
     if(text){ text.textContent='در حال ارسال اطلاعات صف به سرور (بدون ثبت تکراری)...'; text.style.color='#1e40af'; }
     // پاکسازی مواردی که از قبل روی سرور هستند + همگام‌سازی صف
     try{
-      if(window.DastyarOffline&&typeof DastyarOffline.purgeQueueAlreadyOnServer==='function'){
-        await DastyarOffline.purgeQueueAlreadyOnServer();
-      }
+      /* بررسی موردبه‌مورد صف با GETهای متعدد حذف شد؛ compactQueue و syncOne ارسال تکراری را ایمن مدیریت می‌کنند. */
     }catch(e){ console.warn(e); }
     try{
       if(window.DastyarOffline&&typeof DastyarOffline.compactQueue==='function'){
