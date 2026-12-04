@@ -6,8 +6,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: isolated-postgres-d1-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   postgres-to-worker:
+    # This network test must run from the isolated release-candidate branch.
+    # It must never silently test an older branch or the production main branch.
+    if: github.ref == 'refs/heads/school-failover-release-candidate-20261204'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -31,15 +38,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: failover-hardening-20261201
+          ref: ${{ github.ref }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install isolated PostgreSQL client
-        run: npm install --no-save pg@8
-      - name: Verify secret is configured
+      - name: Verify isolated branch and secret configuration
+        shell: bash
         run: |
+          test "$GITHUB_REF" = "refs/heads/school-failover-release-candidate-20261204"
           test -n "$REPLICATION_LAB_HMAC_SECRET"
           test "${#REPLICATION_LAB_HMAC_SECRET}" -ge 32
-      - name: Run real PostgreSQL to Cloudflare Worker delivery
+          echo "Testing commit: $(git rev-parse HEAD)"
+      - name: Install isolated PostgreSQL client
+        run: npm install --no-save pg@8
+      - name: Run real PostgreSQL to isolated Cloudflare Worker delivery
         run: node cloudflare/worker/scripts/postgres-replication-e2e.mjs
