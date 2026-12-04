@@ -56,7 +56,7 @@ Sensitive source-only token/bootstrap/portal resources and achievements RPC work
 2. **Existing-row authorization strengthened.** Primary-key upsert now passes the existing row ID into authorization. Teachers must already own the current row's class; a teacher cannot take over an out-of-scope row by changing its payload to a class they teach. Existing-row class/student reassignment is denied for teachers.
 3. **Capability matrix enforced at the HTTP write boundary.** Disabled operations now fail closed before any write. Finance is deliberately excluded until its numeric precision contract is accepted.
 4. **Parent contacts read route closed.** A parser ordering issue meant a PWA-listed but noncanonical table could pass the allowlist branch. Blocked resources are now rejected before allowlist lookup.
-5. **Registry migration corrected.** Candidate migration `0022_school_enable_stage5_supported_crud_resources.sql` enables only the 13 accepted resources; finance is omitted. The migration remains un-applied to the school D1 database.
+5. **Registry migration corrected.** Candidate migration `0022_enable_stage5_supported_crud_resources.sql` enables only the 13 accepted resources; finance is omitted. The migration remains un-applied to the school D1 database.
 
 ## Source constraint and write-safety evidence
 
