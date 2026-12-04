@@ -87,6 +87,34 @@ test("backup readiness is rechecked at the transition and failure never override
   assert.equal(result.transition, "backup_blocked");
 });
 
+test("failback is blocked until three consecutive primary recovery probes pass", () => {
+  const controller = createFailoverController();
+  controller.observeBackupHealth(readyBackup);
+  controller.observePrimaryProbe({ status: 503 });
+  controller.observePrimaryProbe({ status: 503 });
+  controller.observePrimaryProbe({ status: 503 });
+
+  const proof = {
+    primaryBaselineVerified: true,
+    backupJournalDrained: true,
+    conflictsResolved: true,
+    primaryWatermarkVerified: true,
+    authorityEpochAdvanced: true
+  };
+  const premature = controller.completeFailback(proof);
+  assert.equal(premature.mode, "backup");
+  assert.equal(premature.transitioned, false);
+  assert.equal(premature.reason, "primary_recovery_not_confirmed");
+
+  controller.observePrimaryProbe({ ok: true });
+  controller.observePrimaryProbe({ ok: true });
+  const third = controller.observePrimaryProbe({ ok: true });
+  assert.equal(third.recoveryCandidate, true);
+  const completed = controller.completeFailback(proof);
+  assert.equal(completed.mode, "primary");
+  assert.equal(completed.transition, "failback_complete");
+});
+
 test("failback requires all independent replication and authority proofs", () => {
   const controller = createFailoverController();
   controller.observeBackupHealth(readyBackup);
