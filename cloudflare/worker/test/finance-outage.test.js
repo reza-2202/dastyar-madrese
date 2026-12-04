@@ -126,95 +126,34 @@ async function login(DB, username, password) {
   return (await response.json()).token;
 }
 
-test("finance outage path: teacher may submit pending class record; manager sees it; teacher cannot approve, update or delete", {
+test("finance writes remain fail-closed until PostgreSQL numeric precision parity is accepted", {
   skip: !DatabaseSync
 }, async () => {
   const { DB, sqlite } = makeD1();
   const password = "Strong-Test-Password-2026";
   try {
-    sqlite.prepare(
-      "INSERT INTO school_rows(table_name,row_id,row_json,source_updated_at,row_revision,is_deleted) VALUES(?,?,?,CURRENT_TIMESTAMP,1,0)"
-    ).run("sa_classes", "class-A", JSON.stringify({ id: "class-A", label: "Class A", grade: "1", section: "A" }));
-    sqlite.prepare(
-      "INSERT INTO school_rows(table_name,row_id,row_json,source_updated_at,row_revision,is_deleted) VALUES(?,?,?,CURRENT_TIMESTAMP,1,0)"
-    ).run("sa_students", "student-A", JSON.stringify({ id: "student-A", first_name: "Student", last_name: "A", code: "A-001", class_id: "class-A" }));
-
-    await seedUser(sqlite, { id: "manager", username: "manager-fixture", role: "manager", classScope: [], password });
-    await seedUser(sqlite, { id: "teacher-a", username: "teacher-a", role: "teacher", classScope: ["class-A"], password });
+    await seedUser(sqlite, { id:"manager", username:"manager-fixture", role:"manager", classScope:[], password });
+    await seedUser(sqlite, { id:"teacher-a", username:"teacher-a", role:"teacher", classScope:["class-A"], password });
     const managerToken = await login(DB, "manager-fixture", password);
     const teacherToken = await login(DB, "teacher-a", password);
-
     const financeRecord = {
-      id: "finance-record-001",
-      student_id: "student-A",
-      class_id: "class-A",
-      date: "2026-12-04",
-      amount: 125000,
-      topic: "school supplies",
-      notes: "synthetic integration fixture",
-      created_by: "teacher-a",
-      created_role: "teacher",
-      status: "pending"
+      id:"finance-record-001", student_id:"student-A", class_id:"class-A",
+      date:"2026-12-04", amount:125000, topic:"school supplies",
+      created_by:"teacher-a", created_role:"teacher", status:"pending"
     };
-    const write = () => worker.fetch(makeRequest("/rest/v1/sa_finance", {
-      method: "POST", token: teacherToken, body: financeRecord
-    }), { DB });
-    const first = await write();
-    assert.equal(first.status, 200, await first.clone().text());
-    const rows = await first.json();
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].amount, 125000);
-    assert.equal(rows[0].status, "pending");
-
-    const retry = await write();
-    assert.equal(retry.status, 200, "an exact network retry must be idempotent");
-    const persisted = sqlite.prepare(
-      "SELECT row_revision,is_deleted,row_json FROM school_rows WHERE table_name='sa_finance' AND row_id=?"
-    ).get(financeRecord.id);
-    assert.equal(persisted.row_revision, 1, "retry must not create another revision");
-    assert.equal(Number(persisted.is_deleted), 0);
-    assert.equal(JSON.parse(persisted.row_json).amount, 125000);
+    for (const token of [teacherToken, managerToken]) {
+      const response = await worker.fetch(makeRequest("/rest/v1/sa_finance", {
+        method:"POST", token, body:financeRecord
+      }), { DB });
+      assert.equal(response.status, 501, await response.clone().text());
+      assert.match(await response.text(), /finance_numeric_precision_contract_unresolved/);
+    }
     assert.equal(sqlite.prepare(
-      "SELECT COUNT(*) AS count FROM school_change_journal WHERE table_name='sa_finance' AND row_id=?"
-    ).get(financeRecord.id).count, 1, "only one durable finance event should be journaled");
-
-    const managerRead = await worker.fetch(makeRequest(
-      "/rest/v1/sa_finance?select=id,student_id,class_id,amount,status", { token: managerToken }
-    ), { DB });
-    assert.equal(managerRead.status, 200);
-    const managerRows = await managerRead.json();
-    assert.equal(managerRows.length, 1);
-    assert.equal(managerRows[0].amount, 125000,
-      "manager must immediately see the teacher's committed finance record");
-
-    const teacherRead = await worker.fetch(makeRequest(
-      "/rest/v1/sa_finance?select=id,amount,status", { token: teacherToken }
-    ), { DB });
-    assert.equal(teacherRead.status, 200);
-    assert.deepEqual(await teacherRead.json(), [],
-      "finance records remain manager-only in the read API");
-
-    const forgedApproval = await worker.fetch(makeRequest("/rest/v1/sa_finance", {
-      method: "POST", token: teacherToken,
-      body: { ...financeRecord, id: "finance-record-forged", status: "approved", approved_by: "teacher-a" }
-    }), { DB });
-    assert.equal(forgedApproval.status, 403);
-    assert.match(await forgedApproval.text(), /finance_teacher_insert_must_be_pending|finance_approval_fields_manager_only/);
-
-    const teacherUpdate = await worker.fetch(makeRequest("/rest/v1/sa_finance?id=eq.finance-record-001", {
-      method: "PATCH", token: teacherToken, body: { notes: "teacher update attempt" }
-    }), { DB });
-    assert.equal(teacherUpdate.status, 403);
-    assert.match(await teacherUpdate.text(), /finance_update_delete_manager_only/);
-
-    const teacherDelete = await worker.fetch(makeRequest("/rest/v1/sa_finance?id=eq.finance-record-001", {
-      method: "DELETE", token: teacherToken
-    }), { DB });
-    assert.equal(teacherDelete.status, 403);
-    assert.match(await teacherDelete.text(), /finance_update_delete_manager_only/);
+      "SELECT COUNT(*) AS count FROM school_rows WHERE table_name='sa_finance'"
+    ).get().count, 0, "finance remains untouched while numeric parity is unresolved");
     assert.equal(sqlite.prepare(
-      "SELECT COUNT(*) AS count FROM school_rows WHERE table_name='sa_finance' AND is_deleted=0"
-    ).get().count, 1, "rejected teacher operations must not alter the stored finance record");
+      "SELECT COUNT(*) AS count FROM school_change_journal WHERE table_name='sa_finance'"
+    ).get().count, 0, "blocked finance writes must not create replication events");
   } finally {
     sqlite.close();
   }
