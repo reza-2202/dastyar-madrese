@@ -1,3 +1,4 @@
+// One-shot synthetic network rehearsal: the receiver D1 starts empty and is never reset here.
 import assert from "node:assert/strict";
 import pg from "pg";
 import { sendReplicationBatch } from "../src/replication-lab-sender.js";
