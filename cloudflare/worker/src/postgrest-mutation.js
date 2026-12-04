@@ -1,6 +1,6 @@
 import { buildPostgrestMutationPlan, getPostgrestMutationBlockReason } from "./postgrest-mutation-contract.js";
 import { authorizeBackupMutation } from "./postgrest-write-authorization.js";
-import { commitJournaledBackupMutation } from "./postgrest-write-store.js";
+import { commitJournaledBackupMutation, readJournaledBackupMutationReplay } from "./postgrest-write-store.js";
 import { json } from "./replication-ingest.js";
 import { prepareSourceCompatibleRow } from "./postgrest-source-validation.js";
 
@@ -283,6 +283,18 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   if (operation === "upsert" && !["guidance_id", "class_id,owner"].includes(conflictTarget || "")) {
     return fail("unsupported_conflict_target", 400, origin);
   }
+  const suppliedKey = request.headers.get("Idempotency-Key") || request.headers.get("X-Idempotency-Key");
+  const idempotencyKey = suppliedKey || await defaultIdempotencyKey(actor, method, url.href, bodyResult.raw);
+  if (operation === "delete") {
+    const replay = await readJournaledBackupMutationReplay({
+      DB: env.DB, actor, table: plan.table, rowId, operation, payload: null,
+      conflictTarget: null, idempotencyKey, idempotencyPayload
+    });
+    if (replay) {
+      if (!replay.ok) return fail(replay.error || "mutation_replay_failed", replay.status || 409, origin);
+      return json([], 200, origin);
+    }
+  }
 
   const authorization = await authorizeBackupMutation({
     DB: env.DB, table: plan.table, rowId: method === "POST" && operation === "upsert" ? null : rowId,
@@ -338,8 +350,6 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
     operation === "delete" ? existingForDelete : writePayload);
   if (referenceError) return fail(referenceError, 409, origin);
 
-  const suppliedKey = request.headers.get("Idempotency-Key") || request.headers.get("X-Idempotency-Key");
-  const idempotencyKey = suppliedKey || await defaultIdempotencyKey(actor, method, url.href, bodyResult.raw);
   const committed = await commitJournaledBackupMutation({
     DB: env.DB, table: plan.table, rowId, operation, payload: writePayload, actor,
     conflictTarget, idempotencyKey, idempotencyPayload
