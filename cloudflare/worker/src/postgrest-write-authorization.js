@@ -137,6 +137,30 @@ export async function authorizeBackupMutation({
     }
   }
   if (actor.role === "manager") return { ok: true, policy: "manager_with_reference_checks" };
+
+  // Existing-row mutations must be authorized against the row's CURRENT
+  // ownership/class before considering the proposed payload. Otherwise a
+  // teacher could move an out-of-scope row into their own class and take it over.
+  if (existing) {
+    if (table === "sa_weekly_schedules" && existing.owner !== actor.username) {
+      return deny("schedule_owner_mismatch");
+    }
+    let existingClassId = existing.class_id;
+    if ((!existingClassId || typeof existingClassId !== "string") && existing.student_id) {
+      const currentStudent = await loadStudent(DB, String(existing.student_id));
+      existingClassId = currentStudent?.class_id;
+    }
+    if (!inScope(actor, existingClassId)) return deny("class_scope_denied");
+    if (existing.class_id && proposed.class_id !== undefined &&
+        String(proposed.class_id) !== String(existing.class_id)) {
+      return deny("class_scope_reassignment_forbidden");
+    }
+    if (existing.student_id && proposed.student_id !== undefined &&
+        String(proposed.student_id) !== String(existing.student_id)) {
+      return deny("student_reassignment_forbidden");
+    }
+  }
+
   if (table === "sa_homework_tasks" && proposed.assigned_role !== undefined &&
       proposed.assigned_role !== "teacher") return deny("homework_task_assigned_role_mismatch");
   if (table === "sa_homework_tasks" && proposed.completed_role !== undefined &&
