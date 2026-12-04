@@ -21,16 +21,12 @@ test("accepts only live direct PWA table resources", () => {
   "sa_users","sa_classes","sa_students","sa_attendance","sa_scores","sa_competencies",
   "sa_activities","sa_evaluations","sa_discipline","sa_finance","sa_student_guidance",
   "sa_documents","sa_homework_tasks","sa_homework_feedback","sa_class_homework",
-  "sa_class_homework_feedback","sa_weekly_schedules","sa_messages","sa_parent_contacts"
+  "sa_class_homework_feedback","sa_weekly_schedules","sa_messages"
  ];
  for (const table of tables) {
   assert.equal(parsePostgrestReadRequest("https://worker.test/rest/v1/"+table).table, table);
  }
- const parentContacts=parsePostgrestReadRequest("https://worker.test/rest/v1/sa_parent_contacts?select=id,student_id,class_id,contact_type,result&class_id=eq.class-1&order=date.desc");
- assert.equal(parentContacts.table,"sa_parent_contacts");
- assert.deepEqual(parentContacts.columns,["id","student_id","class_id","contact_type","result"]);
- assert.equal(parentContacts.filters[0].column,"class_id");
- assert.equal(parentContacts.order[0].column,"date");
+ assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_parent_contacts"),/table_unavailable_sa_parent_contacts/);
  assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_achievements"),/table_not_allowlisted/);
  assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_parent_portal_packages"),/table_not_allowlisted/);
  assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_teacher_parent_link_permission"),/table_not_allowlisted/);
