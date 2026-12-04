@@ -67,7 +67,7 @@ test("manager role and class scope are translated to the existing PWA identity s
   const fake = fakeFetch({
     "/auth/login": () => new Response(JSON.stringify({
       ok: true, token: "B".repeat(48), expires_at: "2030-01-01T00:00:00.000Z",
-      user: { id: "manager-1", username: "manager", role: "manager", class_scope: ["c1", "c2"], full_name: "School Manager" }
+      user: { id: "manager-1", username: "manager", role: "manager", class_scope: ["c1", "c2"], display_name: "School Manager" }
     }))
   });
   const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
