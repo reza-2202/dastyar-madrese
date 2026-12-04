@@ -3957,7 +3957,7 @@ async function exportOfflineTeacherPack(mode){
         }
         try{
           // پنجره عمومی اشتراک‌گذاری سیستم‌عامل را مستقیماً باز کن.
-          // canShare در بعضی مرورگرها برای فایل JSON پاسخ منفی کاذب می‌دهد.
+          // فایل ارسالی TXT با MIME استاندارد text/plain است تا با محدودیت نوع‌فایل Android سازگار باشد.
           var sharePromise=navigator.share.call(navigator,{
             files:[shareFile],
             title:'بسته آفلاین دستیار مدرسه',
