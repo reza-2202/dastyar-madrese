@@ -35,15 +35,22 @@ export function createPwaStandbySessionBridge(authClient) {
 
   return Object.freeze({
     async login(loginRole, username, password) {
-      const session = await authClient.login(username, password);
-      const adapted = adapt(session);
       const expectedRole = loginRole === "admin" ? "admin" :
         loginRole === "teacher" ? "teacher" : null;
-      if (!expectedRole || adapted.user.role !== expectedRole) {
+      if (!expectedRole) throw new TypeError("invalid_pwa_login_role");
+
+      const session = await authClient.login(username, password);
+      try {
+        const adapted = adapt(session);
+        if (!adapted || adapted.user.role !== expectedRole) {
+          throw new Error("standby_role_mismatch");
+        }
+        return adapted;
+      } catch (error) {
+        // Never leave an unaccepted or unsupported session active in memory.
         await authClient.logout();
-        throw new Error("standby_role_mismatch");
+        throw error;
       }
-      return adapted;
     },
 
     getSession() {
