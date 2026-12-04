@@ -13,33 +13,33 @@ const CHUNK_ROWS = 25;
 const MAX_CHUNK_BYTES = 180 * 1024;
 
 const TABLES = [
-  "sa_achievements",
-  "sa_activities",
-  "sa_attendance",
-  "sa_class_homework",
-  "sa_class_homework_feedback",
-  "sa_classes",
-  "sa_competencies",
-  "sa_discipline",
-  "sa_documents",
-  "sa_evaluations",
-  "sa_finance",
-  "sa_homework_feedback",
-  "sa_homework_tasks",
-  "sa_messages",
-  "sa_scores",
-  "sa_shared_inbox_files",
-  "sa_student_guidance",
-  "sa_students",
-  "sa_teacher_parent_link_permission",
-  "sa_users",
-  "sa_weekly_schedules",
+  "profiles","sa_achievements","sa_activities","sa_attendance","sa_class_homework",
+  "sa_class_homework_feedback","sa_classes","sa_competencies","sa_discipline",
+  "sa_evaluations","sa_homework_feedback","sa_homework_tasks","sa_messages",
+  "sa_scores","sa_student_guidance","sa_students","sa_users","sa_weekly_schedules",
+  "teacher_entries",
 ].sort();
 
 const SELECTS: Record<string, string> = {
+  profiles: "id,full_name,role,class_name,created_at",
+  sa_achievements: "id,student_id,class_id,kind,status,title,category,reason,source_section,source_record_id,created_by,created_by_username,created_role,target_teacher_username,reviewed_by,reviewed_at,decision_text,award_type,medal_level,created_at,updated_at,date,manager_hidden,manager_hidden_by,manager_hidden_at",
+  sa_activities: "id,student_id,class_id,type,subject,weekday,date,level,notes,recorded_by,created_at,score,teacher_group",
+  sa_attendance: "id,student_id,class_id,date,status,recorded_by,created_at,weekday,notice_approved,notice_approved_by,notice_approved_at",
+  sa_class_homework: "id,class_id,class_name,title,items,assigned_by,assigned_username,assigned_at,due_date,active,created_at,updated_at",
+  sa_class_homework_feedback: "id,task_id,class_id,student_id,status,comment,teacher_username,teacher_name,created_at",
+  sa_classes: "id,label,grade,section,teacher_name,teacher_user",
+  sa_competencies: "id,student_id,name,level",
+  sa_discipline: "id,student_id,class_id,date,weekday,details,created_by,created_role,status,approved_by,approved_at,decision_text,created_at,category,feedback,invite_date,invite_time",
+  sa_evaluations: "id,student_id,class_id,month,subject,weekday,date,score,level,notes,recorded_by,created_at",
+  sa_homework_feedback: "id,task_id,student_id,class_id,status,comment,next_step,teacher_username,teacher_name,created_at",
+  sa_homework_tasks: "id,guidance_id,student_id,class_id,source_type,source_id,subject,homework,guidance,duration,assigned_by,assigned_role,assigned_at,due_date,active,created_at,updated_at,completed_at,completed_by,completed_role",
+  sa_messages: "id,sender_name,sender_username,sender_role,message_text,created_at,kind,recipient_usernames,class_ids,class_labels,share_enabled,read_by,from_user,to_user,body",
+  sa_scores: "id,student_id,subject,score,level,updated_at",
+  sa_student_guidance: "id,student_id,class_id,source_type,source_id,month,subject,guidance,homework,duration,created_by,created_role,created_at,updated_at",
+  sa_students: "id,first_name,last_name,code,class_id,father_name,created_at,nationality,birth_date",
   sa_users: "id,username,full_name,role,class_ids,created_at",
-  sa_shared_inbox_files: "id,teacher_username,teacher_name,class_ids,class_names,file_name,storage_path,mime_type,file_size,title,source,status,created_at,updated_at",
-  sa_teacher_parent_link_permission: "id,enabled,updated_by,updated_at",
+  sa_weekly_schedules: "id,class_id,owner,owner_name,updated_at,slots,created_at",
+  teacher_entries: "id,teacher_id,entry_type,entry_date,student_name,subject,details,created_at",
 };
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
@@ -89,7 +89,7 @@ function stripSensitive(value: any): any {
   if (!value || typeof value !== "object") return value;
   const output: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    if (/password|token|secret|authorization|credential|service[_-]?role|api[_-]?key/i.test(key)) continue;
+    if (/(password|token|secret|authorization|credential|service[_-]?role|api[_-]?key|photo|image|certificate|file|storage|audio|video|media|attachment|path|url)/i.test(key)) continue;
     output[key] = stripSensitive(item);
   }
   return output;
