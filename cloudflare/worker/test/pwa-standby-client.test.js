@@ -166,3 +166,21 @@ test("single rejects zero rows while maybeSingle returns null", async () => {
   assert.equal(maybe.data, null);
   assert.equal(maybe.error, null);
 });
+
+
+test("in filters use the Worker's supported unquoted PostgREST grammar", async () => {
+  const fake = fakeFetch({
+    "/auth/login": () => new Response(JSON.stringify({
+      ok: true, token: "G".repeat(48), user: { id: "teacher-1", role: "teacher", class_scope: ["c1"] }
+    })),
+    "/rest/v1/sa_attendance": ({ url }) => {
+      assert.equal(new URL(url).searchParams.get("id"), "in.(a1,a2)");
+      return new Response(JSON.stringify([{ id: "a1" }, { id: "a2" }]));
+    }
+  });
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  await client.login("teacher", "secret");
+  const result = await client.from("sa_attendance").select("id").in("id", ["a1", "a2"]);
+  assert.deepEqual(result.data.map(row => row.id), ["a1", "a2"]);
+  assert.throws(() => client.from("sa_attendance").in("id", ["a1,a2"]), /invalid_in_filter/);
+});
