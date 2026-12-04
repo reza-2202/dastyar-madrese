@@ -44,8 +44,8 @@ export function parsePostgrestReadRequest(urlLike, { maxLimit = 500, allowMutati
   const url = urlLike instanceof URL ? urlLike : new URL(String(urlLike), "https://worker.invalid");
   const segments = url.pathname.split("/");
   const table = segments.length === 4 && segments[1] === "rest" && segments[2] === "v1" ? segments[3] : "";
+  if (BLOCKED_PWA_TABLES[table]) return invalid("table_unavailable_" + table);
   if (!/^[a-z][a-z0-9_]*$/.test(table) || !TABLES.has(table)) {
-    if (BLOCKED_PWA_TABLES[table]) return invalid("table_unavailable_" + table);
     return invalid("table_not_allowlisted");
   }
   const schema = PWA_API_SCHEMA[table];
