@@ -125,6 +125,11 @@ export function createFailoverController(initial = {}) {
       if (state.mode !== "backup") {
         return snapshot({ transitioned: false, reason: "not_on_backup" });
       }
+      // A replication proof alone cannot trigger failback: the primary must
+      // first pass the independent consecutive-recovery probe threshold.
+      if (state.consecutivePrimarySuccesses < PRIMARY_RECOVERY_THRESHOLD) {
+        return snapshot({ transitioned: false, reason: "primary_recovery_not_confirmed" });
+      }
       const valid = !!proof &&
         proof.primaryBaselineVerified === true &&
         proof.backupJournalDrained === true &&
