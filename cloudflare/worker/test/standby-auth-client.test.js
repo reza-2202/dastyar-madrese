@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStandbyAuthClient } from "../src/standby-auth-client.js";
 
-const USER = { id: "teacher-1", username: "teacher.one", role: "teacher", class_scope: ["1-A"], must_reset_password: false };
+const USER = { id: "teacher-1", username: "teacher.one", full_name: "معلم نمونه", role: "teacher", class_scope: ["1-A"], must_reset_password: false };
 const TOKEN = "A".repeat(43);
 const FUTURE = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
@@ -21,6 +21,7 @@ test("login keeps bearer token private in memory and sends credentials only to l
   });
   const session = await client.login("teacher.one", "never-store-this-password");
   assert.equal(session.user.role, "teacher");
+  assert.equal(session.user.full_name, "معلم نمونه");
   assert.equal(calls[0].url, "https://standby.example/auth/login");
   assert.equal(calls[0].init.credentials, "omit");
   assert.equal(calls[0].init.cache, "no-store");
@@ -42,6 +43,7 @@ test("restore uses bearer token and logout revokes then clears local memory", as
   });
   await client.login("teacher.one", "password");
   assert.equal((await client.restore()).user.id, "teacher-1");
+  assert.equal((await client.restore()).user.full_name, "معلم نمونه");
   assert.equal(calls[1].init.headers.Authorization, "Bearer " + TOKEN);
   await client.logout();
   assert.equal(calls[2].url, "https://standby.example/auth/logout");
