@@ -151,7 +151,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
 
     function addScalarFilter(column, operator, value) {
       if (!IDENTIFIER.test(String(column || ""))) throw new Error("invalid_column_name");
-      if (value === undefined || value === null || /[\\u0000-\\u001f]/.test(String(value))) {
+      if (value === undefined || value === null || /[\u0000-\u001f]/.test(String(value))) {
         throw new Error("invalid_filter_value");
       }
       filters.push([column, operator, value]);
