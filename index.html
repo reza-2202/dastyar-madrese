@@ -3930,8 +3930,13 @@ async function exportOfflineTeacherPack(mode){
     if(blob.size>25*1024*1024)throw new Error('حجم بسته همراه فایل‌های در انتظار بیش از ۲۵ مگابایت است؛ فایل‌های بزرگ را جداگانه ارسال کنید.');
     var stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
     var fileName='dastyar-offline-only-'+(u.username||'teacher')+'-'+stamp+'.json';
+    // ساخت File فقط برای مسیر اشتراک‌گذاری لازم است؛ دانلود نباید به API فایل وابسته باشد.
     var shareFile=null;
-    if(typeof File==='function')shareFile=new File([blob],fileName,{type:'application/json'});
+    if(mode==='share'){
+      if(typeof File!=='function')throw new Error('این مرورگر امکان ساخت فایل برای اشتراک‌گذاری را پشتیبانی نمی‌کند.');
+      try{shareFile=new File([blob],fileName,{type:'application/json'});}
+      catch(fileError){throw new Error('ساخت فایل اشتراک‌گذاری ناموفق بود: '+(fileError&&fileError.message||'خطای نامشخص'));}
+    }
     if(mode==='share'){
       // فایل ابتدا آماده می‌شود؛ سپس دکمه داخل داشبورد با لمس مستقیم کاربر Web Share را فراخوانی می‌کند.
       var oldCard=document.getElementById('dastyar-offline-share-ready');if(oldCard)oldCard.remove();
