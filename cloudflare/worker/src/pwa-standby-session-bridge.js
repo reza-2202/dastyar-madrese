@@ -12,7 +12,10 @@ function toPwaUser(user) {
     username: String(user.username),
     full_name: String(user.full_name || ""),
     role: ROLE_TO_PWA[user.role],
+    // The existing PWA authorizes its own class views through user.class_ids.
+    // Keep class_scope too for Worker-facing diagnostics and future adapters.
     class_scope: Array.isArray(user.class_scope) ? [...user.class_scope] : [],
+    class_ids: Array.isArray(user.class_scope) ? [...user.class_scope] : [],
     must_reset_password: user.must_reset_password === true
   });
 }
