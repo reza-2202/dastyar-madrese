@@ -537,16 +537,19 @@ function createSqliteD1Harness() {
     );
   `);
 
+  const diagnostics = [];
   const DB = {
     prepare(sql) {
       let args = [];
       const statement = {
         bind(...values) { args = values; return statement; },
-        async first() { return sqlite.prepare(sql).get(...args) ?? null; },
-        async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+        async first() { try { return sqlite.prepare(sql).get(...args) ?? null; } catch (error) { diagnostics.push({sql,error:error.message}); throw error; } },
+        async all() { try { return { results: sqlite.prepare(sql).all(...args) }; } catch (error) { diagnostics.push({sql,error:error.message}); throw error; } },
         async run() {
-          const result = sqlite.prepare(sql).run(...args);
-          return { meta: { changes: Number(result.changes || 0), last_row_id: Number(result.lastInsertRowid || 0) } };
+          try {
+            const result = sqlite.prepare(sql).run(...args);
+            return { meta: { changes: Number(result.changes || 0), last_row_id: Number(result.lastInsertRowid || 0) } };
+          } catch (error) { diagnostics.push({sql,error:error.message}); throw error; }
         }
       };
       return statement;
@@ -570,7 +573,7 @@ function createSqliteD1Harness() {
       "INSERT INTO school_rows(table_name,row_id,row_json,source_updated_at,row_revision,is_deleted) VALUES(?,?,?,CURRENT_TIMESTAMP,1,0)"
     ).run(table, row.id, JSON.stringify(row));
   }
-  return { DB, sqlite, seedRow };
+  return { DB, sqlite, seedRow, diagnostics };
 }
 
 async function seedIntegrationUser(sqlite, { id, username, role, classScope, password }) {
@@ -595,7 +598,7 @@ async function workerLogin(DB, username, password) {
 test("isolated outage flow: teacher write is journaled, scoped, idempotent and visible to manager", {
   skip: !IntegrationDatabaseSync
 }, async () => {
-  const { DB, sqlite, seedRow } = createSqliteD1Harness();
+  const { DB, sqlite, seedRow, diagnostics } = createSqliteD1Harness();
   const password = "Strong-Test-Password-2026";
   try {
     seedRow("sa_classes", { id: "class-A", name: "Class A" });
@@ -615,7 +618,9 @@ test("isolated outage flow: teacher write is journaled, scoped, idempotent and v
       classScope: ["class-B"], password
     });
 
-    const managerToken = await workerLogin(DB, "manager-fixture", password);
+    const managerLoginResponse = await worker.fetch(request("/auth/login", { method:"POST", body:{username:"manager-fixture",password} }), {DB});
+    assert.equal(managerLoginResponse.status, 200, JSON.stringify(diagnostics));
+    const managerToken = (await managerLoginResponse.json()).token;
     const teacherAToken = await workerLogin(DB, "teacher-a-fixture", password);
     const teacherBToken = await workerLogin(DB, "teacher-b-fixture", password);
 
