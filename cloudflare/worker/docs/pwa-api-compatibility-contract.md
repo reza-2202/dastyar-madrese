@@ -101,9 +101,11 @@ Do not set `api_ready`, `storage_complete`, or `reverse_sync_ready` true based o
 No production deployment, migration, traffic switch, or PWA source change is authorized by this inventory.
 
 
-## 6. Parser inventory update (2026-12-02)
+## 6. Parser and HTTP route integration update (2026-12-04)
 
-The pure PostgREST read-request parser now recognizes all 22 logical school table names listed in section 1. A regression test iterates the complete list. This only prevents a false `table_not_allowlisted` result during parser validation; it does not prove that the corresponding D1 table exists, that its columns/types match PostgreSQL, or that a REST route is safe to enable. The parser remains deliberately disconnected from HTTP data routes.
+The pure PostgREST read-request parser recognizes all 22 logical school table names listed in section 1, with a regression test for the inventory. It is now called by the authenticated `GET /rest/v1/{table}` handler; the parser is therefore **not disconnected** from HTTP routes. The mutation-plan parser and its validation pipeline are likewise called by authenticated `POST`, `PATCH`, and `DELETE` handlers.
+
+This wiring does not enable any data resource by itself. Each request must pass Worker bearer authentication, password-reset guard, backup-authority and completed-baseline gates, the per-resource enablement registry, and the relevant role/class/ownership checks. The D1 schema/column inventory and source-compatible constraints must still match the live primary. The handlers are only partial PostgREST compatibility; unsupported filters, conflict targets, resource operations, and return semantics must remain blocked until individually implemented and tested.
 
 
 ## Verified live Edge Function inventory (read-only, 2026-12-02)
