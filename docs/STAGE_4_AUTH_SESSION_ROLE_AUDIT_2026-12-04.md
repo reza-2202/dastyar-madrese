@@ -76,3 +76,25 @@ These are candidate CI results, not a production authentication smoke test.
 **Production/real-PWA auth acceptance: BLOCKED pending PWA integration, verified auth baseline, runtime health, and full resource/API parity.**
 
 Next: Stage 5 — complete the exact CRUD/query compatibility surface, continuing to keep unsupported resources fail-closed and preserving the live PWA.
+
+
+## Final re-verification and closure addendum — 2026-12-04
+
+The Stage 4 implementation was re-verified against the current candidate code line after the Stage 3 baseline-rehearsal work. No authentication or authorization source changes were necessary; the already implemented Stage 4 controls remain covered by the current CI suite.
+
+Exact candidate code commit tested: `874aff56852ca241447ea3c6c533af765e43bdd9` (the subsequent Stage 3 and Stage 4 report commits are documentation-only).
+
+Fresh CI evidence:
+- Standby Worker safety tests — run #496, run ID `47344690435`: **303 passed, 0 failed, 0 skipped**. This includes the authentication/session and Worker authorization test suite.
+- School failover backend safety tests — run #1318, run ID `47344690455`: **success**. The job explicitly ran `cloudflare/d1/test/test-auth-session-revision-migration.py`, which passed; it also verified the auth mirror Edge Function type-check and its class-assignment, source-schema-preflight, and auth-user-transform tests (7 + 4 + 4 passed).
+- School replication outbox PostgreSQL tests — run #825, run ID `47344690246`: **success**. This is a supporting candidate safety check, not an authentication acceptance test.
+
+The Worker integration test suite completed with zero skipped tests in this CI runtime, including the SQLite-backed authorization isolation cases. The above results are tied to the exact code commit shown above, not to a production deployment.
+
+### Final Stage 4 decision
+
+**Stage 4 — candidate authentication, session lifecycle, and manager/teacher role authorization: CLOSED / PASS.**
+
+The closure is limited to isolated candidate code, synthetic accounts, and CI databases. It does not mean a real school account has been mirrored, the school D1 auth mirror is populated, or the live PWA has switched to Worker authentication. The standby login path, account mirror activation, and teacher/manager traffic remain disabled pending the later baseline, integration, and explicit production approval gates.
+
+No live Supabase migration, real account/password export, school D1 write, Worker deployment, PWA change, merge, Pages deployment, DNS change, or traffic shift was performed by this re-verification.
