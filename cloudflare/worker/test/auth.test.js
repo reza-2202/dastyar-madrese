@@ -668,6 +668,29 @@ test("isolated outage flow: teacher write is journaled, scoped, idempotent and v
     assert.deepEqual(await otherTeacherRead.json(), [],
       "a teacher assigned to another class must not see the first teacher's row");
 
+    const deleteRequest = () => worker.fetch(request(
+      "/rest/v1/sa_attendance?id=eq." + writeBody.id,
+      { method: "DELETE", token: teacherAToken }
+    ), { DB });
+    const firstDelete = await deleteRequest();
+    assert.equal(firstDelete.status, 200, await firstDelete.clone().text());
+    const replayDelete = await deleteRequest();
+    assert.equal(replayDelete.status, 200, "same delete request must replay after the row is tombstoned");
+    const tombstone = sqlite.prepare(
+      "SELECT row_revision,is_deleted FROM school_rows WHERE table_name='sa_attendance' AND row_id=?"
+    ).get(writeBody.id);
+    assert.equal(tombstone.row_revision, 2);
+    assert.equal(Number(tombstone.is_deleted), 1);
+    assert.equal(sqlite.prepare(
+      "SELECT COUNT(*) AS count FROM school_change_journal WHERE table_name='sa_attendance' AND row_id=?"
+    ).get(writeBody.id).count, 2, "one insert and one delete event must be journaled, with no replay duplicate");
+    const managerAfterDelete = await worker.fetch(request(
+      "/rest/v1/sa_attendance?select=id,status,class_id", { token: managerToken }
+    ), { DB });
+    assert.equal(managerAfterDelete.status, 200);
+    assert.deepEqual(await managerAfterDelete.json(), [],
+      "manager must stop seeing the row immediately after its committed deletion");
+
     const authority = sqlite.prepare(
       "SELECT authority_mode,baseline_complete,authority_epoch FROM school_migration_state WHERE id=1"
     ).get();
