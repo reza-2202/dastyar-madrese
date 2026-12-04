@@ -29,10 +29,10 @@ function allowedColumns(table) {
 }
 
 /**
- * Parses and validates a deliberately inert mutation plan.
- * This module is not an HTTP write handler: callers must not execute a plan
- * until source-equivalent row authorization, constraints, triggers and
- * failback delivery have been accepted for that resource.
+ * Parses and validates a mutation plan for the authenticated PostgREST writer.
+ * The plan alone grants no permission: the HTTP handler must still pass the
+ * per-table authorization, source-compatible validation, reference checks,
+ * backup-authority gate, and journaled D1 commit before accepting a write.
  */
 export function buildPostgrestMutationPlan({ method, url, body, contentLength = null, contentType = "application/json" }) {
   const verb = String(method || "").toUpperCase();
