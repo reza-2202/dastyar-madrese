@@ -146,7 +146,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
       if (offsetRows !== null) query.set("offset", String(offsetRows));
       if (ordering) query.set("order", ordering);
       try {
-        const data = await request("/rest/v1/" + table + (query.size ? "?" + query.toString() : ""), {
+        let data = await request("/rest/v1/" + table + (query.size ? "?" + query.toString() : ""), {
           method,
           body: payload,
           headers: { Prefer: prefer }
