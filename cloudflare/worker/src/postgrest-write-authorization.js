@@ -1,6 +1,6 @@
-// Server-side authorization contract for standby PostgREST mutations.
-// This module is intentionally not connected to HTTP routes. A future route must
-// call authorizeBackupMutation with the authenticated session actor before writes.
+// Server-side authorization contract used by the standby PostgREST mutation
+// handler. Authorization is derived from the authenticated Worker session actor;
+// it must never be replaced with browser-supplied role or username credentials.
 import { PWA_API_SCHEMA } from "./live-api-schema.js";
 
 // These resources require source-side RPC, trigger, storage, or manager workflow
