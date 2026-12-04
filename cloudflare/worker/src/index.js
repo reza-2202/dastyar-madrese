@@ -480,7 +480,7 @@ export default {
         }
         return response({ ok: false, error: "method_not_allowed" }, 405, origin);
       }
-      // School data routes intentionally fail closed until schema, role scope and CRUD tests pass.
+      // Unknown/unsupported school data routes remain fail-closed; the authenticated /rest/v1 table handlers above have their own readiness and resource gates.
       if (url.pathname.startsWith("/rest/") || url.pathname.startsWith("/storage/") || url.pathname.startsWith("/rpc/") || url.pathname.startsWith("/functions/")) {
         return response({ ok: false, error: "service_not_implemented", retryable: false }, 501, origin);
       }
