@@ -78,17 +78,25 @@ The dashboard subscribes to `postgres_changes` for:
 
 A backup implementation must provide equivalent change notification or a tested polling fallback with bounded load and prompt manager-dashboard refresh. A successful REST write alone does not satisfy this requirement.
 
-## 5. Current compatibility gate
+## 5. Current compatibility gate (verified against candidate router)
 
-The Worker currently deliberately returns HTTP 501 for `/rest/*`, `/storage/*`, `/rpc/*`, and `/functions/*`. This fail-closed behavior is correct until the complete API and authorization contract is implemented.
+The candidate router has **partial internal PostgREST handlers**, so it is inaccurate to describe every `/rest/*` request as an unconditional 501:
 
-Do not set `api_ready`, `storage_complete`, or `reverse_sync_ready` true based on schema presence or synthetic replication tests. Promotion requires:
-1. Full read/write/query/RPC compatibility for the actual PWA surface.
+- `GET /rest/v1/{table}` authenticates the Worker bearer session and dispatches to `handlePostgrestRead`. The read handler additionally requires `authority_mode=backup_active`, `baseline_complete=1`, and an enabled `school_api_schema_registry` entry. It uses an explicit table/column allowlist and teacher row-scope rules.
+- `POST`, `PATCH`, and `DELETE /rest/v1/{table}` authenticate the Worker bearer session and dispatch to `handlePostgrestMutation`. The writer checks per-table authorization, source-compatible row validation, supported references, D1 journal/idempotency, and the backup authority gate. Several resources and operations remain explicitly blocked; this is not full PostgREST parity.
+- `/rest/v1/rpc/*` and legacy `/rpc/*` remain HTTP 501. All 14 application RPC capabilities remain disabled.
+- `/storage/*` and `/functions/*` remain HTTP 501. The three application Edge Functions and Storage buckets do not yet have compatible standby implementations.
+- `/realtime/changes` is a bounded journal-polling endpoint for the future adapter, not a drop-in Supabase Realtime protocol replacement; it is also gated on backup authority and a completed baseline.
+
+These handlers are not connected to the existing PWA: `index.html` and `sw.js` are unchanged and the PWA still uses its primary Supabase client. A handler passing unit tests does not establish that the current application can use it during an outage.
+
+Do not set `api_ready`, `storage_complete`, or `reverse_sync_ready` true based on schema presence or isolated handler tests. Promotion requires:
+1. Full read/write/query/RPC compatibility for the actual PWA surface, or a formally tested safe deferral of each unsupported operation.
 2. Teacher authentication and row-level authorization parity.
 3. Transactional D1 writes plus idempotent backup-to-primary journal events.
-4. Verified Storage object mirror.
-5. Realtime/polling behavior proven against manager/teacher workflows.
-6. End-to-end outage, recovery, duplicate, retry, and conflict tests.
+4. Verified Storage object mirror, or a verified no-write/queue behavior for every file workflow.
+5. Realtime/polling behavior proven against manager/teacher workflows with bounded load.
+6. End-to-end outage, recovery, duplicate, retry, conflict, and failback tests.
 
 No production deployment, migration, traffic switch, or PWA source change is authorized by this inventory.
 
