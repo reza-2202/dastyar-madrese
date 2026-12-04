@@ -52,3 +52,91 @@ export function mayEnterBackup(primaryFailure, backupHealth) {
       : (!ready ? "backup_not_ready" : classification.reason)
   };
 }
+
+
+const PRIMARY_FAILURE_THRESHOLD = 3;
+const PRIMARY_RECOVERY_THRESHOLD = 3;
+
+// Pure, side-effect-free transition guard. The caller still owns probes,
+// health refresh, and the actual fenced replication/failback operations.
+export function createFailoverController(initial = {}) {
+  const state = {
+    mode: initial.mode === "backup" ? "backup" : "primary",
+    consecutivePrimaryFailures: 0,
+    consecutivePrimarySuccesses: 0,
+    backupHealth: null
+  };
+
+  function snapshot(extra = {}) {
+    return {
+      mode: state.mode,
+      consecutivePrimaryFailures: state.consecutivePrimaryFailures,
+      consecutivePrimarySuccesses: state.consecutivePrimarySuccesses,
+      ...extra
+    };
+  }
+
+  return Object.freeze({
+    observeBackupHealth(health) {
+      state.backupHealth = health && typeof health === "object" ? { ...health } : null;
+      return snapshot();
+    },
+
+    observePrimaryProbe(result) {
+      if (result && result.ok === true) {
+        state.consecutivePrimaryFailures = 0;
+        if (state.mode === "backup") {
+          state.consecutivePrimarySuccesses += 1;
+          return snapshot({
+            recoveryCandidate: state.consecutivePrimarySuccesses >= PRIMARY_RECOVERY_THRESHOLD,
+            transition: "recovery_observed"
+          });
+        }
+        state.consecutivePrimarySuccesses = 0;
+        return snapshot({ transition: "primary_healthy" });
+      }
+
+      state.consecutivePrimarySuccesses = 0;
+      if (state.mode === "backup") {
+        return snapshot({ transition: "remain_on_backup" });
+      }
+
+      const classification = classifyPrimaryFailure(result || {});
+      if (!classification.outage) {
+        state.consecutivePrimaryFailures = 0;
+        return snapshot({ transition: "ignore_non_outage_error", reason: classification.reason });
+      }
+
+      state.consecutivePrimaryFailures += 1;
+      const ready = mayEnterBackup(result || {}, state.backupHealth);
+      if (state.consecutivePrimaryFailures < PRIMARY_FAILURE_THRESHOLD) {
+        return snapshot({ transition: "wait_for_confirmation", reason: classification.reason });
+      }
+      if (!ready.allowed) {
+        return snapshot({ transition: "backup_blocked", reason: ready.reason });
+      }
+
+      state.mode = "backup";
+      state.consecutivePrimarySuccesses = 0;
+      return snapshot({ transition: "switch_to_backup", reason: classification.reason });
+    },
+
+    completeFailback(proof) {
+      if (state.mode !== "backup") {
+        return snapshot({ transitioned: false, reason: "not_on_backup" });
+      }
+      const valid = !!proof &&
+        proof.primaryBaselineVerified === true &&
+        proof.backupJournalDrained === true &&
+        proof.conflictsResolved === true &&
+        proof.primaryWatermarkVerified === true &&
+        proof.authorityEpochAdvanced === true;
+      if (!valid) return snapshot({ transitioned: false, reason: "failback_proof_incomplete" });
+
+      state.mode = "primary";
+      state.consecutivePrimaryFailures = 0;
+      state.consecutivePrimarySuccesses = 0;
+      return snapshot({ transitioned: true, transition: "failback_complete" });
+    }
+  });
+}
