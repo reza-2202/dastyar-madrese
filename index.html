@@ -4057,6 +4057,32 @@ async function importOfflineTeacherPack(ev){
     if(attendanceQueue.some(function(item){return !teacherClassIds.has(String(item.class_id));}))throw new Error('صف حضور و غیاب بسته شامل کلاسی خارج از کلاس‌های ثبت‌شده برای این معلم است.');
     if(pendingDocs.some(function(row){return row.class_id!=null&&!teacherClassIds.has(String(row.class_id));}))
       throw new Error('بسته شامل فایلی خارج از کلاس‌های ثبت‌شده برای این معلم است.');
+    // سازگاری با بسته‌های قدیمی: نسخه‌های قبلی حذف شایستگی را فقط با student_id صف می‌کردند.
+    // آن عملیات فقط وقتی تبدیل می‌شود که دانش‌آموز در کلاس‌های همین معلم تأیید شود و حذف به شناسه‌های مشخص همان دانش‌آموز محدود گردد.
+    q=q.map(function(item){
+      if(!item||String(item.table)!=='sa_competencies'||String(item.method).toUpperCase()!=='DELETE')return item;
+      var legacyFilters=Array.isArray(item.filters)?item.filters:[];
+      if(legacyFilters.length!==1||legacyFilters[0].type!=='eq'||String(legacyFilters[0].col)!=='student_id'||legacyFilters[0].val==null)return item;
+      var sid=String(legacyFilters[0].val).trim();
+      var managerStudent=(Array.isArray(cache.students)?cache.students:[]).find(function(st){return st&&String(st.id)===sid;});
+      if(!sid||!managerStudent||managerStudent.class_id==null||!teacherClassIds.has(String(managerStudent.class_id)))
+        throw new Error('برای ورود بسته قدیمی، دانش‌آموزِ عملیات حذف شایستگی در فهرست فعلی مدیر یا کلاس مجاز معلم پیدا نشد؛ فهرست دانش‌آموزان را همگام کنید و دوباره فایل را وارد کنید.');
+      var exactIds=[];
+      (Array.isArray(cache.competencies)?cache.competencies:[]).concat(Array.isArray(c.competencies)?c.competencies:[]).forEach(function(row){
+        if(row&&String(row.student_id)===sid&&row.id!=null&&String(row.id)!=='')exactIds.push(String(row.id));
+      });
+      (Array.isArray(COMPS)?COMPS:[]).forEach(function(name){exactIds.push(sid+'_'+String(name));});
+      q.forEach(function(other){
+        if(!other||String(other.table)!=='sa_competencies'||String(other.method).toUpperCase()!=='POST')return;
+        var payload=Array.isArray(other.payload)?other.payload:(other.payload?[other.payload]:[]);
+        payload.forEach(function(row){if(row&&String(row.student_id)===sid&&row.id!=null)exactIds.push(String(row.id));});
+      });
+      exactIds=Array.from(new Set(exactIds.filter(Boolean)));
+      if(!exactIds.length)throw new Error('شناسه‌های دقیق شایستگی‌های این دانش‌آموز برای تبدیل عملیات قدیمی پیدا نشد؛ هیچ حذفی انجام نشد.');
+      var normalized=JSON.parse(JSON.stringify(item));
+      normalized.filters=[{type:'in',col:'id',val:exactIds}];
+      return normalized;
+    });
     var tableMap={sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_students:'students',sa_finance:'finance'};
     if(pendingDocs.length&&(!window.DastyarOffline||typeof DastyarOffline.putPendingDocument!=='function'||!window.dastyarDocumentArchive||typeof dastyarDocumentArchive.put!=='function'))
       throw new Error('ذخیره‌ساز امن فایل‌های آفلاین در دسترس نیست؛ بسته وارد نشد.');
