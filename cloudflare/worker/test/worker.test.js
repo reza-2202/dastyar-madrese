@@ -39,7 +39,7 @@ test("unauthenticated REST calls require a Worker session while RPC, Storage and
   }
 });
 
-test("all PWA REST verbs remain fail-closed until authenticated CRUD is implemented", async () => {
+test("all PWA REST verbs reject requests without an authenticated Worker session", async () => {
   const DB = fakeDb();
   for (const method of ["GET", "POST", "PATCH", "DELETE"]) {
     const res = await worker.fetch(new Request("https://worker.test/rest/v1/sa_users", {
