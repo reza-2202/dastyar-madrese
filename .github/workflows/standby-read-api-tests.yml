@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - school-failover-replication-core-20261202
+      - school-failover-release-candidate-20261204
+    paths:
+      - "cloudflare/worker/**"
+      - ".github/workflows/standby-read-api-tests.yml"
+  pull_request:
+    branches:
+      - main
     paths:
       - "cloudflare/worker/**"
       - ".github/workflows/standby-read-api-tests.yml"
