@@ -82,10 +82,11 @@
   function isServerLimitFailure(err){
     var msg=String(err&&(err.message||err.details||err.hint)||err||'').toLowerCase();
     var status=Number(err&&err.status||0);
-    return [402,429,507,509].indexOf(status)>=0||/(?:http\s*)?(?:402|429|507|509)\b|quota|rate.?limit|resource exhausted|too many requests|usage limit|storage limit|over.?quota|billing|پایان سهمیه|محدودیت مصرف|سقف مصرف|ظرفیت سرور/.test(msg);
+    return [402,429,507,509].indexOf(status)>=0||/(?:http\s*)?(?:402|429|507|509)\b|quota|rate.?limit|resource exhausted|too many requests|usage limit|storage limit|over.?quota|billing|project.*paused|quota exceeded|exceeded.{0,30}quota|egress.{0,20}(?:limit|quota)|limit.{0,20}exceeded|پایان سهمیه|محدودیت مصرف|سقف مصرف|ظرفیت سرور/.test(msg);
   }
+  function activateServerLimitMode(){forceLocal=true;global.isOffline=true;try{global.localStorage.setItem('dastyar_server_restricted_v1','1');}catch(e){}}
   function noteServerProbeFailure(err){
-    if(isServerLimitFailure(err)){forceLocal=true;global.isOffline=true;notify('سرور به محدودیت مصرف یا سهمیه رسیده است؛ ارسال خودکار موقتاً متوقف شد و اطلاعات در صف محلی محفوظ ماند.');return;}
+    if(isServerLimitFailure(err)){activateServerLimitMode();notify('سرور به محدودیت مصرف یا سهمیه رسیده است؛ ارسال خودکار موقتاً متوقف شد و اطلاعات در صف محلی محفوظ ماند.');return;}
     var now=Date.now();
     if(!lastServerProbeFailureAt||now-lastServerProbeFailureAt>=5000)serverProbeFailures++;
     lastServerProbeFailureAt=now;
@@ -465,7 +466,7 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
           if(!firstFailure)firstFailure={qid:item.qid,table:item.table,method:item.method,message:String(e&&e.message||e)};
           console.warn('همگام‌سازی این مورد ناموفق بود؛ مورد در صف حفظ شد و ارسال موارد بعدی ادامه می‌یابد.',item.qid,item.table,item.method,e);
           if(isServerLimitFailure(e)){
-            forceLocal=true;global.isOffline=true;
+            activateServerLimitMode();
             notify('سرور محدودیت مصرف اعلام کرد؛ ادامه ارسال متوقف شد و همه موارد باقی‌مانده در صف محلی محفوظ ماندند.');
             break;
           }
