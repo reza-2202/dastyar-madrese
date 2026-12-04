@@ -10806,6 +10806,17 @@ function deleteParentMeeting(id){if(!confirm('این گزارش حذف شود؟'
 setupAllDateDropdowns();
 // init بعد از لود DOM
 if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){init();});}else{init();}
+async function refreshDastyarAfterReconnect(){
+ if(!user||!sb||!navigator.onLine||window.isOffline)return false;
+ var page=document.querySelector('.page.on');
+ var pageId=page?String(page.id||'').replace(/^page-/,''):'';
+ if(typeof refreshDastyarActiveSection==='function')await refreshDastyarActiveSection(true);
+ if(pageId==='dashboard'){
+  if(typeof refreshDashboardDocumentCache==='function')await refreshDashboardDocumentCache();
+  if(typeof refreshDashboardEvaluationDisciplineCache==='function')await refreshDashboardEvaluationDisciplineCache(true);
+ }
+ return true;
+}
 var __dastyarAutoSyncRunning=false;
 setInterval(async function(){
  if(__dastyarAutoSyncRunning||!navigator.onLine||!sb||!user)return;
@@ -10816,7 +10827,7 @@ setInterval(async function(){
   if(window.DastyarOffline&&typeof window.DastyarOffline.sync==='function')await window.DastyarOffline.sync();
   if(typeof syncPendingSchoolDocumentDeletes==='function')await syncPendingSchoolDocumentDeletes();
   if(typeof syncPendingSchoolDocuments==='function')await syncPendingSchoolDocuments();
-  if(wasOffline&&!(typeof isAppOfflineNow==='function'&&isAppOfflineNow())&&typeof reloadAll==='function')await reloadAll();
+  if(wasOffline&&!(typeof isAppOfflineNow==='function'&&isAppOfflineNow()))await refreshDastyarAfterReconnect();
  }catch(e){console.warn('همگام‌سازی خودکار پس‌زمینه انجام نشد؛ صف حفظ می‌شود.',e);}
  finally{
   __dastyarAutoSyncRunning=false;
@@ -11780,7 +11791,7 @@ function addHeaderToggle(){var hdr=document.querySelector('#app .hdr');if(!hdr||
   var pendingCount=0;
   try{if(window.DastyarOffline&&window.DastyarOffline.sync)await Promise.race([window.DastyarOffline.sync(),new Promise(function(_,reject){setTimeout(function(){reject(new Error('زمان همگام‌سازی تمام شد'))},20000)})]);}catch(syncErr){console.warn('همگام‌سازی در پس‌زمینه ادامه می‌یابد:',syncErr);}
   try{if(window.DastyarOffline&&window.DastyarOffline.pending){var pending=await window.DastyarOffline.pending();pendingCount=pending.length||0;}}catch(_){ }
-  if(typeof reloadAll==='function'&&typeof sb!=='undefined'&&sb&&typeof user!=='undefined'&&user){try{await reloadAll()}catch(reloadErr){console.warn(reloadErr)}}
+  if(typeof user!=='undefined'&&user){try{await refreshDastyarAfterReconnect()}catch(reloadErr){console.warn('تازه‌سازی بخش فعال پس از اتصال ناموفق بود؛ داده‌های محلی حفظ شدند.',reloadErr)}}
   setConnectionBox(true,pendingCount?'سرور متصل است — حالت آنلاین فعال؛ '+pendingCount+' تغییر هنوز در صف همگام‌سازی است.':'سرور متصل است — حالت آنلاین فعال است.');
   if(pendingCount)alert('حالت آنلاین فعال شد و سرور پاسخ می‌دهد. '+pendingCount+' تغییر هنوز در صف همگام‌سازی است؛ اطلاعات صف حذف نشده است.');
  }catch(e){if(isServerQuotaRestricted(e)){localStorage.setItem('dastyar_manual_offline','0');localStorage.setItem('dastyar_server_restricted_v1','1');input.checked=true;if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();var restrictedMessage='سرور پاسخ می‌دهد، اما سرویس به‌دلیل محدودیت سهمیه غیرفعال است؛ اطلاعات فقط روی گوشی ذخیره می‌شوند و پس از رفع محدودیت قابل همگام‌سازی‌اند.';setConnectionBox(true,restrictedMessage,true);alert(restrictedMessage);}else{input.checked=false;localStorage.setItem('dastyar_manual_offline','1');localStorage.removeItem('dastyar_server_restricted_v1');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();setConnectionBox(false,'سرور پاسخ نمی‌دهد؛ حالت آفلاین فعال است و اطلاعات محلی حفظ می‌شود.');alert('اتصال سرور تأیید نشد؛ حالت آفلاین باقی ماند. '+(e.message||e));}}
@@ -11854,7 +11865,7 @@ function addWordButton(){var panel=byId('page-absentees');if(!panel||byId('absen
 
 /* Server-first startup/login: verify the real Supabase client before disabling local-only mode. */
 var serverCheckRunning=false;
-async function serverFirstSync(){if(serverCheckRunning||!navigator.onLine)return false;var client=(typeof sb!=='undefined'&&sb)?sb:window.sb;if(!client||typeof client.from!=='function')return false;serverCheckRunning=true;try{var probe=await Promise.race([client.from('sa_users').select('id').limit(1),new Promise(function(_,reject){setTimeout(function(){reject(new Error('timeout'))},9000)})]);if(probe&&probe.error)throw new Error(probe.error.message||'server unavailable');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(false);if(window.DastyarOffline&&window.DastyarOffline.sync)await window.DastyarOffline.sync();/* Optional server persistence: only succeeds if the existing sa_students table already supports custom_fields; never alters schema or discards local copies. */try{var specs=(window.cache&&cache.customStudentSpecs)||{};for(var sid of Object.keys(specs)){var pairs=objectToPairs(specs[sid]);var st=(cache.students||[]).find(function(x){return String(x.id)===String(sid)});if(!st||!pairs.length)continue;var remoteResult=await client.from('sa_students').update({custom_fields:pairsToObject(pairs)}).eq('id',sid);if(remoteResult&&remoteResult.error)console.warn('مشخصات سفارشی فقط محلی باقی ماندند؛ ستون سرور در دسترس نیست یا ذخیره نشد.',remoteResult.error);}}catch(customSyncError){console.warn('ارسال مشخصات سفارشی انجام نشد؛ نسخه محلی حفظ شد.',customSyncError)}if(typeof reloadAll==='function'&&typeof user!=='undefined'&&user){try{await reloadAll()}catch(e){console.warn('Remote refresh failed; local data retained',e)}}return true;}catch(e){if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);console.warn('Server-first probe failed; local data retained',e);return false;}finally{serverCheckRunning=false;}}
+async function serverFirstSync(){if(serverCheckRunning||!navigator.onLine)return false;var client=(typeof sb!=='undefined'&&sb)?sb:window.sb;if(!client||typeof client.from!=='function')return false;serverCheckRunning=true;try{var probe=await Promise.race([client.from('sa_users').select('id').limit(1),new Promise(function(_,reject){setTimeout(function(){reject(new Error('timeout'))},9000)})]);if(probe&&probe.error)throw new Error(probe.error.message||'server unavailable');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(false);if(window.DastyarOffline&&window.DastyarOffline.sync)await window.DastyarOffline.sync();/* Optional server persistence: only succeeds if the existing sa_students table already supports custom_fields; never alters schema or discards local copies. */try{var specs=(window.cache&&cache.customStudentSpecs)||{};for(var sid of Object.keys(specs)){var pairs=objectToPairs(specs[sid]);var st=(cache.students||[]).find(function(x){return String(x.id)===String(sid)});if(!st||!pairs.length)continue;var remoteResult=await client.from('sa_students').update({custom_fields:pairsToObject(pairs)}).eq('id',sid);if(remoteResult&&remoteResult.error)console.warn('مشخصات سفارشی فقط محلی باقی ماندند؛ ستون سرور در دسترس نیست یا ذخیره نشد.',remoteResult.error);}}catch(customSyncError){console.warn('ارسال مشخصات سفارشی انجام نشد؛ نسخه محلی حفظ شد.',customSyncError)}/* بارگذاری اولیه و کامل داده‌ها در doLogin انجام می‌شود؛ این بررسی اتصال نباید همان ۱۲ جدول را دوباره دریافت کند. */return true;}catch(e){if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);console.warn('Server-first probe failed; local data retained',e);return false;}finally{serverCheckRunning=false;}}
 var originalDoLogin=window.doLogin;if(typeof originalDoLogin==='function'){window.doLogin=async function(){var result=await originalDoLogin.apply(this,arguments);setTimeout(function(){serverFirstSync();},200);return result;};}
 function initAdditive(){addWordButton();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initAdditive);else initAdditive();
@@ -11919,8 +11930,8 @@ function affectsStudentAddForm(records){for(var i=0;i<records.length;i++){var r=
       if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(false);
       if(window.DastyarOffline&&window.DastyarOffline.sync)await window.DastyarOffline.sync();
       var pending=[];if(window.DastyarOffline&&window.DastyarOffline.pending)pending=await window.DastyarOffline.pending();
-      if(!pending.length&&typeof user!=='undefined'&&user&&typeof reloadAll==='function'){
-        try{await reloadAll()}catch(refreshError){console.warn('Server refresh failed; local snapshot retained',refreshError)}
+      if(!pending.length&&typeof user!=='undefined'&&user&&typeof refreshDastyarAfterReconnect==='function'){
+        try{await refreshDastyarAfterReconnect()}catch(refreshError){console.warn('Targeted server refresh failed; local snapshot retained',refreshError)}
       }
       var state=document.getElementById('dastyar-manual-state');if(state)state.textContent=pending.length?'آنلاین • در انتظار همگام‌سازی: '+pending.length:'آنلاین • همگام‌سازی کامل';
       var box=document.getElementById('dastyar-connection-box');if(box&&!pending.length){var msg=box.querySelector('.dmc-message');if(msg)msg.textContent='متصل به سرور؛ همه تغییرات همگام شده‌اند.';}
