@@ -3875,9 +3875,15 @@ async function exportOfflineTeacherPack(){
     try{if(window.DastyarOffline&&DastyarOffline.pendingDocuments)docSources=docSources.concat(await DastyarOffline.pendingDocuments());}catch(e){}
     try{if(window.dastyarDocumentArchive&&dastyarDocumentArchive.all)docSources=docSources.concat(await dastyarDocumentArchive.all());}catch(e){}
     (cache.documents||[]).filter(function(row){return row&&row.pending_upload;}).forEach(function(row){docSources.push(row);});
+    // فایل‌هایی که حذفشان ثبت شده یا در صف حذف هستند نباید دوباره وارد بسته آفلاین شوند.
+    var excludedDocumentIds=new Set(getDeletedDocumentIds());
+    try{
+      var deleteQueue=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');
+      if(Array.isArray(deleteQueue))deleteQueue.forEach(function(item){if(item&&item.id!=null)excludedDocumentIds.add(String(item.id));});
+    }catch(e){}
     var docMap=new Map();
     docSources.forEach(function(row){
-      if(!row||!row.id||!row.pending_upload||!belongsToExportClass(row))return;
+      if(!row||!row.id||!row.pending_upload||excludedDocumentIds.has(String(row.id))||!belongsToExportClass(row))return;
       var copy=JSON.parse(JSON.stringify(row));
       if(!copy.local_archive_data_url&&String(copy.file_url||'').indexOf('data:')===0)copy.local_archive_data_url=copy.file_url;
       if(copy.local_archive_data_url)docMap.set(String(copy.id),copy);
@@ -8502,13 +8508,14 @@ async function syncPendingSchoolDocumentDeletes(){
   if(!item||!item.id||!item.path){if(item)keep.push(item);continue;}
   if(user.role!=='admin'&&String(item.requested_by||'')!==String(user.username||'')){keep.push(item);continue;}
   try{
-   await removeSchoolDocumentStorageObject(item.path);
-   const old=(cache.documents||[]).find(function(d){return String(d.id)===String(item.id);});
+   // ابتدا حذف منطقی در جدول را ثبت و تأیید می‌کنیم؛ خطای Storage نباید فایل را در فهرست زنده نگه دارد.
    await markSchoolDocumentServerDeleted(item.id);
    setDocumentDeletedTombstone(item.id);
    cache.documents=(cache.documents||[]).filter(function(d){return String(d.id)!==String(item.id);});
    try{if(window.dastyarDocumentArchive)await window.dastyarDocumentArchive.delete(item.id);}catch(e){}
    try{if(window.DastyarOffline&&DastyarOffline.removePendingDocument)await DastyarOffline.removePendingDocument(item.id);}catch(e){}
+   // حذف باینری جداگانه است؛ اگر شکست بخورد، همین درخواست در صف می‌ماند تا دوباره تلاش شود.
+   await removeSchoolDocumentStorageObject(item.path);
    done++;
   }catch(e){keep.push(item);console.warn('pending school document delete',item.id,e);}
  }
@@ -9072,10 +9079,16 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   return;
  }
  try{
-  await removeSchoolDocumentStorageObject(path);
+  // اول رکورد را با نشانگر حذف از فهرست مشترک خارج کن؛ شکست حذف باینری نباید حذف ظاهری را متوقف کند.
   await markSchoolDocumentServerDeleted(id);
   await finishLocalCleanup();
-  toast('فایل و مشخصات آن با موفقیت از سرور حذف شد.');
+  try{
+   await removeSchoolDocumentStorageObject(path);
+   toast('فایل و مشخصات آن با موفقیت از سرور حذف شد.');
+  }catch(storageError){
+   if(!savePendingDelete())throw storageError;
+   toast('فایل از فهرست حذف شد؛ پاک‌سازی باینری در صف تلاش مجدد قرار گرفت.');
+  }
   try{await loadSchoolDocuments();}catch(e){}
   try{if(typeof renderPaperStats==='function')renderPaperStats();}catch(e){}
   try{if(typeof renderTeacherNotices==='function')renderTeacherNotices();}catch(e){}
