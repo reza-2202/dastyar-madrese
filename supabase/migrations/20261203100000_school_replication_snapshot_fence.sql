@@ -28,12 +28,12 @@ DO $triggers$
 DECLARE
   v_table text;
   v_tables text[] := ARRAY[
+    'profiles',
     'sa_achievements','sa_activities','sa_attendance','sa_class_homework',
     'sa_class_homework_feedback','sa_classes','sa_competencies','sa_discipline',
-    'sa_documents','sa_evaluations','sa_finance','sa_homework_feedback',
-    'sa_homework_tasks','sa_messages','sa_scores','sa_shared_inbox_files',
-    'sa_student_guidance','sa_students','sa_teacher_parent_link_permission',
-    'sa_users','sa_weekly_schedules'
+    'sa_evaluations','sa_homework_feedback','sa_homework_tasks','sa_messages',
+    'sa_scores','sa_student_guidance','sa_students','sa_users',
+    'sa_weekly_schedules','teacher_entries'
   ];
 BEGIN
   FOREACH v_table IN ARRAY v_tables LOOP
