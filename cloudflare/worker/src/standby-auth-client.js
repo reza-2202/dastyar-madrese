@@ -73,6 +73,7 @@ export function createStandbyAuthClient({ baseUrl, fetchImpl = globalThis.fetch 
       user = Object.freeze({
         id: String(result.user.id),
         username: String(result.user.username),
+        full_name: String(result.user.full_name || ""),
         role: result.user.role,
         class_scope: Array.isArray(result.user.class_scope) ? [...result.user.class_scope] : [],
         must_reset_password: result.user.must_reset_password === true,
@@ -92,6 +93,7 @@ export function createStandbyAuthClient({ baseUrl, fetchImpl = globalThis.fetch 
         user = Object.freeze({
           id: String(result.user.id),
           username: String(result.user.username),
+          full_name: String(result.user.full_name || ""),
           role: result.user.role,
           class_scope: Array.isArray(result.user.class_scope) ? [...result.user.class_scope] : [],
           must_reset_password: result.user.must_reset_password === true,
