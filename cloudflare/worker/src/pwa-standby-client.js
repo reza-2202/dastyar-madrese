@@ -98,7 +98,10 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
         filters.push([column, "eq", value]); return builder;
       },
       in(column, values) {
-        if (!IDENTIFIER.test(String(column || "")) || !Array.isArray(values)) throw new Error("invalid_in_filter");
+        if (!IDENTIFIER.test(String(column || "")) || !Array.isArray(values) || values.length === 0 ||
+            values.some(value => /[,()\u0000-\u001f]/.test(String(value)))) {
+          throw new Error("invalid_in_filter");
+        }
         filters.push([column, "in", values]); return builder;
       },
       limit(value) { maxRows = Math.max(0, Math.min(1000, Number(value) || 0)); return builder; },
@@ -139,7 +142,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
       query.set("select", columns);
       for (const [column, operator, value] of filters) {
         if (operator === "raw") query.set(column, value);
-        else if (operator === "in") query.set(column, "in.(" + value.map(v => '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"').join(",") + ")");
+        else if (operator === "in") query.set(column, "in.(" + value.map(v => String(v)).join(",") + ")");
         else query.set(column, "eq." + String(value));
       }
       if (maxRows !== null) query.set("limit", String(maxRows));
