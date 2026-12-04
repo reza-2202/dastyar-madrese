@@ -60,4 +60,6 @@ test("rejects malformed auth clients and unsupported roles", async () => {
   const auth = fakeAuth("owner");
   const bridge = createPwaStandbySessionBridge(auth);
   await assert.rejects(() => bridge.login("admin", "sample-user", "sample-password"), /unsupported_standby_role/);
+  assert.equal(auth.logoutCalls, 1);
+  await assert.rejects(() => bridge.login("unknown", "sample-user", "sample-password"), /invalid_pwa_login_role/);
 });
