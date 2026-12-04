@@ -3930,11 +3930,14 @@ async function exportOfflineTeacherPack(){
     if(blob.size>25*1024*1024)throw new Error('حجم بسته همراه فایل‌های در انتظار بیش از ۲۵ مگابایت است؛ فایل‌های بزرگ را جداگانه ارسال کنید.');
     var stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
     var fileName='dastyar-offline-only-'+(u.username||'teacher')+'-'+stamp+'.json';
-    // در گوشی‌های پشتیبانی‌شده، منوی اشتراک‌گذاری اندروید (از جمله Bluetooth/Quick Share) را باز کن.
-    if(typeof File==='function'&&navigator.share&&navigator.canShare){
+    // ابتدا تلاش مستقیم؛ canShare در بعضی مرورگرها وجود ندارد، پس نبودنش نباید مانع share شود.
+    var shareFile=null,shareStarted=false,shareApiAvailable=!!(navigator&&typeof navigator.share==='function');
+    if(typeof File==='function')shareFile=new File([blob],fileName,{type:'application/json'});
+    if(shareApiAvailable&&shareFile){
       try{
-        var shareFile=new File([blob],fileName,{type:'application/json'});
-        if(navigator.canShare({files:[shareFile]})){
+        var canShareFiles=true;
+        if(typeof navigator.canShare==='function')canShareFiles=navigator.canShare({files:[shareFile]});
+        if(canShareFiles){
           await navigator.share({files:[shareFile],title:'بسته آفلاین دستیار مدرسه',text:'اطلاعات ثبت‌شده در زمان قطعی سرور برای ورود توسط مدیر'});
           if(typeof toast==='function')toast('بسته آفلاین برای اشتراک‌گذاری آماده شد.');
           return;
@@ -3944,10 +3947,25 @@ async function exportOfflineTeacherPack(){
           if(typeof toast==='function')toast('اشتراک‌گذاری لغو شد؛ اطلاعات محلی معلم محفوظ است.');
           return;
         }
-        console.warn('اشتراک‌گذاری مستقیم در این دستگاه در دسترس نبود؛ خروجی فایل جایگزین می‌شود.',shareError);
+        console.warn('اشتراک‌گذاری مستقیم نیازمند لمس دوباره است؛ دکمه اشتراک‌گذاری نمایش داده می‌شود.',shareError);
       }
+      // اگر محدودیت لمس/فعال‌سازی مرورگر مانع share شد، فایل را برای لمس دوم نگه دار.
+      try{
+        var oldShare=document.getElementById('dastyar-offline-share-retry');if(oldShare)oldShare.remove();
+        var panel=document.createElement('div');panel.id='dastyar-offline-share-retry';
+        panel.style.cssText='position:fixed;z-index:2147483000;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));padding:14px;border:1px solid #86efac;border-radius:14px;background:#fff;color:#14532d;box-shadow:0 8px 32px rgba(0,0,0,.22);direction:rtl;text-align:right';
+        var title=document.createElement('div');title.textContent='بسته آفلاین آماده است؛ برای بازکردن شاد یا اشتراک‌گذاری، این دکمه را بزنید.';title.style.cssText='font-weight:700;line-height:1.8;margin-bottom:10px';
+        var row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+        var retry=document.createElement('button');retry.type='button';retry.textContent='بازکردن اشتراک‌گذاری';retry.style.cssText='border:0;border-radius:9px;padding:10px 14px;background:#15803d;color:white;font-weight:700';
+        retry.onclick=function(){
+          if(!navigator||typeof navigator.share!=='function'){title.textContent='این مرورگر اشتراک‌گذاری مستقیم فایل را پشتیبانی نمی‌کند؛ فایل دانلودشده را از پوشه دانلودها در شاد ارسال کنید.';return;}
+          try{var pending=navigator.share({files:[shareFile],title:'بسته آفلاین دستیار مدرسه',text:'اطلاعات ثبت‌شده در زمان قطعی سرور برای ورود توسط مدیر'});if(pending&&typeof pending.then==='function')pending.then(function(){panel.remove();if(typeof toast==='function')toast('اشتراک‌گذاری انجام شد.');}).catch(function(err){if(err&&err.name==='AbortError'){title.textContent='اشتراک‌گذاری لغو شد؛ فایل دانلودشده و اطلاعات محلی محفوظ است.';}else{title.textContent='اشتراک‌گذاری مستقیم در این مرورگر ممکن نشد؛ فایل دانلودشده را از پوشه دانلودها در شاد ارسال کنید.';console.warn(err);}});}catch(err){title.textContent='اشتراک‌گذاری مستقیم ممکن نشد؛ فایل دانلودشده را از پوشه دانلودها در شاد ارسال کنید.';console.warn(err);}
+        };
+        var close=document.createElement('button');close.type='button';close.textContent='بستن';close.style.cssText='border:1px solid #cbd5e1;border-radius:9px;padding:10px 14px;background:#f8fafc;color:#334155';close.onclick=function(){panel.remove();};
+        row.appendChild(retry);row.appendChild(close);panel.appendChild(title);panel.appendChild(row);document.body.appendChild(panel);
+      }catch(panelError){console.warn('نمایش دکمه اشتراک‌گذاری مجدد ناموفق بود.',panelError);}
     }
-    // مرورگرهایی که اشتراک‌گذاری فایل را پشتیبانی نمی‌کنند، فایل را دانلود می‌کنند.
+    // فایل دانلودی پشتیبان است؛ اگر اشتراک‌گذاری مستقیم باز نشد، از پوشه دانلودها قابل ارسال است.
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=fileName;
     document.body.appendChild(a);a.click();setTimeout(function(){try{URL.revokeObjectURL(a.href);a.remove();}catch(e){}},1500);
