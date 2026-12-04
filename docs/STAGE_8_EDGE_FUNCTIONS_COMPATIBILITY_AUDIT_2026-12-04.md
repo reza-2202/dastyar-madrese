@@ -6,7 +6,7 @@ Scope: read-only audit of the three active Supabase Edge Functions used by the s
 - Inspected live Edge Function source through Supabase management API:
   - `student-photos`, version 4, SHA-256 `8cd998c0008184d4f6e96431df0dcab72ad126ab6737660c731ee07ee6856c04`
   - `teacher-shared-inbox`, version 6, SHA-256 `6484a817957ef4636b5879cab551979b6436f1239c171cad86869d3e9a0dbf4d`
-  - `award-certificate`, version 4, SHA-256 `a0c1a3b8dd7fd2bc7f19581fd155868e5e8e9a2086f8445c2874ac44a5e3f81a`
+  - `award-certificate`, version 4, SHA-256 `a0c1a3b8dd7fd2bc7f19581fd155868e5e8a9e8a2086f8445c2874ac44a5e3f81a`
 - Read-only SQL inspected supporting table columns/RLS state and the three helper RPC definitions and ACLs.
 - No file contents, student records, credentials, or secret values were read.
 - All three functions are ACTIVE and configured with `verify_jwt=false`; therefore their in-function custom authentication is the effective boundary. All three use service-role access internally.
