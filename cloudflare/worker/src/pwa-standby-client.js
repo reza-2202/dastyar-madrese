@@ -41,13 +41,22 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
     return data;
   }
 
+  function normalizePwaUser(user) {
+    if (!user || typeof user !== "object") throw new Error("standby_user_invalid");
+    return {
+      ...user,
+      role: user.role === "manager" ? "admin" : user.role,
+      class_ids: Array.isArray(user.class_scope) ? user.class_scope.slice() : []
+    };
+  }
+
   async function login(username, password) {
     const result = await request("/auth/login", { method: "POST", body: { username, password } });
     if (!result?.ok || typeof result.token !== "string" || !result.user) {
       throw new Error("standby_login_response_invalid");
     }
     token = result.token;
-    currentUser = result.user;
+    currentUser = normalizePwaUser(result.user);
     return { data: currentUser, error: null, expires_at: result.expires_at };
   }
 
@@ -56,7 +65,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
     try {
       const result = await request("/auth/me");
       if (!result?.ok || !result.user) throw new Error("standby_session_invalid");
-      currentUser = result.user;
+      currentUser = normalizePwaUser(result.user);
       return { data: currentUser, error: null };
     } catch (error) {
       if (error.status === 401) { token = ""; currentUser = null; }
@@ -76,6 +85,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
     let columns = "*";
     const filters = [];
     let maxRows = null;
+    let offsetRows = null;
     let ordering = null;
     let single = false;
     let prefer = "return=representation";
@@ -91,6 +101,13 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
         filters.push([column, "in", values]); return builder;
       },
       limit(value) { maxRows = Math.max(0, Math.min(1000, Number(value) || 0)); return builder; },
+      range(from, to) {
+        const start = Math.max(0, Number(from) || 0);
+        const end = Math.max(start, Number(to) || start);
+        offsetRows = start;
+        maxRows = Math.min(1000, end - start + 1);
+        return builder;
+      },
       order(column, options = {}) {
         if (!IDENTIFIER.test(String(column || ""))) throw new Error("invalid_order_column");
         ordering = String(column) + "." + (options.ascending === false ? "desc" : "asc"); return builder;
@@ -125,6 +142,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
         else query.set(column, "eq." + String(value));
       }
       if (maxRows !== null) query.set("limit", String(maxRows));
+      if (offsetRows !== null) query.set("offset", String(offsetRows));
       if (ordering) query.set("order", ordering);
       try {
         const data = await request("/rest/v1/" + table + (query.size ? "?" + query.toString() : ""), {
