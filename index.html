@@ -3904,9 +3904,28 @@ async function exportOfflineTeacherPack(){
     };
     var blob=new Blob([JSON.stringify(pack)],{type:'application/json;charset=utf-8'});
     if(blob.size>25*1024*1024)throw new Error('حجم بسته همراه فایل‌های در انتظار بیش از ۲۵ مگابایت است؛ فایل‌های بزرگ را جداگانه ارسال کنید.');
-    var a=document.createElement('a');
     var stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
-    a.href=URL.createObjectURL(blob);a.download='dastyar-offline-only-'+(u.username||'teacher')+'-'+stamp+'.json';
+    var fileName='dastyar-offline-only-'+(u.username||'teacher')+'-'+stamp+'.json';
+    // در گوشی‌های پشتیبانی‌شده، منوی اشتراک‌گذاری اندروید (از جمله Bluetooth/Quick Share) را باز کن.
+    if(typeof File==='function'&&navigator.share&&navigator.canShare){
+      try{
+        var shareFile=new File([blob],fileName,{type:'application/json'});
+        if(navigator.canShare({files:[shareFile]})){
+          await navigator.share({files:[shareFile],title:'بسته آفلاین دستیار مدرسه',text:'اطلاعات ثبت‌شده در زمان قطعی سرور برای ورود توسط مدیر'});
+          if(typeof toast==='function')toast('بسته آفلاین برای اشتراک‌گذاری آماده شد.');
+          return;
+        }
+      }catch(shareError){
+        if(shareError&&shareError.name==='AbortError'){
+          if(typeof toast==='function')toast('اشتراک‌گذاری لغو شد؛ اطلاعات محلی معلم محفوظ است.');
+          return;
+        }
+        console.warn('اشتراک‌گذاری مستقیم در این دستگاه در دسترس نبود؛ خروجی فایل جایگزین می‌شود.',shareError);
+      }
+    }
+    // مرورگرهایی که اشتراک‌گذاری فایل را پشتیبانی نمی‌کنند، فایل را دانلود می‌کنند.
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=fileName;
     document.body.appendChild(a);a.click();setTimeout(function(){try{URL.revokeObjectURL(a.href);a.remove();}catch(e){}},1500);
     if(typeof toast==='function')toast('بسته آفلاین شامل '+portableQueue.length+' عملیات، '+pendingAttendance.length+' صف حضور و غیاب و '+pendingDocs.length+' فایلِ در انتظار آماده شد؛ اطلاعات آنلاین سرور داخل آن نیست.');
   }catch(e){console.error(e);if(typeof toast==='function')toast('خروجی آفلاین انجام نشد: '+(e&&e.message||'خطای نامشخص'));}
