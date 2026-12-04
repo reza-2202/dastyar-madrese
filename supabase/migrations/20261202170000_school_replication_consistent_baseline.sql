@@ -61,11 +61,11 @@ BEGIN
       CASE WHEN v_selects = '' THEN '' ELSE ' UNION ALL ' END ||
       format(
         'SELECT $1::uuid AS baseline_id, %L::text AS table_name, ' ||
-        't.id::text AS row_id, school_private.replication_structured_payload(v_table, to_jsonb(t)) AS payload, ' ||
+        't.id::text AS row_id, school_private.replication_structured_payload(%L, to_jsonb(t)) AS payload, ' ||
         'COALESCE(r.revision,0)::bigint AS row_revision ' ||
         'FROM public.%I AS t LEFT JOIN school_private.replication_row_revisions AS r ' ||
         'ON r.table_name=%L AND r.row_id=t.id::text',
-        v_table,v_table,v_table
+        v_table,v_table,v_table,v_table
       );
   END LOOP;
 
