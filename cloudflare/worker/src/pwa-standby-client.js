@@ -46,6 +46,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
     return {
       ...user,
       role: user.role === "manager" ? "admin" : user.role,
+      full_name: user.full_name || user.display_name || "",
       class_ids: Array.isArray(user.class_scope) ? user.class_scope.slice() : []
     };
   }
