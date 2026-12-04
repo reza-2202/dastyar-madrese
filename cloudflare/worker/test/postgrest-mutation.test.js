@@ -124,6 +124,33 @@ test("POST inserts one authorized row and returns the committed representation",
   assert.ok(env.calls.some(call => call.batch === 3));
 });
 
+test("default primary-key upsert merges the existing row without requiring on_conflict", async () => {
+  const original = {
+    id: "attendance-upsert-1", student_id: "student-1", class_id: "class-1",
+    date: "2026-12-03", status: "present", recorded_by: "manager"
+  };
+  const env = writableEnv({
+    row_json: JSON.stringify(original), row_revision: 5, is_deleted: 0
+  });
+  const request = new Request("https://worker.invalid/rest/v1/sa_attendance", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Prefer": "resolution=merge-duplicates,return=representation"
+    },
+    body: JSON.stringify({ id: original.id, status: "absent" })
+  });
+  const result = await handlePostgrestMutation(request, env, manager, origin);
+  assert.equal(result.status, 200, await result.clone().text());
+  const rows = await result.json();
+  assert.equal(rows[0].id, original.id);
+  assert.equal(rows[0].status, "absent");
+  assert.equal(rows[0].student_id, original.student_id);
+  assert.equal(rows[0].class_id, original.class_id);
+  assert.equal(rows[0].recorded_by, original.recorded_by);
+  assert.ok(env.calls.some(call => call.batch === 3));
+});
+
 test("PATCH updates one row without allowing primary-key changes", async () => {
   const original = { id: "attendance-patch-1", student_id: "student-1", class_id: "class-1", date: "2026-12-03", status: "present" };
   const env = writableEnv({ row_json: JSON.stringify(original), row_revision: 3, is_deleted: 0 });
