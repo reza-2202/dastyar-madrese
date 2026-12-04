@@ -42,8 +42,9 @@ test("restore uses bearer token and logout revokes then clears local memory", as
     },
   });
   await client.login("teacher.one", "password");
-  assert.equal((await client.restore()).user.id, "teacher-1");
-  assert.equal((await client.restore()).user.full_name, "معلم نمونه");
+  const restored = await client.restore();
+  assert.equal(restored.user.id, "teacher-1");
+  assert.equal(restored.user.full_name, "معلم نمونه");
   assert.equal(calls[1].init.headers.Authorization, "Bearer " + TOKEN);
   await client.logout();
   assert.equal(calls[2].url, "https://standby.example/auth/logout");
