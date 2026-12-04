@@ -8084,6 +8084,8 @@ async function saveScores(){
  const keptAuto=oldAuto.filter(function(x){return !manualSubjects.has(String(x.subject));});
  const compRows=[];
  (COMPS||[]).forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv)compRows.push({id:sid+'_'+c,student_id:sid,name:c,level:lv});});
+ // حذف شایستگی‌ها باید فقط با شناسه ردیف‌های همین دانش‌آموز انجام شود؛ فیلتر student_id به‌تنهایی برای صف آفلاین ایمن و قابل‌اعتبارسنجی نیست.
+ const compDeleteIds=Array.from(new Set((cache.competencies||[]).filter(function(x){return x&&String(x.student_id)===sid&&x.id!=null&&String(x.id)!=='';}).map(function(x){return String(x.id);}).concat((COMPS||[]).map(function(c){return sid+'_'+String(c);})).filter(Boolean)));
  // برای هر دانش‌آموز و درس فقط یک ردیف کارنامه نگه می‌داریم؛ ثبت دستی، ردیف خودکار همان درس را جایگزین می‌کند.
  cache.scores=(cache.scores||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(keptAuto,manualRows);
  cache.competencies=(cache.competencies||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(compRows);
@@ -8096,7 +8098,7 @@ async function saveScores(){
    const removed=Array.from(new Set(oldManualIds.filter(function(id){return !newIds.has(id);}).concat(oldOverrides.map(function(x){return String(x.id);}),replacedAutoIds)));
    for(let i=0;i<removed.length;i+=50){const del=await sb.from('sa_scores').delete().in('id',removed.slice(i,i+50));if(del&&del.error)throw del.error;}
    if(manualRows.length){const up=await sb.from('sa_scores').upsert(manualRows);if(up&&up.error)throw up.error;}
-   try{await sb.from('sa_competencies').delete().eq('student_id',sid);}catch(e){}
+   if(compDeleteIds.length){const delComp=await sb.from('sa_competencies').delete().in('id',compDeleteIds);if(delComp&&delComp.error)throw delComp.error;}
    if(compRows.length){const up2=await sb.from('sa_competencies').upsert(compRows);if(up2&&up2.error)console.warn(up2.error);}
   }catch(e){console.warn('ذخیره کارنامه',e);toast('ذخیره محلی انجام شد؛ همگام‌سازی سرور کامل نشد: '+(e.message||e));}
  }
