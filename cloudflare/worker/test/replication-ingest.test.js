@@ -402,3 +402,32 @@ test("rejects a watermark below the fenced snapshot boundary and invalid signatu
   response = await recordVerifiedWatermarkProof(await signedRequest(valid, { signature: "v1=invalid" }), envFor(DB));
   assert.equal(response.status, 401);
 });
+
+
+test("rejects media, file, photo and storage references even in nested JSON", async () => {
+  const DB = fakeDb(), env = envFor(DB);
+  for (const payload of [
+    { id: "student-1", photo_path: "students/a.jpg" },
+    { id: "award-1", certificate_path: "certificates/a.pdf" },
+    { id: "message-1", content: { audio_url: "https://files.invalid/a.mp3" } },
+    { id: "task-1", items: [{ attachment_path: "uploads/a.docx" }] },
+  ]) {
+    const response = await handleReplicationIngest(
+      await signedRequest({ schema_version: 1, source_id: SOURCE_ID, authority_epoch: 1,
+        events: [event({ table_name: "sa_students", row_id: String(payload.id), payload })] }),
+      env);
+    assert.equal(response.status, 400);
+  }
+  assert.equal(DB.journal.size, 0);
+});
+
+test("accepts bigint identity rows as decimal text identifiers", async () => {
+  const DB = fakeDb(), env = envFor(DB);
+  const response = await handleReplicationIngest(
+    await signedRequest({ schema_version: 1, source_id: SOURCE_ID, authority_epoch: 1,
+      events: [event({ table_name: "teacher_entries", row_id: "9223372036854775000",
+        payload: { id: 9223372036854775000, entry_type: "attendance", details: "entry" } })] }),
+    env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).accepted, 1);
+});
