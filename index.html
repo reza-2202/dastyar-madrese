@@ -9084,6 +9084,10 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   await finishLocalCleanup();
   try{
    await removeSchoolDocumentStorageObject(path);
+   try{
+    var completedDeletes=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');
+    if(Array.isArray(completedDeletes))localStorage.setItem('dastyar_pending_document_deletes_v1',JSON.stringify(completedDeletes.filter(function(item){return String(item&&item.id)!==String(id);})));
+   }catch(queueCleanupError){}
    toast('فایل و مشخصات آن با موفقیت از سرور حذف شد.');
   }catch(storageError){
    if(!savePendingDelete())throw storageError;
