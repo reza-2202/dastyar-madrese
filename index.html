@@ -2531,24 +2531,27 @@ function applyCacheDedupe(){
   cache.finance=dedupeById(cache.finance||[]);
 }
 /* Class 4B students inject */
+var __dastyarStudentsFetchAt=0,__dastyarStudentsFetchPromise=null;
 async function ensureStudentsFromServer(){
   if(!sb||!navigator.onLine) return (cache.students||[]).length;
-  try{
-    const r=await withTimeout(sb.from('sa_students').select('*').limit(2000),20000,'students');
-    if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
-      // منبع حقیقت هنگام آنلاین: خود سرور (الان ۲۷۰ نفر یکتا)
-      let serverList=dedupeStudents(r.data);
-      // فقط دانش‌آموزان «جدید فقط‌آفلاین» که روی سرور نیستند اضافه شوند
-      const localOnly=await collectOfflineOnlyStudents(serverList);
-      if(localOnly.length){
-        serverList=dedupeStudents(serverList.concat(localOnly));
+  if((cache.students||[]).length&&Date.now()-__dastyarStudentsFetchAt<300000)return cache.students.length;
+  if(__dastyarStudentsFetchPromise)return __dastyarStudentsFetchPromise;
+  __dastyarStudentsFetchPromise=(async function(){
+    try{
+      const r=await withTimeout(sb.from('sa_students').select('*').limit(2000),20000,'students');
+      if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
+        let serverList=dedupeStudents(r.data);
+        const localOnly=await collectOfflineOnlyStudents(serverList);
+        if(localOnly.length)serverList=dedupeStudents(serverList.concat(localOnly));
+        cache.students=serverList;
+        __dastyarStudentsFetchAt=Date.now();
+        try{ if(window.DastyarOffline&&window.DastyarOffline.saveSnapshot) await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))); }catch(e){}
+        return cache.students.length;
       }
-      cache.students=serverList;
-      try{ if(window.DastyarOffline&&window.DastyarOffline.saveSnapshot) await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))); }catch(e){}
-      return cache.students.length;
-    }
-  }catch(e){ console.warn(e); }
-  return (cache.students||[]).length;
+    }catch(e){ console.warn(e); }
+    return (cache.students||[]).length;
+  })();
+  try{return await __dastyarStudentsFetchPromise;}finally{__dastyarStudentsFetchPromise=null;}
 }
 function studentMatchKey(r){
   const c=normalizeFa(r&&r.code);
@@ -2966,19 +2969,26 @@ function applyTeacherPasswordOverrides(users){
     return u;
   });
 }
+var __dastyarUsersFetchAt=0,__dastyarUsersFetchPromise=null;
 async function ensureUsersFromServer(){
   if(!sb || !navigator.onLine) return (cache.users||[]).length;
-  try{
-    const r=await withTimeout(sb.from('sa_users').select('*').limit(500),12000,'users');
-    if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
-      cache.users = typeof dedupeUsers==='function' ? dedupeUsers(r.data) : r.data;
-      try{ cache.users=applyTeacherPasswordOverrides(cache.users); }catch(e){}
-      fillTeacherSelect();
-      return cache.users.length;
-    }
-  }catch(e){ console.warn(e); }
-  try{ cache.users=applyTeacherPasswordOverrides(cache.users||[]); }catch(e){}
-  return (cache.users||[]).length;
+  if((cache.users||[]).length&&Date.now()-__dastyarUsersFetchAt<600000)return cache.users.length;
+  if(__dastyarUsersFetchPromise)return __dastyarUsersFetchPromise;
+  __dastyarUsersFetchPromise=(async function(){
+    try{
+      const r=await withTimeout(sb.from('sa_users').select('*').limit(500),12000,'users');
+      if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
+        cache.users = typeof dedupeUsers==='function' ? dedupeUsers(r.data) : r.data;
+        try{ cache.users=applyTeacherPasswordOverrides(cache.users); }catch(e){}
+        __dastyarUsersFetchAt=Date.now();
+        fillTeacherSelect();
+        return cache.users.length;
+      }
+    }catch(e){ console.warn(e); }
+    try{ cache.users=applyTeacherPasswordOverrides(cache.users||[]); }catch(e){}
+    return (cache.users||[]).length;
+  })();
+  try{return await __dastyarUsersFetchPromise;}finally{__dastyarUsersFetchPromise=null;}
 }
 
 function myClasses(){
@@ -4064,7 +4074,7 @@ async function refreshDashboardDocumentCache(){
   if(!user||!sb||!navigator.onLine||window.isOffline)return 0;
   try{if(typeof ensureSchoolDocumentRealtimeSync==='function')ensureSchoolDocumentRealtimeSync();}catch(e){}
   if(__dastyarDashboardDocsRefreshPromise)return __dastyarDashboardDocsRefreshPromise;
-  if(Date.now()-__dastyarDashboardDocsRefreshAt<60000)return 0;
+  if(Date.now()-__dastyarDashboardDocsRefreshAt<300000)return 0;
   __dastyarDashboardDocsRefreshAt=Date.now();
   __dastyarDashboardDocsRefreshPromise=(async function(){
     const res=await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).limit(6000);
@@ -4108,7 +4118,7 @@ var __dastyarDashboardRecordsRefreshPromise=null;
 async function refreshDashboardEvaluationDisciplineCache(force){
   if(!user||!sb||!navigator.onLine||window.isOffline)return false;
   if(__dastyarDashboardRecordsRefreshPromise){if(!force)return __dastyarDashboardRecordsRefreshPromise;await __dastyarDashboardRecordsRefreshPromise;return refreshDashboardEvaluationDisciplineCache(true);}
-  if(!force&&Date.now()-__dastyarDashboardRecordsRefreshAt<60000)return false;
+  if(!force&&Date.now()-__dastyarDashboardRecordsRefreshAt<300000)return false;
   __dastyarDashboardRecordsRefreshAt=Date.now();
   __dastyarDashboardRecordsRefreshPromise=(async function(){
     const results=await Promise.all([
@@ -8794,13 +8804,13 @@ var __dastyarDocumentCounterFallbackTimer=null;
 function startDashboardDocumentCounterFallback(){
   if(__dastyarDocumentCounterFallbackTimer)return;
   // مسیر پشتیبان فقط وقتی داشبورد واقعاً باز و قابل مشاهده است اجرا می‌شود.
-  // Realtime مسیر فوری می‌ماند؛ این بررسی پشتیبان هر ۳ دقیقه رویداد ازدست‌رفته را جبران می‌کند.
+  // Realtime مسیر فوری می‌ماند؛ بررسی پشتیبان کم‌تواتر فقط رویداد ازدست‌رفته را جبران می‌کند.
   __dastyarDocumentCounterFallbackTimer=setInterval(function(){
     if(!window.user||!window.sb||!navigator.onLine||window.isOffline||document.visibilityState!=='visible')return;
     var page=document.querySelector('.page.on');
     if(!page||page.id!=='page-dashboard'||__dastyarDashboardDocsRefreshPromise)return;
     refreshDashboardDocumentCache();
-  },180000);
+  },600000);
 }
 async function loadSchoolDocuments(){
   try{ensureSchoolDocumentRealtimeSync();}catch(e){}
