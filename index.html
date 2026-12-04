@@ -444,7 +444,7 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
       if(!liveClient||typeof liveClient.from!=='function')throw new Error('کلاینت سرور هنوز آماده نیست');
       var probeSucceeded=false;probeAttempted=true;
       var probe=await Promise.race([liveClient.from('sa_users').select('id').limit(1),new Promise(function(_,reject){setTimeout(function(){reject(new Error('مهلت بررسی سرور تمام شد'))},10000)})]);
-      if(!probe)throw new Error('سرور پاسخ معتبر نداد');if(probe.error){if(isServerLimitFailure(probe.error))noteServerProbeFailure(probe.error);throw new Error(probe.error.message||'سرور پاسخ معتبر نداد');}
+      if(!probe)throw new Error('سرور پاسخ معتبر نداد');if(probe.error){var probeError=new Error(probe.error.message||'سرور پاسخ معتبر نداد');probeError.status=probe.error.status||0;probeError.details=probe.error.details||'';probeError.code=probe.error.code||'';throw probeError;}
       probeSucceeded=true;noteServerProbeSuccess();
       // پاسخ موفق سرور، وضعیت آنلاین را تثبیت می‌کند؛ خطای یک ردیف به‌تنهایی اتصال را قطع نمی‌کند.
       /* فقط فشرده‌سازی محلی صف در مسیر سریع انجام می‌شود. پاک‌سازی قبلی برای تک‌تک ردیف‌ها GET ترتیبی می‌زد و ارسال را بسیار کند می‌کرد؛ تکراری‌های POST هنگام ارسال با شناسهٔ اصلی و پاسخ 23505 ایمن مدیریت می‌شوند. */
