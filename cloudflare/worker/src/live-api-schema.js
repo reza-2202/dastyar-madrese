@@ -366,7 +366,9 @@ export const PWA_API_SCHEMA = Object.freeze({
     "excludedColumns": []
   }
 });
-export const BLOCKED_PWA_TABLES = Object.freeze({});
+export const BLOCKED_PWA_TABLES = Object.freeze({
+  sa_parent_contacts: "not_a_live_supabase_relation"
+});
 export const FORBIDDEN_GENERIC_COLUMNS = Object.freeze({
   sa_users: Object.freeze(["password"]),
 });
