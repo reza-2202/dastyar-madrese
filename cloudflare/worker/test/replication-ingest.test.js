@@ -426,7 +426,7 @@ test("accepts bigint identity rows as decimal text identifiers", async () => {
   const response = await handleReplicationIngest(
     await signedRequest({ schema_version: 1, source_id: SOURCE_ID, authority_epoch: 1,
       events: [event({ table_name: "teacher_entries", row_id: "9223372036854775000",
-        payload: { id: 9223372036854775000, entry_type: "attendance", details: "entry" } })] }),
+        payload: { id: "9223372036854775000", entry_type: "attendance", details: "entry" } })] }),
     env);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).accepted, 1);
