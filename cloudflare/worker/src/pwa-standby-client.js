@@ -88,7 +88,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
     let maxRows = null;
     let offsetRows = null;
     let ordering = null;
-    let single = false;
+    let singleMode = "";
     let prefer = "return=representation";
 
     const builder = {
@@ -113,8 +113,8 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
         if (!IDENTIFIER.test(String(column || ""))) throw new Error("invalid_order_column");
         ordering = String(column) + "." + (options.ascending === false ? "desc" : "asc"); return builder;
       },
-      maybeSingle() { single = true; return builder; },
-      single() { single = true; return builder; },
+      maybeSingle() { singleMode = "maybe"; return builder; },
+      single() { singleMode = "single"; return builder; },
       insert(value) { method = "POST"; payload = value; return builder; },
       upsert(value, options = {}) {
         method = "POST"; payload = value;
@@ -151,7 +151,15 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
           body: payload,
           headers: { Prefer: prefer }
         });
-        return { data: single && Array.isArray(data) ? (data[0] || null) : data, error: null, status: 200 };
+        if (singleMode && Array.isArray(data)) {
+          if (data.length > 1 || (singleMode === "single" && data.length !== 1)) {
+            const error = new Error("JSON object requested, multiple (or no) rows returned");
+            error.code = "PGRST116";
+            return { data: null, error, status: 406 };
+          }
+          data = data[0] || null;
+        }
+        return { data, error: null, status: 200 };
       } catch (error) {
         return { data: null, error, status: error.status || 0 };
       }
