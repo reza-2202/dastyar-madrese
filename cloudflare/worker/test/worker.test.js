@@ -30,7 +30,7 @@ test("health is read-only and reports the school Worker only", async () => {
   assert.equal(body.readiness_reason, "school_api_contract_schema_authorization_baseline_and_reverse_sync_not_ready_binary_storage_deferred");
 });
 
-test("unknown data routes fail closed instead of accepting writes", async () => {
+test("unauthenticated REST calls require a Worker session while RPC, Storage and Functions stay closed", async () => {
   const DB = fakeDb();
   for (const path of ["/rest/v1/sa_students", "/storage/v1/object/teacher-documents/a", "/rpc/sa_achievements_save", "/functions/v1/student-photos"]) {
     const res = await worker.fetch(new Request("https://worker.test" + path, { method: "POST", body: "{}" }), { DB });
