@@ -166,7 +166,7 @@ async function login(request, env, origin) {
     return response({ ok: false, error: "too_many_attempts" }, 429, origin);
   }
   const user = await env.DB.prepare(`
-    SELECT user_id,username_norm,display_name,password_hash,password_salt,password_kdf,password_iterations,role,class_scope_json,enabled,must_reset_password
+    SELECT user_id,username_norm,display_name,password_hash,password_salt,password_kdf,password_iterations,role,class_scope_json,enabled,must_reset_password,source_revision
     FROM school_auth_users WHERE username_norm=?
   `).bind(username).first();
   // Always perform one PBKDF2 derivation, including for unknown/disabled users.
