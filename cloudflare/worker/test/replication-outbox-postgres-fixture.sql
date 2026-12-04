@@ -27,3 +27,6 @@ CREATE TABLE public.sa_users (
 );
 CREATE TABLE public.sa_weekly_schedules (id text PRIMARY KEY, payload text);
 CREATE TABLE public.sa_teacher_parent_link_permission (id boolean PRIMARY KEY, enabled boolean NOT NULL);
+
+CREATE TABLE public.profiles (id uuid PRIMARY KEY, full_name text, role text, class_name text, created_at timestamptz);
+CREATE TABLE public.teacher_entries (id bigserial PRIMARY KEY, teacher_id uuid, entry_type text, entry_date text, student_name text, subject text, details text, created_at timestamptz);
