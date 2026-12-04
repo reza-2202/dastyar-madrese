@@ -184,3 +184,43 @@ test("in filters use the Worker's supported unquoted PostgREST grammar", async (
   assert.deepEqual(result.data.map(row => row.id), ["a1", "a2"]);
   assert.throws(() => client.from("sa_attendance").in("id", ["a1,a2"]), /invalid_in_filter/);
 });
+
+
+test("adapter supports the scalar PostgREST filters implemented by the Worker", async () => {
+  const fake = fakeFetch({
+    "/auth/login": () => new Response(JSON.stringify({
+      ok: true, token: "H".repeat(48),
+      user: { id: "manager-1", role: "manager", class_scope: [] }
+    })),
+    "/rest/v1/sa_attendance": ({ url }) => {
+      const query = new URL(url).searchParams;
+      assert.equal(query.get("status"), "neq.absent");
+      assert.equal(query.get("score"), "gte.10");
+      assert.equal(query.get("date"), "lte.1405/09/13");
+      assert.equal(query.get("student_name"), "ilike.%رضا%");
+      assert.equal(query.get("notice_approved"), "is.true");
+      assert.equal(query.get("deleted_at"), "is.null");
+      return new Response("[]");
+    }
+  });
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  await client.login("manager", "secret");
+  const result = await client.from("sa_attendance")
+    .select("*")
+    .neq("status", "absent")
+    .gte("score", 10)
+    .lte("date", "1405/09/13")
+    .ilike("student_name", "%رضا%")
+    .is("notice_approved", true)
+    .is("deleted_at", null);
+  assert.deepEqual(result.data, []);
+});
+
+test("adapter rejects unsafe scalar filter values before network calls", async () => {
+  const fake = fakeFetch({});
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  const query = client.from("sa_attendance");
+  assert.throws(() => query.gte("score", "10\\u0000"));
+  assert.throws(() => query.is("status", "maybe"), /invalid_is_filter/);
+  assert.equal(fake.calls.length, 0);
+});
