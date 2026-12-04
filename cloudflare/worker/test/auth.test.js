@@ -4,6 +4,7 @@ import { webcrypto } from "node:crypto";
 import worker from "../src/index.js";
 import { createStandbyAuthClient } from "../src/standby-auth-client.js";
 import { createPwaStandbySessionBridge } from "../src/pwa-standby-session-bridge.js";
+import { createStandbyClient } from "../src/pwa-standby-client.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
@@ -697,6 +698,73 @@ test("isolated outage flow: teacher write is journaled, scoped, idempotent and v
     assert.deepEqual({ ...authority }, {
       authority_mode: "backup_active", baseline_complete: 1, authority_epoch: 7
     });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("PWA standby adapter uses the real Worker for teacher writes and immediate manager visibility", {
+  skip: !IntegrationDatabaseSync
+}, async () => {
+  const { DB, sqlite, seedRow, diagnostics } = createSqliteD1Harness();
+  const password = "Strong-Test-Password-2026";
+  const fetchImpl = async (url, init = {}) =>
+    worker.fetch(new Request(url, init), { DB });
+  try {
+    seedRow("sa_classes", { id: "adapter-class", name: "Adapter Class" });
+    seedRow("sa_students", { id: "adapter-student", class_id: "adapter-class", first_name: "Synthetic" });
+    await seedIntegrationUser(sqlite, {
+      id: "adapter-manager", username: "adapter-manager", role: "manager",
+      classScope: [], password
+    });
+    await seedIntegrationUser(sqlite, {
+      id: "adapter-teacher", username: "adapter-teacher", role: "teacher",
+      classScope: ["adapter-class"], password
+    });
+
+    const teacher = createStandbyClient({
+      baseUrl: "https://school-worker.test",
+      fetchImpl
+    });
+    const manager = createStandbyClient({
+      baseUrl: "https://school-worker.test",
+      fetchImpl
+    });
+
+    const teacherLogin = await teacher.login("adapter-teacher", password);
+    const managerLogin = await manager.login("adapter-manager", password);
+    assert.equal(teacherLogin.data.role, "teacher");
+    assert.deepEqual(teacherLogin.data.class_ids, ["adapter-class"]);
+    assert.equal(managerLogin.data.role, "admin");
+    assert.equal(managerLogin.data.id, "adapter-manager");
+
+    const attendance = {
+      id: "adapter-attendance-001",
+      student_id: "adapter-student",
+      class_id: "adapter-class",
+      date: "2026-12-04",
+      status: "present"
+    };
+    const inserted = await teacher.from("sa_attendance")
+      .insert(attendance).select("*").single();
+    assert.equal(inserted.error, null, JSON.stringify(diagnostics));
+    assert.equal(inserted.data.id, attendance.id);
+
+    const managerView = await manager.from("sa_attendance")
+      .select("*").eq("id", attendance.id).maybeSingle();
+    assert.equal(managerView.error, null, JSON.stringify(diagnostics));
+    assert.equal(managerView.data.status, "present",
+      "manager must immediately read the teacher's committed write through the PWA adapter");
+
+    const removed = await teacher.from("sa_attendance")
+      .delete().eq("id", attendance.id);
+    assert.equal(removed.error, null, JSON.stringify(diagnostics));
+    const managerAfterDelete = await manager.from("sa_attendance")
+      .select("*").eq("id", attendance.id).maybeSingle();
+    assert.equal(managerAfterDelete.error, null, JSON.stringify(diagnostics));
+    assert.equal(managerAfterDelete.data, null,
+      "manager must immediately stop seeing a row after the teacher's committed delete");
   } finally {
     sqlite.close();
   }
