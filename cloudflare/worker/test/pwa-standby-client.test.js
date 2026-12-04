@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createStandbyClient } from "../src/pwa-standby-client.js";
+
+function fakeFetch(routes) {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    const key = new URL(String(url)).pathname;
+    const handler = routes[key];
+    if (!handler) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+    return handler({ url: String(url), options, calls });
+  };
+  return { fetchImpl, calls };
+}
+
+test("standby login issues only an in-memory bearer and CRUD carries it", async () => {
+  const fake = fakeFetch({
+    "/auth/login": () => new Response(JSON.stringify({
+      ok: true, token: "A".repeat(48), expires_at: "2030-01-01T00:00:00.000Z",
+      user: { id: "teacher-1", username: "teacher", role: "teacher", class_scope: ["c1"] }
+    })),
+    "/auth/me": ({ options }) => options.headers.Authorization === "Bearer " + "A".repeat(48)
+      ? new Response(JSON.stringify({ ok: true, user: { id: "teacher-1", role: "teacher" } }))
+      : new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 }),
+    "/rest/v1/sa_attendance": ({ options, url }) => {
+      assert.equal(options.headers.Authorization, "Bearer " + "A".repeat(48));
+      assert.equal(new URL(url).searchParams.get("class_id"), "eq.c1");
+      return new Response(JSON.stringify([{ id: "a1", class_id: "c1" }]));
+    },
+    "/auth/logout": ({ options }) => {
+      assert.equal(options.headers.Authorization, "Bearer " + "A".repeat(48));
+      return new Response(JSON.stringify({ ok: true, revoked: true }));
+    }
+  });
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  const before = await client.from("sa_attendance").select("*");
+  assert.equal(before.status, 401);
+  const signedIn = await client.login("teacher", "secret");
+  assert.equal(signedIn.data.role, "teacher");
+  const rows = await client.from("sa_attendance").select("*").eq("class_id", "c1").limit(10);
+  assert.deepEqual(rows.data, [{ id: "a1", class_id: "c1" }]);
+  assert.equal((await client.restore()).data.id, "teacher-1");
+  await client.logout();
+  assert.equal(client.hasSession(), false);
+  assert.equal(fake.calls[2].options.headers.Authorization, "Bearer " + "A".repeat(48));
+});
+
+test("adapter refuses non-HTTPS endpoints and never restores a token after reload", async () => {
+  assert.throws(() => createStandbyClient({ baseUrl: "http://insecure.example" }), /must_be_https/);
+  const fake = fakeFetch({});
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  assert.equal((await client.restore()).error.message, "standby_session_not_in_memory");
+  assert.equal(client.hasSession(), false);
+});
+
+test("invalid table and column identifiers are rejected before network calls", async () => {
+  const fake = fakeFetch({});
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  assert.throws(() => client.from("sa_attendance;drop table"), /invalid_table_name/);
+  const query = client.from("sa_attendance");
+  assert.throws(() => query.eq("class_id;drop", "c1"), /invalid_column_name/);
+  assert.equal(fake.calls.length, 0);
+});
