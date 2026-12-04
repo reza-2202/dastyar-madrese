@@ -31,6 +31,7 @@ test("maps Worker manager role to the legacy PWA admin role without changing tea
   assert.equal(session.user.role, "admin");
   assert.equal(session.user.full_name, "کاربر نمونه");
   assert.deepEqual(session.user.class_scope, ["class-1"]);
+  assert.deepEqual(session.user.class_ids, ["class-1"]);
   assert.equal(session.expires_at, "2026-12-04T12:00:00.000Z");
 
   const teacherAuth = fakeAuth("teacher");
