@@ -48,7 +48,7 @@
 (function(global){
   'use strict';
   var DB_NAME='dastyar_offline_db', DB_VERSION=3, QUEUE='queue', SYNC_QUEUE='sync_queue', RESPONSES='responses', DOCS='pending_documents';
-  var dbPromise=null, syncRunning=false, syncRequested=false, forceLocal=false, activeEndpoint='', activeApiKey='';
+  var dbPromise=null, syncRunning=false, syncRequested=false, forceLocal=false, activeEndpoint='', activeApiKey='', syncRetryTimer=null, syncRetryDelay=60000;
   global.isOffline=false;
   function openDB(){
     if(dbPromise)return dbPromise;
@@ -133,10 +133,11 @@
       var filters=[], api={_cols:'*',_maybeSingle:false};
       api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
       function makeUrl(method){var q=buildQuery(filters);if((method==='GET'||api._mutationSelect)&&api._cols)q+=(q?'&':'?')+'select='+encodeURIComponent(api._cols);return base+'/'+name+q;}
-      function queueWrite(method,payload,headers){payload=clone(payload);if(method==='POST'&&payload!=null){if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}var item={table:name,method:method,payload:clone(payload),filters:clone(filters),url:makeUrl(method),headers:Object.assign({},baseHeaders,headers||{}),createdAt:Date.now()};return putQueue(item).then(function(){global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();try{ if(typeof persistLocalSchoolCache==='function') persistLocalSchoolCache(); }catch(e){} notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');if(global.navigator.onLine){setTimeout(function(){syncQueue();},0);}return {data:clone(payload),error:null,status:202,offline:true};}).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});}
+      function queueWrite(method,payload,headers){payload=clone(payload);if(method==='POST'&&payload!=null){if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}var item={table:name,method:method,payload:clone(payload),filters:clone(filters),url:makeUrl(method),headers:Object.assign({},baseHeaders,headers||{}),createdAt:Date.now()};return putQueue(item).then(function(){global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();try{ if(typeof persistLocalSchoolCache==='function') persistLocalSchoolCache(); }catch(e){} notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');if(global.navigator.onLine&&!forceLocal){setTimeout(function(){syncQueue();},0);}return {data:clone(payload),error:null,status:202,offline:true};}).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});}
       async function run(method,payload,extraHeaders,allowQueue){var url=makeUrl(method),headers=Object.assign({},baseHeaders,extraHeaders||{}),isWrite=method!=='GET';
         if(method==='POST'&&payload!=null){payload=clone(payload);if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}
-        if(isWrite&&allowQueue!==false&&(!global.navigator.onLine||forceLocal))return queueWrite(method,payload,extraHeaders);
+        /* همه عملیات نوشتن ابتدا به‌صورت پایدار در صف محلی IndexedDB ثبت می‌شوند؛ ارسال سرور فقط پس از commit محلی آغاز می‌شود. */
+        if(isWrite&&allowQueue!==false)return queueWrite(method,payload,extraHeaders);
         if(method==='GET'&&(!global.navigator.onLine||forceLocal)){var saved=await getResponse(url).catch(function(){return null;});if(saved){var cached=await overlayPending(name,filters,clone(saved.value));if(api._maybeSingle&&Array.isArray(cached))cached=cached[0]||null;return {data:cached,error:null,status:200,offline:true,cached:true};}return {data:null,error:{message:'این اطلاعات هنوز روی گوشی ذخیره نشده است؛ یک‌بار با اینترنت برنامه را باز کنید.'},status:0,offline:true};}
         var controller=typeof AbortController!=='undefined'?new AbortController():null,timer=controller?setTimeout(function(){controller.abort();},12000):null;
         try{var res=await fetch(url,{method:method,headers:headers,body:payload!==undefined&&payload!==null?JSON.stringify(payload):undefined,signal:controller?controller.signal:undefined});var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
@@ -428,7 +429,7 @@
     return removed;
   }
 
-async function syncQueue(){if(!global.navigator.onLine)return;if(syncRunning){syncRequested=true;return;}syncRunning=true;var probeAttempted=false;try{
+async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syncRunning){syncRequested=true;return;}syncRunning=true;var probeAttempted=false;try{
       // پیش از ارسال هر مورد، اتصال واقعی به سرور را بررسی کن؛ صرفاً navigator.onLine کافی نیست.
       var liveClient=null;try{liveClient=(typeof sb!=='undefined'&&sb)?sb:global.sb||null;}catch(e){liveClient=global.sb||null;}
       if(!liveClient||typeof liveClient.from!=='function')throw new Error('کلاینت سرور هنوز آماده نیست');
@@ -478,7 +479,7 @@ async function syncQueue(){if(!global.navigator.onLine)return;if(syncRunning){sy
         else notify('تعداد '+left.length+' مورد هنوز همگام نشده است'+(firstFailure?'؛ خطا: '+firstFailure.table+' / '+firstFailure.message:''));
       }
       updateOfflineBadge();
-    }catch(e){if(probeAttempted&&!probeSucceeded)noteServerProbeFailure();console.warn('بررسی/همگام‌سازی سرور ناموفق بود؛ وضعیت اتصال با خطای موقت تغییر نمی‌کند و اطلاعات محفوظ می‌مانند.',e);}finally{syncRunning=false;updateOfflineBadge();if(syncRequested&&global.navigator.onLine){syncRequested=false;setTimeout(function(){syncQueue();},50);}}}
+    }catch(e){if(probeAttempted&&!probeSucceeded)noteServerProbeFailure();console.warn('بررسی/همگام‌سازی سرور ناموفق بود؛ وضعیت اتصال با خطای موقت تغییر نمی‌کند و اطلاعات محفوظ می‌مانند.',e);}finally{syncRunning=false;updateOfflineBadge();if(syncRequested&&global.navigator.onLine&&!forceLocal){syncRequested=false;setTimeout(function(){syncQueue();},50);}if(!forceLocal&&global.navigator.onLine){allQueue().then(function(pending){if(pending.length&&!syncRetryTimer){var wait=syncRetryDelay;syncRetryDelay=Math.min(syncRetryDelay*2,900000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;if(!forceLocal&&global.navigator.onLine)syncQueue();},wait);}else if(!pending.length){syncRetryDelay=60000;if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}}}).catch(function(e){console.warn('بررسی صف برای تلاش مجدد ناموفق بود؛ داده‌ها حفظ شدند.',e);});}}}
   function queueFingerprint(item){
     return JSON.stringify([String(item.table||''),String(item.method||''),String(item.url||''),item.filters||[],item.payload===undefined?null:item.payload,Number(item.createdAt)||0]);
   }
@@ -556,6 +557,7 @@ async function syncQueue(){if(!global.navigator.onLine)return;if(syncRunning){sy
     networkOfflineConfirmed=false;global.isOffline=!!forceLocal;updateOfflineBadge();
     setTimeout(async function(){try{await syncQueue();try{if(typeof global.flushPendingAttendanceToServer==='function')await global.flushPendingAttendanceToServer();else if(typeof flushPendingAttendanceToServer==='function')await flushPendingAttendanceToServer();}catch(e){}}catch(e){console.warn('همگام‌سازی پس از بازگشت اینترنت ناموفق بود؛ اطلاعات در صف محفوظ ماندند.',e);}updateOfflineBadge();try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}},700);
   });
+  global.addEventListener('visibilitychange',function(){if(!document.hidden&&!forceLocal&&global.navigator.onLine){if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}syncQueue();}});
   global.addEventListener('offline',function(){
     if(networkOfflineTimer)clearTimeout(networkOfflineTimer);
     /* نوسان چندلحظه‌ای وضعیت شبکه، نشانگر را بی‌دلیل آفلاین/آنلاین نمی‌کند. */
