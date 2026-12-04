@@ -7,7 +7,8 @@ UPDATE public.sa_attendance SET payload='absent' WHERE id='att-1';
 DELETE FROM public.sa_attendance WHERE id='att-1';
 
 INSERT INTO public.sa_users(id,payload,password,metadata) VALUES ('teacher-1','teacher row','plaintext-must-not-replicate','{"safe":"ok","nested":{"token":"do-not-copy"}}');
-INSERT INTO public.sa_teacher_parent_link_permission(id,enabled) VALUES (true,true);
+INSERT INTO public.sa_documents(id,payload) VALUES ('excluded-doc','must-not-enter-outbox');
+INSERT INTO public.sa_shared_inbox_files(id,payload) VALUES ('excluded-file','must-not-enter-outbox');
 
 DO $assertions$
 DECLARE
@@ -41,7 +42,7 @@ DECLARE
   v_watermark_retry bigint;
 BEGIN
   SELECT count(*) INTO v_count FROM school_private.replication_outbox;
-  IF v_count <> 5 THEN RAISE EXCEPTION 'expected 5 outbox events, got %',v_count; END IF;
+  IF v_count <> 4 THEN RAISE EXCEPTION 'expected 4 in-scope outbox events, got %',v_count; END IF;
 
   SELECT count(*) INTO v_password_leaks
   FROM school_private.replication_outbox
@@ -66,16 +67,16 @@ BEGIN
 
   SELECT count(*) INTO v_count
   FROM school_private.replication_outbox
-  WHERE table_name='sa_teacher_parent_link_permission' AND row_id='true';
-  IF v_count <> 1 THEN RAISE EXCEPTION 'boolean primary key was not captured correctly'; END IF;
+  WHERE table_name IN ('sa_documents','sa_shared_inbox_files','sa_teacher_parent_link_permission','sa_finance');
+  IF v_count <> 0 THEN RAISE EXCEPTION 'excluded table data entered the replication outbox'; END IF;
 
   SELECT array_agg(event_id ORDER BY event_seq),
          array_agg(lock_token ORDER BY event_seq),
          array_agg(event_seq ORDER BY event_seq)
   INTO v_ids,v_tokens,v_claimed_event_seqs
   FROM public.sa_replication_claim_batch(20);
-  IF cardinality(v_ids) <> 5 THEN RAISE EXCEPTION 'expected to claim 5 events'; END IF;
-  IF v_claimed_event_seqs IS NULL OR cardinality(v_claimed_event_seqs) <> 5 OR
+  IF cardinality(v_ids) <> 4 THEN RAISE EXCEPTION 'expected to claim 4 events'; END IF;
+  IF v_claimed_event_seqs IS NULL OR cardinality(v_claimed_event_seqs) <> 4 OR
      v_claimed_event_seqs[1] >= v_claimed_event_seqs[2] OR
      v_claimed_event_seqs[2] >= v_claimed_event_seqs[3] THEN
     RAISE EXCEPTION 'claim API did not return events in source sequence order';
@@ -84,13 +85,13 @@ BEGIN
   SELECT total_events,delivered_events,pending_events,active_leases,retry_wait_events
   INTO v_watermark_total,v_watermark_delivered,v_watermark_pending,v_watermark_leases,v_watermark_retry
   FROM public.sa_replication_watermark_status(v_claimed_event_seqs[cardinality(v_claimed_event_seqs)]);
-  IF v_watermark_total <> 5 OR v_watermark_delivered <> 0 OR
-     v_watermark_pending <> 5 OR v_watermark_leases <> 5 OR v_watermark_retry <> 0 THEN
+  IF v_watermark_total <> 4 OR v_watermark_delivered <> 0 OR
+     v_watermark_pending <> 4 OR v_watermark_leases <> 4 OR v_watermark_retry <> 0 THEN
     RAISE EXCEPTION 'watermark status failed to expose outstanding leased events';
   END IF;
 
   SELECT public.sa_replication_ack_batch(v_ids,v_tokens,true,NULL) INTO v_count;
-  IF v_count <> 5 THEN RAISE EXCEPTION 'expected to acknowledge 5 events, got %',v_count; END IF;
+  IF v_count <> 4 THEN RAISE EXCEPTION 'expected to acknowledge 4 events, got %',v_count; END IF;
 
   SELECT count(*) INTO v_count
   FROM school_private.replication_outbox WHERE delivered_at IS NULL;
@@ -106,14 +107,14 @@ BEGIN
   FROM public.sa_replication_read_watermark_manifest(
     v_claimed_event_seqs[cardinality(v_claimed_event_seqs)],0,100
   );
-  IF v_count <> 5 THEN
-    RAISE EXCEPTION 'bounded watermark manifest did not return all 5 source events';
+  IF v_count <> 4 THEN
+    RAISE EXCEPTION 'bounded watermark manifest did not return all 4 in-scope source events';
   END IF;
   SELECT count(DISTINCT event_seq) INTO v_event_seq_unique
   FROM public.sa_replication_read_watermark_manifest(
     v_claimed_event_seqs[cardinality(v_claimed_event_seqs)],0,100
   );
-  IF v_event_seq_unique <> 5 THEN
+  IF v_event_seq_unique <> 4 THEN
     RAISE EXCEPTION 'watermark manifest contains duplicate event sequences';
   END IF;
 
@@ -144,8 +145,8 @@ BEGIN
   ) THEN RAISE EXCEPTION 'source writer barrier trigger is missing'; END IF;
   SELECT count(*) INTO v_baseline_tables
   FROM public.sa_replication_baseline_manifest(v_baseline);
-  IF v_baseline_tables <> 21 THEN
-    RAISE EXCEPTION 'expected 21 baseline tables, got %',v_baseline_tables;
+  IF v_baseline_tables <> 19 THEN
+    RAISE EXCEPTION 'expected 19 structured baseline tables, got %',v_baseline_tables;
   END IF;
 
   SELECT count(*) INTO v_baseline_rows
