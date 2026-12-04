@@ -224,7 +224,7 @@ test("adapter rejects unsafe scalar filter values before network calls", async (
   const fake = fakeFetch({});
   const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
   const query = client.from("sa_attendance");
-  assert.throws(() => query.gte("score", "10\\u0000"));
+  assert.throws(() => query.gte("score", "10\u0000"));
   assert.throws(() => query.is("status", "maybe"), /invalid_is_filter/);
   assert.equal(fake.calls.length, 0);
 });
