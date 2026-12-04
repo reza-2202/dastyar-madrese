@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import worker from "../src/index.js";
+import { createStandbyAuthClient } from "../src/standby-auth-client.js";
+import { createPwaStandbySessionBridge } from "../src/pwa-standby-session-bridge.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
@@ -440,4 +442,41 @@ test("a valid teacher bearer session cannot be changed into manager by request p
   assert.equal(body.user.role, "teacher");
   assert.deepEqual(body.user.class_scope, ["class-teacher-only"]);
   assert.equal(body.user.role === "manager", false);
+});
+
+
+test("real Worker login flows adapt manager and teacher into the existing PWA user model", async () => {
+  for (const fixture of [
+    { role: "manager", pwaRole: "admin", classScope: ["class-1", "class-2"] },
+    { role: "teacher", pwaRole: "teacher", classScope: ["class-2"] }
+  ]) {
+    const { DB, user } = await makeDb({
+      username: fixture.role + "-pwa",
+      password: "Strong-Test-Password-2026",
+      role: fixture.role,
+      classScope: fixture.classScope
+    });
+    user.must_reset_password = 0;
+    const authClient = createStandbyAuthClient({
+      baseUrl: "https://school-worker.test",
+      fetchImpl: async (url, init) => {
+        const response = await worker.fetch(new Request(url, init), { DB });
+        return response;
+      }
+    });
+    const bridge = createPwaStandbySessionBridge(authClient);
+    const session = await bridge.login(
+      fixture.pwaRole,
+      fixture.role + "-pwa",
+      "Strong-Test-Password-2026"
+    );
+    assert.equal(session.user.role, fixture.pwaRole);
+    assert.deepEqual(session.user.class_ids, fixture.classScope);
+    assert.deepEqual(session.user.class_scope, fixture.classScope);
+    assert.equal(session.user.id, "user-1");
+    assert.equal(session.user.full_name, "معلم نمونه");
+    assert.equal("__dastyarSessionPassword" in session.user, false);
+    await bridge.logout();
+    assert.equal(bridge.getSession(), null);
+  }
 });
