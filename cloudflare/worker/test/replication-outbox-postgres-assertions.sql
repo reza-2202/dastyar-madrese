@@ -23,6 +23,8 @@ DECLARE
   v_baseline_rows integer;
   v_baseline_tables integer;
   v_baseline_password_leaks integer;
+  v_manifest_total bigint;
+  v_projected_rows integer;
   v_baseline_revision bigint;
   v_finish boolean;
   v_failback_applied integer;
@@ -171,11 +173,30 @@ BEGIN
   IF v_baseline_tables <> 19 THEN
     RAISE EXCEPTION 'expected 19 structured baseline tables, got %',v_baseline_tables;
   END IF;
+  SELECT sum(expected_rows) INTO v_manifest_total
+  FROM public.sa_replication_baseline_manifest(v_baseline);
+  IF v_manifest_total <> 20 THEN
+    RAISE EXCEPTION 'expected 20 synthetic structured rows across 19 tables, got %',v_manifest_total;
+  END IF;
+  IF (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_students') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_attendance') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_discipline') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_evaluations') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_scores') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_class_homework') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_weekly_schedules') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_messages') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_achievements') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='sa_users') <> 2 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='profiles') <> 1 OR
+     (SELECT expected_rows FROM public.sa_replication_baseline_manifest(v_baseline) WHERE table_name='teacher_entries') <> 1 THEN
+    RAISE EXCEPTION 'one or more structured domain tables are missing their expected baseline row';
+  END IF;
 
   SELECT count(*) INTO v_baseline_rows
   FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_users',NULL,25);
-  IF v_baseline_rows <> 1 THEN
-    RAISE EXCEPTION 'expected one baseline user, got %',v_baseline_rows;
+  IF v_baseline_rows <> 2 THEN
+    RAISE EXCEPTION 'expected two baseline user directory rows, got %',v_baseline_rows;
   END IF;
 
   SELECT max(b.row_revision) INTO v_baseline_revision
@@ -190,6 +211,49 @@ BEGIN
   IF v_baseline_password_leaks <> 0 THEN
     RAISE EXCEPTION 'baseline snapshot leaked password or nested token';
   END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_students',NULL,25) b
+  WHERE b.row_id='student-stage3' AND b.payload->>'first_name'='دانش‌آموز'
+    AND NOT (b.payload ? 'photo_path');
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'student structured row or photo exclusion failed'; END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_attendance',NULL,25) b
+  WHERE b.row_id='attendance-stage3' AND b.payload->>'status'='absent';
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'attendance baseline row missing'; END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_discipline',NULL,25) b
+  WHERE b.row_id='discipline-stage3' AND b.payload->>'details'='تذکر آزمایشی';
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'discipline baseline row missing'; END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_evaluations',NULL,25) b
+  WHERE b.row_id='evaluation-stage3' AND b.payload->>'score'='18';
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'evaluation baseline row missing'; END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_class_homework',NULL,25) b
+  WHERE b.row_id='homework-stage3' AND b.payload->'items'->0 ? 'text'
+    AND NOT (b.payload->'items'->0 ? 'file_path');
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'homework text or nested file exclusion failed'; END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_weekly_schedules',NULL,25) b
+  WHERE b.row_id='schedule-stage3' AND b.payload->'slots'->0 ? 'subject'
+    AND NOT (b.payload->'slots'->0 ? 'file_url');
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'weekly schedule text or nested URL exclusion failed'; END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_messages',NULL,25) b
+  WHERE b.row_id='message-stage3' AND b.payload->>'body'='متن پیام'
+    AND NOT (b.payload ? 'audio_url');
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'message text or audio exclusion failed'; END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'sa_achievements',NULL,25) b
+  WHERE b.row_id='achievement-stage3' AND b.payload->>'title'='تشویق آزمایشی'
+    AND NOT (b.payload ? 'medal_image_url');
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'achievement text or image exclusion failed'; END IF;
+  SELECT count(*) INTO v_projected_rows
+  FROM public.sa_replication_read_baseline_chunk(v_baseline,'teacher_entries',NULL,25) b
+  WHERE b.row_id=(SELECT id::text FROM public.teacher_entries LIMIT 1)
+    AND b.payload->>'id'=b.row_id;
+  IF v_projected_rows <> 1 THEN RAISE EXCEPTION 'teacher entry bigint id precision failed in baseline'; END IF;
+
 
   SELECT public.sa_replication_finish_baseline_snapshot(v_baseline,true) INTO v_finish;
   IF NOT v_finish THEN RAISE EXCEPTION 'baseline snapshot completion was not recorded'; END IF;
