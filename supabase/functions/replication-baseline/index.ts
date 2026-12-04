@@ -196,67 +196,6 @@ async function transferTable(baselineId: string, tableName: string) {
   };
 }
 
-async function deriveWorkerCredential(password: string) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"],
-  );
-  const bits = await crypto.subtle.deriveBits({
-    name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000,
-  }, key, 256);
-  return {
-    password_hash: base64url(bits),
-    password_salt: base64url(salt.buffer),
-    password_kdf: "PBKDF2-SHA256",
-    password_iterations: 310000,
-  };
-}
-
-async function mirrorBaselineAuthUsers() {
-  const { data, error } = await admin.from("sa_users")
-    .select("id,username,full_name,password,role,class_ids,auth_revision")
-    .order("id", { ascending: true });
-  if (error) throw new Error("could_not_read_baseline_auth_users");
-  const rows: any[] = data || [];
-  for (let offset = 0; offset < rows.length; offset += 50) {
-    const users = [];
-    for (const row of rows.slice(offset, offset + 50)) {
-      const username = typeof row.username === "string" ? row.username.trim() : "";
-      const password = typeof row.password === "string" ? row.password : "";
-      const displayName = typeof row.full_name === "string" && row.full_name.trim()
-        ? row.full_name.trim() : username;
-      const sourceRevision = Number(row.auth_revision);
-      const role = row.role === "admin" ? "manager" : row.role;
-      const classScope = Array.isArray(row.class_ids) ? row.class_ids.map(String) : [];
-      if (!username || !password || !displayName || displayName.length > 160 ||
-          !Number.isSafeInteger(sourceRevision) || sourceRevision < 1 ||
-          !["manager", "teacher"].includes(role) ||
-          classScope.length > 100 || classScope.some((value: string) => !value || value.length > 128)) {
-        throw new Error("baseline_auth_user_not_eligible");
-      }
-      users.push({
-        user_id: String(row.id),
-        action: "upsert",
-        source_revision: sourceRevision,
-        username,
-        display_name: displayName,
-        role,
-        class_scope: classScope,
-        enabled: true,
-        ...(await deriveWorkerCredential(password)),
-      });
-    }
-    if (users.length) {
-      await postSigned("/replication/auth-users", {
-        schema_version: 1,
-        source_id: SOURCE_ID,
-        authority_epoch: AUTHORITY_EPOCH,
-        users,
-      });
-    }
-  }
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
   if (!BASELINE_SECRET || BASELINE_SECRET.length < 32 ||
@@ -303,7 +242,6 @@ Deno.serve(async (req: Request) => {
 
     // Passwords are never included in the baseline row payloads. Build
     // PBKDF2 credential mirrors separately and complete this before readiness.
-    await mirrorBaselineAuthUsers();
 
     // Require the source verifier to prove every outbox event from the fenced
     // snapshot boundary through a fresh watermark is applied on D1. The Worker
