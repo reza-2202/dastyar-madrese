@@ -480,3 +480,196 @@ test("real Worker login flows adapt manager and teacher into the existing PWA us
     assert.equal(bridge.getSession(), null);
   }
 });
+
+
+// Application-level outage harness: the real Worker router, authentication,
+// PostgREST read/write handlers, authorization, idempotency and journal execute
+// against an isolated in-memory SQLite database. No production service is used.
+let IntegrationDatabaseSync = null;
+try { ({ DatabaseSync: IntegrationDatabaseSync } = await import("node:sqlite")); } catch { /* Node 20: integration harness is skipped. */ }
+
+function createSqliteD1Harness() {
+  const sqlite = new IntegrationDatabaseSync(":memory:");
+  sqlite.exec(`
+    CREATE TABLE school_migration_state (
+      id INTEGER PRIMARY KEY, authority_mode TEXT NOT NULL,
+      baseline_complete INTEGER NOT NULL, authority_epoch INTEGER NOT NULL
+    );
+    INSERT INTO school_migration_state VALUES (1,'backup_active',1,7);
+    CREATE TABLE school_api_schema_registry (table_name TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
+    INSERT INTO school_api_schema_registry VALUES ('sa_attendance',1),('sa_students',1),('sa_classes',1);
+    CREATE TABLE school_rows (
+      table_name TEXT NOT NULL, row_id TEXT NOT NULL, row_json TEXT NOT NULL,
+      source_updated_at TEXT, row_revision INTEGER NOT NULL DEFAULT 0,
+      is_deleted INTEGER NOT NULL DEFAULT 0, last_event_id TEXT, row_hash TEXT,
+      PRIMARY KEY(table_name,row_id)
+    );
+    CREATE TABLE school_change_journal (
+      change_id TEXT PRIMARY KEY, source_device TEXT NOT NULL, table_name TEXT NOT NULL,
+      row_id TEXT NOT NULL, operation TEXT NOT NULL, payload_json TEXT,
+      occurred_at TEXT NOT NULL, sync_status TEXT NOT NULL, payload_hash TEXT NOT NULL,
+      row_revision INTEGER NOT NULL, schema_version INTEGER NOT NULL,
+      authority_epoch INTEGER NOT NULL, direction TEXT NOT NULL
+    );
+    CREATE TABLE school_mutation_idempotency (
+      actor_user_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, request_hash TEXT NOT NULL,
+      response_json TEXT NOT NULL, authority_epoch INTEGER NOT NULL, created_at TEXT NOT NULL,
+      PRIMARY KEY(actor_user_id,idempotency_key)
+    );
+    CREATE TABLE school_auth_users (
+      user_id TEXT PRIMARY KEY, username_norm TEXT NOT NULL UNIQUE, display_name TEXT,
+      password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, password_kdf TEXT NOT NULL,
+      password_iterations INTEGER NOT NULL, role TEXT NOT NULL, class_scope_json TEXT NOT NULL,
+      enabled INTEGER NOT NULL, must_reset_password INTEGER NOT NULL, source_revision INTEGER NOT NULL,
+      last_login_at TEXT
+    );
+    CREATE TABLE school_auth_sessions (
+      session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL, user_agent_hash TEXT, source_revision INTEGER NOT NULL, revoked_at TEXT
+    );
+    CREATE TABLE school_auth_rate_limits (
+      fingerprint TEXT PRIMARY KEY, window_started_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE school_auth_audit (
+      event_id TEXT PRIMARY KEY, user_id TEXT, event_type TEXT NOT NULL,
+      success INTEGER NOT NULL, detail_json TEXT
+    );
+  `);
+
+  const DB = {
+    prepare(sql) {
+      let args = [];
+      const statement = {
+        bind(...values) { args = values; return statement; },
+        async first() { return sqlite.prepare(sql).get(...args) ?? null; },
+        async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+        async run() {
+          const result = sqlite.prepare(sql).run(...args);
+          return { meta: { changes: Number(result.changes || 0), last_row_id: Number(result.lastInsertRowid || 0) } };
+        }
+      };
+      return statement;
+    },
+    async batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    }
+  };
+
+  function seedRow(table, row) {
+    sqlite.prepare(
+      "INSERT INTO school_rows(table_name,row_id,row_json,source_updated_at,row_revision,is_deleted) VALUES(?,?,?,CURRENT_TIMESTAMP,1,0)"
+    ).run(table, row.id, JSON.stringify(row));
+  }
+  return { DB, sqlite, seedRow };
+}
+
+async function seedIntegrationUser(sqlite, { id, username, role, classScope, password }) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await derive(password, salt);
+  sqlite.prepare(`
+    INSERT INTO school_auth_users
+      (user_id,username_norm,display_name,password_hash,password_salt,password_kdf,
+       password_iterations,role,class_scope_json,enabled,must_reset_password,source_revision)
+    VALUES(?,?,?,?,?,'PBKDF2-SHA256',310000,?,?,1,0,1)
+  `).run(id, username, username, hash, b64url(salt), role, JSON.stringify(classScope));
+}
+
+async function workerLogin(DB, username, password) {
+  const response = await worker.fetch(request("/auth/login", {
+    method: "POST", body: { username, password }
+  }), { DB });
+  assert.equal(response.status, 200, "synthetic test account should authenticate");
+  return (await response.json()).token;
+}
+
+test("isolated outage flow: teacher write is journaled, scoped, idempotent and visible to manager", {
+  skip: !IntegrationDatabaseSync
+}, async () => {
+  const { DB, sqlite, seedRow } = createSqliteD1Harness();
+  const password = "Strong-Test-Password-2026";
+  try {
+    seedRow("sa_classes", { id: "class-A", name: "Class A" });
+    seedRow("sa_classes", { id: "class-B", name: "Class B" });
+    seedRow("sa_students", { id: "student-A", class_id: "class-A", first_name: "Synthetic A" });
+    seedRow("sa_students", { id: "student-B", class_id: "class-B", first_name: "Synthetic B" });
+    await seedIntegrationUser(sqlite, {
+      id: "manager-user", username: "manager-fixture", role: "manager",
+      classScope: [], password
+    });
+    await seedIntegrationUser(sqlite, {
+      id: "teacher-a-user", username: "teacher-a-fixture", role: "teacher",
+      classScope: ["class-A"], password
+    });
+    await seedIntegrationUser(sqlite, {
+      id: "teacher-b-user", username: "teacher-b-fixture", role: "teacher",
+      classScope: ["class-B"], password
+    });
+
+    const managerToken = await workerLogin(DB, "manager-fixture", password);
+    const teacherAToken = await workerLogin(DB, "teacher-a-fixture", password);
+    const teacherBToken = await workerLogin(DB, "teacher-b-fixture", password);
+
+    const writeBody = {
+      id: "attendance-outage-fixture-001", student_id: "student-A",
+      class_id: "class-A", date: "2026-12-04", status: "present"
+    };
+    const write = () => worker.fetch(request("/rest/v1/sa_attendance", {
+      method: "POST", token: teacherAToken, body: writeBody
+    }), { DB });
+    const firstWrite = await write();
+    assert.equal(firstWrite.status, 200, await firstWrite.clone().text());
+    const replayWrite = await write();
+    assert.equal(replayWrite.status, 200, "same request must replay successfully");
+
+    const persisted = sqlite.prepare(
+      "SELECT row_json,row_revision,is_deleted FROM school_rows WHERE table_name='sa_attendance' AND row_id=?"
+    ).get(writeBody.id);
+    assert.ok(persisted, "teacher's attendance row must be persisted in standby storage");
+    assert.equal(persisted.row_revision, 1, "idempotent retry must not increment the revision");
+    assert.equal(Number(persisted.is_deleted), 0);
+    assert.equal(sqlite.prepare(
+      "SELECT COUNT(*) AS count FROM school_change_journal WHERE table_name='sa_attendance' AND row_id=?"
+    ).get(writeBody.id).count, 1, "exactly one durable outbound journal event is expected");
+
+    const forbiddenWrite = await worker.fetch(request("/rest/v1/sa_attendance", {
+      method: "POST", token: teacherAToken,
+      body: { ...writeBody, id: "attendance-outage-fixture-cross-class", student_id: "student-B", class_id: "class-B" }
+    }), { DB });
+    assert.equal(forbiddenWrite.status, 403);
+    assert.match(await forbiddenWrite.text(), /class_scope_denied/);
+
+    const managerRead = await worker.fetch(request(
+      "/rest/v1/sa_attendance?select=id,status,class_id", { token: managerToken }
+    ), { DB });
+    assert.equal(managerRead.status, 200);
+    const managerRows = await managerRead.json();
+    assert.deepEqual(managerRows.map(row => row.id), [writeBody.id],
+      "manager must immediately see the teacher's committed standby write");
+
+    const otherTeacherRead = await worker.fetch(request(
+      "/rest/v1/sa_attendance?select=id,status,class_id", { token: teacherBToken }
+    ), { DB });
+    assert.equal(otherTeacherRead.status, 200);
+    assert.deepEqual(await otherTeacherRead.json(), [],
+      "a teacher assigned to another class must not see the first teacher's row");
+
+    const authority = sqlite.prepare(
+      "SELECT authority_mode,baseline_complete,authority_epoch FROM school_migration_state WHERE id=1"
+    ).get();
+    assert.deepEqual(authority, {
+      id: 1, authority_mode: "backup_active", baseline_complete: 1, authority_epoch: 7
+    });
+  } finally {
+    sqlite.close();
+  }
+});
