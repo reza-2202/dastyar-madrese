@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v54-20261130-egress2';const BASE = '/dastyar-madrese/';
+const CACHE = 'dastyar-shell-v54-20261204-offline-export-fix1';const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE,
   BASE + 'index.html',
