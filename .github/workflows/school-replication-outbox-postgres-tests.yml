@@ -1,0 +1,147 @@
+name: School replication outbox PostgreSQL tests
+
+on:
+  push:
+    branches:
+      - school-failover-replication-core-20261202
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/replication-dispatch/**'
+      - 'supabase/functions/replication-verify-watermark/**'
+      - 'supabase/functions/replication-baseline/**'
+      - 'supabase/functions/replication-storage-baseline/**'
+      - 'cloudflare/worker/src/storage-replication.js'
+      - 'cloudflare/d1/migrations/0009_school_storage_mirror_manifest.sql'
+      - 'cloudflare/d1/migrations/0010_school_storage_baseline_completion.sql'
+      - 'cloudflare/d1/migrations/0015_school_pwa_alternate_conflict_targets.sql'
+      - 'cloudflare/d1/test/alternate-conflict-targets-assertions.sql'
+      - 'cloudflare/worker/src/postgrest-write-store.js'
+      - 'cloudflare/worker/test/postgrest-write-store.test.js'
+      - 'cloudflare/worker/test/storage-replication.test.js'
+      - 'cloudflare/worker/test/replication-outbox-postgres-*'
+      - '.github/workflows/school-replication-outbox-postgres-tests.yml'
+
+jobs:
+  postgres-outbox-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: school_failover_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d school_failover_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: school_failover_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client sqlite3
+      - name: Create minimal schema fixture
+        run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-fixture.sql
+      - name: Apply source outbox migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202150000_school_primary_replication_outbox.sql
+      - name: Apply consistent source baseline snapshot migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202170000_school_replication_consistent_baseline.sql
+      - name: Apply guarded backup-to-primary failback migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202190000_school_replication_failback_apply.sql
+      - name: Apply secure auth revision migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202224200_school_auth_replication_revision.sql
+      - name: Apply snapshot and catch-up fence migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203100000_school_replication_snapshot_fence.sql
+      - name: Apply event sequence transport migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203120000_school_replication_event_sequence_transport.sql
+      - name: Apply source watermark status migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203130000_school_replication_watermark_status.sql
+      - name: Apply bounded source watermark manifest migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203150000_school_replication_watermark_manifest.sql
+      - name: Apply active baseline start watermark read migration to isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203170000_school_replication_baseline_start_watermark_read.sql
+      - name: Verify transactional capture, redaction, revisions, dispatcher lease and baseline snapshot
+        run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/replication-outbox-postgres-assertions.sql
+      - name: Verify secure auth revision bumping and password redaction
+        run: psql -v ON_ERROR_STOP=1 -f cloudflare/worker/test/school-auth-revision-assertions.sql
+      - name: Verify concurrent writers are fenced by the snapshot watermark barrier
+        run: bash cloudflare/worker/test/replication-snapshot-barrier-concurrency.sh
+      - name: Verify private outbox is not readable by anon or authenticated
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $do$
+          BEGIN
+            IF has_table_privilege('anon','school_private.replication_outbox','SELECT') OR
+               has_table_privilege('authenticated','school_private.replication_outbox','SELECT') OR
+               has_table_privilege('anon','school_private.replication_baseline_rows','SELECT') OR
+               has_table_privilege('authenticated','school_private.replication_baseline_rows','SELECT') OR
+               has_function_privilege('anon','public.sa_replication_create_baseline_snapshot()','EXECUTE') OR
+               has_function_privilege('authenticated','public.sa_replication_create_baseline_snapshot()','EXECUTE') OR
+               has_function_privilege('anon','public.sa_replication_read_baseline_chunk(uuid,text,text,integer)','EXECUTE') OR
+               has_function_privilege('authenticated','public.sa_replication_read_baseline_chunk(uuid,text,text,integer)','EXECUTE') OR
+               has_function_privilege('anon','public.sa_replication_watermark_status(bigint)','EXECUTE') OR
+               has_function_privilege('authenticated','public.sa_replication_watermark_status(bigint)','EXECUTE') OR
+               has_function_privilege('anon','public.sa_replication_read_watermark_manifest(bigint,bigint,integer)','EXECUTE') OR
+               has_function_privilege('authenticated','public.sa_replication_read_watermark_manifest(bigint,bigint,integer)','EXECUTE') THEN
+              RAISE EXCEPTION 'public role can access private replication state or baseline functions';
+            END IF;
+          END $do$;
+          SQL
+      - name: Apply D1 replication migrations to isolated SQLite fixture
+        run: |
+          DB=/tmp/school-d1-replication-test.sqlite
+          sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-fixture.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0004_school_replication_core.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0005_school_replication_baseline.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0023_school_replication_baseline_input_fence.sql
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='school_replication_baseline_fences'")" = "1"
+          sqlite3 "$DB" < cloudflare/d1/migrations/0024_school_replication_watermark_proofs.sql
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='school_replication_watermark_proofs'")" = "1"
+          sqlite3 "$DB" < cloudflare/d1/migrations/0016_school_baseline_row_revisions.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0017_school_replication_event_sequence.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0018_school_replication_event_sequence_unique.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0006_school_auth_replication_revision.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0007_school_failback_queue.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0008_school_api_registry_live_tables.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0009_school_storage_mirror_manifest.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0010_school_storage_baseline_completion.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0011_school_parent_contacts_exact_pwa_shape.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0012_school_auth_snapshot_fencing.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0013_school_auth_sync_generation_lease.sql
+          sqlite3 "$DB" < cloudflare/d1/test/replication-migrations-assertions.sql
+          sqlite3 "$DB" < cloudflare/d1/migrations/0015_school_pwa_alternate_conflict_targets.sql
+          sqlite3 "$DB" < cloudflare/d1/test/alternate-conflict-targets-assertions.sql
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM school_rows WHERE table_name='sa_homework_tasks' AND is_deleted=0 AND json_extract(row_json,'$.guidance_id')='g-unique-1'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM school_rows WHERE table_name='sa_weekly_schedules' AND is_deleted=0 AND json_extract(row_json,'$.class_id')='class-unique-1' AND json_extract(row_json,'$.owner')='teacher-unique-1'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT row_json FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1'")" = '{"id":"att-1","status":"present"}'
+          test "$(sqlite3 "$DB" "SELECT is_deleted FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-deleted'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT row_revision FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-new'")" = "0"
+          test "$(sqlite3 "$DB" "SELECT row_revision FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT row_revision FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-deleted'")" = "2"
+          test "$(sqlite3 "$DB" "SELECT row_json FROM school_rows WHERE table_name='sa_attendance' AND row_id='att-1'")" = '{"id":"att-1","status":"present"}'
+          test "$(sqlite3 "$DB" "SELECT baseline_complete FROM school_migration_state WHERE id=1")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_auth_users') WHERE name='source_revision'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_auth_users') WHERE name='last_seen_sync_id'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='school_auth_sync_state'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM school_api_schema_registry WHERE table_name IN ('sa_achievements','sa_parent_portal_packages','sa_teacher_parent_link_permission')")" = "3"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM school_api_schema_registry WHERE table_name IN ('sa_achievements','sa_parent_portal_packages','sa_teacher_parent_link_permission') AND enabled<>0")" = "0"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM school_api_schema_registry WHERE table_name='sa_parent_contacts' AND enabled=0")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_change_journal') WHERE name LIKE 'failback_%'")" = "5"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_storage_mirror') WHERE name IN ('bucket_name','object_key','event_id','source_revision','content_sha256','is_deleted')")" = "6"
+          test "$(sqlite3 "$DB" "SELECT storage_complete FROM school_migration_state WHERE id=1")" = "0"
+          test "$(sqlite3 "$DB" "SELECT storage_change_sync_ready FROM school_migration_state WHERE id=1")" = "0"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM pragma_table_info('school_storage_mirror') WHERE name='baseline_id'")" = "1"
+          test "$(sqlite3 "$DB" "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='idx_school_change_primary_event_seq_unique'")" = "1"
+          test "$(sqlite3 "$DB" "PRAGMA integrity_check")" = "ok"
