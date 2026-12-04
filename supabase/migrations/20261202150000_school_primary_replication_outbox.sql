@@ -81,6 +81,80 @@ $strip$;
 
 REVOKE ALL ON FUNCTION school_private.strip_sensitive_jsonb(jsonb) FROM PUBLIC, anon, authenticated;
 
+-- Explicit, table-specific projection. Never serialize whole source rows.
+CREATE OR REPLACE FUNCTION school_private.replication_structured_payload(p_table text, p_row jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, school_private
+AS $payload$
+DECLARE
+  v_columns text[];
+  v_result jsonb;
+BEGIN
+  v_columns := CASE p_table
+    WHEN 'sa_achievements' THEN ARRAY['id','student_id','class_id','kind','status','title','category','reason','source_section','source_record_id','created_by','created_by_username','created_role','target_teacher_username','reviewed_by','reviewed_at','decision_text','award_type','medal_level','created_at','updated_at','date','manager_hidden','manager_hidden_by','manager_hidden_at']
+    WHEN 'sa_activities' THEN ARRAY['id','student_id','class_id','type','subject','weekday','date','level','notes','recorded_by','created_at','score','teacher_group']
+    WHEN 'sa_attendance' THEN ARRAY['id','student_id','class_id','date','status','recorded_by','created_at','weekday','notice_approved','notice_approved_by','notice_approved_at']
+    WHEN 'sa_class_homework' THEN ARRAY['id','class_id','class_name','title','items','assigned_by','assigned_username','assigned_at','due_date','active','created_at','updated_at']
+    WHEN 'sa_class_homework_feedback' THEN ARRAY['id','task_id','class_id','student_id','status','comment','teacher_username','teacher_name','created_at']
+    WHEN 'sa_classes' THEN ARRAY['id','label','grade','section','teacher_name','teacher_user']
+    WHEN 'sa_competencies' THEN ARRAY['id','student_id','name','level']
+    WHEN 'sa_discipline' THEN ARRAY['id','student_id','class_id','date','weekday','details','created_by','created_role','status','approved_by','approved_at','decision_text','created_at','category','feedback','invite_date','invite_time']
+    WHEN 'sa_evaluations' THEN ARRAY['id','student_id','class_id','month','subject','weekday','date','score','level','notes','recorded_by','created_at']
+    WHEN 'sa_homework_feedback' THEN ARRAY['id','task_id','student_id','class_id','status','comment','next_step','teacher_username','teacher_name','created_at']
+    WHEN 'sa_homework_tasks' THEN ARRAY['id','guidance_id','student_id','class_id','source_type','source_id','subject','homework','guidance','duration','assigned_by','assigned_role','assigned_at','due_date','active','created_at','updated_at','completed_at','completed_by','completed_role']
+    WHEN 'sa_messages' THEN ARRAY['id','sender_name','sender_username','sender_role','message_text','created_at','kind','recipient_usernames','class_ids','class_labels','share_enabled','read_by','from_user','to_user','body']
+    WHEN 'sa_scores' THEN ARRAY['id','student_id','subject','score','level','updated_at']
+    WHEN 'sa_student_guidance' THEN ARRAY['id','student_id','class_id','source_type','source_id','month','subject','guidance','homework','duration','created_by','created_role','created_at','updated_at']
+    WHEN 'sa_students' THEN ARRAY['id','first_name','last_name','code','class_id','father_name','created_at','nationality','birth_date']
+    WHEN 'sa_users' THEN ARRAY['id','username','full_name','role','class_ids','created_at']
+    WHEN 'sa_weekly_schedules' THEN ARRAY['id','class_id','owner','owner_name','updated_at','slots','created_at']
+    WHEN 'profiles' THEN ARRAY['id','full_name','role','class_name','created_at']
+    WHEN 'teacher_entries' THEN ARRAY['id','teacher_id','entry_type','entry_date','student_name','subject','details','created_at']
+    ELSE NULL
+  END;
+  IF v_columns IS NULL THEN
+    RAISE EXCEPTION 'Table is outside structured replication scope: %', p_table;
+  END IF;
+  SELECT COALESCE(jsonb_object_agg(key, school_private.strip_structured_jsonb(value)), '{}'::jsonb)
+    INTO v_result
+  FROM jsonb_each(COALESCE(p_row, '{}'::jsonb))
+  WHERE key = ANY(v_columns);
+  RETURN v_result;
+END;
+$payload$;
+
+CREATE OR REPLACE FUNCTION school_private.strip_structured_jsonb(p_value jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog, school_private
+AS $structured$
+DECLARE v_result jsonb;
+BEGIN
+  CASE jsonb_typeof(p_value)
+    WHEN 'object' THEN
+      SELECT COALESCE(jsonb_object_agg(key, school_private.strip_structured_jsonb(value)), '{}'::jsonb)
+      INTO v_result
+      FROM jsonb_each(p_value)
+      WHERE key !~* '(password|token|secret|authorization|credential|service[_-]?role|api[_-]?key|photo|image|certificate|file|storage|audio|video|media|attachment|path|url)';
+      RETURN v_result;
+    WHEN 'array' THEN
+      SELECT COALESCE(jsonb_agg(school_private.strip_structured_jsonb(value)), '[]'::jsonb)
+      INTO v_result
+      FROM jsonb_array_elements(p_value);
+      RETURN v_result;
+    ELSE
+      RETURN p_value;
+  END CASE;
+END;
+$structured$;
+
+REVOKE ALL ON FUNCTION school_private.replication_structured_payload(text,jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION school_private.strip_structured_jsonb(jsonb) FROM PUBLIC, anon, authenticated;
+
+
 CREATE OR REPLACE FUNCTION school_private.capture_replication_change()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -114,7 +188,7 @@ BEGIN
   -- Never copy the legacy plaintext teacher password or credential-like fields.
   -- This is a data safety boundary, not the long-term authentication design.
   v_payload := CASE WHEN v_operation = 'delete' THEN NULL ELSE
-    school_private.strip_sensitive_jsonb(v_row)
+    school_private.replication_structured_payload(TG_TABLE_NAME, v_row)
   END;
 
   INSERT INTO school_private.replication_row_revisions(table_name,row_id,revision,updated_at)
@@ -145,27 +219,12 @@ DO $$
 DECLARE
   v_table text;
   v_tables text[] := ARRAY[
-    'sa_achievements',
-    'sa_activities',
-    'sa_attendance',
-    'sa_class_homework',
-    'sa_class_homework_feedback',
-    'sa_classes',
-    'sa_competencies',
-    'sa_discipline',
-    'sa_documents',
-    'sa_evaluations',
-    'sa_finance',
-    'sa_homework_feedback',
-    'sa_homework_tasks',
-    'sa_messages',
-    'sa_scores',
-    'sa_shared_inbox_files',
-    'sa_student_guidance',
-    'sa_students',
-    'sa_teacher_parent_link_permission',
-    'sa_users',
-    'sa_weekly_schedules'
+    'profiles',
+    'sa_achievements','sa_activities','sa_attendance','sa_class_homework',
+    'sa_class_homework_feedback','sa_classes','sa_competencies','sa_discipline',
+    'sa_evaluations','sa_homework_feedback','sa_homework_tasks','sa_messages',
+    'sa_scores','sa_student_guidance','sa_students','sa_users',
+    'sa_weekly_schedules','teacher_entries'
   ];
 BEGIN
   FOREACH v_table IN ARRAY v_tables LOOP
