@@ -2281,6 +2281,14 @@ async function init(){
       return;
     }
     try{
+      if(localStorage.getItem('dastyar_server_restricted_v1')==='1'){
+        if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(true);
+        globalStatus(true);
+        updateLoginConnStatus('سرور پاسخ می‌دهد، اما سرویس به‌دلیل محدودیت سهمیه فقط در حالت ذخیره محلی است', false);
+        await restoreOfflineSnapshot();
+        if(typeof fillTeacherSelect==='function')fillTeacherSelect();
+        return;
+      }
       if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(false);
       const probe=await withTimeout(sb.from('sa_users').select('id').limit(1),12000,'timeout');
       if(probe.error)throw new Error(probe.error.message||'پایگاه‌داده پاسخ نداد');
@@ -2307,6 +2315,11 @@ async function init(){
       })();
     }catch(e){
       console.warn('اتصال پس‌زمینه برقرار نشد؛ رابط کاربری باز می‌ماند.',e);
+      if(isServerQuotaRestricted(e)){
+        localStorage.setItem('dastyar_server_restricted_v1','1');
+        if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(true);
+        updateLoginConnStatus('سرور پاسخ می‌دهد، اما سرویس به‌دلیل محدودیت سهمیه فقط در حالت ذخیره محلی است', false);
+      }
       globalStatus(true);
       updateLoginConnStatus('سرور در دسترس نیست — کار آفلاین فعال است', false);
       await restoreOfflineSnapshot();
@@ -11710,18 +11723,23 @@ function openDB(){return new Promise(function(resolve,reject){var req=indexedDB.
 function readAll(db,name){return new Promise(function(resolve,reject){if(!db.objectStoreNames.contains(name)){resolve([]);return}var req=db.transaction(name,'readonly').objectStore(name).getAll();req.onsuccess=function(){resolve(req.result||[])};req.onerror=function(){reject(req.error)}})}
 function readStudentsFromResponses(responses){var rows=[],snapshot=null;responses.forEach(function(r){if(!r)return;if(r.key==='__dastyar_full_snapshot__')snapshot=r.value;var key=String(r.key||'');if(/\/sa_students(?:\?|$)/.test(key)||/sa_students/.test(key)){var val=r.value;if(Array.isArray(val))rows=rows.concat(val);else if(val&&Array.isArray(val.data))rows=rows.concat(val.data)}});if(snapshot&&Array.isArray(snapshot.students))rows=rows.concat(snapshot.students);return rows}
 function mergeStudents(rows){var out=[],seen=new Set();rows.forEach(function(s){if(!s||typeof s!=='object')return;var key=String(s.id||s.national_id||s.nationality_id||s.code||[s.first_name,s.last_name,s.class_id].join('|'));if(!key||seen.has(key))return;seen.add(key);out.push(s)});return out}
-function setConnectionBox(online,message){
+function isServerQuotaRestricted(err){
+ var detail='';
+ try{detail=[err&&err.message,err&&err.details,err&&err.hint,err&&err.code].filter(Boolean).join(' ').toLowerCase();}catch(e){}
+ return !!(err&&Number(err.status)===402)||/exceed_egress_quota|service for this project is restricted|project is restricted|egress quota|quota exceeded/.test(detail);
+}
+function setConnectionBox(online,message,restricted){
  var box=el('login-conn-status');
- if(box){box.textContent=message||(online?'اتصال آنلاین فعال است':'حالت آفلاین فعال است');box.style.background=online?'#ecfdf5':'#fef2f2';box.style.color=online?'#065f46':'#991b1b';box.style.border='1px solid '+(online?'#a7f3d0':'#fecaca');box.style.padding='8px 10px';box.style.borderRadius='9px';box.style.marginTop='8px';box.style.lineHeight='1.7';}
+ if(box){box.textContent=message||(online?'اتصال آنلاین فعال است':'حالت آفلاین فعال است');box.style.background=restricted?'#fffbeb':(online?'#ecfdf5':'#fef2f2');box.style.color=restricted?'#92400e':(online?'#065f46':'#991b1b');box.style.border='1px solid '+(restricted?'#fcd34d':(online?'#a7f3d0':'#fecaca'));box.style.padding='8px 10px';box.style.borderRadius='9px';box.style.marginTop='8px';box.style.lineHeight='1.7';}
  var appStatus=el('dastyar-manual-state');if(appStatus){appStatus.title=message||'';}
- /* وضعیت اتصال زیر نام مدیر در صفحه اصلی نیز هم‌زمان با کلید تغییر کند */
+ /* وضعیت اتصال زیر نام مدیر نیز بین اتصال عادی، محدودیت سرویس و آفلاین تفکیک می‌شود */
  var dashboardStatus=document.querySelector('#page-dashboard .online');
- if(dashboardStatus){dashboardStatus.textContent=online?'اتصال به سرور برقرار است':'آفلاین — اطلاعات روی همین گوشی ذخیره می‌شود';dashboardStatus.style.background=online?'#dcfce7':'#fee2e2';dashboardStatus.style.color=online?'#166534':'#991b1b';dashboardStatus.style.border='1px solid '+(online?'#86efac':'#fecaca');}
- var headerUser=el('hu');if(headerUser){headerUser.title=online?'اتصال به سرور برقرار است':'حالت آفلاین فعال است';}
+ if(dashboardStatus){dashboardStatus.textContent=restricted?'سرور پاسخ می‌دهد؛ سرویس محدود است — ذخیره محلی':(online?'اتصال به سرور برقرار است':'آفلاین — اطلاعات روی همین گوشی ذخیره می‌شود');dashboardStatus.style.background=restricted?'#fef3c7':(online?'#dcfce7':'#fee2e2');dashboardStatus.style.color=restricted?'#92400e':(online?'#166534':'#991b1b');dashboardStatus.style.border='1px solid '+(restricted?'#fcd34d':(online?'#86efac':'#fecaca'));}
+ var headerUser=el('hu');if(headerUser){headerUser.title=message||(online?'اتصال به سرور برقرار است':'حالت آفلاین فعال است');}
 }
 function syncLabel(){var c=el('dastyar-connection-control');if(!c)return;var input=el('dastyar-manual-online'),state=el('dastyar-manual-state');var offline=!input.checked;state.textContent=offline?'آفلاین':'اتصال به سرور';state.className='dmc-state '+(offline?'offline':'online');input.setAttribute('aria-label',offline?'تغییر به حالت آنلاین':'تغییر به حالت آفلاین');c.setAttribute('data-mode',offline?'offline':'online');setConnectionBox(!offline,offline?'آفلاین — اطلاعات روی همین گوشی ذخیره می‌شود':'در حال بررسی اتصال به سرور…');}
-function addHeaderToggle(){var hdr=document.querySelector('#app .hdr');if(!hdr||el('dastyar-connection-control'))return;var logout=hdr.querySelector('button');var box=document.createElement('div');box.id='dastyar-connection-control';box.innerHTML='<span class="dmc-label">وضعیت اتصال</span><label class="dmc-switch"><input id="dastyar-manual-online" type="checkbox" role="switch"><span class="dmc-slider"></span></label><span id="dastyar-manual-state" class="dmc-state">آفلاین</span>';if(logout)hdr.insertBefore(box,logout);else hdr.appendChild(box);var saved=localStorage.getItem('dastyar_manual_offline')==='1';el('dastyar-manual-online').checked=!saved&&!!navigator.onLine;syncLabel();setConnectionBox(el('dastyar-manual-online').checked,el('dastyar-manual-online').checked?'در حال بررسی اتصال به سرور…':'آفلاین — تغییرات روی همین گوشی نگهداری می‌شوند.');el('dastyar-manual-online').addEventListener('change',async function(){var input=this,online=input.checked;input.disabled=true;
- if(!online){localStorage.setItem('dastyar_manual_offline','1');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();setConnectionBox(false,'حالت آفلاین دستی فعال است؛ تغییرات روی گوشی ذخیره می‌شوند و پس از اتصال همگام‌سازی خواهند شد.');input.disabled=false;return;}
+function addHeaderToggle(){var hdr=document.querySelector('#app .hdr');if(!hdr||el('dastyar-connection-control'))return;var logout=hdr.querySelector('button');var box=document.createElement('div');box.id='dastyar-connection-control';box.innerHTML='<span class="dmc-label">وضعیت اتصال</span><label class="dmc-switch"><input id="dastyar-manual-online" type="checkbox" role="switch"><span class="dmc-slider"></span></label><span id="dastyar-manual-state" class="dmc-state">آفلاین</span>';if(logout)hdr.insertBefore(box,logout);else hdr.appendChild(box);var saved=localStorage.getItem('dastyar_manual_offline')==='1',restrictedSaved=localStorage.getItem('dastyar_server_restricted_v1')==='1';el('dastyar-manual-online').checked=!saved&&!!navigator.onLine;if(restrictedSaved&&el('dastyar-manual-online').checked&&window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();if(restrictedSaved&&el('dastyar-manual-online').checked)setConnectionBox(true,'سرور پاسخ می‌دهد، اما سرویس به‌دلیل محدودیت سهمیه غیرفعال است؛ اطلاعات فقط روی گوشی ذخیره می‌شوند.',true);else setConnectionBox(el('dastyar-manual-online').checked,el('dastyar-manual-online').checked?'در حال بررسی اتصال به سرور…':'آفلاین — تغییرات روی همین گوشی نگهداری می‌شوند.');el('dastyar-manual-online').addEventListener('change',async function(){var input=this,online=input.checked;input.disabled=true;
+ if(!online){localStorage.setItem('dastyar_manual_offline','1');localStorage.removeItem('dastyar_server_restricted_v1');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();setConnectionBox(false,'حالت آفلاین دستی فعال است؛ تغییرات روی گوشی ذخیره می‌شوند و پس از اتصال همگام‌سازی خواهند شد.');input.disabled=false;return;}
  if(!navigator.onLine){input.checked=false;localStorage.setItem('dastyar_manual_offline','1');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();setConnectionBox(false,'اینترنت دستگاه وصل نیست؛ حالت آفلاین فعال ماند.');input.disabled=false;alert('اینترنت دستگاه وصل نیست؛ اطلاعات در صف محلی حفظ می‌شوند.');return;}
  try{
   if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(false);
@@ -11729,14 +11747,14 @@ function addHeaderToggle(){var hdr=document.querySelector('#app .hdr');if(!hdr||
   if(!client||!client.from)throw new Error('اتصال سرور هنوز آماده نیست؛ چند لحظه بعد دوباره تلاش کنید.');
   var probe=await Promise.race([client.from('sa_users').select('id').limit(1),new Promise(function(_,reject){setTimeout(function(){reject(new Error('پاسخ سرور دیر شد'))},10000)})]);
   if(probe&&probe.error)throw new Error(probe.error.message||'سرور پاسخ نامعتبر داد');
-  localStorage.setItem('dastyar_manual_offline','0');input.checked=true;syncLabel();
+  localStorage.setItem('dastyar_manual_offline','0');localStorage.removeItem('dastyar_server_restricted_v1');input.checked=true;syncLabel();
   var pendingCount=0;
   try{if(window.DastyarOffline&&window.DastyarOffline.sync)await Promise.race([window.DastyarOffline.sync(),new Promise(function(_,reject){setTimeout(function(){reject(new Error('زمان همگام‌سازی تمام شد'))},20000)})]);}catch(syncErr){console.warn('همگام‌سازی در پس‌زمینه ادامه می‌یابد:',syncErr);}
   try{if(window.DastyarOffline&&window.DastyarOffline.pending){var pending=await window.DastyarOffline.pending();pendingCount=pending.length||0;}}catch(_){ }
   if(typeof reloadAll==='function'&&typeof sb!=='undefined'&&sb&&typeof user!=='undefined'&&user){try{await reloadAll()}catch(reloadErr){console.warn(reloadErr)}}
   setConnectionBox(true,pendingCount?'سرور متصل است — حالت آنلاین فعال؛ '+pendingCount+' تغییر هنوز در صف همگام‌سازی است.':'سرور متصل است — حالت آنلاین فعال است.');
   if(pendingCount)alert('حالت آنلاین فعال شد و سرور پاسخ می‌دهد. '+pendingCount+' تغییر هنوز در صف همگام‌سازی است؛ اطلاعات صف حذف نشده است.');
- }catch(e){input.checked=false;localStorage.setItem('dastyar_manual_offline','1');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();setConnectionBox(false,'سرور پاسخ نمی‌دهد؛ حالت آفلاین فعال است و اطلاعات محلی حفظ می‌شود.');alert('اتصال سرور تأیید نشد؛ حالت آفلاین باقی ماند. '+(e.message||e));}
+ }catch(e){if(isServerQuotaRestricted(e)){localStorage.setItem('dastyar_manual_offline','0');localStorage.setItem('dastyar_server_restricted_v1','1');input.checked=true;if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();var restrictedMessage='سرور پاسخ می‌دهد، اما سرویس به‌دلیل محدودیت سهمیه غیرفعال است؛ اطلاعات فقط روی گوشی ذخیره می‌شوند و پس از رفع محدودیت قابل همگام‌سازی‌اند.';setConnectionBox(true,restrictedMessage,true);alert(restrictedMessage);}else{input.checked=false;localStorage.setItem('dastyar_manual_offline','1');localStorage.removeItem('dastyar_server_restricted_v1');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);syncLabel();setConnectionBox(false,'سرور پاسخ نمی‌دهد؛ حالت آفلاین فعال است و اطلاعات محلی حفظ می‌شود.');alert('اتصال سرور تأیید نشد؛ حالت آفلاین باقی ماند. '+(e.message||e));}}
  finally{input.disabled=false;}
  });}
 function addBackupButton(){var host=document.querySelector('#login-screen .login-card');if(!host||el('dastyar-backup-report-btn'))return;var block=document.createElement('div');block.style.cssText='margin-top:8px';block.innerHTML='<button type="button" id="dastyar-backup-report-btn" class="btn btn-s">📄 ایجاد نسخه پشتیبان دانش‌آموزان (PDF)</button><div id="dastyar-backup-report-status" style="font-size:.76rem;line-height:1.7;margin-top:5px;color:#475569"></div>';var original=el('dastyar-backup-status');if(original&&original.parentNode)original.parentNode.insertBefore(block,original.nextSibling);else host.appendChild(block);el('dastyar-backup-report-btn').addEventListener('click',createStudentBackup)}
