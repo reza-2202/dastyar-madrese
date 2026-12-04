@@ -17,7 +17,7 @@ test("Stage 5 CRUD matrix explicitly classifies all 25 canonical source tables p
   assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.sourceOnlyEntries, 7);
 });
 
-test("only the ten reviewed resources expose the three implemented CRUD operations", () => {
+test("only the fourteen reviewed resources expose the three implemented CRUD operations", () => {
   const enabled = new Set([
     "sa_classes", "sa_students", "sa_finance", "sa_homework_tasks", "sa_activities", "sa_attendance", "sa_class_homework", "sa_class_homework_feedback",
     "sa_competencies", "sa_discipline", "sa_evaluations", "sa_homework_feedback",
@@ -34,6 +34,25 @@ test("only the ten reviewed resources expose the three implemented CRUD operatio
   }
   assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledTables, 14);
   assert.equal(POSTGREST_CRUD_CAPABILITY_SUMMARY.enabledOperations, 40);
+});
+
+test("core school workflows are explicitly distinguished from blocked dependent services", () => {
+  for (const table of [
+    "sa_attendance", "sa_evaluations", "sa_discipline", "sa_finance",
+    "sa_scores", "sa_competencies", "sa_class_homework",
+    "sa_class_homework_feedback", "sa_homework_tasks", "sa_homework_feedback"
+  ]) {
+    assert.ok(["enabled", "partial"].includes(POSTGREST_CRUD_CAPABILITIES[table]?.status), table);
+  }
+
+  // A report card is a derived view over mirrored records, not an independent
+  // table. Its end-to-end rendering is still unverified.
+  assert.equal(POSTGREST_CRUD_CAPABILITIES.sa_documents.status, "disabled");
+  assert.equal(POSTGREST_CRUD_CAPABILITIES.sa_documents.reasonCode, "storage");
+  assert.equal(POSTGREST_CRUD_CAPABILITIES.sa_messages.status, "disabled");
+  assert.equal(POSTGREST_CRUD_CAPABILITIES.sa_messages.reasonCode, "messaging");
+  assert.equal(POSTGREST_CRUD_CAPABILITIES.sa_users.status, "disabled");
+  assert.equal(POSTGREST_CRUD_CAPABILITIES.sa_users.reasonCode, "identity");
 });
 
 test("noncanonical and sensitive resources have explicit non-generic classifications", () => {
