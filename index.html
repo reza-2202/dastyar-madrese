@@ -8500,7 +8500,7 @@ async function markSchoolDocumentServerDeleted(id){
  return true;
 }
 async function syncPendingSchoolDocumentDeletes(){
- if(!user||!sb||!navigator.onLine)return 0;
+ if(!user||!sb||!navigator.onLine||window.isOffline)return 0;
  let queue=[];try{queue=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');}catch(e){queue=[];}
  if(!Array.isArray(queue)||!queue.length)return 0;
  let done=0,keep=[];
@@ -9068,7 +9068,7 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   q.push({id:String(id),path:String(path),requested_by:String(user&&user.username||''),requested_role:String(user&&user.role||''),requested_at:new Date().toISOString()});
   try{localStorage.setItem('dastyar_pending_document_deletes_v1',JSON.stringify(q.slice(-500)));return true;}catch(e){console.warn('document delete queue',e);return false;}
  }
- if(!navigator.onLine||!sb){
+ if(!navigator.onLine||!sb||window.isOffline){
   if(!savePendingDelete()){toast('حذف آفلاین در صف ذخیره نشد؛ اینترنت را وصل کنید و دوباره حذف کنید.');return;}
   await finishLocalCleanup();
   toast('از این دستگاه حذف شد؛ حذف قطعی از سرور به‌محض اتصال اینترنت خودکار انجام می‌شود.');
@@ -9099,11 +9099,22 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
  }catch(e){
   console.error('Document deletion',e);
-  toast('حذف کامل نشد؛ فایل در فهرست باقی ماند تا دوباره تلاش شود. خطا: '+(e.message||e));
+  // If the server is unavailable or the app is in local-only mode, queue the remote delete and clean up locally.
+  // The tombstone and queue keep the deleted file and its Base64 payload out of subsequent offline exports.
+  if(savePendingDelete()){
+   await finishLocalCleanup();
+   toast('از این دستگاه حذف شد؛ حذف قطعی از سرور پس از اتصال واقعی به‌صورت خودکار تلاش می‌شود.');
+   try{await loadSchoolDocuments();}catch(refreshError){}
+   try{if(typeof renderPaperStats==='function')renderPaperStats();}catch(refreshError){}
+   try{if(typeof renderTeacherNotices==='function')renderTeacherNotices();}catch(refreshError){}
+   try{if(typeof refreshDash==='function')refreshDash();}catch(refreshError){}
+   return;
+  }
+  toast('حذف محلی در صف ذخیره نشد؛ فایل هنوز باقی است. خطا: '+(e.message||e));
  }
 }
 
-async function loadSchoolMessages(){
+async function loadSchoolMessages()
  const box=document.getElementById('chat-list');if(!box||!sb||!user)return;box.innerHTML='در حال دریافت پیام‌ها...';
  const {data,error}=await sb.from('sa_messages').select('id,kind,sender_name,sender_username,created_at,message_text,audio_url').eq('kind','chat').order('created_at',{ascending:true}).limit(200);
  if(error){box.textContent='خطا در دریافت پیام‌ها: '+error.message;return;}
