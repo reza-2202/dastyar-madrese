@@ -3,6 +3,7 @@ import { authorizeBackupMutation } from "./postgrest-write-authorization.js";
 import { commitJournaledBackupMutation, readJournaledBackupMutationReplay } from "./postgrest-write-store.js";
 import { json } from "./replication-ingest.js";
 import { prepareSourceCompatibleRow } from "./postgrest-source-validation.js";
+import { POSTGREST_CRUD_CAPABILITIES } from "./postgrest-crud-capabilities.js";
 
 const MAX_BODY_BYTES = 50 * 1024;
 
@@ -273,6 +274,11 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   const operation = method === "POST"
     ? (request.headers.get("Prefer") || "").includes("resolution=merge-duplicates") ? "upsert" : "insert"
     : method === "PATCH" ? "update" : "delete";
+  const capability = POSTGREST_CRUD_CAPABILITIES[plan.table];
+  const requiredCapabilities = operation === "upsert" ? ["insert", "update"] : [operation];
+  if (!capability || requiredCapabilities.some(name => capability[name] !== true)) {
+    return fail(capability?.reason || "crud_operation_not_enabled", 501, origin);
+  }
   const conflictTarget = operation === "upsert" ? url.searchParams.get("on_conflict") : null;
   const stableIdSeed = requestedIdempotencyKey ||
     await defaultIdempotencyKey(actor, method, url.href, bodyResult.raw);
