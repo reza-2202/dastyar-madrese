@@ -23,6 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verify the live PWA shell is unchanged from main
+        run: |
+          git fetch origin main --depth=1
+          git diff --exit-code FETCH_HEAD HEAD -- index.html sw.js
       - name: Generate Supabase-authoritative D1 lab schema
         run: node cloudflare/d1/lab/generate-supabase-authoritative-d1-schema.mjs
       - name: Verify D1 table and column inventory against authoritative Supabase schema
