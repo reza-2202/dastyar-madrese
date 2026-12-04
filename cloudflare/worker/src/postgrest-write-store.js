@@ -35,6 +35,38 @@ async function digest(value) {
   return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
+// Read a previously committed mutation before checking the current row image.
+// This is required for DELETE retries: the first successful delete leaves a
+// tombstone, so a replay must be recognized before the handler returns 404.
+export async function readJournaledBackupMutationReplay({
+  DB, actor, table, rowId, operation, payload = null, schemaVersion = 1,
+  conflictTarget = null, idempotencyKey, idempotencyPayload = undefined,
+}) {
+  if (!DB || typeof DB.prepare !== "function" || !validActor(actor) ||
+      typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{16,128}$/.test(idempotencyKey)) {
+    return null;
+  }
+  const requestHash = await digest(stableJson({
+    actorUserId: actor.userId, table, rowId: rowId ?? null, operation,
+    payload: idempotencyPayload === undefined ? payload : idempotencyPayload,
+    schemaVersion, conflictTarget,
+  }));
+  const saved = await DB.prepare(
+    "SELECT request_hash,response_json FROM school_mutation_idempotency WHERE actor_user_id=? AND idempotency_key=?"
+  ).bind(actor.userId, idempotencyKey).first();
+  if (!saved) return null;
+  if (saved.request_hash !== requestHash) return result(false, 409, "idempotency_key_reused_with_different_request");
+  try {
+    const cached = JSON.parse(saved.response_json);
+    if (!cached || typeof cached !== "object" || Array.isArray(cached)) {
+      return result(false, 500, "stored_idempotency_response_invalid");
+    }
+    return { ...cached, replayed: true };
+  } catch {
+    return result(false, 500, "stored_idempotency_response_invalid");
+  }
+}
+
 /**
  * Durable D1 mutation primitive called only after the HTTP handler has completed
  * per-table role/class/ownership authorization and source-compatible validation.
@@ -121,20 +153,10 @@ export async function commitJournaledBackupMutation({
   const readIdempotency = async () => DB.prepare(
     "SELECT request_hash,response_json FROM school_mutation_idempotency WHERE actor_user_id=? AND idempotency_key=?"
   ).bind(actor.userId, idempotencyKey).first();
-  const replayIdempotency = async () => {
-    const saved = await readIdempotency();
-    if (!saved) return null;
-    if (saved.request_hash !== requestHash) return result(false, 409, "idempotency_key_reused_with_different_request");
-    try {
-      const cached = JSON.parse(saved.response_json);
-      if (!cached || typeof cached !== "object" || Array.isArray(cached)) {
-        return result(false, 500, "stored_idempotency_response_invalid");
-      }
-      return { ...cached, replayed: true };
-    } catch {
-      return result(false, 500, "stored_idempotency_response_invalid");
-    }
-  };
+  const replayIdempotency = async () => readJournaledBackupMutationReplay({
+    DB, actor, table, rowId, operation, payload, schemaVersion, conflictTarget,
+    idempotencyKey, idempotencyPayload
+  });
   const replay = await replayIdempotency();
   if (replay) return replay;
   const conflictKey = conflictTarget === null ? null : table + ":" + conflictTarget;
