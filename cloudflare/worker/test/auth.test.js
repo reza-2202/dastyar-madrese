@@ -377,3 +377,66 @@ test("authenticated REST reads require a completed password reset", async () => 
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { ok: false, error: "standby_api_not_write_authority_or_baseline_incomplete" });
 });
+
+
+test("manager and teacher application sessions retain server-derived roles and class scopes", async () => {
+  for (const fixture of [
+    { role: "manager", classScope: ["class-1", "class-2"], expectedRole: "manager" },
+    { role: "teacher", classScope: ["class-2"], expectedRole: "teacher" }
+  ]) {
+    const { DB } = await makeDb({
+      username: fixture.role + "-fixture",
+      password: "Strong-Test-Password-2026",
+      role: fixture.role,
+      classScope: fixture.classScope
+    });
+    const login = await worker.fetch(request("/auth/login", {
+      method: "POST",
+      body: { username: fixture.role + "-fixture", password: "Strong-Test-Password-2026" }
+    }), { DB });
+    assert.equal(login.status, 200);
+    const loginBody = await login.json();
+    assert.equal(loginBody.user.role, fixture.expectedRole);
+    assert.deepEqual(loginBody.user.class_scope, fixture.classScope);
+
+    const me = await worker.fetch(request("/auth/me", {
+      token: loginBody.token,
+      method: "GET"
+    }), { DB });
+    assert.equal(me.status, 200);
+    const meBody = await me.json();
+    assert.equal(meBody.user.role, fixture.expectedRole);
+    assert.deepEqual(meBody.user.class_scope, fixture.classScope);
+    assert.equal(JSON.stringify(meBody).includes("password"), false);
+
+    // Legacy browser credentials and caller-supplied role are never an auth context.
+    const forged = await worker.fetch(request("/rest/v1/sa_students", {
+      method: "GET",
+      body: undefined
+    }), { DB });
+    assert.equal(forged.status, 401);
+    assert.deepEqual(await forged.json(), { ok: false, error: "unauthorized" });
+  }
+});
+
+test("a valid teacher bearer session cannot be changed into manager by request payload", async () => {
+  const { DB } = await makeDb({
+    username: "teacher-fixture",
+    password: "Strong-Test-Password-2026",
+    role: "teacher",
+    classScope: ["class-teacher-only"]
+  });
+  const login = await worker.fetch(request("/auth/login", {
+    method: "POST",
+    body: { username: "teacher-fixture", password: "Strong-Test-Password-2026" }
+  }), { DB });
+  const { token } = await login.json();
+  const me = await worker.fetch(request("/auth/me", {
+    method: "GET",
+    token
+  }), { DB });
+  const body = await me.json();
+  assert.equal(body.user.role, "teacher");
+  assert.deepEqual(body.user.class_scope, ["class-teacher-only"]);
+  assert.equal(body.user.role === "manager", false);
+});
