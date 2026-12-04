@@ -3832,10 +3832,10 @@ function updateOfflineExportCardAvailability(){
   var small=card.querySelector('.l small');
   if(small) small.textContent=offline?'فقط داده آفلاین':'غیرفعال — سرور وصل است';
 }
-async function exportOfflineTeacherPack(){
+async function exportOfflineTeacherPack(mode){
   try{
-    if(!isAppOfflineNow()){
-      if(typeof toast==='function')toast('سرور وصل است؛ خروجی آفلاین لازم نیست و غیرفعال است');
+    if(mode!=='share'&&!isAppOfflineNow()){
+      if(typeof toast==='function')toast('سرور وصل است؛ دانلود بسته آفلاین فقط هنگام قطع اتصال فعال است');
       updateOfflineExportCardAvailability();return;
     }
     var u=window.user||user;if(!u){if(typeof toast==='function')toast('ابتدا وارد شوید');return;}
