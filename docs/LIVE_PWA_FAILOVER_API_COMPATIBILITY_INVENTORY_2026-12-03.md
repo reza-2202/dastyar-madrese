@@ -25,8 +25,12 @@ RPCs found:
 - `get_parent_portal_package_mode`
 - `refresh_parent_portal_package`
 - `sa_achievements_save`
+- `sa_achievements_list`
+- `sa_achievements_delete`
+- `sa_achievements_manager_hide`
+- `sa_achievements_review`
 
-The scan found 11 RPC call sites covering the 10 distinct names listed above. RPC argument and response contracts must be reviewed individually before implementing any RPC. RPC argument and response contracts must be reviewed individually before implementing any RPC.
+The scan found 14 distinct RPC names across the live PWA, including four achievement RPCs omitted from the earlier inventory. Each RPC argument, response, authorization, and side-effect contract must be reviewed individually before implementing it.
 
 ## Existing Worker routing and closed gates
 - `GET /rest/v1/<table>` is routed to the PostgREST read handler.
