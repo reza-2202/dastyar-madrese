@@ -25,6 +25,31 @@ test("teacher can write only within an assigned class", async () => {
     payload:{id:"a2",class_id:"class-b",status:"present"},actor:teacher})).error,"class_scope_denied");
 });
 
+test("teacher cannot take over an out-of-scope row through primary-key upsert", async () => {
+  const DB = fakeDb({
+    "sa_attendance:a1": stored({ id:"a1", class_id:"class-b", status:"present" })
+  });
+  const result = await authorizeBackupMutation({
+    DB, table:"sa_attendance", rowId:"a1", operation:"upsert",
+    payload:{ class_id:"class-a", status:"absent" }, actor:teacher
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "class_scope_denied");
+});
+
+test("teacher cannot move an existing row between classes they both teach", async () => {
+  const multiClassTeacher = { ...teacher, classScope:["class-a","class-b"] };
+  const DB = fakeDb({
+    "sa_attendance:a1": stored({ id:"a1", class_id:"class-a", status:"present" })
+  });
+  const result = await authorizeBackupMutation({
+    DB, table:"sa_attendance", rowId:"a1", operation:"update",
+    payload:{ class_id:"class-b", status:"absent" }, actor:multiClassTeacher
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "class_scope_reassignment_forbidden");
+});
+
 test("student_id is resolved against authoritative student row, not payload class_id", async () => {
   const DB = fakeDb({"sa_students:student-1":stored({id:"student-1",class_id:"class-b"})});
   const result = await authorizeBackupMutation({DB,table:"sa_attendance",operation:"insert",
