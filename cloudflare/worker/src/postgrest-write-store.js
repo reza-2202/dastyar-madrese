@@ -78,7 +78,7 @@ async function findConflictRow(DB, table, target, payload) {
  */
 export async function commitJournaledBackupMutation({
   DB, table, rowId, operation, payload = null, actor, schemaVersion = 1,
-  conflictTarget = null, idempotencyKey = null,
+  conflictTarget = null, idempotencyKey = null, idempotencyPayload = undefined,
 }) {
   if (!DB || typeof DB.prepare !== "function" || typeof DB.batch !== "function") {
     return result(false, 503, "backup_database_unavailable");
@@ -109,9 +109,14 @@ export async function commitJournaledBackupMutation({
     return result(false, 400, "unsupported_mutation");
   }
   if (schemaVersion !== 1) return result(false, 409, "unsupported_schema_version");
+  // Hash the caller's original request payload for replay identity. The stored
+  // row may contain server-generated defaults (for example created_at) or a
+  // merged pre-update image; those values must not change the idempotency hash
+  // when the same client request is retried after a network interruption.
   const requestHash = await digest(stableJson({
     actorUserId: actor.userId, table, rowId: rowId ?? null, operation,
-    payload, schemaVersion, conflictTarget,
+    payload: idempotencyPayload === undefined ? payload : idempotencyPayload,
+    schemaVersion, conflictTarget,
   }));
   const readIdempotency = async () => DB.prepare(
     "SELECT request_hash,response_json FROM school_mutation_idempotency WHERE actor_user_id=? AND idempotency_key=?"
