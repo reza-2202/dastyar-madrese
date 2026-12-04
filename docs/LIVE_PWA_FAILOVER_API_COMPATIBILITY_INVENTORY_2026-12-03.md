@@ -6,7 +6,7 @@ This is a read-only inventory of the current `index.html` and the isolated branc
 ## Live PWA call surface
 Static scan of the current `index.html` found:
 - 187 direct `.from(...)` call sites across 20 distinct resource names (one is the Storage bucket alias `teacher-documents`, not a PostgREST table).
-- 11 RPC call sites covering 10 distinct RPC names.
+- 11 statically detected RPC call sites; follow-up inspection of literal/dynamic achievement references confirms 14 distinct RPC names in the complete PWA RPC contract.
 - 9 Storage `.from(...)` call sites, all using bucket `teacher-documents`.
 - 1 Realtime channel name: `dastyar-school-dashboard-live-counters`.
 - No `.functions.invoke(...)` call sites detected.
@@ -58,7 +58,7 @@ The scan found 14 distinct RPC names across the live PWA, including four achieve
 7. Only after compatibility, security, baseline, reverse-sync, and full outage/failback tests pass should production configuration or cutover be considered, with explicit owner approval.
 
 ## Current conclusion
-The isolated branch is materially advanced but is not yet a usable standby for the live PWA. The highest-impact blockers are RPC (11 names), Realtime (one dashboard channel), and exact PWA CRUD compatibility. No production changes were made by this inventory.
+The isolated branch is materially advanced but is not yet a usable standby for the live PWA. The highest-impact blockers are RPC (14 names), Realtime (one dashboard channel), and exact PWA CRUD compatibility. No production changes were made by this inventory.
 
 
 ## Follow-up — payload-free message deletion invalidation (2026-12-03)
@@ -66,3 +66,16 @@ The isolated branch is materially advanced but is not yet a usable standby for t
 The isolated Worker change feed now emits a table-only `sa_messages` invalidation to teacher sessions when a backup-side message deletion is journaled. Delete events intentionally contain no row payload, so the feed does not disclose message IDs, text, recipients, or audio URLs. The subsequent authenticated PostgREST read remains responsible for enforcing participant/class scope. This avoids leaving a teacher's inbox stale after a manager deletes an urgent notice.
 
 Coverage added in `cloudflare/worker/test/realtime-changes.test.js`: a teacher receives only `changed_tables:["sa_messages"]` and the opaque cursor for a deletion event with a null payload. The Worker safety workflow passed on the test commit. This is a server-side feed behavior improvement only; the PWA is not yet wired to poll/subscribe to the standby feed, and message CRUD remains disabled pending its separate source authorization and read-state parity review.
+
+
+## Follow-up — exact RPC signature registry (2026-12-04)
+
+The Worker now imports the live PWA RPC argument contract and derives its fail-closed capability registry directly from that source. This prevents the registry from drifting independently of `live-api-contract.js`.
+
+- All 14 PWA RPC names and their exact argument names are represented.
+- All 14 remain disabled; none has authorization parity verified.
+- Every current PWA RPC signature includes legacy `p_username` and `p_password` arguments. The Worker requires an opaque bearer session instead and explicitly does not accept those browser-supplied credentials as an authorization substitute.
+- Tests assert exact key/argument parity between the source contract and the capability registry, and exercise every inventoried `/rest/v1/rpc/<name>` route to ensure it remains fail-closed.
+- This is a contract-drift and safety improvement, not RPC implementation or PWA integration. Converting these routines safely requires a session-aware adapter and individually verified role, class, audit, token, and side-effect semantics.
+
+The new registry and tests are on the isolated branch only. Production remains unchanged.
