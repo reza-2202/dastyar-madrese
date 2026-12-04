@@ -2812,6 +2812,9 @@ async function reloadAll(){
     } else next=prev;
     cache[name]=next;
   });
+  // بارگذاری کامل موفق، کش اطلاعات مرجع را تازه می‌کند تا ensure* درخواست تکراری نسازند.
+  if(u&&!u.error&&Array.isArray(u.data))__dastyarUsersFetchAt=Date.now();
+  if(s&&!s.error&&Array.isArray(s.data))__dastyarStudentsFetchAt=Date.now();
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
   try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
