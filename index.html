@@ -515,10 +515,21 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
       if(String(originalHeaders.Authorization||'')!=='Bearer '+activeApiKey)throw new Error('اعتبارنامه عملیات با اتصال فعلی مدرسه مطابقت ندارد.');
       var filters=Array.isArray(source.filters)?clone(source.filters):[];
       if(method==='PATCH'||method==='DELETE'){
-        if(!filters.length||filters.some(function(f){return !f||f.type!=='eq'||!/^[a-z][a-z0-9_]*$/i.test(String(f.col||''))||f.val==null||typeof f.val==='object';}))
-          throw new Error('شرط ویرایش یا حذف معتبر و محدودکننده نیست.');
-        var strong=filters.some(function(f){return ['id','code','national_id','nationality_id'].indexOf(String(f.col))>=0;});
-        var attendanceComposite=table==='sa_attendance'&&['class_id','date','student_id'].every(function(col){return filters.some(function(f){return String(f.col)===col;});});
+        // فیلترهای محدودکنندهٔ پشتیبانی‌شده در صف آفلاین: eq و in؛ فیلترهای نمایشی مثل order/limit مجاز نیستند.
+        if(!filters.length||filters.some(function(f){
+          if(!f||!/^[a-z][a-z0-9_]*$/i.test(String(f.col||'')))return true;
+          if(f.type==='eq')return f.val==null||typeof f.val==='object'||String(f.val)==='';
+          if(f.type==='in')return !Array.isArray(f.val)||!f.val.length||f.val.length>500||f.val.some(function(v){return v==null||typeof v==='object'||String(v)==='';});
+          return true;
+        }))throw new Error('شرط ویرایش یا حذف معتبر و محدودکننده نیست.');
+        var strong=filters.some(function(f){
+          return ['id','code','national_id','nationality_id'].indexOf(String(f.col))>=0&&
+            (f.type==='eq'||(f.type==='in'&&Array.isArray(f.val)&&f.val.length>0));
+        });
+        var classFilter=filters.find(function(f){return f.type==='eq'&&String(f.col)==='class_id';});
+        var dateFilter=filters.find(function(f){return f.type==='eq'&&String(f.col)==='date';});
+        var studentFilter=filters.find(function(f){return String(f.col)==='student_id'&&(f.type==='eq'||f.type==='in');});
+        var attendanceComposite=table==='sa_attendance'&&!!classFilter&&!!dateFilter&&!!studentFilter;
         if(!strong&&!attendanceComposite)throw new Error('برای ویرایش یا حذف باید شناسه یکتا یا ترکیب کلاس، تاریخ و دانش‌آموز مشخص باشد.');
       }
       if(method!=='DELETE'&&(source.payload==null||!(Array.isArray(source.payload)||typeof source.payload==='object')))throw new Error('اطلاعات عملیات نوشتن ناقص است.');
