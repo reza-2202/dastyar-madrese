@@ -6,7 +6,12 @@ const TABLES = new Set(Object.keys(PWA_API_SCHEMA));
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FILTER_OPERATORS = new Set(["eq","neq","gt","gte","lt","lte","like","ilike","is","in"]);
 function invalid(reason) { const error = new TypeError(reason); error.code = "invalid_postgrest_query"; throw error; }
-function decodeValue(value) { try { return decodeURIComponent(value.split("+").join("%20")); } catch { return invalid("malformed_query_encoding"); } }
+// URLSearchParams has already decoded query values. Decoding a second time
+// corrupts literal PostgREST wildcards such as %term% and can reject valid UTF-8.
+function decodeValue(value) {
+  if ([...value].some(char => char.charCodeAt(0) < 32)) return invalid("invalid_filter_value");
+  return value;
+}
 function parseFilter(raw) {
   const dot = raw.indexOf("."); if (dot <= 0) return invalid("filter_operator_required");
   const column = raw.slice(0,dot), expression = raw.slice(dot+1);
