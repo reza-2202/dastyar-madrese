@@ -86,3 +86,21 @@ Worker suite: 281 tests passed, 0 failed.
 This is a focused synthetic test of one REST resource (attendance), not a full reproduction of the existing PWA. It does not prove the PWA is connected to the Worker, nor does it test all fourteen REST resources, the 14 legacy RPCs, Storage, Edge Functions, Realtime refresh lifecycle, browser reload/session persistence, Android offline queue replay, a real Supabase outage, reverse replication into Supabase, or final failback conflict handling.
 
 The original integration blockers and release gate remain in force. Do not wire the bridge into index.html, configure production secrets, promote production D1, deploy the candidate, or enable teacher traffic until those remaining gates have passed and the user has separately authorized production changes.
+
+
+## 2026-12-04 — weekly schedule outage-path integration test
+
+Added `cloudflare/worker/test/weekly-schedule-outage.test.js` on the isolated candidate branch. This executes the actual Worker HTTP router, opaque-session login, weekly-schedule PostgREST upsert, source-compatible validation, teacher owner/class authorization, D1 journal/idempotency and manager read path against a fresh in-memory SQLite database.
+
+Verified:
+- Teacher A can upsert a synthetic schedule for their assigned class.
+- An exact retry is idempotent: the row remains at revision 1 and exactly one journal event exists.
+- Manager immediately reads the committed schedule, including its JSON `slots` value.
+- A teacher assigned to another class cannot read the schedule.
+- Teacher A cannot write a schedule for class B; the request is rejected and no second row is persisted.
+
+GitHub Actions:
+- Worker safety run `47306381786`: success; 282 tests passed, 0 failed, 0 skipped. The new weekly-schedule integration test ran as test 261 and passed.
+- Backend contract run `47306381814`: success.
+
+This is still a synthetic D1 outage-path test. It does not connect the live PWA, verify actual teacher browser requests, exercise Supabase RPC/Storage/Edge Functions/Realtime, or prove reverse replication/failback. No production service, D1 data, secrets, live PWA file, or teacher traffic was changed.
