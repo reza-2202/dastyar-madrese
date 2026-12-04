@@ -41,6 +41,29 @@ DECLARE
   v_watermark_leases bigint;
   v_watermark_retry bigint;
 BEGIN
+  IF school_private.replication_structured_payload('sa_students',
+      '{"id":"student-1","first_name":"Test","birth_date":"1390/01/01","photo_path":"private/photo.jpg"}'::jsonb) ? 'photo_path' THEN
+    RAISE EXCEPTION 'student photo path leaked into structured projection';
+  END IF;
+  IF school_private.replication_structured_payload('sa_achievements',
+      '{"id":"award-1","title":"commendation","medal_image_url":"private/medal.png","certificate_path":"private/cert.pdf"}'::jsonb)
+      ?| ARRAY['medal_image_url','certificate_path'] THEN
+    RAISE EXCEPTION 'certificate media reference leaked into structured projection';
+  END IF;
+  IF school_private.replication_structured_payload('sa_messages',
+      '{"id":"message-1","body":"notice","audio_url":"private/audio.mp3"}'::jsonb) ? 'audio_url' THEN
+    RAISE EXCEPTION 'message audio reference leaked into structured projection';
+  END IF;
+  IF school_private.replication_structured_payload('sa_class_homework',
+      '{"id":"task-1","items":[{"title":"math","file_path":"private/file.pdf","text":"solve"}]}'::jsonb)
+      -> 'items' -> 0 ? 'file_path' THEN
+    RAISE EXCEPTION 'nested homework file reference leaked into structured projection';
+  END IF;
+  IF school_private.replication_structured_payload('teacher_entries',
+      '{"id":9007199254740993,"details":"teacher entry"}'::jsonb) ->> 'id' <> '9007199254740993' THEN
+    RAISE EXCEPTION 'bigint teacher entry identity lost precision';
+  END IF;
+
   SELECT count(*) INTO v_count FROM school_private.replication_outbox;
   IF v_count <> 4 THEN RAISE EXCEPTION 'expected 4 in-scope outbox events, got %',v_count; END IF;
 
