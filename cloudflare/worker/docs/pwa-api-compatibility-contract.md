@@ -2,12 +2,12 @@
 
 Status: inventory only; this document does not enable teacher traffic or change the live app.
 
-Source inspected: `index.html` on branch `school-failover-replication-core-20261202`.
+Source inspected: the live `main` branch `index.html` blob `99ac638f11e4374c8ea9a0fbdbc8ead34cd14b70` (read-only).
 The PWA currently creates its production Supabase client and calls the Supabase Data API, Storage API, Edge Functions, and Realtime. A backup Worker that only implements authentication and replication endpoints is **not** a compatible replacement.
 
 ## 1. PostgREST tables observed in the PWA
 
-A source scan of `index.html` found 19 distinct direct `.from(...)` targets (18 school tables plus the `teacher-documents` Storage bucket name appearing in the scan). The school data/API contract below contains 22 logical table names after also accounting for migration allowlists, local cache mappings, and Realtime subscriptions. These sets must not be conflated: only actual PostgreSQL relations with verified DDL may be enabled in the REST gateway:
+A fresh scan of the current live `index.html` found 20 distinct `.from(...)` targets: 19 table names and the `teacher-documents` Storage bucket (the bucket call is not a PostgREST relation). The 22-name logical school API inventory below also includes migration and RPC resources not directly accessed through `.from(...)`. A read-only query of the live Supabase `public` schema on 2026-12-04 confirmed 21 of the 22 logical names are actual relations; `sa_parent_contacts` is absent. The PWA has a local fallback for parent contacts, so the Worker must not invent a D1-only server relation. Only verified PostgreSQL relations may be exposed by the REST gateway:
 
 - `sa_users`
 - `sa_classes`
