@@ -2,6 +2,13 @@ name: Isolated PostgreSQL to D1 replication E2E
 
 on:
   workflow_dispatch:
+  # One controlled network rehearsal on the candidate branch. The lab D1 is
+  # intentionally one-shot; subsequent runs require an explicit lab reset.
+  push:
+    branches:
+      - school-failover-release-candidate-20261204
+    paths:
+      - cloudflare/worker/scripts/postgres-replication-e2e.mjs
 
 permissions:
   contents: read
@@ -12,8 +19,6 @@ concurrency:
 
 jobs:
   postgres-to-worker:
-    # This network test must run from the isolated release-candidate branch.
-    # It must never silently test an older branch or the production main branch.
     if: github.ref == 'refs/heads/school-failover-release-candidate-20261204'
     runs-on: ubuntu-latest
     timeout-minutes: 10
