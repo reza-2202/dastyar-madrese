@@ -76,3 +76,57 @@ test("manager role and class scope are translated to the existing PWA identity s
   assert.deepEqual(result.data.class_ids, ["c1", "c2"]);
   assert.equal(result.data.full_name, "School Manager");
 });
+
+
+test("adapter sends bounded read, insert, update, and delete requests with the opaque session", async () => {
+  const calls = [];
+  const fake = fakeFetch({
+    "/auth/login": () => new Response(JSON.stringify({
+      ok: true, token: "C".repeat(48), expires_at: "2030-01-01T00:00:00.000Z",
+      user: { id: "teacher-1", username: "teacher", role: "teacher", class_scope: ["c1"] }
+    })),
+    "/rest/v1/sa_attendance": ({ options, url }) => {
+      calls.push({ method: options.method || "GET", url, body: options.body, headers: options.headers });
+      if (options.method === "POST") return new Response(JSON.stringify([{ id: "a2", class_id: "c1", status: "present" }]));
+      if (options.method === "PATCH") return new Response(JSON.stringify([{ id: "a2", status: "absent" }]));
+      if (options.method === "DELETE") return new Response("[]");
+      return new Response(JSON.stringify([{ id: "a2", class_id: "c1" }]));
+    }
+  });
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  await client.login("teacher", "secret");
+
+  const inserted = await client.from("sa_attendance").insert({
+    id: "a2", class_id: "c1", status: "present"
+  }).select("*").single();
+  assert.equal(inserted.data[0].id, "a2");
+
+  const updated = await client.from("sa_attendance").update({ status: "absent" }).eq("id", "a2").select("*");
+  assert.equal(updated.data[0].status, "absent");
+
+  const deleted = await client.from("sa_attendance").delete().eq("id", "a2");
+  assert.deepEqual(deleted.data, []);
+
+  assert.deepEqual(calls.map(call => call.method), ["POST", "PATCH", "DELETE"]);
+  assert.ok(calls.every(call => call.headers.Authorization === "Bearer " + "C".repeat(48)));
+  assert.equal(new URL(calls[1].url).searchParams.get("id"), "eq.a2");
+  assert.equal(JSON.parse(calls[0].body).class_id, "c1");
+});
+
+test("range queries preserve offset and page size", async () => {
+  const fake = fakeFetch({
+    "/auth/login": () => new Response(JSON.stringify({
+      ok: true, token: "D".repeat(48), user: { id: "teacher-1", role: "teacher", class_scope: ["c1"] }
+    })),
+    "/rest/v1/sa_attendance": ({ url }) => {
+      const query = new URL(url).searchParams;
+      assert.equal(query.get("offset"), "20");
+      assert.equal(query.get("limit"), "10");
+      return new Response(JSON.stringify([]));
+    }
+  });
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  await client.login("teacher", "secret");
+  const result = await client.from("sa_attendance").select("*").range(20, 29);
+  assert.deepEqual(result.data, []);
+});
