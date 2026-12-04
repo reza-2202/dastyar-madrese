@@ -192,28 +192,32 @@ test("adapter supports the scalar PostgREST filters implemented by the Worker", 
       ok: true, token: "H".repeat(48),
       user: { id: "manager-1", role: "manager", class_scope: [] }
     })),
-    "/rest/v1/sa_attendance": ({ url }) => {
+    "/rest/v1/sa_activities": ({ url }) => {
       const query = new URL(url).searchParams;
-      assert.equal(query.get("status"), "neq.absent");
       assert.equal(query.get("score"), "gte.10");
       assert.equal(query.get("date"), "lte.1405/09/13");
-      assert.equal(query.get("student_name"), "ilike.%رضا%");
-      assert.equal(query.get("notice_approved"), "is.true");
-      assert.equal(query.get("deleted_at"), "is.null");
+      assert.equal(query.get("subject"), "ilike.%رضا%");
+      return new Response("[]");
+    },
+    "/rest/v1/sa_attendance": ({ url }) => {
+      assert.equal(new URL(url).searchParams.get("notice_approved"), "is.true");
+      return new Response("[]");
+    },
+    "/rest/v1/sa_discipline": ({ url }) => {
+      assert.equal(new URL(url).searchParams.get("status"), "neq.absent");
+      assert.equal(new URL(url).searchParams.get("approved_at"), "is.null");
       return new Response("[]");
     }
   });
   const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
   await client.login("manager", "secret");
-  const result = await client.from("sa_attendance")
-    .select("*")
-    .neq("status", "absent")
-    .gte("score", 10)
-    .lte("date", "1405/09/13")
-    .ilike("student_name", "%رضا%")
-    .is("notice_approved", true)
-    .is("deleted_at", null);
-  assert.deepEqual(result.data, []);
+  const activities = await client.from("sa_activities").select("*")
+    .gte("score", 10).lte("date", "1405/09/13").ilike("subject", "%رضا%");
+  const attendance = await client.from("sa_attendance").select("*").is("notice_approved", true);
+  const discipline = await client.from("sa_discipline").select("*").neq("status", "absent").is("approved_at", null);
+  assert.deepEqual(activities.data, []);
+  assert.deepEqual(attendance.data, []);
+  assert.deepEqual(discipline.data, []);
 });
 
 test("adapter rejects unsafe scalar filter values before network calls", async () => {
