@@ -37,12 +37,12 @@ DECLARE
   v_id uuid := gen_random_uuid();
   v_table text;
   v_tables text[] := ARRAY[
+    'profiles',
     'sa_achievements','sa_activities','sa_attendance','sa_class_homework',
     'sa_class_homework_feedback','sa_classes','sa_competencies','sa_discipline',
-    'sa_documents','sa_evaluations','sa_finance','sa_homework_feedback',
-    'sa_homework_tasks','sa_messages','sa_scores','sa_shared_inbox_files',
-    'sa_student_guidance','sa_students','sa_teacher_parent_link_permission',
-    'sa_users','sa_weekly_schedules'
+    'sa_evaluations','sa_homework_feedback','sa_homework_tasks','sa_messages',
+    'sa_scores','sa_student_guidance','sa_students','sa_users',
+    'sa_weekly_schedules','teacher_entries'
   ];
   v_selects text := '';
 BEGIN
@@ -61,7 +61,7 @@ BEGIN
       CASE WHEN v_selects = '' THEN '' ELSE ' UNION ALL ' END ||
       format(
         'SELECT $1::uuid AS baseline_id, %L::text AS table_name, ' ||
-        't.id::text AS row_id, school_private.strip_sensitive_jsonb(to_jsonb(t)) AS payload, ' ||
+        't.id::text AS row_id, school_private.replication_structured_payload(v_table, to_jsonb(t)) AS payload, ' ||
         'COALESCE(r.revision,0)::bigint AS row_revision ' ||
         'FROM public.%I AS t LEFT JOIN school_private.replication_row_revisions AS r ' ||
         'ON r.table_name=%L AND r.row_id=t.id::text',
@@ -91,12 +91,12 @@ SET search_path = pg_catalog, school_private
 AS $$
 DECLARE
   v_allowed text[] := ARRAY[
+    'profiles',
     'sa_achievements','sa_activities','sa_attendance','sa_class_homework',
     'sa_class_homework_feedback','sa_classes','sa_competencies','sa_discipline',
-    'sa_documents','sa_evaluations','sa_finance','sa_homework_feedback',
-    'sa_homework_tasks','sa_messages','sa_scores','sa_shared_inbox_files',
-    'sa_student_guidance','sa_students','sa_teacher_parent_link_permission',
-    'sa_users','sa_weekly_schedules'
+    'sa_evaluations','sa_homework_feedback','sa_homework_tasks','sa_messages',
+    'sa_scores','sa_student_guidance','sa_students','sa_users',
+    'sa_weekly_schedules','teacher_entries'
   ];
 BEGIN
   IF p_table_name IS NULL OR NOT (p_table_name = ANY(v_allowed)) OR
@@ -136,12 +136,12 @@ BEGIN
   RETURN QUERY
   SELECT t.table_name,COUNT(r.row_id)::bigint
   FROM unnest(ARRAY[
+    'profiles',
     'sa_achievements','sa_activities','sa_attendance','sa_class_homework',
     'sa_class_homework_feedback','sa_classes','sa_competencies','sa_discipline',
-    'sa_documents','sa_evaluations','sa_finance','sa_homework_feedback',
-    'sa_homework_tasks','sa_messages','sa_scores','sa_shared_inbox_files',
-    'sa_student_guidance','sa_students','sa_teacher_parent_link_permission',
-    'sa_users','sa_weekly_schedules'
+    'sa_evaluations','sa_homework_feedback','sa_homework_tasks','sa_messages',
+    'sa_scores','sa_student_guidance','sa_students','sa_users',
+    'sa_weekly_schedules','teacher_entries'
   ]) AS t(table_name)
   LEFT JOIN school_private.replication_baseline_rows r
     ON r.baseline_id=p_baseline_id AND r.table_name=t.table_name
