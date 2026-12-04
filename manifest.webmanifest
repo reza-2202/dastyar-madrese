@@ -57,6 +57,8 @@
           "accept": [
             "application/pdf",
             "application/octet-stream",
+            "application/json",
+            ".json",
             ".pdf",
             "application/msword",
             ".doc",

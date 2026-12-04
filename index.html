@@ -9,7 +9,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" name="viewport"/>
 <meta content="#1565C0" name="theme-color"/>
-<link rel="manifest" href="/dastyar-madrese/manifest.webmanifest?v=share-target-57"/>
+<link rel="manifest" href="/dastyar-madrese/manifest.webmanifest?v=share-target-58"/>
 <link rel="apple-touch-icon" href="/dastyar-madrese/apple-touch-icon.png"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/dastyar-madrese/icon-192.png"/>
 <link rel="icon" type="image/png" sizes="512x512" href="/dastyar-madrese/icon-512.png"/>
@@ -79,7 +79,13 @@
     serverProbeFailures=0;lastServerProbeFailureAt=0;lastServerProbeSuccessAt=Date.now();
     forceLocal=false;global.isOffline=!!networkOfflineConfirmed;
   }
-  function noteServerProbeFailure(){
+  function isServerLimitFailure(err){
+    var msg=String(err&&(err.message||err.details||err.hint)||err||'').toLowerCase();
+    var status=Number(err&&err.status||0);
+    return [402,429,507,509].indexOf(status)>=0||/(?:http\s*)?(?:402|429|507|509)\b|quota|rate.?limit|resource exhausted|too many requests|usage limit|storage limit|over.?quota|billing|پایان سهمیه|محدودیت مصرف|سقف مصرف|ظرفیت سرور/.test(msg);
+  }
+  function noteServerProbeFailure(err){
+    if(isServerLimitFailure(err)){forceLocal=true;global.isOffline=true;notify('سرور به محدودیت مصرف یا سهمیه رسیده است؛ ارسال خودکار موقتاً متوقف شد و اطلاعات در صف محلی محفوظ ماند.');return;}
     var now=Date.now();
     if(!lastServerProbeFailureAt||now-lastServerProbeFailureAt>=5000)serverProbeFailures++;
     lastServerProbeFailureAt=now;
@@ -438,7 +444,7 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
       if(!liveClient||typeof liveClient.from!=='function')throw new Error('کلاینت سرور هنوز آماده نیست');
       var probeSucceeded=false;probeAttempted=true;
       var probe=await Promise.race([liveClient.from('sa_users').select('id').limit(1),new Promise(function(_,reject){setTimeout(function(){reject(new Error('مهلت بررسی سرور تمام شد'))},10000)})]);
-      if(!probe||probe.error)throw new Error(probe&&probe.error&&probe.error.message||'سرور پاسخ معتبر نداد');
+      if(!probe)throw new Error('سرور پاسخ معتبر نداد');if(probe.error){var probeError=new Error(probe.error.message||'سرور پاسخ معتبر نداد');probeError.status=probe.error.status||0;probeError.details=probe.error.details||'';probeError.code=probe.error.code||'';throw probeError;}
       probeSucceeded=true;noteServerProbeSuccess();
       // پاسخ موفق سرور، وضعیت آنلاین را تثبیت می‌کند؛ خطای یک ردیف به‌تنهایی اتصال را قطع نمی‌کند.
       /* فقط فشرده‌سازی محلی صف در مسیر سریع انجام می‌شود. پاک‌سازی قبلی برای تک‌تک ردیف‌ها GET ترتیبی می‌زد و ارسال را بسیار کند می‌کرد؛ تکراری‌های POST هنگام ارسال با شناسهٔ اصلی و پاسخ 23505 ایمن مدیریت می‌شوند. */
@@ -458,8 +464,13 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
           failedCount++;
           if(!firstFailure)firstFailure={qid:item.qid,table:item.table,method:item.method,message:String(e&&e.message||e)};
           console.warn('همگام‌سازی این مورد ناموفق بود؛ مورد در صف حفظ شد و ارسال موارد بعدی ادامه می‌یابد.',item.qid,item.table,item.method,e);
+          if(isServerLimitFailure(e)){
+            forceLocal=true;global.isOffline=true;
+            notify('سرور محدودیت مصرف اعلام کرد؛ ادامه ارسال متوقف شد و همه موارد باقی‌مانده در صف محلی محفوظ ماندند.');
+            break;
+          }
           if(isNetworkFailure(e)){
-            noteServerProbeFailure();
+            noteServerProbeFailure(e);
             break;
           }
         }
@@ -482,7 +493,7 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
         else notify('تعداد '+left.length+' مورد هنوز همگام نشده است'+(firstFailure?'؛ خطا: '+firstFailure.table+' / '+firstFailure.message:''));
       }
       updateOfflineBadge();
-    }catch(e){if(probeAttempted&&!probeSucceeded)noteServerProbeFailure();console.warn('بررسی/همگام‌سازی سرور ناموفق بود؛ وضعیت اتصال با خطای موقت تغییر نمی‌کند و اطلاعات محفوظ می‌مانند.',e);}finally{syncRunning=false;updateOfflineBadge();if(syncRequested&&global.navigator.onLine&&!forceLocal){syncRequested=false;setTimeout(function(){syncQueue();},50);}if(!forceLocal&&global.navigator.onLine){allQueue().then(function(pending){if(pending.length&&!syncRetryTimer){var wait=syncRetryDelay;syncRetryDelay=Math.min(syncRetryDelay*2,900000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;if(!forceLocal&&global.navigator.onLine)syncQueue();},wait);}else if(!pending.length){syncRetryDelay=60000;if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}}}).catch(function(e){console.warn('بررسی صف برای تلاش مجدد ناموفق بود؛ داده‌ها حفظ شدند.',e);});}}}
+    }catch(e){if(probeAttempted&&!probeSucceeded)noteServerProbeFailure(e);console.warn('بررسی/همگام‌سازی سرور ناموفق بود؛ وضعیت اتصال با خطای موقت تغییر نمی‌کند و اطلاعات محفوظ می‌مانند.',e);}finally{syncRunning=false;updateOfflineBadge();if(syncRequested&&global.navigator.onLine&&!forceLocal){syncRequested=false;setTimeout(function(){syncQueue();},50);}if(!forceLocal&&global.navigator.onLine){allQueue().then(function(pending){if(pending.length&&!syncRetryTimer){var wait=syncRetryDelay;syncRetryDelay=Math.min(syncRetryDelay*2,900000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;if(!forceLocal&&global.navigator.onLine)syncQueue();},wait);}else if(!pending.length){syncRetryDelay=60000;if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}}}).catch(function(e){console.warn('بررسی صف برای تلاش مجدد ناموفق بود؛ داده‌ها حفظ شدند.',e);});}}}
   function queueFingerprint(item){
     return JSON.stringify([String(item.table||''),String(item.method||''),String(item.url||''),item.filters||[],item.payload===undefined?null:item.payload,Number(item.createdAt)||0]);
   }
@@ -1299,6 +1310,12 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="sc" id="st-offimp-card" role="button" tabindex="0" onclick="document.getElementById('offline-pack-import').click()" style="cursor:pointer;display:none"><div class="n">📥</div><div class="l">ورود بسته آفلاین<br><small>فقط مدیر</small></div></div>
 <div id="parent-invitation-summary" class="sc" role="button" tabindex="0" onclick="toggleParentInvitationClassList()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleParentInvitationClassList()}" style="cursor:pointer"><div class="ct" style="display:flex;align-items:center;gap:8px">✉️ دعوت‌نامه‌های اولیا <span id="parent-invitation-count-badge" aria-label="تعداد درخواست‌های دعوتنامه امروز" style="display:none;min-width:21px;height:21px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;line-height:21px;text-align:center;box-shadow:0 1px 3px #0002"></span></div><div id="parent-invitation-summary-content" class="meta">برای نمایش آمار، اطلاعات را بارگذاری کنید.</div><small style="display:block;color:#1d4ed8;margin-top:6px;text-decoration:underline">برای مشاهده کلاس‌های درخواست‌دهنده امروز ضربه بزنید</small></div>
 <div class="sc" id="st-offexp-card" role="button" tabindex="0" onclick="exportOfflineTeacherPack()" style="cursor:pointer"><div class="n">📦</div><div class="l">خروجی آفلاین<br><small>وقتی سرور قطع است</small></div></div><input type="file" id="offline-pack-import" accept="application/json,.json" style="display:none" onchange="importOfflineTeacherPack(event)"/>
+</div>
+<div class="card no-print" id="offline-pack-inbox-card" style="display:none;border:1px solid #86efac;background:#f0fdf4">
+ <div class="ct">📥 بسته‌های آفلاین دریافتی از معلمان</div>
+ <p class="meta" style="line-height:1.8">فایل‌های JSON که معلمان از طریق شاد یا اشتراک‌گذاری گوشی برای این برنامه فرستاده‌اند، اینجا نمایش داده می‌شوند. ثبت اطلاعات فقط با تأیید مدیر انجام می‌شود.</p>
+ <div id="offline-pack-inbox-list" class="meta">در حال بررسی فایل‌های دریافتی…</div>
+ <p id="offline-pack-inbox-status" class="meta" role="status" style="margin-top:8px"></p>
 </div>
 <div class="card no-print dastyar-dashboard-feature" id="sync-status-card" style="border:1px solid #93c5fd;background:#f8fbff">
   <div class="dastyar-feature-head">
@@ -3964,8 +3981,8 @@ function mergeById(existing, incoming){
 }
 async function importOfflineTeacherPack(ev){
   try{
-    if(!user||user.role!=='admin'){if(typeof toast==='function')toast('فقط مدیر می‌تواند بسته را وارد کند');return;}
-    var file=ev&&ev.target&&ev.target.files&&ev.target.files[0];if(!file)return;
+    if(!user||user.role!=='admin'){if(typeof toast==='function')toast('فقط مدیر می‌تواند بسته را وارد کند');return false;}
+    var file=(typeof File!=='undefined'&&ev instanceof File)?ev:(ev&&ev.target&&ev.target.files&&ev.target.files[0]);if(!file)return false;
     if(file.size>25*1024*1024)throw new Error('حجم بسته بیش از حد مجاز است.');
     var pack=JSON.parse(await file.text());
     if(!pack||pack.type!=='dastyar_offline_teacher_pack'||pack.version!=='2026.10.28.54'||pack.school!=='دبستان شهید فتح‌الله فلاح‌پور')throw new Error('این فایل بسته آفلاین معتبر همین نسخه و مدرسه نیست.');
@@ -4056,9 +4073,17 @@ async function importOfflineTeacherPack(ev){
     var message='بسته آفلاین «'+who+'» وارد شد؛ عملیات جدید: '+queueResult.added+'، تکراریِ ردشده: '+queueResult.skipped+'؛ صف حضور و غیاب جدید: '+attendanceQueueResult.added+'، تکراری: '+attendanceQueueResult.skipped;
     if(online)message+='، فایل‌های آفلاین: '+pendingDocs.length+'، باقی‌مانده در صف همگام‌سازی: '+pending.length;else message+='؛ عملیات و فایل‌ها پس از اتصال واقعی به سرور همگام‌سازی می‌شوند.';
     if(typeof toast==='function')toast(message);
-  }catch(e){console.error(e);if(typeof toast==='function')toast('ورود بسته ناموفق بود: '+(e&&e.message||'خطای نامشخص'));}
+    return true;
+  }catch(e){console.error(e);if(typeof toast==='function')toast('ورود بسته ناموفق بود: '+(e&&e.message||'خطای نامشخص'));return false;}
   finally{try{if(ev&&ev.target)ev.target.value='';}catch(e){}}
 }
+/* دریافت مستقیم بسته آفلاین از Android Share Target؛ کاملاً محلی و بدون تماس با سرور. */
+function openOfflinePackInboxDB(){return new Promise(function(resolve,reject){var req=indexedDB.open('dastyar_shared_inbox_pending',1);req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains('items'))db.createObjectStore('items',{keyPath:'id'});};req.onsuccess=function(){resolve(req.result);};req.onerror=function(){reject(req.error||new Error('خواندن صندوق اشتراک‌گذاری محلی ممکن نشد'));};});}
+async function readOfflinePackInbox(){var db=await openOfflinePackInboxDB();try{return await new Promise(function(resolve,reject){var tx=db.transaction('items','readonly'),req=tx.objectStore('items').getAll();req.onsuccess=function(){resolve(req.result||[]);};req.onerror=function(){reject(req.error||new Error('خواندن فایل‌های دریافتی ناموفق بود'));};});}finally{db.close();}}
+async function deleteOfflinePackInboxItem(id){var db=await openOfflinePackInboxDB();try{await new Promise(function(resolve,reject){var tx=db.transaction('items','readwrite');tx.objectStore('items').delete(String(id));tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error||new Error('حذف فایل دریافتی ناموفق بود'));};});}finally{db.close();}}
+async function refreshOfflinePackInbox(){var card=document.getElementById('offline-pack-inbox-card'),list=document.getElementById('offline-pack-inbox-list');if(!card||!list)return;var u=null;try{u=window.user||user;}catch(e){}if(!u||u.role!=='admin'){card.style.display='none';return;}card.style.display='block';try{var all=await readOfflinePackInbox();var items=all.filter(function(x){var f=x&&x.file;return f&&f.size>0&&(/\.json$/i.test(f.name||'')||String(f.type||'').toLowerCase()==='application/json');});list.textContent='';if(!items.length){list.textContent='فعلاً بسته آفلاینی در صندوق اشتراک‌گذاری نیست.';return;}items.sort(function(a,b){return String(b.receivedAt||'').localeCompare(String(a.receivedAt||''));});items.forEach(function(item){var f=item.file,box=document.createElement('div');box.style.cssText='padding:10px;margin:8px 0;border:1px solid #bbf7d0;border-radius:10px;background:#fff';var name=document.createElement('div');name.style.fontWeight='700';name.textContent=f.name||'بسته آفلاین معلم';var meta=document.createElement('div');meta.className='meta';meta.textContent=Math.max(1,Math.round((f.size||0)/1024))+' کیلوبایت • '+(item.receivedAt||'زمان نامشخص');var actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';var apply=document.createElement('button');apply.type='button';apply.className='btn btn-p btn-sm';apply.textContent='تأیید و ثبت در پنل مدیر';apply.onclick=async function(){apply.disabled=true;var ok=await importOfflineTeacherPack(f);if(ok){try{await deleteOfflinePackInboxItem(item.id);}catch(e){console.warn(e);}if(typeof toast==='function')toast('بسته از صندوق دریافتی پاک شد؛ اطلاعات در پنل مدیر ثبت شد.');await refreshOfflinePackInbox();}else apply.disabled=false;};var remove=document.createElement('button');remove.type='button';remove.className='btn btn-o btn-sm';remove.textContent='حذف فایل دریافتی';remove.onclick=async function(){if(!confirm('این فایل دریافتی حذف شود؟'))return;await deleteOfflinePackInboxItem(item.id);await refreshOfflinePackInbox();};actions.appendChild(apply);actions.appendChild(remove);box.appendChild(name);box.appendChild(meta);box.appendChild(actions);list.appendChild(box);});}catch(e){list.textContent='خواندن صندوق دریافتی ناموفق بود: '+(e.message||e);}}
+(function(){function hook(){var old=window.refreshDash;if(typeof old==='function'&&!old.__offlinePackInboxWrapped){var wrapped=function(){var result=old.apply(this,arguments);setTimeout(refreshOfflinePackInbox,0);return result;};wrapped.__offlinePackInboxWrapped=true;window.refreshDash=wrapped;}}document.addEventListener('DOMContentLoaded',function(){hook();setTimeout(refreshOfflinePackInbox,0);});window.addEventListener('pageshow',function(){hook();setTimeout(refreshOfflinePackInbox,0);});})();
+
 function toggleEvaluationClassList(){
  var box=document.getElementById('evaluation-class-list');if(!box)return;
  var opening=box.style.display==='none'||!box.style.display;box.style.display=opening?'block':'none';
@@ -15122,7 +15147,7 @@ window.refreshSharedInboxPanels=function(){
   if(setupM)setupM.style.display=mt?'none':'block';if(controlsM)controlsM.style.display=mt?'block':'none';
   if(mt){sifPopulateTeacherSelect();window.sifLoadSharedFiles();}
  }
- try{var shareState=new URLSearchParams(location.search).get('shared');if(shareState){setTimeout(function(){toastSafe(shareState==='1'?'فایل اشتراک‌گذاری‌شده دریافت شد؛ برای ارسال، کد اختصاصی معلم را فعال کنید.':'دریافت فایل اشتراک‌گذاری‌شده ناموفق بود؛ دوباره تلاش کنید.');},500);var cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('shared');history.replaceState(null,'',cleanUrl.href);}}catch(e){}
+ try{var shareState=new URLSearchParams(location.search).get('shared');if(shareState){setTimeout(function(){toastSafe(shareState==='1'?'فایل اشتراک‌گذاری‌شده دریافت شد؛ اگر بسته آفلاین باشد، در صندوق دریافتی مدیر نمایش داده می‌شود.':'دریافت فایل اشتراک‌گذاری‌شده ناموفق بود؛ دوباره تلاش کنید.');},500);var cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('shared');history.replaceState(null,'',cleanUrl.href);}}catch(e){}
 };
 document.addEventListener('DOMContentLoaded',function(){if(window.user)window.refreshSharedInboxPanels();});
 })();
