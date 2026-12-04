@@ -3825,16 +3825,59 @@ async function exportOfflineTeacherPack(){
     var allowedMethods=['POST','PATCH','DELETE'],allPending=[];
     try{if(window.DastyarOffline&&typeof DastyarOffline.pending==='function')allPending=await DastyarOffline.pending();}catch(e){allPending=[];}
     allPending=Array.isArray(allPending)?allPending:[];
-    var queue=allPending.filter(function(item){return item&&allowedTables.indexOf(String(item.table||''))>=0&&allowedMethods.indexOf(String(item.method||'').toUpperCase())>=0;});
+    // بسته معلم فقط باید شامل کلاس‌های منتسب به همان معلم باشد؛ مدیر مجاز به خروجی همه کلاس‌هاست.
+    var classIds=u.role==='admin'?(cache.classes||[]).map(function(c){return String(c.id);}):(Array.isArray(u.class_ids)?u.class_ids.map(String):[]);
+    if(u.role!=='admin'&&typeof myClasses==='function'){
+      try{myClasses().forEach(function(c){if(c&&c.id!=null&&classIds.indexOf(String(c.id))<0)classIds.push(String(c.id));});}catch(e){}
+    }
+    if(u.role!=='admin'&&!classIds.length){
+      (cache.classes||[]).forEach(function(c){
+        if(!c||c.id==null)return;
+        if(String(c.teacher_user||'').trim().toLowerCase()===String(u.username||'').trim().toLowerCase()||
+           String(c.teacher_name||'').trim().toLowerCase()===String(u.full_name||'').trim().toLowerCase())classIds.push(String(c.id));
+      });
+    }
+    classIds=Array.from(new Set(classIds.map(String)));
+    var studentClassById={};(cache.students||[]).forEach(function(st){if(st&&st.id!=null&&st.class_id!=null)studentClassById[String(st.id)]=String(st.class_id);});
+    function belongsToExportClass(row){
+      if(!row)return false;
+      if(u.role==='admin')return true;
+      var cid=row.class_id!=null?String(row.class_id):(row.student_id!=null?studentClassById[String(row.student_id)]:null);
+      return cid!=null&&classIds.indexOf(cid)>=0;
+    }
+    function queueBelongsToExportClass(item){
+      if(u.role==='admin')return true;
+      var filters=Array.isArray(item.filters)?item.filters:[];
+      var classFilter=filters.find(function(x){return x&&x.type==='eq'&&x.col==='class_id';});
+      if(classFilter)return classIds.indexOf(String(classFilter.val))>=0;
+      var studentFilter=filters.find(function(x){return x&&x.type==='eq'&&x.col==='student_id';});
+      if(studentFilter)return !!studentClassById[String(studentFilter.val)]&&classIds.indexOf(studentClassById[String(studentFilter.val)])>=0;
+      var idFilter=filters.find(function(x){return x&&x.type==='eq'&&x.col==='id';});
+      if(idFilter){
+        var key={sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_finance:'finance'}[item.table];
+        return (cache[key]||[]).some(function(row){return row&&String(row.id)===String(idFilter.val)&&belongsToExportClass(row);});
+      }
+      var rows=Array.isArray(item.payload)?item.payload:(item.payload&&typeof item.payload==='object'?[item.payload]:[]);
+      return rows.some(belongsToExportClass);
+    }
+    var queue=allPending.filter(function(item){
+      if(!item||allowedTables.indexOf(String(item.table||''))<0||allowedMethods.indexOf(String(item.method||'').toUpperCase())<0||!queueBelongsToExportClass(item))return false;
+      if(String(item.method||'').toUpperCase()==='POST'){
+        var rows=Array.isArray(item.payload)?item.payload:(item.payload&&typeof item.payload==='object'?[item.payload]:[]);
+        return rows.length>0&&rows.every(belongsToExportClass);
+      }
+      return true;
+    });
     var pendingAttendance=[];try{pendingAttendance=JSON.parse(localStorage.getItem('dastyar_pending_attendance_v1')||'[]')||[];}catch(e){pendingAttendance=[];}
     if(!Array.isArray(pendingAttendance))pendingAttendance=[];
+    if(u.role!=='admin')pendingAttendance=pendingAttendance.filter(function(item){return item&&classIds.indexOf(String(item.class_id))>=0;});
     var pendingDocs=[],docSources=[];
     try{if(window.DastyarOffline&&DastyarOffline.pendingDocuments)docSources=docSources.concat(await DastyarOffline.pendingDocuments());}catch(e){}
     try{if(window.dastyarDocumentArchive&&dastyarDocumentArchive.all)docSources=docSources.concat(await dastyarDocumentArchive.all());}catch(e){}
     (cache.documents||[]).filter(function(row){return row&&row.pending_upload;}).forEach(function(row){docSources.push(row);});
     var docMap=new Map();
     docSources.forEach(function(row){
-      if(!row||!row.id||!row.pending_upload)return;
+      if(!row||!row.id||!row.pending_upload||!belongsToExportClass(row))return;
       var copy=JSON.parse(JSON.stringify(row));
       if(!copy.local_archive_data_url&&String(copy.file_url||'').indexOf('data:')===0)copy.local_archive_data_url=copy.file_url;
       if(copy.local_archive_data_url)docMap.set(String(copy.id),copy);
@@ -3856,7 +3899,7 @@ async function exportOfflineTeacherPack(){
     var portableQueue=queue.map(function(item){var copy=JSON.parse(JSON.stringify(item));delete copy.qid;delete copy._queueStore;return copy;});
     var pack={
       type:'dastyar_offline_teacher_pack',version:'2026.10.28.54',offline_only:true,exported_at:new Date().toISOString(),
-      teacher:{username:u.username||'',full_name:u.full_name||'',role:u.role||'',class_ids:Array.from(new Set((Array.isArray(u.class_ids)?u.class_ids:[]).concat(u.role==='teacher'&&typeof myClasses==='function'?myClasses().map(function(cls){return cls&&cls.id!=null?String(cls.id):null;}):[]).filter(function(id){return id!=null&&String(id).trim()!=='';}).map(function(id){return String(id);})))},
+      teacher:{username:u.username||'',full_name:u.full_name||'',role:u.role||'',class_ids:classIds},
       school:'دبستان شهید فتح‌الله فلاح‌پور',queue:portableQueue,cache:byTable,attendance_queue:pendingAttendance,pending_documents:pendingDocs
     };
     var blob=new Blob([JSON.stringify(pack)],{type:'application/json;charset=utf-8'});
