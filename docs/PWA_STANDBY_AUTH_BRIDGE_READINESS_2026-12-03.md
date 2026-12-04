@@ -57,3 +57,32 @@ The Worker auth mirror does **not** require all mirrored teachers to reset their
 ## Current decision
 
 **Do not wire the standby auth adapter into the live PWA yet.** The current work has verified that the mirrored password hash is compatible with the same legacy password, but it has not established complete API/realtime parity or a safe end-to-end outage/failback flow. The production school app remains untouched and continues to use its existing Supabase login path.
+
+## 2026-12-04 — isolated application-level verification update
+
+A new SQLite-backed test now executes the actual Worker HTTP router and the actual /auth/login, /rest/v1 read, and /rest/v1 mutation handlers using synthetic accounts and synthetic school rows. It is not connected to the production Supabase project, production Worker, production D1, or live PWA.
+
+Verified in the isolated test:
+- Manager, class-A teacher, and class-B teacher authenticate through the actual Worker login route.
+- The class-A teacher inserts a synthetic attendance record while the standby authority and baseline gates are active.
+- The mutation is stored in school_rows and produces one durable backup_to_primary journal event.
+- Repeating the exact insert returns success without incrementing the row revision or creating a duplicate journal event.
+- A class-A teacher cannot write a row for a class-B student/class.
+- The manager immediately reads the teacher's committed row through the Worker REST route; a class-B teacher reads no class-A row.
+- Deleting the record produces revision 2 and a tombstone; the manager immediately stops seeing the deleted row.
+- Repeating the same delete after tombstoning returns the prior success and does not create another journal event.
+
+This test found two concrete defects that have been corrected on the isolated candidate branch:
+1. The Worker login query did not select source_revision, although session creation requires it. Real SQLite execution exposed the resulting session insert failure; the query now selects the required field.
+2. The mutation idempotency hash included server-generated defaults and merged row images. A retried request could therefore be treated as a different request. The store now hashes the original client payload. Delete replay is also checked before the tombstone lookup so a retry does not incorrectly return 404.
+
+Exact candidate head for this update: b954e56a3282458e000f0db386da7be1ac7839d8.
+Latest push checks: Worker run 47305423191 and backend contract run 47305423262, both successful.
+Latest PR checks: Worker run 47305432584, backend run 47305432642, and PostgreSQL outbox run 47305432705, all successful.
+Worker suite: 281 tests passed, 0 failed.
+
+### What this does not prove
+
+This is a focused synthetic test of one REST resource (attendance), not a full reproduction of the existing PWA. It does not prove the PWA is connected to the Worker, nor does it test all fourteen REST resources, the 14 legacy RPCs, Storage, Edge Functions, Realtime refresh lifecycle, browser reload/session persistence, Android offline queue replay, a real Supabase outage, reverse replication into Supabase, or final failback conflict handling.
+
+The original integration blockers and release gate remain in force. Do not wire the bridge into index.html, configure production secrets, promote production D1, deploy the candidate, or enable teacher traffic until those remaining gates have passed and the user has separately authorized production changes.
