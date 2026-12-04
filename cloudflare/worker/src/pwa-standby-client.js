@@ -97,6 +97,19 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
         if (!IDENTIFIER.test(String(column || ""))) throw new Error("invalid_column_name");
         filters.push([column, "eq", value]); return builder;
       },
+      neq(column, value) { addScalarFilter(column, "neq", value); return builder; },
+      gt(column, value) { addScalarFilter(column, "gt", value); return builder; },
+      gte(column, value) { addScalarFilter(column, "gte", value); return builder; },
+      lt(column, value) { addScalarFilter(column, "lt", value); return builder; },
+      lte(column, value) { addScalarFilter(column, "lte", value); return builder; },
+      like(column, value) { addScalarFilter(column, "like", value); return builder; },
+      ilike(column, value) { addScalarFilter(column, "ilike", value); return builder; },
+      is(column, value) {
+        if (!IDENTIFIER.test(String(column || "")) || !["null", "true", "false"].includes(String(value).toLowerCase())) {
+          throw new Error("invalid_is_filter");
+        }
+        filters.push([column, "is", String(value).toLowerCase()]); return builder;
+      },
       in(column, values) {
         if (!IDENTIFIER.test(String(column || "")) || !Array.isArray(values) || values.length === 0 ||
             values.some(value => /[,()\u0000-\u001f]/.test(String(value)))) {
@@ -136,6 +149,14 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
       finally(callback) { return execute().finally(callback); }
     };
 
+    function addScalarFilter(column, operator, value) {
+      if (!IDENTIFIER.test(String(column || ""))) throw new Error("invalid_column_name");
+      if (value === undefined || value === null || /[\\u0000-\\u001f]/.test(String(value))) {
+        throw new Error("invalid_filter_value");
+      }
+      filters.push([column, operator, value]);
+    }
+
     async function execute() {
       if (!token) return { data: null, error: new Error("standby_login_required"), status: 401 };
       const query = new URLSearchParams();
@@ -143,7 +164,7 @@ export function createStandbyClient({ baseUrl, fetchImpl = globalThis.fetch } = 
       for (const [column, operator, value] of filters) {
         if (operator === "raw") query.set(column, value);
         else if (operator === "in") query.set(column, "in.(" + value.map(v => String(v)).join(",") + ")");
-        else query.set(column, "eq." + String(value));
+        else query.set(column, operator + "." + String(value));
       }
       if (maxRows !== null) query.set("limit", String(maxRows));
       if (offsetRows !== null) query.set("offset", String(offsetRows));
