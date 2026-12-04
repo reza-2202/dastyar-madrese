@@ -48,6 +48,9 @@ export function createPwaStandbySessionBridge(authClient) {
         if (!adapted || adapted.user.role !== expectedRole) {
           throw new Error("standby_role_mismatch");
         }
+        if (adapted.user.must_reset_password) {
+          throw new Error("standby_password_reset_required");
+        }
         return adapted;
       } catch (error) {
         // Never leave an unaccepted or unsupported session active in memory.
