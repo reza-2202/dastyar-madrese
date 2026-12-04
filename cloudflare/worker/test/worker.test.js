@@ -233,7 +233,7 @@ test("CORS preflight covers the PWA REST verbs and headers without enabling data
   }
 });
 
-test("CORS method expansion does not enable unimplemented PWA routes", async () => {
+test("CORS method expansion does not bypass authentication for PWA REST routes", async () => {
   const DB = fakeDb();
   for (const method of ["GET", "POST", "PATCH", "DELETE"]) {
     const res = await worker.fetch(new Request("https://worker.test/rest/v1/sa_students", {
