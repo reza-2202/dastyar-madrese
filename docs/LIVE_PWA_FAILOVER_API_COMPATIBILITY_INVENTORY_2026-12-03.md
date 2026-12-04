@@ -79,3 +79,18 @@ The Worker now imports the live PWA RPC argument contract and derives its fail-c
 - This is a contract-drift and safety improvement, not RPC implementation or PWA integration. Converting these routines safely requires a session-aware adapter and individually verified role, class, audit, token, and side-effect semantics.
 
 The new registry and tests are on the isolated branch only. Production remains unchanged.
+
+
+## Follow-up — release isolation check (2026-12-04)
+
+A fresh comparison against the current `main` branch found that this failover branch is **not a backend-only diff**:
+
+- `main` HEAD at inspection: `9b4c4245556b9208e72781065e318d716ec9e1e7`.
+- Failover branch HEAD at inspection: `1859786884c4e1c4c3e3509cc911e36b5cc2d567`.
+- Current `index.html` blob on `main`: `99ac638f11e4374c8ea9a0fbdbc8ead34cd14b70`.
+- `index.html` blob on the failover branch: `473ff562b65e557026d960d6fe97b3ce436c5d38`.
+- The branch's PWA file history includes the separate `school-efficiency-cache-20261202` work (including GET coalescing, attendance-download coalescing, reduced fallback polling, and student-photo cache changes). The GitHub comparison reports the PWA file as modified (154 additions, 18 deletions) relative to `main`.
+
+This means merging the current branch would not be a pure server-only change and could also carry PWA/service-worker changes. **Do not merge this branch as a failover-only release.** Before any merge, either review and explicitly approve those PWA changes or create a clean backend-only release branch based on the exact current `main` and transfer only reviewed backend files/commits. This finding does not mean the live PWA was changed: `main` and the live deployment were not modified by this inspection.
+
+The comparison also confirms that CI is green for the latest failover branch commit: Worker safety and PostgreSQL outbox tests both succeeded on `1859786`. The Standby Worker workflow last succeeded on the preceding tested commit `58fbd4e`; it must be rerun against the eventual clean release candidate.
