@@ -311,6 +311,9 @@
     return Array.isArray(data)&&data.length>0;
   }
   function baseForItem(item){return item.url.split('?')[0];}
+  // Minimal success responses reduce egress; queued payloads remain persisted locally.
+  // Preserve other preferences such as resolution=merge-duplicates.
+  function minimalWriteHeaders(item){var headers=Object.assign({},item.headers||{});var prefs=String(headers.Prefer||'').split(',').map(function(x){return x.trim();}).filter(function(x){return x&&!/^return\s*=/i.test(x);});prefs.push('return=minimal');headers.Prefer=prefs.join(', ');return headers;}
   async function syncOne(item){
     if(item.method==='POST' && String((item.headers||{}).Prefer||'').indexOf('resolution=merge-duplicates')>=0){
       var upPayload=item.payload;
@@ -326,7 +329,7 @@
         if(!safeRows.length)return;
         upPayload=Array.isArray(item.payload)?safeRows:safeRows[0];
       }
-      var upRes=await fetch(item.url,{method:'POST',headers:item.headers,body:JSON.stringify(upPayload)});
+      var upRes=await fetch(item.url,{method:'POST',headers:minimalWriteHeaders(item),body:JSON.stringify(upPayload)});
       var upTxt=await upRes.text(),upData=null;try{upData=upTxt?JSON.parse(upTxt):null;}catch(e){}
       if(!upRes.ok)throw new Error('همگام‌سازی اطلاعات به‌روزشده ناموفق بود: HTTP '+upRes.status+' '+(upData&&(upData.message||upData.details)||upTxt||''));
       return;
@@ -341,7 +344,7 @@
         if(item.table==='sa_students' && await recordExists(item,row))continue;
         var payloadRow=row,completed=false,lastMessage='';
         for(var attempt=0;attempt<18;attempt++){
-          var res=await fetch(baseForItem(item),{method:'POST',headers:Object.assign({},item.headers,{'Prefer':'return=representation'}),body:JSON.stringify(payloadRow)});
+          var res=await fetch(baseForItem(item),{method:'POST',headers:minimalWriteHeaders(item),body:JSON.stringify(payloadRow)});
           var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){}
           if(res.ok||(data&&data.code==='23505')){completed=true;break;}
           lastMessage=String(data&&(data.message||data.details||data.hint)||txt||('HTTP '+res.status));
@@ -357,7 +360,7 @@
       }
       return;
     }
-    var res=await fetch(item.url,{method:item.method,headers:item.headers,body:item.payload!==undefined&&item.payload!==null?JSON.stringify(item.payload):undefined});
+    var res=await fetch(item.url,{method:item.method,headers:minimalWriteHeaders(item),body:item.payload!==undefined&&item.payload!==null?JSON.stringify(item.payload):undefined});
     var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){}
     if(!res.ok)throw new Error('همگام‌سازی ناموفق بود: HTTP '+res.status+' '+(data&&(data.message||data.details)||txt||''));
   }
