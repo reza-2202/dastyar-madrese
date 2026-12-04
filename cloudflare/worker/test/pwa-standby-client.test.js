@@ -62,3 +62,17 @@ test("invalid table and column identifiers are rejected before network calls", a
   assert.throws(() => query.eq("class_id;drop", "c1"), /invalid_column_name/);
   assert.equal(fake.calls.length, 0);
 });
+
+test("manager role and class scope are translated to the existing PWA identity shape", async () => {
+  const fake = fakeFetch({
+    "/auth/login": () => new Response(JSON.stringify({
+      ok: true, token: "B".repeat(48), expires_at: "2030-01-01T00:00:00.000Z",
+      user: { id: "manager-1", username: "manager", role: "manager", class_scope: ["c1", "c2"], full_name: "School Manager" }
+    }))
+  });
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  const result = await client.login("manager", "secret");
+  assert.equal(result.data.role, "admin");
+  assert.deepEqual(result.data.class_ids, ["c1", "c2"]);
+  assert.equal(result.data.full_name, "School Manager");
+});
