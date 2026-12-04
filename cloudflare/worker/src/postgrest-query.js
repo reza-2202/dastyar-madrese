@@ -1,5 +1,6 @@
 // Safe, side-effect-free parser for direct PWA table resources.
-// Deliberately not wired to HTTP routes until role/class-scope policies are complete.
+// The authenticated HTTP read/write handlers call this parser; route-level
+// readiness, resource registry, and per-table authorization gates remain separate.
 import { PWA_API_SCHEMA, BLOCKED_PWA_TABLES } from "./live-api-schema.js";
 const TABLES = new Set(Object.keys(PWA_API_SCHEMA));
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
