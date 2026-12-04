@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPwaStandbySessionBridge } from "../src/pwa-standby-session-bridge.js";
 
-function fakeAuth(initialRole = "manager") {
+function fakeAuth(initialRole = "manager", mustResetPassword = false) {
   let session = null;
   let logoutCalls = 0;
   return {
@@ -12,7 +12,7 @@ function fakeAuth(initialRole = "manager") {
       assert.equal(password, "sample-password");
       session = {
         user: { id: "u-1", username, full_name: "کاربر نمونه", role: initialRole,
-          class_scope: ["class-1"], must_reset_password: false },
+          class_scope: ["class-1"], must_reset_password: mustResetPassword },
         expires_at: "2026-12-04T12:00:00.000Z"
       };
       return session;
@@ -63,4 +63,12 @@ test("rejects malformed auth clients and unsupported roles", async () => {
   await assert.rejects(() => bridge.login("admin", "sample-user", "sample-password"), /unsupported_standby_role/);
   assert.equal(auth.logoutCalls, 1);
   await assert.rejects(() => bridge.login("unknown", "sample-user", "sample-password"), /invalid_pwa_login_role/);
+});
+
+
+test("rejects standby PWA entry when the account requires a password reset and revokes session", async () => {
+  const auth = fakeAuth("teacher", true);
+  const bridge = createPwaStandbySessionBridge(auth);
+  await assert.rejects(() => bridge.login("teacher", "sample-user", "sample-password"), /standby_password_reset_required/);
+  assert.equal(auth.logoutCalls, 1);
 });
