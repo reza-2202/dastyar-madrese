@@ -11,7 +11,7 @@ import {
 test("backup schema covers every direct PWA table including locally modeled parent contacts", () => {
   assert.equal(PWA_API_TABLES.length, 19);
   assert.equal(Object.keys(PWA_API_SCHEMA).length, 19);
-  assert.equal(BLOCKED_PWA_TABLES.sa_parent_contacts, undefined);
+  assert.equal(BLOCKED_PWA_TABLES.sa_parent_contacts, "not_a_live_supabase_relation");
   assert.deepEqual(PWA_API_SCHEMA.sa_parent_contacts.columns, ["id","student_id","class_id","student_name","phone","date","weekday","contact_type","subject","result","follow_up_date","notes","recorded_by","created_at"]);
 });
 
