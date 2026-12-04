@@ -267,6 +267,8 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   if (!registry || Number(registry.enabled) !== 1) return fail("api_resource_disabled", 503, origin);
 
   const record = method === "DELETE" ? null : plan.records[0];
+  // Preserve the exact client-supplied payload before defaults/merges are applied.
+  const idempotencyPayload = record === null ? null : structuredClone(record);
   const requestedIdempotencyKey = request.headers.get("Idempotency-Key") || request.headers.get("X-Idempotency-Key");
   const operation = method === "POST"
     ? (request.headers.get("Prefer") || "").includes("resolution=merge-duplicates") ? "upsert" : "insert"
@@ -340,7 +342,7 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   const idempotencyKey = suppliedKey || await defaultIdempotencyKey(actor, method, url.href, bodyResult.raw);
   const committed = await commitJournaledBackupMutation({
     DB: env.DB, table: plan.table, rowId, operation, payload: writePayload, actor,
-    conflictTarget, idempotencyKey
+    conflictTarget, idempotencyKey, idempotencyPayload
   });
   if (!committed.ok) return fail(committed.error || "backup_mutation_failed", committed.status || 500, origin);
 
