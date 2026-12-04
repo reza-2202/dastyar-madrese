@@ -2291,7 +2291,7 @@ async function init(){
       }
       if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(false);
       const probe=await withTimeout(sb.from('sa_users').select('id').limit(1),12000,'timeout');
-      if(probe.error)throw new Error(probe.error.message||'پایگاه‌داده پاسخ نداد');
+      if(probe.error){var pe=probe.error;var wrappedProbeError=new Error(pe.message||'پایگاه‌داده پاسخ نداد');wrappedProbeError.status=pe.status;wrappedProbeError.code=pe.code;wrappedProbeError.details=pe.details;wrappedProbeError.hint=pe.hint;throw wrappedProbeError;}
 
       // نتیجه اتصال بلافاصله پس از probe اعلام می‌شود؛ عملیات سنگین در پس‌زمینه ادامه می‌یابد.
       globalStatus(false);
@@ -11746,7 +11746,7 @@ function addHeaderToggle(){var hdr=document.querySelector('#app .hdr');if(!hdr||
   var client=(typeof sb!=='undefined'&&sb)?sb:window.sb;
   if(!client||!client.from)throw new Error('اتصال سرور هنوز آماده نیست؛ چند لحظه بعد دوباره تلاش کنید.');
   var probe=await Promise.race([client.from('sa_users').select('id').limit(1),new Promise(function(_,reject){setTimeout(function(){reject(new Error('پاسخ سرور دیر شد'))},10000)})]);
-  if(probe&&probe.error)throw new Error(probe.error.message||'سرور پاسخ نامعتبر داد');
+  if(probe&&probe.error){var pe=probe.error;var wrappedProbeError=new Error(pe.message||'سرور پاسخ نامعتبر داد');wrappedProbeError.status=pe.status;wrappedProbeError.code=pe.code;wrappedProbeError.details=pe.details;wrappedProbeError.hint=pe.hint;throw wrappedProbeError;}
   localStorage.setItem('dastyar_manual_offline','0');localStorage.removeItem('dastyar_server_restricted_v1');input.checked=true;syncLabel();
   var pendingCount=0;
   try{if(window.DastyarOffline&&window.DastyarOffline.sync)await Promise.race([window.DastyarOffline.sync(),new Promise(function(_,reject){setTimeout(function(){reject(new Error('زمان همگام‌سازی تمام شد'))},20000)})]);}catch(syncErr){console.warn('همگام‌سازی در پس‌زمینه ادامه می‌یابد:',syncErr);}
