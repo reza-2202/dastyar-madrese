@@ -121,6 +121,9 @@ BEGIN
     INTO v_result
   FROM jsonb_each(COALESCE(p_row, '{}'::jsonb))
   WHERE key = ANY(v_columns);
+  IF p_table = 'teacher_entries' AND p_row ? 'id' THEN
+    v_result := jsonb_set(v_result, '{id}', to_jsonb(p_row ->> 'id'), true);
+  END IF;
   RETURN v_result;
 END;
 $payload$;
