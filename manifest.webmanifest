@@ -59,6 +59,8 @@
             "application/octet-stream",
             "application/json",
             ".json",
+            "text/plain",
+            ".txt",
             ".pdf",
             "application/msword",
             ".doc",

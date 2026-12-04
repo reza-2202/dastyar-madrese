@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v54-20261204-share-sheet-fix1';const BASE = '/dastyar-madrese/';
+const CACHE = 'dastyar-shell-v54-20261204-text-share-fix1';const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE,
   BASE + 'index.html',
