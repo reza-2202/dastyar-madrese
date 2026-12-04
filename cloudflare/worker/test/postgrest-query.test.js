@@ -59,3 +59,10 @@ test("rejects malformed order clauses", () => {
  assert.throws(()=>parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?order=id.asc.nullsrandom"),/invalid_order/);
 });
 test("parser is pure and does not execute queries", () => { const q=parsePostgrestReadRequest("https://worker.test/rest/v1/sa_students?id=eq.1"); assert.equal("sql" in q,false); });
+
+test("preserves percent wildcards after URLSearchParams decoding", () => {
+ const q=parsePostgrestReadRequest(
+  "https://worker.test/rest/v1/sa_discipline?details=ilike.%25late%25"
+ );
+ assert.deepEqual(q.filters, [{column:"details",operator:"ilike",value:"%late%"}]);
+});
