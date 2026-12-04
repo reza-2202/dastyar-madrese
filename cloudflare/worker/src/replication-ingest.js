@@ -88,9 +88,6 @@ function validEvent(event) {
   if (stableJson(event.payload).length > MAX_EVENT_BYTES) return false;
 
   const keyValue = event.payload[primaryKey];
-  if (event.table_name === "sa_teacher_parent_link_permission") {
-    return keyValue === true && event.row_id === "true";
-  }
   return (typeof keyValue === "string" || typeof keyValue === "number") && String(keyValue) === event.row_id;
 }
 
