@@ -280,7 +280,10 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
     record.id = await deterministicUuidFromSeed(stableIdSeed);
   }
   const rowId = method === "POST" ? record.id : plan.filters[0].value;
-  if (operation === "upsert" && !["guidance_id", "class_id,owner"].includes(conflictTarget || "")) {
+  // No on_conflict parameter means Supabase's default primary-key conflict target.
+  // Only the two explicitly reviewed alternate keys need a named conflict target.
+  if (operation === "upsert" && conflictTarget !== null &&
+      !["guidance_id", "class_id,owner"].includes(conflictTarget)) {
     return fail("unsupported_conflict_target", 400, origin);
   }
   const suppliedKey = request.headers.get("Idempotency-Key") || request.headers.get("X-Idempotency-Key");
@@ -297,7 +300,11 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
   }
 
   const authorization = await authorizeBackupMutation({
-    DB: env.DB, table: plan.table, rowId: method === "POST" && operation === "upsert" ? null : rowId,
+    // Primary-key upserts must load the existing row before authorization so a
+    // teacher cannot reuse another class's row id with a payload in their own class.
+    // Alternate-key upserts resolve the existing row by their reviewed conflict key.
+    DB: env.DB, table: plan.table,
+    rowId: method === "POST" && operation === "upsert" && conflictTarget !== null ? null : rowId,
     operation, payload: record, actor
   });
   if (!authorization.ok) return fail(authorization.error, authorization.status, origin);
@@ -319,6 +326,16 @@ export async function handlePostgrestMutation(request, env, actor, origin = "") 
       ).bind(plan.table, rowId).first();
       if (!stored || Number(stored.is_deleted) === 1) return fail("row_not_found", 404, origin);
       try { existing = JSON.parse(stored.row_json); } catch { return fail("stored_row_json_invalid", 500, origin); }
+    } else if (operation === "upsert" && conflictTarget === null) {
+      // Supabase's default upsert conflict target is the relation primary key.
+      const stored = await env.DB.prepare(
+        "SELECT row_json,is_deleted FROM school_rows WHERE table_name=? AND row_id=?"
+      ).bind(plan.table, String(record.id)).first();
+      if (stored && Number(stored.is_deleted) !== 1) {
+        try { existing = JSON.parse(stored.row_json); } catch { return fail("stored_row_json_invalid", 500, origin); }
+      } else if (stored && Number(stored.is_deleted) === 1) {
+        return fail("deleted_row_restore_requires_explicit_flow", 409, origin);
+      }
     } else if (operation === "upsert" && conflictTarget === "class_id,owner") {
       const stored = await env.DB.prepare(`
         SELECT row_json,is_deleted FROM school_rows
