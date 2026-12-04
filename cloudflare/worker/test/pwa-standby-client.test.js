@@ -99,7 +99,7 @@ test("adapter sends bounded read, insert, update, and delete requests with the o
   const inserted = await client.from("sa_attendance").insert({
     id: "a2", class_id: "c1", status: "present"
   }).select("*").single();
-  assert.equal(inserted.data[0].id, "a2");
+  assert.equal(inserted.data.id, "a2");
 
   const updated = await client.from("sa_attendance").update({ status: "absent" }).eq("id", "a2").select("*");
   assert.equal(updated.data[0].status, "absent");
@@ -129,4 +129,40 @@ test("range queries preserve offset and page size", async () => {
   await client.login("teacher", "secret");
   const result = await client.from("sa_attendance").select("*").range(20, 29);
   assert.deepEqual(result.data, []);
+});
+
+
+test("single and maybeSingle match Supabase object response semantics", async () => {
+  const fake = fakeFetch({
+    "/auth/login": () => new Response(JSON.stringify({
+      ok: true, token: "E".repeat(48), user: { id: "teacher-1", role: "teacher", class_scope: ["c1"] }
+    })),
+    "/rest/v1/sa_attendance": () => new Response(JSON.stringify([
+      { id: "a1", class_id: "c1" }
+    ]))
+  });
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  await client.login("teacher", "secret");
+  const one = await client.from("sa_attendance").select("*").single();
+  assert.equal(one.data.id, "a1");
+  const maybe = await client.from("sa_attendance").select("*").maybeSingle();
+  assert.equal(maybe.data.id, "a1");
+});
+
+test("single rejects zero rows while maybeSingle returns null", async () => {
+  const fake = fakeFetch({
+    "/auth/login": () => new Response(JSON.stringify({
+      ok: true, token: "F".repeat(48), user: { id: "teacher-1", role: "teacher", class_scope: ["c1"] }
+    })),
+    "/rest/v1/sa_attendance": () => new Response("[]")
+  });
+  const client = createStandbyClient({ baseUrl: "https://standby.example.workers.dev", fetchImpl: fake.fetchImpl });
+  await client.login("teacher", "secret");
+  const one = await client.from("sa_attendance").select("*").single();
+  assert.equal(one.data, null);
+  assert.equal(one.status, 406);
+  assert.equal(one.error.code, "PGRST116");
+  const maybe = await client.from("sa_attendance").select("*").maybeSingle();
+  assert.equal(maybe.data, null);
+  assert.equal(maybe.error, null);
 });
