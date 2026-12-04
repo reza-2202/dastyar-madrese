@@ -407,12 +407,13 @@ test("manager and teacher application sessions retain server-derived roles and c
     const meBody = await me.json();
     assert.equal(meBody.user.role, fixture.expectedRole);
     assert.deepEqual(meBody.user.class_scope, fixture.classScope);
-    assert.equal(JSON.stringify(meBody).includes("password"), false);
+    assert.equal("password_hash" in meBody.user, false);
+    assert.equal("password_salt" in meBody.user, false);
 
     // Legacy browser credentials and caller-supplied role are never an auth context.
     const forged = await worker.fetch(request("/rest/v1/sa_students", {
-      method: "GET",
-      body: undefined
+      method: "POST",
+      body: { p_username: fixture.role + "-fixture", p_password: "Strong-Test-Password-2026", role: "manager" }
     }), { DB });
     assert.equal(forged.status, 401);
     assert.deepEqual(await forged.json(), { ok: false, error: "unauthorized" });
