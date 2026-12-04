@@ -672,7 +672,7 @@ test("isolated outage flow: teacher write is journaled, scoped, idempotent and v
       "SELECT authority_mode,baseline_complete,authority_epoch FROM school_migration_state WHERE id=1"
     ).get();
     assert.deepEqual(authority, {
-      id: 1, authority_mode: "backup_active", baseline_complete: 1, authority_epoch: 7
+      authority_mode: "backup_active", baseline_complete: 1, authority_epoch: 7
     });
   } finally {
     sqlite.close();
