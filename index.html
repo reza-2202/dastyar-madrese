@@ -2618,7 +2618,7 @@ async function collectOfflineOnlyStudents(serverList){
 // دریافت کامل سوابق حضور و غیاب با صفحه‌بندی؛ سقف پیش‌فرض REST نباید سوابق کلاس‌ها را پنهان کند.
 async function fetchAllAttendanceRows(classIds){
   window.__dastyarAttendanceFetchWasRemote=false;
-  if(Array.isArray(classIds)&&classIds.length===0){window.__dastyarAttendanceFetchWasRemote=true;return {data:[],error:null};}
+  if(Array.isArray(classIds)&&classIds.length===0){return {data:null,error:{message:'Teacher class scope is unavailable; baseline must wait for a valid class assignment.'}};}
   // وقتی اینترنت ضعیف است، navigator.onLine ممکن است true بماند؛
   // بنابراین درخواست مستقیم REST باید مهلت مشخص داشته باشد و در شکست، از نسخه محلی استفاده کند.
   async function useLocalAttendanceSnapshot(reason){
@@ -2840,15 +2840,15 @@ async function reloadAll(){
     uPromise=sb.from('sa_users').select('*');
   }
   var cPromise=teacherScope
-    ?(teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:[],error:null}))
+    ?(teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}))
     :sb.from('sa_classes').select('*').order('grade');
   var sPromise=teacherScope
-    ?(teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:[],error:null}))
+    ?(teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}))
     :sb.from('sa_students').select('*');
   const [u,c,s]=await Promise.all([uPromise,cPromise,sPromise]);
   var studentIds=teacherScope?(Array.isArray(s&&s.data)?s.data.map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean):[]):null;
   function classRows(table,order){
-    if(teacherScope&&!teacherClassIds.length)return Promise.resolve({data:[],error:null});
+    if(teacherScope&&!teacherClassIds.length)return Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}});
     var q=sb.from(table).select('*');
     if(teacherScope)q=q.in('class_id',teacherClassIds);
     if(order)q=q.order(order,{ascending:false});
