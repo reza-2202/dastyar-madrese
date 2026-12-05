@@ -18,6 +18,7 @@ on:
       - "scripts/test-teacher-doc-query-consolidation.cjs"
       - "scripts/test-manager-document-delta-egress.cjs"
       - "scripts/test-referral-delta-egress.cjs"
+      - "scripts/test-homework-package-cache-egress.cjs"
   push:
     branches:
       - main
@@ -98,6 +99,8 @@ jobs:
         run: node scripts/test-manager-document-delta-egress.cjs
       - name: Test referral delta-first egress
         run: node scripts/test-referral-delta-egress.cjs
+      - name: Test homework package cache egress
+        run: node scripts/test-homework-package-cache-egress.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
