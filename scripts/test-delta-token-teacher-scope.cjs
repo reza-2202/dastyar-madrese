@@ -47,7 +47,7 @@ async function tokenClasses(username, password) {
     INSERT INTO public.sa_classes VALUES
       ('class-user',' teacher.one ','Someone Else'),
       ('class-name','someone-else',' teacher one '),
-      ('class-explicit','someone-else','Someone Else'),
+      ('explicit-class','someone-else','Someone Else'),
       ('class-fallback','teacher.two','Teacher Two'),
       ('class-after-stale','teacher.three','Teacher Three'),
       ('unrelated','other.teacher','Other Teacher');
