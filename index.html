@@ -18116,6 +18116,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 if(window.__dastyarPersistentDeltaInstalled)return;
 window.__dastyarPersistentDeltaInstalled=true;
 var CURSOR_KEY='dastyar_sync_cursor_v1';
+var CURSOR_SCOPE_KEY='dastyar_sync_cursor_scope_v1';
 var CIRCUIT_KEY='dastyar_delta_circuit_until_v1';
 window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(localStorage.getItem(CIRCUIT_KEY))||0}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;return until>Date.now();};
 window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(CIRCUIT_KEY,String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
@@ -18156,8 +18157,14 @@ async function loadLocalSnapshot(){
  try{if(typeof refreshDash==='function'&&window.user)refreshDash()}catch(e){}
  return true;
 }
-function cursorValue(){var n=Number(localStorage.getItem(CURSOR_KEY));return Number.isFinite(n)&&n>=0?n:0}
-function setCursor(n){try{localStorage.setItem(CURSOR_KEY,String(Math.max(0,Number(n)||0)))}catch(e){}}
+function cursorScopeValue(){
+ var u=window.user||user||{};
+ var classes=Array.isArray(u.class_ids)?u.class_ids.map(String).sort().join(','):'';
+ return [String(u.id||u.username||u.full_name||'unknown'),String(u.role||''),classes].join('|');
+}
+function cursorScopeMatches(){try{return localStorage.getItem(CURSOR_SCOPE_KEY)===cursorScopeValue()}catch(e){return false}}
+function cursorValue(){if(!cursorScopeMatches())return 0;var n=Number(localStorage.getItem(CURSOR_KEY));return Number.isFinite(n)&&n>=0?n:0}
+function setCursor(n){try{localStorage.setItem(CURSOR_KEY,String(Math.max(0,Number(n)||0)));localStorage.setItem(CURSOR_SCOPE_KEY,cursorScopeValue())}catch(e){}}
 function removeCacheRow(key,pk,id){
  var arr=Array.isArray(cache[key])?cache[key]:[];
  var before=arr.length;
@@ -18404,7 +18411,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   return {ok:true,local:true,offline:true};
  }
  var hasLocal=await loadLocalSnapshot();
- var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null;
+ var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null&&cursorScopeMatches();
  if(!cursorPresent&&hasLocal&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return {ok:false,local:true,baselineDeferred:true,circuitOpen:true};
  if(cursorPresent&&hasLocal){
   var ok=await syncDelta();
@@ -18422,6 +18429,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
       setCursor(0);
       if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
+      window.__dastyarDeltaBaselinePending=false;
       await syncDelta();
      }else if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
      return baseline;
@@ -18443,6 +18451,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
   setCursor(0);
   if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
+  window.__dastyarDeltaBaselinePending=false;
   await syncDelta();
  }else if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
  return full;
