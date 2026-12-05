@@ -9113,7 +9113,13 @@ async function flushDastyarDashboardRealtimeChanges(){
     }
     if(dirty.sa_messages){try{if(typeof renderTeacherNotices==='function')renderTeacherNotices();if(pid==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages();}catch(e){}}
     if(dirty.sa_weekly_schedules){try{if(typeof loadWeeklySchedules==='function')await loadWeeklySchedules(true);}catch(e){}}
-    if(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback){try{if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true);}catch(e){}}
+    if(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback){
+      window.__dastyarHomeworkCenterRefreshPending=true;window.__dastyarClasswideHomeworkRefreshPending=true;
+      var currentTeacherPage=document.querySelector('.page.on'),currentTeacherPageId=currentTeacherPage?String(currentTeacherPage.id||'').replace(/^page-/,''):'';
+      if(currentTeacherPageId==='homework'){
+        try{if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true);}catch(e){}
+      }
+    }
     if(dirty.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements();}catch(e){}}
     return;
   }
