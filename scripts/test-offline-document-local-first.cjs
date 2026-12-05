@@ -31,9 +31,12 @@ assert(/isAppOfflineNow\(\)/.test(pendingSync), 'Pending document sync does not 
 assert(/pauseForServer\|\|!\[408,425,429,500,502,503,504\]/.test(source), 'Storage upload retries are not stopped after a server restriction.');
 assert(/hasPendingLocalDocument/.test(exporter), 'Offline download is blocked when a local document is pending.');
 assert(/pending_documents:pendingDocs/.test(exporter), 'Offline export does not include pending document files.');
+assert(/persistPendingSchoolDocumentLocally/.test(upload), 'Pending file is not persisted and read-back verified before it is reported.');
+assert(/نسخه محلی فایل برای انتقال آماده نیست/.test(source), 'Local document persistence helper validation is missing.');
+assert(/sync_status==='pending_upload'\|\|\(!row.file_url&&row.local_archive_data_url\)/.test(exporter), 'Export does not recover archived local files with stale pending flags.');
 assert(/local_archive_data_url/.test(exporter), 'Offline export does not require the locally archived file bytes.');
 assert(/pendingDocs\.length/.test(exporter), 'Offline export does not report included document files.');
 assert(/dastyarDocumentArchive\.put\(doc\)/.test(importer) && /local_only_import=true/.test(importer), 'Manager import does not persist documents as local-only files.');
 assert(/هیچ اطلاعاتی به سرور ارسال نشد/.test(importer), 'Manager import local-only guarantee is missing.');
 
-console.log('Offline document local-first regression checks passed (14 assertions).');
+console.log('Offline document local-first regression checks passed (16 assertions).');
