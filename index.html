@@ -16686,6 +16686,12 @@ async function refreshAchievementViews(){
  if(!pageActive&&!dossierActive)return;
  achievementRefreshBusy=true;
  try{
+  // After the incremental change feed is ready, poll only its small event page.
+  // The full achievements list is fetched only before delta readiness or after an actual change.
+  if(window.__dastyarDeltaSyncReady&&typeof window.__dastyarDeltaSyncNow==='function'){
+   await window.__dastyarDeltaSyncNow();
+   return;
+  }
   var before=JSON.stringify(rows);
   await load();
   if(JSON.stringify(rows)!==before){
@@ -16698,7 +16704,7 @@ async function refreshAchievementViews(){
 window.addEventListener('online',function(){setTimeout(async function(){await syncPending();await refreshAchievementViews()},900)});
 window.addEventListener('focus',function(){refreshAchievementViews()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshAchievementViews()});
-// صف محلی افتخارات همچنان سریع بررسی می‌شود؛ خواندن دوبارهٔ داده‌های سرور فقط هر ۵ دقیقه fallback است.
+// صف محلی افتخارات همچنان سریع بررسی می‌شود؛ پس از آماده‌شدن Delta، بررسی ۵ دقیقه‌ای فقط change-feed کم‌حجم را می‌خواند.
 window.setInterval(function(){if(user&&navigator.onLine)syncPending()},30000);
 window.setInterval(function(){refreshAchievementViews()},300000);
 document.addEventListener('DOMContentLoaded',function(){installPage();rows=read();window.__dastyarAchievementsRows=rows;});
