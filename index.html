@@ -4331,6 +4331,37 @@ function dastyarDocumentRowsEqual(previousRows,nextRows){
   }
   return true;
 }
+async function fetchTeacherScopedDocuments(){
+  if(!user||user.role!=='teacher'||!sb)return {data:null,error:{message:'Teacher document scope is unavailable.'}};
+  var classes=typeof myClasses==='function'?myClasses():[];
+  var classIds=(Array.isArray(user.class_ids)?user.class_ids:[]).concat((classes||[]).map(function(c){return c&&c.id!=null?c.id:null;})).map(function(id){return id==null?'':String(id).trim();}).filter(Boolean);
+  classIds=Array.from(new Set(classIds));
+  var usernames=[user.username].concat((classes||[]).map(function(c){return c&&c.teacher_user||'';})).map(function(x){return String(x||'').trim();}).filter(Boolean);
+  var names=[user.full_name].concat((classes||[]).map(function(c){return c&&c.teacher_name||'';})).map(function(x){return String(x||'').trim();}).filter(Boolean);
+  usernames=Array.from(new Set(usernames));names=Array.from(new Set(names));
+  if(!classIds.length&&!usernames.length&&!names.length)return {data:null,error:{message:'Teacher identity and assigned classes are unavailable; full-table document fetch is blocked.'}};
+  var factories=[];
+  if(classIds.length)factories.push(function(){return sb.from('sa_documents').select('*').in('class_id',classIds).order('uploaded_at',{ascending:false});});
+  if(usernames.length)factories.push(function(){return sb.from('sa_documents').select('*').in('teacher_username',usernames).order('uploaded_at',{ascending:false});});
+  if(names.length)factories.push(function(){return sb.from('sa_documents').select('*').in('teacher_name',names).order('uploaded_at',{ascending:false});});
+  async function readScoped(factory){
+    var rows=[],pageSize=200;
+    for(var page=0;page<30;page++){
+      var result=await factory().range(page*pageSize,(page+1)*pageSize-1);
+      if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query returned an invalid response.'}};
+      rows=rows.concat(result.data);
+      if(result.data.length<pageSize)return {data:rows,error:null};
+    }
+    return {data:null,error:{message:'Scoped teacher document result exceeded the 6000-row safety limit; local cache was preserved.'}};
+  }
+  var results=await Promise.all(factories.map(readScoped)),byId=new Map();
+  for(var i=0;i<results.length;i++){
+    var result=results[i];
+    if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query failed.'}};
+    result.data.forEach(function(row){if(row&&row.id!=null)byId.set(String(row.id),row);});
+  }
+  return {data:Array.from(byId.values()),error:null,scoped:true};
+}
 async function refreshDashboardDocumentCache(){
   if(!user||!sb||!navigator.onLine||window.isOffline)return 0;
   try{if(typeof ensureSchoolDocumentRealtimeSync==='function')ensureSchoolDocumentRealtimeSync();}catch(e){}
@@ -4338,7 +4369,7 @@ async function refreshDashboardDocumentCache(){
   if(Date.now()-__dastyarDashboardDocsRefreshAt<300000)return 0;
   __dastyarDashboardDocsRefreshAt=Date.now();
   __dastyarDashboardDocsRefreshPromise=(async function(){
-    const res=await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).limit(6000);
+    const res=user&&user.role==='teacher'?await fetchTeacherScopedDocuments():await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).limit(6000);
     if(!res||res.error||!Array.isArray(res.data))throw new Error((res&&res.error&&res.error.message)||'دریافت فایل‌های داشبورد از سرور ناموفق بود');
     try{localStorage.setItem('dastyar_delta_docs_hydrated_v1','1')}catch(e){}
     const previous=new Map((cache.documents||[]).filter(function(d){return d&&d.id;}).map(function(d){return [String(d.id),d];}));
@@ -8720,9 +8751,15 @@ async function syncPendingSchoolDocuments(){
   // هیچ فایل در انتظار بارگذاری نیست؛ بررسی ۶۰۰۰ ردیف سرور در این وضعیت کاملاً غیرضروری است.
   const pendingArchived=archived.filter(function(x){return x&&x.pending_upload&&!isDocumentTombstoned(x.id);});
   if(!pendingArchived.length)return 0;
-  const serverState=await sb.from('sa_documents').select('id,file_name').limit(6000);
-  if(!serverState||serverState.error||!Array.isArray(serverState.data))throw new Error((serverState&&serverState.error&&serverState.error.message)||'بررسی نشانگرهای حذف سرور ناموفق بود؛ برای جلوگیری از بازگشت فایل، ارسال مجدد متوقف شد.');
-  const remoteDeletedIds=new Set(serverState.data.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0;}).map(function(d){return String(d.id);}));
+  // فقط شناسه‌های فایل‌های منتظر ارسال را بررسی کن؛ خواندن ۶۰۰۰ رکورد کل جدول لازم نیست.
+  const pendingIds=Array.from(new Set(pendingArchived.map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean)));
+  const serverRows=[];
+  for(var pendingOffset=0;pendingOffset<pendingIds.length;pendingOffset+=200){
+    const serverState=await sb.from('sa_documents').select('id,file_name').in('id',pendingIds.slice(pendingOffset,pendingOffset+200));
+    if(!serverState||serverState.error||!Array.isArray(serverState.data))throw new Error((serverState&&serverState.error&&serverState.error.message)||'بررسی نشانگرهای حذف فایل‌های در انتظار ناموفق بود؛ برای جلوگیری از بازگشت فایل، ارسال مجدد متوقف شد.');
+    serverRows.push.apply(serverRows,serverState.data);
+  }
+  const remoteDeletedIds=new Set(serverRows.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0;}).map(function(d){return String(d.id);}));
   for(const deletedId of remoteDeletedIds){
     if(pendingArchived.some(function(a){return a&&String(a.id)===deletedId;})){
       setDocumentDeletedTombstone(deletedId);
@@ -9111,27 +9148,28 @@ async function loadSchoolDocuments(){
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
     else if(typeof sb!=='undefined'&&sb&&navigator.onLine&&!window.isOffline){
-      // ابتدا همه ردیف‌ها را می‌خوانیم؛ فیلتر معلم پس از دریافت و بر اساس کلاس مجاز + هویت انجام می‌شود.
-      var allRows=[], from=0, pageSize=200, fetchOk=false, lastErr='';
-      for(var page=0; page<30; page++){
-        const res=await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).range(from, from+pageSize-1);
-        if(res&&!res.error&&Array.isArray(res.data)){
-          fetchOk=true;
-          allRows=allRows.concat(res.data);
-          if(res.data.length<pageSize) break;
-          from+=pageSize;
-        }else{
-          lastErr=(res&&res.error&&res.error.message)||'پاسخ معتبر از جدول اسناد دریافت نشد';
-          break;
+      var fetchResult=null;
+      if(user&&user.role==='teacher'){
+        fetchResult=await fetchTeacherScopedDocuments();
+      }else{
+        var allRows=[], from=0, pageSize=200, fetchOk=false, lastErr='';
+        for(var page=0; page<30; page++){
+          const res=await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).range(from, from+pageSize-1);
+          if(res&&!res.error&&Array.isArray(res.data)){
+            fetchOk=true;allRows=allRows.concat(res.data);
+            if(res.data.length<pageSize)break;
+            from+=pageSize;
+          }else{lastErr=(res&&res.error&&res.error.message)||'پاسخ معتبر از جدول اسناد دریافت نشد';break;}
         }
+        fetchResult=fetchOk?{data:allRows,error:null}:{data:null,error:{message:lastErr||'پاسخ معتبر از جدول اسناد دریافت نشد'}};
       }
-      if(fetchOk){
-        serverLoaded=true;data=allRows.slice();
+      if(fetchResult&&!fetchResult.error&&Array.isArray(fetchResult.data)){
+        serverLoaded=true;data=fetchResult.data.slice();
         try{localStorage.setItem('dastyar_delta_docs_hydrated_v1','1')}catch(e){}
         if(user&&user.role==='teacher')__dastyarTeacherDocumentsHydratedFor=String(user.username||'');
         data.forEach(function(d){if(d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0)remoteDeletedIds.add(String(d.id));});
         data=data.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')!==0;});
-      }else serverError=lastErr||'پاسخ معتبر از جدول اسناد دریافت نشد';
+      }else serverError=(fetchResult&&fetchResult.error&&fetchResult.error.message)||'پاسخ معتبر از جدول اسناد دریافت نشد';
     }else serverError='اتصال به سرور آماده نیست';
   }catch(e){serverError=e&&e.message?e.message:String(e);}
   // نشانگرهای حذف سرور را روی نسخه‌های محلی نیز اعمال می‌کنیم تا فایل حذف‌شده برنگردد.
