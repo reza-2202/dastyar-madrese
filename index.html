@@ -141,8 +141,10 @@
     var queued=await allQueue().catch(function(){return [];});
     var attendance=[];try{attendance=JSON.parse(global.localStorage.getItem('dastyar_pending_attendance_v1')||'[]')||[];}catch(e){}
     var docs=await allPendingDocuments().catch(function(){return [];});
+    var archived=[];try{if(global.dastyarDocumentArchive&&typeof global.dastyarDocumentArchive.all==='function')archived=await global.dastyarDocumentArchive.all()||[];}catch(e){}
+    var cachedPendingDocs=false;try{cachedPendingDocs=typeof cache!=='undefined'&&cache&&Array.isArray(cache.documents)&&cache.documents.some(function(row){return row&&row.pending_upload;});}catch(e){}
     var deletes=[];try{deletes=JSON.parse(global.localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]')||[];}catch(e){}
-    return !!((queued&&queued.length)||(Array.isArray(attendance)&&attendance.length)||(docs&&docs.length)||(Array.isArray(deletes)&&deletes.length));
+    return !!((queued&&queued.length)||(Array.isArray(attendance)&&attendance.length)||(docs&&docs.length)||(Array.isArray(archived)&&archived.some(function(row){return row&&row.pending_upload;}))||cachedPendingDocs||(Array.isArray(deletes)&&deletes.length));
   }
   function scheduleServerRecoveryRetry(delay){
     if(serverRecoveryTimer||serverRecoveryRunning||!global.navigator.onLine||manualOfflineRequested())return;
@@ -574,7 +576,7 @@
   }
 
 async function syncQueue(){if(!global.navigator.onLine)return;if(forceLocal){scheduleServerRecoveryRetry(serverRecoveryDelay);return;}if(syncRunning){syncRequested=true;return;}syncRunning=true;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
-      // پاسخ موفق سرور، وضعیت آنلاین را تثبیت می‌کند؛ خطای یک ردیف به‌تنهایی اتصال را قطع نمی‌کند.
+      // موفقیت هر write واقعی وضعیت سرور را تأیید می‌کند؛ probe جداگانه لازم نیست.
       /* فقط فشرده‌سازی محلی صف در مسیر سریع انجام می‌شود. پاک‌سازی قبلی برای تک‌تک ردیف‌ها GET ترتیبی می‌زد و ارسال را بسیار کند می‌کرد؛ تکراری‌های POST هنگام ارسال با شناسهٔ اصلی و پاسخ 23505 ایمن مدیریت می‌شوند. */
       try{await compactQueue();}catch(e){console.warn('فشرده‌سازی صف انجام نشد؛ ادامه با حفظ صف:',e);}
       var items=await allQueue(), failedCount=0, firstFailure=null, sentCount=0, sentActivities=false, sentEvaluations=false, sentDiscipline=false, sentWeeklySchedules=false;
