@@ -25,7 +25,7 @@ const clockEnd = source.indexOf('window.__dastyarBirthdayReminderRecords=', cloc
 const clock = source.slice(clockStart, clockEnd);
 assert(/timeZone:'Asia\/Tehran'/.test(clock), 'Birthday schedule must use Tehran local time.');
 assert(/clock\.hour===7&&clock\.minute>=5/.test(clock), 'Birthday timer must stop scheduling after 07:00.');
-const migration = fs.readFileSync('supabase/migrations/20261205150000_birthday_reminders_once_daily.sql', 'utf8');
+const migration = fs.readFileSync('supabase/migrations/20261205150114_birthday_reminders_once_daily.sql', 'utf8');
 assert(/schedule = '30 3 \* \* \*'/.test(migration), 'Database cron must run only once at 03:30 UTC (07:00 Tehran).');
 assert(/v_rows <> 1/.test(migration), 'Cron migration must fail safely unless exactly one expected job is updated.');
 
