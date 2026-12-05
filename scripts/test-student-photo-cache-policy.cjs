@@ -5,7 +5,7 @@ const source = fs.readFileSync('index.html', 'utf8');
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
 const helperStart = source.indexOf('function shouldReplaceStudentPhotoUrl(');
-const helperEnd = source.indexOf('\\n}', helperStart) + 2;
+const helperEnd = source.indexOf(String.fromCharCode(10) + '}', helperStart) + 2;
 assert(helperStart >= 0 && helperEnd > helperStart, 'Student photo URL reuse policy helper is missing.');
 const sandbox = {};
 vm.runInNewContext(source.slice(helperStart, helperEnd) + '; this.shouldReplaceStudentPhotoUrl = shouldReplaceStudentPhotoUrl;', sandbox);
