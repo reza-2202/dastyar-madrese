@@ -9030,7 +9030,7 @@ async function loadSchoolDocuments(){
   box.innerHTML='در حال دریافت فهرست فایل‌ها از سرور…';
   if(navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
   let data=[],remoteDeletedIds=new Set(),serverLoaded=false,serverError='';
-  var teacherLocalOnly=!!((window.__dastyarDeltaBaselinePending||(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))&&Array.isArray(cache.documents));
+  var teacherLocalOnly=!!((window.__dastyarDeltaBaselinePending||(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))&&Array.isArray(cache.documents));
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
     else if(typeof sb!=='undefined'&&sb&&navigator.onLine&&!window.isOffline){
@@ -18143,6 +18143,7 @@ async function loadLocalSnapshot(){
  if(!snap||typeof snap!=='object'||!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))snap=local;
  if(!snap||typeof snap!=='object')return false;
  if(!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))return false;
+ window.__dastyarLocalSnapshotHasDocuments=Array.isArray(snap.documents);
  ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','parent_contacts','student_guidance'].forEach(function(k){
   if(Array.isArray(snap[k]))cache[k]=snap[k].slice();
   else if(!Array.isArray(cache[k]))cache[k]=[];
@@ -18345,6 +18346,7 @@ if(typeof originalAdminQaRefresh==='function')window.refreshAdminQaAfterTeacherS
 };
 if(typeof window.refreshDashboardDocumentCache==='function')window.refreshDashboardDocumentCache=async function(){
  if(window.__dastyarDeltaBaselinePending)return (cache.documents||[]).length;
+ if(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')return (cache.documents||[]).length;
  if(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'){await syncDelta();return (cache.documents||[]).length}
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return (cache.documents||[]).length;
  return originalDocsRefresh.apply(this,arguments);
