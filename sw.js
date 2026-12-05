@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v54-20261205-admin-import-fix1';const BASE = '/dastyar-madrese/';
+const CACHE = 'dastyar-shell-v55-20261205-offline-document-localfirst1';const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE,
   BASE + 'index.html',
