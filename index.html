@@ -9377,6 +9377,7 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
   try{if(window.dastyarDocumentArchive)await window.dastyarDocumentArchive.delete(id);}catch(e){}
   try{if(window.DastyarOffline&&DastyarOffline.removePendingDocument)await DastyarOffline.removePendingDocument(id);}catch(e){}
+  try{var pendingDeletes=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');if(Array.isArray(pendingDeletes))localStorage.setItem('dastyar_pending_document_deletes_v1',JSON.stringify(pendingDeletes.filter(function(item){return String(item&&item.id)!==String(id);})));}catch(e){}
   try{if(typeof removePapersForDoc==='function')removePapersForDoc(id);}catch(e){}
   try{if(typeof window.removeNoticesForDoc==='function')window.removeNoticesForDoc(id);}catch(e){}
  }
