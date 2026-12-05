@@ -18085,11 +18085,11 @@ window.renderTeacherNotices=async function(){
  var u=usr(),s=db(),box=document.getElementById('teacher-notice-list'),inbox=document.getElementById('teacher-notice-inbox');
  if(!u||u.role!=='teacher'||!s||!box)return;
  var c=noticeCache(),now=Date.now(),username=String(u.username);
- if(c.username!==username||now-c.at>30000){
+ if(c.username!==username||now-c.at>300000){
   if(c.pending){try{await c.pending}catch(e){}}
   if(c.username!==username||Date.now()-c.at>30000){
    c.pending=(async function(){
-    var res=await s.from('sa_messages').select('id,message_text,audio_url,recipient_usernames,class_labels,share_enabled,read_by,created_at').eq('kind','admin_urgent').order('created_at',{ascending:false}).limit(100);
+    var res=await s.from('sa_messages').select('id,message_text,audio_url,recipient_usernames,class_labels,share_enabled,read_by,created_at').eq('kind','admin_urgent').contains('recipient_usernames',[username]).order('created_at',{ascending:false}).limit(100);
     if(res.error)throw res.error;
     var allDismissed={};try{allDismissed=JSON.parse(localStorage.getItem('dastyar_admin_urgent_dismissed_v1')||'{}')||{}}catch(e){}
     var dismissed=list(allDismissed[username]).map(String);
@@ -18573,6 +18573,8 @@ async function refreshDeltaUi(result){
   }
  }
  if(s.sa_messages){
+  // Invalidate the longer-lived inbox cache on an actual server change.
+  try{if(window.__urgentServerCache)window.__urgentServerCache.at=0}catch(e){}
   try{if(typeof renderTeacherNotices==='function')renderTeacherNotices()}catch(e){}
   if(pageId==='chat'&&typeof loadSchoolMessages==='function'){try{await loadSchoolMessages()}catch(e){}}
  }
