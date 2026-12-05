@@ -18764,6 +18764,7 @@ if(typeof originalRestore==='function')window.restoreOfflineSnapshot=async funct
 var originalDocsRefresh=window.refreshDashboardDocumentCache;
 var originalAdminQaRefresh=window.refreshAdminQaAfterTeacherSync;
 var originalEnsureStudents=window.ensureStudentsFromServer;
+var originalEnsureUsers=window.ensureUsersFromServer;
 var originalEvalRefresh=window.refreshDashboardEvaluationDisciplineCache;
 var originalTodayAttendance=window.refreshTodayAttendanceFromServer;
 var originalActiveRefresh=window.refreshDastyarActiveSection;
@@ -18772,6 +18773,17 @@ var originalReload=window.reloadAll;
 if(typeof originalEnsureStudents==='function')window.ensureStudentsFromServer=async function(){
  if(window.__dastyarDeltaBaselinePending||window.__dastyarDeltaSyncReady||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))return (cache.students||[]).length;
  return originalEnsureStudents.apply(this,arguments);
+};
+if(typeof originalEnsureUsers==='function')window.ensureUsersFromServer=async function(){
+ var localCount=Array.isArray(cache.users)?cache.users.length:0;
+ var circuitOpen=!!(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen());
+ var serverLocalOnly=!!(window.isOffline||(window.DastyarOffline&&window.DastyarOffline.isLocalOnly&&window.DastyarOffline.isLocalOnly()));
+ if(window.__dastyarDeltaBaselinePending||circuitOpen||serverLocalOnly)return localCount;
+ if(window.__dastyarDeltaSyncReady&&typeof window.__dastyarDeltaSyncNow==='function'){
+  try{await window.__dastyarDeltaSyncNow();}catch(e){console.warn('به‌روزرسانی کاربران از Delta Sync ناموفق بود؛ کش محلی حفظ شد.',e);}
+  return Array.isArray(cache.users)?cache.users.length:0;
+ }
+ return originalEnsureUsers.apply(this,arguments);
 };
 if(typeof originalAdminQaRefresh==='function')window.refreshAdminQaAfterTeacherSync=async function(){
  if(window.__dastyarDeltaBaselinePending)return false;
@@ -18822,7 +18834,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  }
  var hasLocal=await loadLocalSnapshot();
  var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null&&cursorScopeMatches();
- if(!cursorPresent&&hasLocal&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return {ok:false,local:true,baselineDeferred:true,circuitOpen:true};
+ if(!cursorPresent&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return {ok:false,local:hasLocal,baselineDeferred:true,circuitOpen:true};
  if(cursorPresent&&hasLocal){
   var ok=await syncDelta();
   if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
