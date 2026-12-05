@@ -12,6 +12,7 @@ on:
       - "scripts/test-achievement-delta-refresh.cjs"
       - "scripts/test-homework-refresh-deferral.cjs"
       - "scripts/test-manager-user-refresh.cjs"
+      - "scripts/test-offline-document-local-first.cjs"
   push:
     branches:
       - main
@@ -80,6 +81,8 @@ jobs:
         run: node scripts/test-homework-refresh-deferral.cjs
       - name: Test manager user refresh isolation
         run: node scripts/test-manager-user-refresh.cjs
+      - name: Test offline document local-first transfer
+        run: node scripts/test-offline-document-local-first.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
