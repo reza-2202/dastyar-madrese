@@ -30,7 +30,7 @@ assert(refreshWrapper.includes('await syncDelta();return (cache.documents||[]).l
 assert(refreshWrapper.includes('if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return (cache.documents||[]).length'), 'open delta circuit must preserve local documents rather than trigger a full-table retry');
 assert(refreshWrapper.includes('return originalDocsRefresh.apply(this,arguments)'), 'full document hydration must remain available as a safe first-baseline fallback');
 
-const loader = section('async function loadSchoolDocuments(){', '\nasync function loadSchoolMessages(){');
+const loader = section('async function loadSchoolDocuments(){', '\nfunction schoolMessagesCacheKey(){');
 assert(loader.includes("window.__dastyarDeltaBaselinePending ||"), 'document list must stay local while the first baseline is in progress');
 assert(loader.includes("(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')"), 'manager document list must use local data after delta becomes ready');
 assert(loader.includes("(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')"), 'manager document list must use a restored snapshot with a valid delta cursor');
