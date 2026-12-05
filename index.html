@@ -3249,11 +3249,20 @@ async function doLogin(){
     return;
   }
 
-  let networkFailed=!navigator.onLine;
-  try{ if(navigator.onLine&&window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(false); }catch(e){}
+  var savedManualOffline=false,savedServerRestricted=false;
+  try{savedManualOffline=localStorage.getItem('dastyar_manual_offline')==='1';savedServerRestricted=localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
+  var loginLocalOnly=savedManualOffline||savedServerRestricted;
+  let networkFailed=!navigator.onLine||loginLocalOnly;
+  try{
+    if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly){
+      if(loginLocalOnly||!navigator.onLine)window.DastyarOffline.setLocalOnly(true);
+      else window.DastyarOffline.setLocalOnly(false);
+    }
+  }catch(e){}
 
-  // آنلاین: کاربران را مستقیم از سرور بگیر
-  if(navigator.onLine && sb){
+  // در حالت آفلاین دستی یا محدودیت سهمیه، ورود فقط از snapshot محلی انجام می‌شود.
+  // درخواست احراز هویت آنلاین تنها پس از فعال‌سازی صریح اتصال و رفع محدودیت انجام می‌شود.
+  if(navigator.onLine && !loginLocalOnly && sb){
     try{
       let r=await withTimeout(sb.from('sa_users').select('*').eq('username',username).limit(1),12000,'users');
       if(r&&!r.error&&Array.isArray(r.data)&&!r.data.length){
