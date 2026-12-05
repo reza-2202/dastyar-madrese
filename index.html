@@ -18700,7 +18700,7 @@ async function applyDeltaPage(events){
   });
  });
  await Promise.all(work);
- return {changed:changed,special:special};
+ return {changed:changed,special:special,tables:Object.keys(grouped)};
 }
 var deltaUiTimer=null;
 async function refreshDeltaUi(result){
@@ -18710,6 +18710,11 @@ async function refreshDeltaUi(result){
   return;
  }
  if(result.changed){
+  var changedTables=result.tables||[];
+  if(user&&(user.role==='admin'||user.role==='manager')&&(changedTables.indexOf('sa_users')>=0||changedTables.indexOf('sa_classes')>=0)){
+   try{if(typeof renderTeacherAdminList==='function')renderTeacherAdminList()}catch(e){}
+   try{if(typeof fillTeacherSelect==='function')fillTeacherSelect()}catch(e){}
+  }
   try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache()}catch(e){}
   try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
   try{if(typeof refreshDash==='function')refreshDash()}catch(e){}
@@ -18761,7 +18766,7 @@ async function syncDelta(){
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return false;
  if(deltaPromise)return deltaPromise;
  deltaPromise=(async function(){
-  var cursor=cursorValue(),total=0,anyChanged=false,allSpecial=Object.create(null);
+  var cursor=cursorValue(),total=0,anyChanged=false,allSpecial=Object.create(null),allTables=Object.create(null);
   for(var page=0;page<40;page++){
    var response=await fetchAuthorizedDeltaPage(cursor);
    if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&response.error.message||'Incremental sync endpoint unavailable');
@@ -18769,6 +18774,7 @@ async function syncDelta(){
    if(!events.length)break;
    var applied=await applyDeltaPage(events);
    Object.keys(applied.special||{}).forEach(function(k){allSpecial[k]=true});
+   (applied.tables||[]).forEach(function(k){allTables[k]=true});
    anyChanged=anyChanged||applied.changed;
    var maxSeq=events.reduce(function(m,e){return Math.max(m,Number(e.seq)||0)},cursor);
    if(maxSeq<=cursor)throw new Error('Incremental sync cursor did not advance');
@@ -18776,7 +18782,7 @@ async function syncDelta(){
    if(events.length<500)break;
    if(page===39)throw new Error('Incremental sync backlog exceeds safe page limit');
   }
-  var result={changed:anyChanged,special:allSpecial,events:total,cursor:cursor};
+  var result={changed:anyChanged,special:allSpecial,tables:Object.keys(allTables),events:total,cursor:cursor};
   await refreshDeltaUi(result);
   try{localStorage.removeItem(CIRCUIT_KEY)}catch(e){}
   window.__dastyarDeltaCircuitOpenUntil=0;
