@@ -5,6 +5,8 @@ const { Client } = require('pg');
 
 const migrationPath = path.join(__dirname, '..', 'supabase', 'migrations', '20261205113000_align_delta_token_teacher_scope.sql');
 const migration = fs.readFileSync(migrationPath, 'utf8');
+const rollbackPath = path.join(__dirname, '..', 'supabase', 'rollback', 'rollback_issue_sa_student_photo_token_20261205.sql');
+const rollback = fs.readFileSync(rollbackPath, 'utf8');
 const client = new Client({ connectionString: process.env.PG_URL || 'postgresql://lab:lab-only-password@localhost:5432/replication_lab' });
 
 function assert(condition, message) {
@@ -74,7 +76,11 @@ async function tokenClasses(username, password) {
   try { await tokenClasses('teacher.one', 'wrong-pass'); } catch (_) { rejected = true; }
   assert(rejected, 'invalid password unexpectedly issued a token');
 
-  console.log('Delta token teacher-scope regression tests passed (8 assertions groups).');
+  await client.query(rollback);
+  const rolledBack = await tokenClasses('teacher.one', 'test-pass');
+  assert(rolledBack.class_ids.length === 0, 'rollback did not restore the pre-change token scope');
+
+  console.log('Delta token teacher-scope regression tests passed (9 assertions groups, including rollback).');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
