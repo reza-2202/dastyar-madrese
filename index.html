@@ -8052,29 +8052,26 @@ function birthdayReminderPendingKey(username){
 function birthdayReminderDailyCheckKey(username){
  return 'dastyar_birth_reminders_checked_'+encodeURIComponent(String(username||''));
 }
-function birthdayReminderTehranDateKey(){
+function birthdayReminderTehranClock(){
  try{
-  var parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  var parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
   var values={};
   parts.forEach(function(part){if(part.type!=='literal')values[part.type]=part.value;});
-  if(values.year&&values.month&&values.day){
-   var slotDate=new Date(Date.UTC(Number(values.year),Number(values.month)-1,Number(values.day)));
-   var hour=Number(values.hour),slot='07';
-   if(hour>=23)slot='23';
-   else if(hour>=18)slot='18';
-   else if(hour>=7)slot='07';
-   else{slot='23';slotDate.setUTCDate(slotDate.getUTCDate()-1);}
-   return slotDate.toISOString().slice(0,10)+'|'+slot;
+  if(values.year&&values.month&&values.day&&values.hour!==undefined){
+   return {date:values.year+'-'+values.month+'-'+values.day,hour:Number(values.hour),minute:Number(values.minute||0),second:Number(values.second||0)};
   }
  }catch(e){}
  var fallback=new Date(Date.now()+210*60000);
- var slotDate=new Date(Date.UTC(fallback.getUTCFullYear(),fallback.getUTCMonth(),fallback.getUTCDate()));
- var hour=fallback.getUTCHours(),slot='07';
- if(hour>=23)slot='23';
- else if(hour>=18)slot='18';
- else if(hour>=7)slot='07';
- else{slot='23';slotDate.setUTCDate(slotDate.getUTCDate()-1);}
- return slotDate.toISOString().slice(0,10)+'|'+slot;
+ return {date:fallback.getUTCFullYear()+'-'+String(fallback.getUTCMonth()+1).padStart(2,'0')+'-'+String(fallback.getUTCDate()).padStart(2,'0'),hour:fallback.getUTCHours(),minute:fallback.getUTCMinutes(),second:fallback.getUTCSeconds()};
+}
+function scheduleNextBirthdayReminderRun(clock){
+ if(!clock||clock.hour>=7||window.__dastyarBirthdayReminderTimer)return;
+ var elapsed=clock.hour*3600+clock.minute*60+clock.second;
+ var delay=Math.max(1000,(7*3600-elapsed)*1000);
+ window.__dastyarBirthdayReminderTimer=setTimeout(function(){
+  window.__dastyarBirthdayReminderTimer=null;
+  if(document.visibilityState==='visible'&&window.user&&window.user.role==='teacher'&&typeof window.loadTeacherBirthdayReminders==='function')window.loadTeacherBirthdayReminders();
+ },delay);
 }
 window.__dastyarBirthdayReminderRecords=window.__dastyarBirthdayReminderRecords||[];
 window.loadTeacherBirthdayReminders=async function(){
@@ -8086,7 +8083,8 @@ window.loadTeacherBirthdayReminders=async function(){
  }
  var username=String(u.username||'');
  var cacheKey=birthdayReminderCacheKey(username),pendingKey=birthdayReminderPendingKey(username);
- var dailyCheckKey=birthdayReminderDailyCheckKey(username),tehranDateKey=birthdayReminderTehranDateKey();
+ var dailyCheckKey=birthdayReminderDailyCheckKey(username),tehranClock=birthdayReminderTehranClock(),tehranDateKey=tehranClock.date;
+ scheduleNextBirthdayReminderRun(tehranClock);
  function loadLocal(){
   try{
    var cached=JSON.parse(localStorage.getItem(cacheKey)||'[]');
@@ -8109,8 +8107,9 @@ window.loadTeacherBirthdayReminders=async function(){
    if(pendingResult.error)throw pendingResult.error;
    localStorage.removeItem(pendingKey);
   }
-  /* دریافت فهرست در هر نوبت ۰۷، ۱۸ و ۲۳ تهران حداکثر یک بار انجام می‌شود؛
-     بازشدن مکرر داشبورد یا رندر مجدد، درخواست فهرست تازه تولید نمی‌کند. */
+  /* پیش از اجرای مستقل ساعت ۰۷ تهران، فقط نسخه محلی نمایش داده می‌شود.
+     پس از ۰۷، دریافت فهرست در هر روز حداکثر یک بار انجام می‌شود. */
+  if(tehranClock.hour<7){loadLocal();return;}
   var alreadyChecked=false;
   try{alreadyChecked=localStorage.getItem(dailyCheckKey)===tehranDateKey;}catch(e){}
   if(alreadyChecked){loadLocal();return;}
@@ -8118,7 +8117,7 @@ window.loadTeacherBirthdayReminders=async function(){
    p_username:username,p_password:String(window.__dastyarSessionPassword||'')
   });
   if(result.error)throw result.error;
-  /* فقط پس از دریافت موفق، نوبت جاری ثبت می‌شود تا خطا مانع تلاش مجدد نشود. */
+  /* فقط پس از دریافت موفق، روز جاری ثبت می‌شود تا خطا مانع تلاش مجدد نشود. */
   try{localStorage.setItem(dailyCheckKey,tehranDateKey);}catch(e){}
   var hiddenPending=new Set((Array.isArray(pending)?pending:[]).map(String));
   window.__dastyarBirthdayReminderRecords=(Array.isArray(result.data)?result.data:[]).filter(function(r){return !hiddenPending.has(String(r.id));});
