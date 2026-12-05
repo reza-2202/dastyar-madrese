@@ -10,8 +10,9 @@ assert(helperStart >= 0 && saveStart > helperStart && saveEnd > saveStart, 'home
 
 const helper = html.slice(helperStart, saveStart);
 assert(helper.includes('Date.now()-state.loadedAt>30000'), 'stale homework state must not be used for package generation');
-assert(helper.includes('state.tasks').includes ? true : true, 'state tasks are read');
-assert(helper.includes("String(x.class_id)===classKey"), 'only rows from the requested class may enter the package cache');
+assert(helper.includes('Array.isArray(state.tasks)'), 'task rows must come from the loaded local homework state');
+assert(helper.includes('Array.isArray(state.feedback)'), 'feedback rows must come from the loaded local homework state');
+assert(helper.includes('String(x.class_id)===classKey'), 'only rows from the requested class may enter the package cache');
 assert(helper.includes('window.__dastyarHomeworkPackageTasks'), 'task package cache must be populated');
 assert(helper.includes('window.__dastyarHomeworkPackageFeedback'), 'feedback package cache must be populated');
 
@@ -21,4 +22,4 @@ assert(save.includes('if(packageCacheFresh)state.loadedAt=Date.now()'), 'fresh l
 assert(save.includes('if(!syncHomeworkPackageCacheFromState(task.class_id))await loadPackageRows(task.class_id,true)'), 'full homework reads must remain only as a stale-cache fallback');
 assert(save.indexOf('syncHomeworkPackageCacheFromState(task.class_id)') < save.indexOf('window.refreshParentPortalPackageAfterFollowup(task.class_id)'), 'parent package refresh must use the updated local cache');
 
-console.log('Homework package cache egress regression checks passed (9 assertions).');
+console.log('Homework package cache egress regression checks passed (10 assertions).');
