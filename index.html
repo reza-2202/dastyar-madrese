@@ -13459,7 +13459,7 @@ var __dastyarReloadWithLocalFirst=window.reloadAll;
 if(typeof __dastyarReloadWithLocalFirst==='function')window.reloadAll=async function(){
   if(user&&user.role==='teacher'&&String(user.username||'')===__dastyarTeacherHydratedUser)return;
   var result=await __dastyarReloadWithLocalFirst.apply(this,arguments);
-  if(user&&user.role==='teacher'&&window.__dastyarLastFullReloadServerSuccess===true&&Array.isArray(cache.students)&&Array.isArray(cache.classes))__dastyarTeacherHydratedUser=String(user.username||'');
+  if(user&&user.role==='teacher'&&window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true&&Array.isArray(cache.students)&&Array.isArray(cache.classes))__dastyarTeacherHydratedUser=String(user.username||'');
   return result;
 };
 var oldLogin=window.doLogin;
@@ -18332,7 +18332,8 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null;
  if(cursorPresent&&hasLocal){
   var ok=await syncDelta();
-  if(ok)return {ok:true,delta:true,events:window.__dastyarLastDeltaSyncAt||0};
+  if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
+  if(user&&user.role==='teacher')window.__dastyarTeacherHydratedUser='';
   return originalReload.apply(this,arguments);
  }
  if(hasLocal){
