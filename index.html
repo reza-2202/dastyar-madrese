@@ -8090,7 +8090,7 @@ window.loadTeacherBirthdayReminders=async function(){
  }
  var username=String(u.username||'');
  var cacheKey=birthdayReminderCacheKey(username),pendingKey=birthdayReminderPendingKey(username);
- var dailyCheckKey=birthdayReminderDailyCheckKey(username),tehranClock=birthdayReminderTehranClock(),tehranDateKey=tehranClock.date;
+ var dailyCheckKey=birthdayReminderDailyCheckKey(username),dailyFailureKey=dailyCheckKey+':server402',tehranClock=birthdayReminderTehranClock(),tehranDateKey=tehranClock.date;
  scheduleNextBirthdayReminderRun(tehranClock);
  function loadLocal(){
   try{
@@ -8101,7 +8101,9 @@ window.loadTeacherBirthdayReminders=async function(){
   }catch(e){window.__dastyarBirthdayReminderRecords=[];}
   checkUpcomingStudentBirthdays();
  }
- if(!window.sb||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){loadLocal();return;}
+ var failedForToday=false;try{failedForToday=localStorage.getItem(dailyFailureKey)===tehranDateKey;}catch(e){}
+  if(failedForToday){loadLocal();return;}
+  if(!window.sb||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){loadLocal();return;}
  try{
   /* حذف‌های آفلاین باید حتی در همان نوبت زمانی، بلافاصله پس از اتصال دوباره ثبت شوند.
      این RPC فقط وقتی صف حذف واقعاً موردی داشته باشد اجرا می‌شود. */
@@ -8125,12 +8127,17 @@ window.loadTeacherBirthdayReminders=async function(){
   });
   if(result.error)throw result.error;
   /* فقط پس از دریافت موفق، روز جاری ثبت می‌شود تا خطا مانع تلاش مجدد نشود. */
-  try{localStorage.setItem(dailyCheckKey,tehranDateKey);}catch(e){}
+  try{localStorage.setItem(dailyCheckKey,tehranDateKey);localStorage.removeItem(dailyFailureKey);}catch(e){}
   var hiddenPending=new Set((Array.isArray(pending)?pending:[]).map(String));
   window.__dastyarBirthdayReminderRecords=(Array.isArray(result.data)?result.data:[]).filter(function(r){return !hiddenPending.has(String(r.id));});
   try{localStorage.setItem(cacheKey,JSON.stringify(window.__dastyarBirthdayReminderRecords));}catch(e){}
   checkUpcomingStudentBirthdays();
  }catch(e){
+  var birthdayErrorText=String(e&&e.message||e||'');
+  var birthdayErrorStatus=Number(e&&e.status||e&&e.statusCode||e&&e.code||0);
+  if(birthdayErrorStatus===402||/402|quota|egress|payment required|resource limit/i.test(birthdayErrorText)){
+   try{localStorage.setItem(dailyFailureKey,tehranDateKey);}catch(ignore){}
+  }
   console.warn('دریافت یادآوری‌های ذخیره‌شده تولد انجام نشد:',e);
   loadLocal();
  }
