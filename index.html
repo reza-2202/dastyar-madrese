@@ -9130,6 +9130,48 @@ function queueDastyarDashboardRealtimeRefresh(table,payload){
   if(__dastyarDocumentsRealtimeRefreshTimer)clearTimeout(__dastyarDocumentsRealtimeRefreshTimer);
   __dastyarDocumentsRealtimeRefreshTimer=setTimeout(flushDastyarDashboardRealtimeChanges,350);
 }
+var __dastyarPulseSyncTimer=null;
+var __dastyarPulseRetryTimer=null;
+var __dastyarPulseSyncVersion=0;
+var __dastyarPulseSyncHandledVersion=0;
+function scheduleDastyarMinimalRealtimeSync(){
+  if(__dastyarPulseSyncTimer)clearTimeout(__dastyarPulseSyncTimer);
+  __dastyarPulseSyncTimer=setTimeout(async function(){
+    __dastyarPulseSyncTimer=null;
+    if(!window.user||!window.sb||!navigator.onLine||window.isOffline)return;
+    if(!window.__dastyarDeltaSyncReady||typeof window.__dastyarDeltaSyncNow!=='function')return;
+    if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()){
+      if(!__dastyarPulseRetryTimer){
+        __dastyarPulseRetryTimer=setTimeout(function(){
+          __dastyarPulseRetryTimer=null;
+          scheduleDastyarMinimalRealtimeSync();
+        },300500);
+      }
+      return;
+    }
+    if(window.__dastyarPulseSyncActive)return;
+    var targetVersion=__dastyarPulseSyncVersion,ok=false;
+    window.__dastyarPulseSyncActive=true;
+    try{ok=await window.__dastyarDeltaSyncNow();}
+    catch(error){console.warn('همگام‌سازی اعلان تغییرات ناموفق بود؛ اطلاعات محلی حفظ شد.',error);}
+    finally{
+      window.__dastyarPulseSyncActive=false;
+      if(ok)__dastyarPulseSyncHandledVersion=Math.max(__dastyarPulseSyncHandledVersion,targetVersion);
+      if(__dastyarPulseSyncVersion>__dastyarPulseSyncHandledVersion)scheduleDastyarMinimalRealtimeSync();
+    }
+  },250);
+}
+function queueDastyarMinimalRealtimeSync(){
+  __dastyarPulseSyncVersion++;
+  scheduleDastyarMinimalRealtimeSync();
+}
+window.__dastyarSchedulePulseDeltaSync=function(){
+  if(__dastyarPulseSyncVersion>__dastyarPulseSyncHandledVersion&&!window.__dastyarPulseSyncActive)scheduleDastyarMinimalRealtimeSync();
+};
+if(!window.__dastyarPulseOnlineListener&&typeof window.addEventListener==='function'){
+  window.__dastyarPulseOnlineListener=true;
+  window.addEventListener('online',function(){window.__dastyarSchedulePulseDeltaSync();});
+}
 async function flushDastyarDashboardRealtimeChanges(){
   if(__dastyarRealtimeFlushBusy){
     if(!__dastyarDocumentsRealtimeRefreshTimer)__dastyarDocumentsRealtimeRefreshTimer=setTimeout(flushDastyarDashboardRealtimeChanges,350);
@@ -9276,20 +9318,19 @@ function ensureSchoolDocumentRealtimeSync(){
       __dastyarDocumentsRealtimeChannel=null;
     }
     if(typeof sb.channel!=='function')throw new Error('اتصال زنده در کلاینت اصلی سرور در دسترس نیست');
-    var channel=sb.channel('dastyar-school-dashboard-live-counters');
-    // کانال مشترک برای تغییرات مدرسه؛ RLS سرور محدودیت مشاهده هر نقش را حفظ می‌کند.
-    var watchedTables=['sa_documents','sa_activities','sa_evaluations','sa_discipline','sa_attendance','sa_scores','sa_competencies','sa_finance','sa_student_guidance','sa_students','sa_classes','sa_achievements','sa_messages','sa_homework_tasks','sa_homework_feedback','sa_class_homework','sa_class_homework_feedback'];
-    watchedTables.forEach(function(table){
-      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:table},function(payload){
-        if(!window.user)return;
-        queueDastyarDashboardRealtimeRefresh(table,payload);
-      });
+    var channel=sb.channel('dastyar-school-dashboard-change-pulse');
+    // فقط یک شمارنده بی‌نام و بدون شناسه رکورد/کلاس از Realtime دریافت می‌شود.
+    // جزئیات واقعی هر تغییر فقط از RPC توکن‌محور Delta Sync و با دامنه دسترسی نقش دریافت می‌شود.
+    channel=channel.on('postgres_changes',{event:'UPDATE',schema:'public',table:'sa_sync_pulse',filter:'id=eq.1'},function(){
+      if(!window.user)return;
+      queueDastyarMinimalRealtimeSync();
     });
     __dastyarDocumentsRealtimeClient=sb;
     __dastyarRealtimeRole=user.role;
     __dastyarDocumentsRealtimeChannel=channel.subscribe(function(status,error){
       if(status==='SUBSCRIBED'){
         console.info('دریافت زنده تغییرات داشبورد فعال شد');
+        window.__dastyarSchedulePulseDeltaSync();
       }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
         console.warn('اتصال زنده داشبورد برقرار نماند؛ تلاش مجدد انجام می‌شود.',error||status);
         if(__dastyarDocumentsRealtimeChannel===channel){
@@ -18741,6 +18782,7 @@ async function syncDelta(){
   window.__dastyarDeltaCircuitOpenUntil=0;
   window.__dastyarDeltaSyncReady=true;
   window.__dastyarLastDeltaSyncAt=Date.now();
+  if(!window.__dastyarPulseSyncActive&&typeof window.__dastyarSchedulePulseDeltaSync==='function')window.__dastyarSchedulePulseDeltaSync();
   return true;
  })().catch(function(e){
   if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
