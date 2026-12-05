@@ -17347,6 +17347,15 @@ async function shareTextToApps(text,title){
  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);notify('متن بازخورد کپی شد؛ می‌توانید شاد یا پیام‌رسان دلخواه را انتخاب و ارسال کنید.');return;}}catch(e){}
  try{window.prompt('متن آماده اشتراک‌گذاری را کپی کنید:',text);}catch(e){notify('امکان اشتراک‌گذاری در این مرورگر فراهم نشد.');}
 }
+function syncHomeworkPackageCacheFromState(classId){
+ var classKey=String(classId||'');
+ if(!classKey||!state.loadedAt||Date.now()-state.loadedAt>30000)return false;
+ window.__dastyarHomeworkPackageTasks=(Array.isArray(state.tasks)?state.tasks:[]).filter(function(x){return x&&String(x.class_id)===classKey;});
+ window.__dastyarHomeworkPackageFeedback=(Array.isArray(state.feedback)?state.feedback:[]).filter(function(x){return x&&String(x.class_id)===classKey;});
+ window.__dastyarHomeworkPackageClass=classKey;
+ window.__dastyarHomeworkPackageAt=Date.now();
+ return true;
+}
 window.dastyarSaveHomeworkFeedback=async function(taskId){
  var task=state.tasks.find(function(t){return String(t.id)===String(taskId);}),u=currentUser(),client=db();
  if(!task||!u||!client){notify('تکلیف یا اتصال پایگاه‌داده پیدا نشد');return;}
@@ -17354,15 +17363,17 @@ window.dastyarSaveHomeworkFeedback=async function(taskId){
  if(!navigator.onLine||window.isOffline){notify('برای ثبت بازخورد به اینترنت نیاز است؛ متن را نگه دارید و پس از اتصال دوباره ثبت کنید.');return;}
  var status=(document.getElementById('hw-status-'+taskId)||{}).value||'',comment=(document.getElementById('hw-comment-'+taskId)||{}).value||'',next=(document.getElementById('hw-next-'+taskId)||{}).value||'';
  if(['done','partial','not_done'].indexOf(status)<0){notify('وضعیت انجام تکلیف را انتخاب کنید');return;}
+ var packageCacheFresh=!!(state.loadedAt&&Date.now()-state.loadedAt<=30000);
  var row={id:(typeof uid==='function'?uid():String(Date.now())),task_id:task.id,student_id:String(task.student_id),class_id:String(task.class_id),status:status,comment:String(comment).trim(),next_step:String(next).trim(),teacher_username:u.username||'',teacher_name:u.full_name||'',created_at:new Date().toISOString()};
  var result=await client.from('sa_homework_feedback').insert(row);
  if(result&&result.error){notify('ثبت بازخورد ناموفق بود: '+result.error.message);return;}
  state.feedback.unshift(row);window.__dastyarHomeworkFeedback=state.feedback;
+ if(packageCacheFresh)state.loadedAt=Date.now();
  notify('بازخورد برای '+studentName(task.student_id)+' ثبت شد.');
  renderTasks();
  if(navigator.onLine&&!window.isOffline&&typeof window.refreshParentPortalPackageAfterFollowup==='function'){
   Promise.resolve().then(async function(){
-   await loadPackageRows(task.class_id,true);
+   if(!syncHomeworkPackageCacheFromState(task.class_id))await loadPackageRows(task.class_id,true);
    return window.refreshParentPortalPackageAfterFollowup(task.class_id);
   }).catch(function(e){console.warn('Parent homework package refresh skipped',e);});
  }
