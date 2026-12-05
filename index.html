@@ -18278,6 +18278,18 @@ async function refreshDeltaUi(result){
  if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function'){try{refreshSharedInboxPanels()}catch(e){}}
  if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{await refreshStudentPhotosFromServer(false)}catch(e){}}
 }
+async function fetchAuthorizedDeltaPage(after){
+ var token=await ensureStudentPhotoSession();
+ if(!token)throw new Error('دریافت نشست امن برای همگام‌سازی ممکن نشد');
+ var response=await sb.rpc('get_sa_sync_changes',{p_token:token,p_after:after,p_limit:500});
+ if(response&&response.error&&((response.error.code==='28000')||/SYNC_AUTH_(REQUIRED|INVALID_OR_EXPIRED)/.test(String(response.error.message||'')))){
+  studentPhotoSessionToken='';
+  token=await ensureStudentPhotoSession();
+  if(!token)throw new Error('تمدید نشست امن همگام‌سازی ناموفق بود');
+  response=await sb.rpc('get_sa_sync_changes',{p_token:token,p_after:after,p_limit:500});
+ }
+ return response;
+}
 async function syncDelta(){
  if(!user||!sb||!navigator.onLine||window.isOffline||typeof sb.rpc!=='function')return false;
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return false;
@@ -18285,7 +18297,7 @@ async function syncDelta(){
  deltaPromise=(async function(){
   var cursor=cursorValue(),total=0,anyChanged=false,allSpecial=Object.create(null);
   for(var page=0;page<40;page++){
-   var response=await sb.rpc('get_sa_sync_changes',{p_after:cursor,p_limit:500});
+   var response=await fetchAuthorizedDeltaPage(cursor);
    if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&response.error.message||'Incremental sync endpoint unavailable');
    var events=response.data;
    if(!events.length)break;
