@@ -8734,6 +8734,8 @@ function insertDocumentWithSchemaFallback(initialRow){
       }
     }
   }
+  // اگر پاسخ مستقیم، محدودیت سهمیه/سرور را فعال کرده باشد، درخواست دوم به سرور نزن.
+  if(typeof isAppOfflineNow==='function'&&isAppOfflineNow())return {ok:false,error:lastError||'سرور محدود است؛ فایل در صف محلی باقی می‌ماند.',row:row};
   // بعد کلاینت داخلی (ممکن است صف شود)
   try{
     var res=await sb.from('sa_documents').insert([row]);
@@ -8806,9 +8808,9 @@ async function uploadSchoolStorageObjectReliable(path,file,mimeOverride){
    let detail=raw;
    try{const parsed=JSON.parse(raw);detail=parsed.message||parsed.error||parsed.statusCode||raw;}catch(e){}
    lastError='HTTP '+response.status+': '+String(detail||'بارگذاری ناموفق بود').slice(0,350);
-   activateDocumentLocalOnlyOnServerFailure({status:response.status,message:lastError});
-   if(![408,425,429,500,502,503,504].includes(response.status))break;
-  }catch(e){lastError=e&&e.message?e.message:String(e);activateDocumentLocalOnlyOnServerFailure(e);}
+   var pauseForServer=activateDocumentLocalOnlyOnServerFailure({status:response.status,message:lastError});
+   if(pauseForServer||![408,425,429,500,502,503,504].includes(response.status))break;
+  }catch(e){lastError=e&&e.message?e.message:String(e);if(activateDocumentLocalOnlyOnServerFailure(e))break;}
   if(attempt<2)await new Promise(function(resolve){setTimeout(resolve,500*(attempt+1));});
  }
  throw new Error(lastError);
