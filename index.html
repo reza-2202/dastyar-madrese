@@ -4102,6 +4102,29 @@ async function importOfflineTeacherPack(ev){
       normalized.filters=[{type:'in',col:'id',val:exactIds}];
       return normalized;
     });
+    var allowedOfflineTables=['sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations','sa_discipline','sa_documents','sa_finance'];
+    var allowedOfflineMethods=['POST','PATCH','DELETE'];
+    q.forEach(function(item,index){
+      if(!item||typeof item!=='object')throw new Error('عملیات شماره '+(index+1)+' معتبر نیست.');
+      var table=String(item.table||''),method=String(item.method||'').toUpperCase();
+      if(allowedOfflineTables.indexOf(table)<0||allowedOfflineMethods.indexOf(method)<0)throw new Error('نوع عملیات یا جدول در بسته آفلاین مجاز نیست.');
+      if(method==='PATCH'||method==='DELETE'){
+        var filters=Array.isArray(item.filters)?item.filters:[];
+        if(!filters.length||filters.some(function(f){
+          if(!f||!/^[a-z][a-z0-9_]*$/i.test(String(f.col||'')))return true;
+          if(f.type==='eq')return f.val==null||typeof f.val==='object'||String(f.val)==='';
+          if(f.type==='in')return !Array.isArray(f.val)||!f.val.length||f.val.length>500||f.val.some(function(v){return v==null||typeof v==='object'||String(v)==='';});
+          return true;
+        }))throw new Error('شرط ویرایش یا حذف در بسته معتبر و محدودکننده نیست.');
+        var strong=filters.some(function(f){return ['id','code','national_id','nationality_id'].indexOf(String(f.col))>=0&&(f.type==='eq'||(f.type==='in'&&Array.isArray(f.val)&&f.val.length>0));});
+        var classFilter=filters.find(function(f){return f.type==='eq'&&String(f.col)==='class_id';});
+        var dateFilter=filters.find(function(f){return f.type==='eq'&&String(f.col)==='date';});
+        var studentFilter=filters.find(function(f){return String(f.col)==='student_id'&&(f.type==='eq'||f.type==='in');});
+        var attendanceComposite=table==='sa_attendance'&&!!classFilter&&!!dateFilter&&!!studentFilter;
+        if(!strong&&!attendanceComposite)throw new Error('برای ویرایش یا حذف محلی باید شناسه یکتا یا ترکیب کلاس، تاریخ و دانش‌آموز مشخص باشد.');
+      }
+      if(method!=='DELETE'&&(item.payload==null||!(Array.isArray(item.payload)||typeof item.payload==='object')))throw new Error('اطلاعات عملیات نوشتن در بسته ناقص است.');
+    });
     var tableMap={sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_students:'students',sa_finance:'finance'};
     if(pendingDocs.length&&(!window.dastyarDocumentArchive||typeof dastyarDocumentArchive.put!=='function'))
       throw new Error('آرشیو محلی امن فایل‌ها در دسترس نیست؛ بسته وارد نشد.');
@@ -4115,6 +4138,7 @@ async function importOfflineTeacherPack(ev){
       cache.documents=mergeById(cache.documents,[doc]);
       await dastyarDocumentArchive.put(doc);
     }
+    var importedAttendanceMarkers=null;
     var attendanceQueueResult={added:0,skipped:0,total:attendanceQueue.length,localOnly:true};
     if(attendanceQueue.length){
       var attendanceMarkers={};try{attendanceMarkers=JSON.parse(localStorage.getItem('dastyar_imported_attendance_fingerprints_v1')||'{}')||{};}catch(e){attendanceMarkers={};}
@@ -4137,7 +4161,7 @@ async function importOfflineTeacherPack(ev){
         attendanceMarkers[fp]=true;attendanceQueueResult.added++;
       });
       cache.attendance=currentAttendance;
-      localStorage.setItem('dastyar_imported_attendance_fingerprints_v1',JSON.stringify(attendanceMarkers));
+      importedAttendanceMarkers=attendanceMarkers;
     }
     function matchesFilters(row,filters){return(filters||[]).every(function(f){if(!f)return false;var value=row&&row[f.col];if(f.type==='eq')return String(value)===String(f.val);if(f.type==='in')return Array.isArray(f.val)&&f.val.some(function(v){return String(value)===String(v);});return false;});}
     q.forEach(function(item){
@@ -4150,13 +4174,16 @@ async function importOfflineTeacherPack(ev){
       }else if(item.method==='DELETE')rows=rows.filter(function(row){return !matchesFilters(row,item.filters);});
       cache[key]=rows;
     });
-    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){console.warn('ذخیره snapshot پس از ورود بسته انجام نشد؛ صف عملیات حفظ شده است.',e);}
-    try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]}));}catch(e){}
+    var localSnapshot={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]};
+    var localSnapshotSaved=false,localSnapshotError=null;
+    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot){await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));localSnapshotSaved=true;}}catch(e){localSnapshotError=e;}
+    if(!localSnapshotSaved){try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(localSnapshot));localSnapshotSaved=true;}catch(e){localSnapshotError=e;}}
+    if(!localSnapshotSaved)throw new Error('ذخیره پایدار اطلاعات بسته در حافظه محلی ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید.'+(localSnapshotError&&localSnapshotError.message?' '+localSnapshotError.message:''));
+    if(importedAttendanceMarkers)localStorage.setItem('dastyar_imported_attendance_fingerprints_v1',JSON.stringify(importedAttendanceMarkers));
     /* بسته در این مرحله فقط در حافظه محلی مدیر ثبت می‌شود. هیچ sync، flush، reloadAll یا درخواست شبکه‌ای از مسیر ورود اجرا نمی‌شود. */
     try{if(typeof mergeLocalSchoolCacheIntoMemory==='function')mergeLocalSchoolCacheIntoMemory();}catch(e){}
     try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     try{if(window.DastyarOffline&&DastyarOffline.updateBadge)DastyarOffline.updateBadge();}catch(e){}
-    var pending=[];try{if(window.DastyarOffline&&DastyarOffline.pending)pending=await DastyarOffline.pending();}catch(e){}
     var who=pack.teacher.full_name||pack.teacher.username||'معلم';
     var message='بسته آفلاین «'+who+'» فقط در دستگاه مدیر ذخیره شد؛ عملیات محلی: '+queueResult.added+'، ردیف‌های حضور و غیاب محلی: '+attendanceQueueResult.added+'، فایل‌های آرشیوشده: '+pendingDocs.length+'؛ هیچ اطلاعاتی به سرور ارسال نشد.';
     if(typeof toast==='function')toast(message);
