@@ -1,0 +1,31 @@
+name: PWA cache policy tests
+
+on:
+  pull_request:
+    paths:
+      - "sw.js"
+      - "scripts/test-sw-cache-policy.cjs"
+      - ".github/workflows/pwa-cache-policy.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "sw.js"
+      - "scripts/test-sw-cache-policy.cjs"
+      - ".github/workflows/pwa-cache-policy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pwa-cache-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check service worker syntax
+        run: node --check sw.js
+      - name: Test cache-first launch, assets, offline fallback and cache cleanup
+        run: node scripts/test-sw-cache-policy.cjs
