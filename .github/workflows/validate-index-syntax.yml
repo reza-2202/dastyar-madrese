@@ -13,6 +13,7 @@ on:
       - "scripts/test-homework-refresh-deferral.cjs"
       - "scripts/test-manager-user-refresh.cjs"
       - "scripts/test-offline-document-local-first.cjs"
+      - "scripts/test-birthday-message-egress.cjs"
   push:
     branches:
       - main
@@ -83,6 +84,8 @@ jobs:
         run: node scripts/test-manager-user-refresh.cjs
       - name: Test offline document local-first transfer
         run: node scripts/test-offline-document-local-first.cjs
+      - name: Test birthday and message egress
+        run: node scripts/test-birthday-message-egress.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
