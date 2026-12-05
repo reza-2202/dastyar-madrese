@@ -17155,10 +17155,18 @@ function fallbackTasks(studentId){
   return {id:'local-'+String(g.id),guidance_id:String(g.id),student_id:g.student_id,class_id:g.class_id,source_type:g.source_type,source_id:g.source_id,subject:g.subject,homework:g.homework,guidance:g.guidance,duration:g.duration,assigned_by:g.created_by,assigned_at:g.created_at,due_date:due.toISOString().slice(0,10),active:true};
  });
 }
-async function queryHomework(classId){
+async function queryHomework(classIds){
  var client=db();if(!client||!navigator.onLine||window.isOffline)throw new Error('برای دریافت آخرین تکالیف و ثبت بازخورد، اتصال اینترنت لازم است.');
- var tasksQuery=client.from('sa_homework_tasks').select('*').order('due_date',{ascending:true}).limit(3000);
- var feedbackQuery=client.from('sa_homework_feedback').select('*').order('created_at',{ascending:false}).limit(5000);
+ var scopedClassIds=Array.isArray(classIds)?Array.from(new Set(classIds.map(function(id){return String(id||'').trim();}).filter(Boolean))):[];
+ if(!scopedClassIds.length){
+  state.tasks=[];state.feedback=[];state.loadedAt=Date.now();
+  window.__dastyarHomeworkTasks=state.tasks;window.__dastyarHomeworkFeedback=state.feedback;
+  return;
+ }
+ // Only retrieve tasks and feedback for classes visible to the current user.
+ // The previous queries read up to 3,000/5,000 rows from the whole school.
+ var tasksQuery=client.from('sa_homework_tasks').select('*').in('class_id',scopedClassIds).order('due_date',{ascending:true}).limit(3000);
+ var feedbackQuery=client.from('sa_homework_feedback').select('*').in('class_id',scopedClassIds).order('created_at',{ascending:false}).limit(5000);
  var results=await Promise.all([tasksQuery,feedbackQuery]);
  if(results[0]&&results[0].error)throw results[0].error;
  if(results[1]&&results[1].error)throw results[1].error;
@@ -17217,6 +17225,7 @@ async function loadCenter(force){
  var u=currentUser();if(!u){notify('ابتدا وارد برنامه شوید');return;}
  var cls=classesForUser(),sel=document.getElementById('hw-class');if(!sel)return;
  state.classes=cls;
+ var classIds=cls.filter(function(c){return c&&c.id!=null;}).map(function(c){return String(c.id);});
  var old=sel.value;
  sel.innerHTML=(u.role==='teacher'?'':'<option value="all">همه کلاس‌ها</option>')+cls.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.label||c.id)+'</option>';}).join('');
  if(old&&Array.from(sel.options).some(function(o){return o.value===old;}))sel.value=old;
@@ -17225,7 +17234,7 @@ async function loadCenter(force){
  if(!document.getElementById('hw-date').value)document.getElementById('hw-date').value=isoToJalaliInput(tomorrowIso());
  if(force||!state.loadedAt||Date.now()-state.loadedAt>30000){
   state.loading=true;var root=document.getElementById('hw-list');if(root)root.innerHTML='<div class="empty">در حال دریافت تکالیف و بازخوردها…</div>';
-  try{await queryHomework();}
+  try{await queryHomework(classIds);}
   catch(e){console.warn('Homework center load failed',e);if(root)root.innerHTML='<div class="card" style="background:#fff7ed;color:#9a3412">دریافت اطلاعات ناموفق بود: '+esc(e&&e.message||e)+'</div>';state.loading=false;return;}
   state.loading=false;
  }
