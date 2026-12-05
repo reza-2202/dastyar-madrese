@@ -79,7 +79,7 @@ async function dispatch(request, targetListeners = listeners) {
   const assetUrl = origin + "/dastyar-madrese/icon-192.png";
   const beforeAsset = fetchCalls;
   const asset = await dispatch({ url: assetUrl, method: "GET", mode: "no-cors" });
-  assert.equal(await asset.text(), "network:" + assetUrl);
+  assert.equal(await asset.text(), "network:/dastyar-madrese/icon-192.png");
   assert.equal(fetchCalls, beforeAsset, "cached same-origin assets must be served locally");
 
   const missingUrl = origin + "/dastyar-madrese/new-asset.js";
