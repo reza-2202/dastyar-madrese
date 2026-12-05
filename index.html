@@ -439,7 +439,7 @@
     return removed;
   }
 
-async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syncRunning){syncRequested=true;return;}syncRunning=true;var probeAttempted=false;try{
+async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syncRunning){syncRequested=true;return;}syncRunning=true;var probeAttempted=false;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
       // پیش از ارسال هر مورد، اتصال واقعی به سرور را بررسی کن؛ صرفاً navigator.onLine کافی نیست.
       var liveClient=null;try{liveClient=(typeof sb!=='undefined'&&sb)?sb:global.sb||null;}catch(e){liveClient=global.sb||null;}
       if(!liveClient||typeof liveClient.from!=='function')throw new Error('کلاینت سرور هنوز آماده نیست');
@@ -4592,7 +4592,8 @@ async function refreshTodayAttendanceFromServer(){
     }catch(e){console.warn('dashboard attendance live refresh',e);}
     finally{busy=false;}
   }
-  setInterval(tick,90000);
+  // Realtime و بازگشت به صفحه مسیرهای فوری‌اند؛ این فقط بررسی پشتیبان کم‌تواتر است.
+  setInterval(tick,300000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)tick();});
 })();
 
@@ -8630,11 +8631,14 @@ async function syncPendingSchoolDocuments(){
   try{if(window.dastyarDocumentArchive&&window.dastyarDocumentArchive.all)archivedRows=archivedRows.concat(await window.dastyarDocumentArchive.all());}catch(e){}
   (cache.documents||[]).filter(function(d){return d&&d.pending_upload;}).forEach(function(d){archivedRows.push(Object.assign({},d));});
   const archived=Array.from(new Map(archivedRows.filter(function(d){return d&&d.id;}).map(function(d){return [String(d.id),d];})).values());
+  // هیچ فایل در انتظار بارگذاری نیست؛ بررسی ۶۰۰۰ ردیف سرور در این وضعیت کاملاً غیرضروری است.
+  const pendingArchived=archived.filter(function(x){return x&&x.pending_upload&&!isDocumentTombstoned(x.id);});
+  if(!pendingArchived.length)return 0;
   const serverState=await sb.from('sa_documents').select('id,file_name').limit(6000);
   if(!serverState||serverState.error||!Array.isArray(serverState.data))throw new Error((serverState&&serverState.error&&serverState.error.message)||'بررسی نشانگرهای حذف سرور ناموفق بود؛ برای جلوگیری از بازگشت فایل، ارسال مجدد متوقف شد.');
   const remoteDeletedIds=new Set(serverState.data.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0;}).map(function(d){return String(d.id);}));
   for(const deletedId of remoteDeletedIds){
-    if((archived||[]).some(function(a){return a&&String(a.id)===deletedId;})){
+    if(pendingArchived.some(function(a){return a&&String(a.id)===deletedId;})){
       setDocumentDeletedTombstone(deletedId);
       try{if(window.dastyarDocumentArchive)await window.dastyarDocumentArchive.delete(deletedId);}catch(e){}
       try{if(window.DastyarOffline&&DastyarOffline.removePendingDocument)await DastyarOffline.removePendingDocument(deletedId);}catch(e){}
@@ -8642,7 +8646,7 @@ async function syncPendingSchoolDocuments(){
     }
   }
   // صف محلی ممکن است فایل‌های چند معلم روی یک گوشی داشته باشد؛ مالکیت اصلی هر ردیف حفظ می‌شود.
-  for(const oldRow of (archived||[]).filter(function(x){return x&&x.pending_upload&&!isDocumentTombstoned(x.id)&&!remoteDeletedIds.has(String(x.id));})){
+  for(const oldRow of pendingArchived.filter(function(x){return x&&!remoteDeletedIds.has(String(x.id));})){
    try{
     const source=oldRow.local_archive_data_url||(String(oldRow.file_url||'').indexOf('data:')===0?oldRow.file_url:'');
     if(!source)throw new Error('نسخه محلی فایل برای ارسال مجدد پیدا نشد');
@@ -16385,7 +16389,9 @@ async function refreshAchievementViews(){
 window.addEventListener('online',function(){setTimeout(async function(){await syncPending();await refreshAchievementViews()},900)});
 window.addEventListener('focus',function(){refreshAchievementViews()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshAchievementViews()});
-window.setInterval(function(){if(user&&navigator.onLine)syncPending();refreshAchievementViews()},30000);
+// صف محلی افتخارات همچنان سریع بررسی می‌شود؛ خواندن دوبارهٔ داده‌های سرور فقط هر ۵ دقیقه fallback است.
+window.setInterval(function(){if(user&&navigator.onLine)syncPending()},30000);
+window.setInterval(function(){refreshAchievementViews()},300000);
 document.addEventListener('DOMContentLoaded',function(){installPage();rows=read();window.__dastyarAchievementsRows=rows;});
 setTimeout(function(){installPage();rows=read();window.__dastyarAchievementsRows=rows},1200);
 })();
