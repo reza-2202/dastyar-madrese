@@ -12,6 +12,8 @@ assert(loader.includes('now-cachedAt<300000'), 'successful message lists must be
 assert(loader.includes('window.__dastyarMessagesCacheDirty===true'), 'Realtime invalidation must bypass the TTL');
 assert(loader.includes('window.__dastyarMessagesRetryAt=Date.now()+60000'), 'failed fetches must have a retry cooldown');
 assert(loader.includes('renderSchoolMessages(cachedRows,box)'), 'cached messages must remain visible on failures');
+assert(loader.includes("forceMode!=='mutation'"), 'successful send/delete refreshes must bypass a prior read retry cooldown');
+assert(loader.includes('پیام‌های قبلی در این دستگاه ذخیره نشده‌اند'), 'missing cache must not be presented as an empty message history');
 assert(loader.includes('.limit(200)'), 'the existing 200-message safety limit must remain');
 assert(loader.includes('window.__dastyarMessagesChangeSeq'), 'concurrent Realtime events must not be lost during a fetch');
 
