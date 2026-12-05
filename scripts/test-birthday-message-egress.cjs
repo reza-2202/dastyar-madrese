@@ -16,7 +16,7 @@ assert(pendingAt >= 0 && checkedAt > pendingAt && listAt > checkedAt, 'Queued di
 assert(/if\(pendingResult\.error\)throw pendingResult\.error/.test(birthday), 'Failed dismissal sync must preserve the pending queue and avoid falsely clearing it.');
 assert(/localStorage\.removeItem\(pendingKey\)/.test(birthday), 'Successfully synced dismissal queue is not cleared.');
 assert(/if\(alreadyChecked\)\{loadLocal\(\);return;\}/.test(birthday), 'The one-list-fetch-per-day guard is missing.');
-assert(/if\(tehranClock\.hour<7\)\{loadLocal\(\);return;\}/.test(birthday), 'Birthday RPC must not run before 07:00 Tehran.');
+assert(/if\(tehranClock\.hour<7\|\|\(tehranClock\.hour===7&&tehranClock\.minute<5\)\)\{loadLocal\(\);return;\}/.test(birthday), 'Birthday RPC must wait until the 07:00 server job has completed.');
 assert(/scheduleNextBirthdayReminderRun\(tehranClock\)/.test(birthday), 'An open teacher dashboard must schedule its single 07:00 refresh.');
 assert((birthday.match(/sa_birthday_reminders_list/g) || []).length === 1, 'Birthday list should have only one RPC call site.');
 
@@ -24,7 +24,7 @@ const clockStart = source.indexOf('function birthdayReminderTehranClock(){');
 const clockEnd = source.indexOf('window.__dastyarBirthdayReminderRecords=', clockStart);
 const clock = source.slice(clockStart, clockEnd);
 assert(/timeZone:'Asia\/Tehran'/.test(clock), 'Birthday schedule must use Tehran local time.');
-assert(/hour>=7/.test(clock), 'Birthday timer must stop scheduling after 07:00.');
+assert(/clock\.hour===7&&clock\.minute>=5/.test(clock), 'Birthday timer must stop scheduling after 07:00.');
 const migration = fs.readFileSync('supabase/migrations/20261205150000_birthday_reminders_once_daily.sql', 'utf8');
 assert(/schedule = '30 3 \* \* \*'/.test(migration), 'Database cron must run only once at 03:30 UTC (07:00 Tehran).');
 assert(/v_rows <> 1/.test(migration), 'Cron migration must fail safely unless exactly one expected job is updated.');
