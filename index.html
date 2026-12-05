@@ -2833,6 +2833,7 @@ async function reloadAll(){
   if(a&&!a.error&&Array.isArray(a.data)) window.__dastyarAttendanceAuthoritative=true;
   const previous={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
   const results=[u,c,s,a,sc,co,ac,ev,di,fi,pc,sg];
+  window.__dastyarLastFullReloadServerSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error);
   const names=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','parent_contacts','student_guidance'];
   names.forEach((name,i)=>{
     const r=results[i];
@@ -3454,6 +3455,7 @@ function go(p){
 
 var __dastyarLiveSyncTimer=null,__dastyarLiveSyncBusy=false,__dastyarLiveSyncAt=0;
 async function refreshDastyarActiveSection(force,requestedTables){
+ if(user&&user.role==='teacher')return;
  // هنگام اسکرول، به‌روزرسانی زنده را اجرا نکن تا DOM وسط حرکت صفحه بازچینی نشود.
  if(window.__dastyarLastScrollAt && Date.now()-window.__dastyarLastScrollAt<850)return;
  if(__dastyarLiveSyncBusy||!user||!sb||!navigator.onLine||window.isOffline||document.visibilityState!=='visible')return;
@@ -3477,7 +3479,7 @@ async function refreshDastyarActiveSection(force,requestedTables){
   }
   var map={sa_classes:'classes',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_finance:'finance',sa_student_guidance:'student_guidance'};
   for(var i=0;i<tables.length;i++){var x=res[i+offset],name=map[tables[i]];if(!x||x.error||!Array.isArray(x.data)||!name)continue;var rows=x.data;if(tables[i]==='sa_attendance'){var clid=String((document.getElementById('at-class')||{}).value||''),date=String((document.getElementById('at-date')||{}).value||today());if(clid&&date)rows=(cache.attendance||[]).filter(function(a){return String(a.class_id)!==clid||String(a.date)!==date;}).concat(rows);}if(JSON.stringify(cache[name]||[])!==JSON.stringify(rows)){cache[name]=rows;changed=true;}}
-  if(pageId==='dashboard'&&typeof refreshDashboardEvaluationDisciplineCache==='function'){
+  if(pageId==='dashboard'&&user&&user.role!=='teacher'&&typeof refreshDashboardEvaluationDisciplineCache==='function'){
    try{await refreshDashboardEvaluationDisciplineCache(!!force);}catch(e){console.warn('به‌روزرسانی شمارنده‌های ارزشیابی و انضباط داشبورد ناموفق بود.',e);}
   }
   // شمارنده فایل‌ها نیز در چرخه همگام‌سازی ۳۰ ثانیه‌ای داشبورد تازه می‌شود؛ Realtime همچنان مسیر فوری است.
@@ -3489,7 +3491,7 @@ async function refreshDastyarActiveSection(force,requestedTables){
   try{if(pageId==='dashboard')refreshDash();else if(pageId==='students'||pageId==='studentdata')renderStudents();else if(pageId==='studentfile')searchStudentFile();else if(pageId==='attendance')loadAttendance(true);else if(pageId==='discipline'){fillDisciplineStudents();renderDisciplineList();}else if(pageId==='activity')loadActivities(true);else if(pageId==='evaluation')loadEvals(true);else if(pageId==='finance'){fillFinanceStudents();renderFinance();}else if(pageId==='absentees')loadAbsenteesReport(true);else if(pageId==='report')renderReportStudentsList();else if(pageId==='charts'){loadChartStudents();renderChartView();}else if(pageId==='teacherreport'&&typeof initTeacherReportPage==='function')initTeacherReportPage();else if(pageId==='monthlyreport'&&typeof initMonthlyReportPage==='function')initMonthlyReportPage();}catch(e){console.warn('به‌روزرسانی زنده صفحه ناموفق بود',e);}
  }catch(e){console.warn('همگام‌سازی زنده با سرور ناموفق بود',e);}finally{__dastyarLiveSyncBusy=false;}
 }
-function startDastyarLiveSync(){if(__dastyarLiveSyncTimer)return;__dastyarLiveSyncTimer=setInterval(refreshDastyarActiveSection,300000);document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshDastyarActiveSection();});window.addEventListener('focus',refreshDastyarActiveSection);}
+function startDastyarLiveSync(){if(user&&user.role==='teacher')return;if(__dastyarLiveSyncTimer)return;__dastyarLiveSyncTimer=setInterval(refreshDastyarActiveSection,300000);document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshDastyarActiveSection();});window.addEventListener('focus',refreshDastyarActiveSection);}
 function fillSelects(){
   const opts=myClasses().map(c=>'<option value="'+c.id+'">'+c.label+(c.teacher_name?' — '+c.teacher_name:'')+'</option>').join('');
   ['at-class','ac-class','ac-export-class','ev-class','rp-class','sf-class','ch-class','di-class','fin-class'].forEach(id=>{
@@ -4394,6 +4396,7 @@ async function refreshAdminQaAfterTeacherSync(force){
 /* کارهای شبکه‌ای و پردازش آرشیو داشبورد پس از نمایش اولیه و در زمان بیکاری مرورگر اجرا شوند. */
 var __dastyarDashboardIdleRefreshPending=false;
 function scheduleDastyarDashboardBackgroundRefresh(){
+  if(user&&user.role==='teacher')return;
   if(__dastyarDashboardIdleRefreshPending)return;
   __dastyarDashboardIdleRefreshPending=true;
   var run=function(){
@@ -6554,13 +6557,12 @@ async function saveAttendance(){
     if(navigator.onLine&&!window.isOffline){
       const base=String(SB_URL).replace(/\/$/,'')+'/rest/v1/sa_attendance';
       const headers={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Accept':'application/json','Prefer':'resolution=merge-duplicates,return=representation'};
-      // اول وضعیت‌های انتخاب‌شده ثبت می‌شوند.
       if(rows.length){
         const response=await fetch(base+'?on_conflict=id',{method:'POST',headers:headers,body:JSON.stringify(rows)});
         const raw=await response.text();let body=null;try{body=raw?JSON.parse(raw):null;}catch(e){}
         if(!response.ok)throw new Error((body&&(body.message||body.details||body.hint))||raw||('HTTP '+response.status));
+        saved=Array.isArray(body)?body:rows.map(function(r){return Object.assign({},r,{_serverSynced:true});});
       }
-      // سپس هر وضعیت خالی به‌طور واقعی از همان کلاس و همان تاریخ حذف می‌شود.
       if(deleteStudentIds.length){
         const filter='in.('+deleteStudentIds.map(function(id){return '"'+String(id).replace(/"/g,'\\"')+'"';}).join(',')+')';
         const delUrl=base+'?class_id=eq.'+encodeURIComponent(classId)+'&date=eq.'+encodeURIComponent(date)+'&student_id='+encodeURIComponent(filter);
@@ -6568,17 +6570,6 @@ async function saveAttendance(){
         const delRaw=await delResponse.text();
         if(!delResponse.ok)throw new Error(delRaw||('حذف وضعیت‌های خالی از سرور ناموفق بود؛ HTTP '+delResponse.status));
       }
-      // تأیید نهایی: فقط رکوردهای باقی‌مانده در سرور مبنای داشبورد هستند.
-      const verifyUrl=base+'?select=*&class_id=eq.'+encodeURIComponent(classId)+'&date=eq.'+encodeURIComponent(date);
-      const verifyResponse=await fetch(verifyUrl,{method:'GET',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Accept':'application/json'}});
-      const verifyRaw=await verifyResponse.text();let verifyData=null;try{verifyData=verifyRaw?JSON.parse(verifyRaw):null;}catch(e){}
-      if(!verifyResponse.ok)throw new Error((verifyData&&(verifyData.message||verifyData.details||verifyData.hint))||verifyRaw||('HTTP '+verifyResponse.status));
-      if(!Array.isArray(verifyData))throw new Error('پاسخ بررسی نهایی حضور و غیاب معتبر نیست.');
-      const verifiedByStudent={};verifyData.forEach(function(r){verifiedByStudent[String(r.student_id)]=r;});
-      const missingRows=rows.filter(function(r){return !verifiedByStudent[String(r.student_id)]||String(verifiedByStudent[String(r.student_id)].status)!==String(r.status);});
-      const undeleted=deleteStudentIds.filter(function(id){return !!verifiedByStudent[id];});
-      if(missingRows.length||undeleted.length)throw new Error('سرور تغییرات را کامل تأیید نکرد؛ ثبت‌نشده: '+missingRows.length+'، حذف‌نشده: '+undeleted.length+'.');
-      saved=verifyData;
       removePendingAttendanceRows(classId,date,null);
     }else{
       // در حالت آفلاین، ثبت‌ها و حذف‌ها هر دو برای همگام‌سازی بعدی نگهداری می‌شوند.
@@ -8820,13 +8811,21 @@ var __dastyarDocumentsRealtimeClient=null;
 var __dastyarDocumentsRealtimeRefreshTimer=null;
 var __dastyarRealtimeFlushBusy=false;
 var __dastyarDashboardRealtimeDirtyTables={};
+var __dastyarTeacherRealtimeEvents={};
 var __dastyarRealtimeSdkClient=null;
 var __dastyarRealtimeClientPromise=null;
 var __dastyarRealtimeRole=null;
 var __dastyarRealtimeRetryTimer=null;
-function queueDastyarDashboardRealtimeRefresh(table){
+function applyTeacherRealtimeEvents(events){
+  var map={sa_users:'users',sa_classes:'classes',sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_finance:'finance',sa_student_guidance:'student_guidance',sa_parent_contacts:'parent_contacts',sa_documents:'documents',sa_achievements:'achievements'};
+  var changed={};
+  Object.keys(events||{}).forEach(function(table){var key=map[table];if(!key)return;if(!Array.isArray(cache[key]))cache[key]=[];(events[table]||[]).forEach(function(evt){if(!evt||typeof evt!=='object')return;var type=String(evt.eventType||evt.event||'').toUpperCase();var row=type==='DELETE'?(evt.old||{}):(evt.new||evt.record||{});var id=row&&row.id;if(id==null)return;var index=cache[key].findIndex(function(x){return x&&String(x.id)===String(id);});if(type==='DELETE'){if(index>=0){cache[key].splice(index,1);changed[key]=true;}if(table==='sa_students')['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){var before=(cache[k]||[]).length;cache[k]=(cache[k]||[]).filter(function(x){return !x||String(x.student_id)!==String(id);});if(cache[k].length!==before)changed[k]=true;});}else if(type==='INSERT'||type==='UPDATE'){var next=Object.assign({},row);if(table==='sa_documents'&&index>=0&&cache[key][index].local_archive_data_url&&!next.local_archive_data_url)next.local_archive_data_url=cache[key][index].local_archive_data_url;if(index>=0)cache[key][index]=Object.assign({},cache[key][index],next);else cache[key].push(next);changed[key]=true;}});});
+  return changed;
+}
+function queueDastyarDashboardRealtimeRefresh(table,payload){
   if(!table)return;
   __dastyarDashboardRealtimeDirtyTables[table]=true;
+  if(payload){if(!__dastyarTeacherRealtimeEvents[table])__dastyarTeacherRealtimeEvents[table]=[];__dastyarTeacherRealtimeEvents[table].push(payload);if(__dastyarTeacherRealtimeEvents[table].length>500)__dastyarTeacherRealtimeEvents[table]=__dastyarTeacherRealtimeEvents[table].slice(-500);}
   if(__dastyarDocumentsRealtimeRefreshTimer)clearTimeout(__dastyarDocumentsRealtimeRefreshTimer);
   __dastyarDocumentsRealtimeRefreshTimer=setTimeout(flushDastyarDashboardRealtimeChanges,350);
 }
@@ -8841,7 +8840,7 @@ async function flushDastyarDashboardRealtimeChanges(){
   if(!window.user||!window.sb||!navigator.onLine||window.isOffline){__dastyarDashboardRealtimeDirtyTables={};return;}
   var dirty=__dastyarDashboardRealtimeDirtyTables;__dastyarDashboardRealtimeDirtyTables={};
   var activePage=document.querySelector('.page.on');
-  if(dirty.sa_documents){
+  if(dirty.sa_documents&&!(user&&user.role==='teacher')){
     try{
       if(__dastyarDashboardDocsRefreshPromise)await __dastyarDashboardDocsRefreshPromise;
       __dastyarDashboardDocsRefreshAt=0;await refreshDashboardDocumentCache();
@@ -8850,7 +8849,21 @@ async function flushDastyarDashboardRealtimeChanges(){
   }
   var dirtyTables=Object.keys(dirty).filter(function(k){return k!=='sa_documents'&&dirty[k];});
   var isManager=!!(user&&(user.role==='admin'||user.role==='manager'));
-  if(!dirtyTables.length)return;
+  if(!dirtyTables.length&&!dirty.sa_documents)return;
+  if(!isManager){
+    var teacherEvents=__dastyarTeacherRealtimeEvents;__dastyarTeacherRealtimeEvents={};
+    var changedLocal=applyTeacherRealtimeEvents(teacherEvents);
+    var anyLocalChange=Object.keys(changedLocal).some(function(k){return changedLocal[k];});
+    if(anyLocalChange){try{persistLocalSchoolCache();}catch(e){}try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
+      var tp=document.querySelector('.page.on'),pid=tp?String(tp.id||'').replace(/^page-/,''):'';
+      try{if(pid==='attendance'&&typeof loadAttendance==='function')await loadAttendance(true);else if(pid==='activity'&&typeof loadActivities==='function')await loadActivities(true);else if(pid==='evaluation'&&typeof loadEvals==='function')await loadEvals(true);else if(pid==='discipline'&&typeof renderDisciplineList==='function'){fillDisciplineStudents();renderDisciplineList();}else if(pid==='finance'){if(typeof fillFinanceStudents==='function')fillFinanceStudents();if(typeof renderFinance==='function')renderFinance();}else if(pid==='charts'){if(typeof loadChartStudents==='function')loadChartStudents();if(typeof renderChartView==='function')renderChartView();}else if((pid==='students'||pid==='studentdata')&&typeof renderStudents==='function')renderStudents();}catch(renderError){console.warn('رندر رویداد زنده معلم ناموفق بود؛ نسخه محلی حفظ شد.',renderError);}
+    }
+    if(dirty.sa_messages){try{if(typeof renderTeacherNotices==='function')renderTeacherNotices();if(pid==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages();}catch(e){}}
+    if(dirty.sa_weekly_schedules){try{if(typeof loadWeeklySchedules==='function')await loadWeeklySchedules(true);}catch(e){}}
+    if(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback){try{if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true);}catch(e){}}
+    if(dirty.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements();}catch(e){}}
+    return;
+  }
   var qaRealtimeOnly=dirtyTables.every(function(k){return ['sa_activities','sa_evaluations','sa_discipline'].indexOf(k)>=0;});
   if((isManager&&qaRealtimeOnly&&__dastyarAdminQaAutoRefreshBusy)||(!isManager&&__dastyarLiveSyncBusy)){
     dirtyTables.forEach(function(k){__dastyarDashboardRealtimeDirtyTables[k]=true;});
@@ -8938,9 +8951,9 @@ function ensureSchoolDocumentRealtimeSync(){
     // کانال مشترک برای تغییرات مدرسه؛ RLS سرور محدودیت مشاهده هر نقش را حفظ می‌کند.
     var watchedTables=['sa_documents','sa_activities','sa_evaluations','sa_discipline','sa_attendance','sa_scores','sa_competencies','sa_finance','sa_student_guidance','sa_students','sa_classes','sa_achievements','sa_messages','sa_homework_tasks','sa_homework_feedback','sa_class_homework','sa_class_homework_feedback'];
     watchedTables.forEach(function(table){
-      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:table},function(){
+      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:table},function(payload){
         if(!window.user)return;
-        queueDastyarDashboardRealtimeRefresh(table);
+        queueDastyarDashboardRealtimeRefresh(table,payload);
       });
     });
     __dastyarDocumentsRealtimeClient=sb;
@@ -8975,6 +8988,7 @@ function ensureSchoolDocumentRealtimeSync(){
 }
 var __dastyarDocumentCounterFallbackTimer=null;
 function startDashboardDocumentCounterFallback(){
+  if(user&&user.role==='teacher')return;
   if(__dastyarDocumentCounterFallbackTimer)return;
   // مسیر پشتیبان فقط وقتی داشبورد واقعاً باز و قابل مشاهده است اجرا می‌شود.
   // Realtime مسیر فوری می‌ماند؛ بررسی پشتیبان کم‌تواتر فقط رویداد ازدست‌رفته را جبران می‌کند.
@@ -13416,6 +13430,14 @@ if(typeof oldReload==='function'){
     return r;
   };
 }
+var __dastyarTeacherHydratedUser='';
+var __dastyarReloadWithLocalFirst=window.reloadAll;
+if(typeof __dastyarReloadWithLocalFirst==='function')window.reloadAll=async function(){
+  if(user&&user.role==='teacher'&&String(user.username||'')===__dastyarTeacherHydratedUser)return;
+  var result=await __dastyarReloadWithLocalFirst.apply(this,arguments);
+  if(user&&user.role==='teacher'&&window.__dastyarLastFullReloadServerSuccess===true&&Array.isArray(cache.students)&&Array.isArray(cache.classes))__dastyarTeacherHydratedUser=String(user.username||'');
+  return result;
+};
 var oldLogin=window.doLogin;
 if(typeof oldLogin==='function'){
   window.doLogin=async function(){
