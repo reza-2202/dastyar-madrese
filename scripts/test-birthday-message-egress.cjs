@@ -50,4 +50,4 @@ const renderAt = realtime.indexOf('await renderTeacherNotices()');
 assert(invalidateAt >= 0 && renderAt > invalidateAt, 'Realtime message events must invalidate the teacher message cache before rendering.');
 assert(/if\(dirty\.sa_messages\)/.test(realtime), 'Realtime message invalidation is not scoped to message-change events.');
 
-console.log('Birthday and message egress regression checks passed (15 assertions).');
+console.log('Birthday and message egress regression checks passed (19 assertions).');
