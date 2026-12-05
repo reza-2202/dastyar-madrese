@@ -8314,7 +8314,9 @@ async function saveScores(){
  const subs=subjectsFor(student.class_id)||[];
  const oldRows=(cache.scores||[]).filter(function(x){return String(x.student_id)===sid;});
  const oldManualIds=oldRows.filter(function(x){return !isQaAutoScoreRow(x)&&!isQaManualOverrideRow(x);}).map(function(x){return String(x.id);});
+ const localImportedScoreIds=new Set(oldRows.filter(function(x){return x&&x._local_import;}).map(function(x){return String(x.id);}));
  const oldAuto=oldRows.filter(isQaAutoScoreRow),oldOverrides=oldRows.filter(isQaManualOverrideRow),manualRows=[];
+ const oldCompRows=(cache.competencies||[]).filter(function(x){return String(x.student_id)===sid;}),localImportedCompIds=new Set(oldCompRows.filter(function(x){return x&&x._local_import;}).map(function(x){return String(x.id);}));
  for(const sub of subs){
   const input=document.getElementById('sc-'+sub),levelEl=document.getElementById('lv-'+sub);
   if(!input||!levelEl)continue;
@@ -8323,14 +8325,14 @@ async function saveScores(){
   const score=raw===''?null:parseFloat(raw);
   if(score!=null&&(!Number.isFinite(score)||score<0||score>20)){toast('نمره «'+sub+'» معتبر نیست');return;}
   const finalLevel=level||(score!=null?scoreLv(score):null);
-  manualRows.push({id:sid+'_'+sub,student_id:sid,subject:sub,score:score,level:finalLevel});
+  var scoreRow={id:sid+'_'+sub,student_id:sid,subject:sub,score:score,level:finalLevel};if(localImportedScoreIds.has(String(scoreRow.id)))scoreRow._local_import=true;manualRows.push(scoreRow);
  }
  const manualSubjects=new Set(manualRows.map(function(x){return String(x.subject);}));
  const keptAuto=oldAuto.filter(function(x){return !manualSubjects.has(String(x.subject));});
  const compRows=[];
- (COMPS||[]).forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv)compRows.push({id:sid+'_'+c,student_id:sid,name:c,level:lv});});
+ (COMPS||[]).forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv){var compRow={id:sid+'_'+c,student_id:sid,name:c,level:lv};if(localImportedCompIds.has(String(compRow.id)))compRow._local_import=true;compRows.push(compRow);}});
  // حذف شایستگی‌ها باید فقط با شناسه ردیف‌های همین دانش‌آموز انجام شود؛ فیلتر student_id به‌تنهایی برای صف آفلاین ایمن و قابل‌اعتبارسنجی نیست.
- const compDeleteIds=Array.from(new Set((cache.competencies||[]).filter(function(x){return x&&String(x.student_id)===sid&&x.id!=null&&String(x.id)!=='';}).map(function(x){return String(x.id);}).concat((COMPS||[]).map(function(c){return sid+'_'+String(c);})).filter(Boolean)));
+ const compDeleteIds=Array.from(new Set(oldCompRows.filter(function(x){return x&&x.id!=null&&String(x.id)!=='';}).map(function(x){return String(x.id);}).concat((COMPS||[]).map(function(c){return sid+'_'+String(c);})).filter(Boolean)));
  // برای هر دانش‌آموز و درس فقط یک ردیف کارنامه نگه می‌داریم؛ ثبت دستی، ردیف خودکار همان درس را جایگزین می‌کند.
  cache.scores=(cache.scores||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(keptAuto,manualRows);
  cache.competencies=(cache.competencies||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(compRows);
@@ -8341,9 +8343,13 @@ async function saveScores(){
    const newIds=new Set(manualRows.map(function(x){return String(x.id);}));
    const replacedAutoIds=oldAuto.filter(function(x){return manualSubjects.has(String(x.subject));}).map(function(x){return String(x.id);});
    const removed=Array.from(new Set(oldManualIds.filter(function(id){return !newIds.has(id);}).concat(oldOverrides.map(function(x){return String(x.id);}),replacedAutoIds)));
-   for(let i=0;i<removed.length;i+=50){const del=await sb.from('sa_scores').delete().in('id',removed.slice(i,i+50));if(del&&del.error)throw del.error;}
+   removed.filter(function(id){return localImportedScoreIds.has(String(id));}).forEach(function(id){addLocalImportTombstone('sa_scores',id);});
+   const remoteRemoved=removed.filter(function(id){return !localImportedScoreIds.has(String(id));});
+   for(let i=0;i<remoteRemoved.length;i+=50){const del=await sb.from('sa_scores').delete().in('id',remoteRemoved.slice(i,i+50));if(del&&del.error)throw del.error;}
    if(manualRows.length){const up=await sb.from('sa_scores').upsert(manualRows);if(up&&up.error)throw up.error;}
-   if(compDeleteIds.length){const delComp=await sb.from('sa_competencies').delete().in('id',compDeleteIds);if(delComp&&delComp.error)throw delComp.error;}
+   const localCompDeletes=compDeleteIds.filter(function(id){return localImportedCompIds.has(String(id));});localCompDeletes.forEach(function(id){addLocalImportTombstone('sa_competencies',id);});
+   const remoteCompDeletes=compDeleteIds.filter(function(id){return !localImportedCompIds.has(String(id));});
+   if(remoteCompDeletes.length){const delComp=await sb.from('sa_competencies').delete().in('id',remoteCompDeletes);if(delComp&&delComp.error)throw delComp.error;}
    if(compRows.length){const up2=await sb.from('sa_competencies').upsert(compRows);if(up2&&up2.error)console.warn(up2.error);}
   }catch(e){console.warn('ذخیره کارنامه',e);toast('ذخیره محلی انجام شد؛ همگام‌سازی سرور کامل نشد: '+(e.message||e));}
  }
