@@ -8850,6 +8850,11 @@ async function flushDastyarDashboardRealtimeChanges(){
   var dirtyTables=Object.keys(dirty).filter(function(k){return k!=='sa_documents'&&dirty[k];});
   var isManager=!!(user&&(user.role==='admin'||user.role==='manager'));
   if(!dirtyTables.length&&!dirty.sa_documents)return;
+  if(!isManager&&(window.__dastyarFastNavigation||(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<650))){
+    Object.keys(dirty).forEach(function(k){__dastyarDashboardRealtimeDirtyTables[k]=true;});
+    if(!__dastyarDocumentsRealtimeRefreshTimer)__dastyarDocumentsRealtimeRefreshTimer=setTimeout(flushDastyarDashboardRealtimeChanges,450);
+    return;
+  }
   if(!isManager){
     var teacherEvents=__dastyarTeacherRealtimeEvents;__dastyarTeacherRealtimeEvents={};
     var changedLocal=applyTeacherRealtimeEvents(teacherEvents);
