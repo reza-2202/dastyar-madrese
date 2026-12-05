@@ -71,7 +71,7 @@
     if(idFilterIndex<0)return false;
     var idFilter=filters[idFilterIndex],targetIds=(idFilter.type==='eq'?[idFilter.val]:(Array.isArray(idFilter.val)?idFilter.val.slice():[])).map(String);
     if(!targetIds.length)return false;
-    var items=await allQueue(),removedRows=[],removedIds=new Set(),now=Date.now();
+    var items=await allQueue(),removedRows=[],removedIds=new Set(),removedPostOrderById={},now=Date.now();
     for(var i=0;i<items.length;i++){
       var item=items[i];
       if(String(item.table)!==String(table)||String(item.method).toUpperCase()!=='POST')continue;
@@ -81,7 +81,7 @@
         if(!row||row.id==null)return true;
         var id=String(row.id);
         if(targetIds.indexOf(id)<0||!queueRowMatchesFilters(row,filters))return true;
-        removedIds.add(id);removedRows.push(row);return false;
+        removedIds.add(id);removedRows.push(row);var priorOrder=removedPostOrderById[id],order={createdAt:Number(item.createdAt)||0,qid:Number(item.qid)||0};if(!priorOrder||order.createdAt<priorOrder.createdAt||(order.createdAt===priorOrder.createdAt&&order.qid<priorOrder.qid))removedPostOrderById[id]=order;return false;
       });
       if(kept.length===payload.length)continue;
       if(!kept.length)await removeQueue(item);
@@ -95,7 +95,7 @@
       var patchIdIndex=(patch.filters||[]).findIndex(function(f){return f&&String(f.col)==='id'&&(f.type==='eq'||f.type==='in');});
       if(patchIdIndex<0)continue;
       var pf=patch.filters[patchIdIndex],pids=(pf.type==='eq'?[pf.val]:(Array.isArray(pf.val)?pf.val:[])).map(String);
-      var localPatchIds=new Set(removedRows.filter(function(row){return queueRowMatchesFilters(row,patch.filters);}).map(function(row){return String(row.id);}));
+      var patchOrder={createdAt:Number(patch.createdAt)||0,qid:Number(patch.qid)||0};var localPatchIds=new Set(removedRows.filter(function(row){var order=removedPostOrderById[String(row.id)]||{createdAt:0,qid:0};var after=patchOrder.createdAt>order.createdAt||(patchOrder.createdAt===order.createdAt&&patchOrder.qid>order.qid);return after&&queueRowMatchesFilters(row,patch.filters);}).map(function(row){return String(row.id);}));
       if(!localPatchIds.size)continue;
       if(pf.type==='eq'&&localPatchIds.has(String(pf.val))){await removeQueue(patch);continue;}
       if(pf.type==='in'){
