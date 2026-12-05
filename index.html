@@ -9026,7 +9026,7 @@ async function loadSchoolDocuments(){
   box.innerHTML='در حال دریافت فهرست فایل‌ها از سرور…';
   if(navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
   let data=[],remoteDeletedIds=new Set(),serverLoaded=false,serverError='';
-  var teacherLocalOnly=!!((window.__dastyarDeltaSyncReady||window.__dastyarDeltaBaselinePending)&&Array.isArray(cache.documents));
+  var teacherLocalOnly=!!((window.__dastyarDeltaBaselinePending||(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'))&&Array.isArray(cache.documents));
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
     else if(typeof sb!=='undefined'&&sb){
@@ -18128,7 +18128,7 @@ async function loadLocalSnapshot(){
  if(snapshotLoaded)return snapshotValid;
  var snap=null,local=readJson('dastyar_school_snapshot_v1');
  try{if(window.DastyarOffline&&typeof DastyarOffline.loadSnapshot==='function')snap=await DastyarOffline.loadSnapshot()}catch(e){}
- if(!snap||typeof snap!=='object')snap=local;
+ if(!snap||typeof snap!=='object'||!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))snap=local;
  if(!snap||typeof snap!=='object')return false;
  if(!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))return false;
  ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','parent_contacts','student_guidance'].forEach(function(k){
