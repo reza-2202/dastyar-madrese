@@ -2848,6 +2848,7 @@ var LOCAL_IMPORT_TOMBSTONE_KEY='dastyar_local_import_tombstones_v1';
 function readLocalImportTombstones(){try{var rows=JSON.parse(localStorage.getItem(LOCAL_IMPORT_TOMBSTONE_KEY)||'[]');return Array.isArray(rows)?rows.map(String):[];}catch(e){return [];}}
 function writeLocalImportTombstones(rows){try{localStorage.setItem(LOCAL_IMPORT_TOMBSTONE_KEY,JSON.stringify(Array.from(new Set(rows.map(String))).slice(-5000)));}catch(e){console.warn('ذخیره حذف‌های محلی واردشده ناموفق بود',e);}}
 function addLocalImportTombstone(table,id){if(id==null||String(id)==='')return;var rows=readLocalImportTombstones(),key=String(table)+'|'+String(id);if(rows.indexOf(key)<0)rows.push(key);writeLocalImportTombstones(rows);}
+function hasLocalImportTombstone(table,id){return readLocalImportTombstones().indexOf(String(table)+'|'+String(id))>=0;}
 function removeLocalImportTombstone(table,id){if(id==null)return;var key=String(table)+'|'+String(id);writeLocalImportTombstones(readLocalImportTombstones().filter(function(x){return x!==key;}));}
 function applyLocalImportTombstones(){try{if(typeof cache==='undefined'||!cache)return;var map={sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_finance:'finance'},deleted=new Set(readLocalImportTombstones());Object.keys(map).forEach(function(table){var key=map[table];if(Array.isArray(cache[key]))cache[key]=cache[key].filter(function(row){return !row||row.id==null||!deleted.has(table+'|'+String(row.id));});});}catch(e){console.warn('اعمال حذف‌های محلی واردشده ناموفق بود',e);}}
 function mergeLocalImportedRows(previous){try{if(typeof cache==='undefined'||!cache||!previous)return;var map={sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_finance:'finance'};Object.keys(map).forEach(function(table){var key=map[table],localRows=(previous[key]||[]).filter(function(row){return row&&(row._local_import||row.local_only_import);});if(localRows.length)cache[key]=mergeById(cache[key],localRows);});applyLocalImportTombstones();}catch(e){console.warn('بازیابی تغییرات محلی واردشده ناموفق بود',e);}}
@@ -7520,12 +7521,13 @@ async function syncOneDailyQaEvaluation(activity,remove,refreshUi){
   var legacyDailyRow=(cache.evaluations||[]).some(function(e){return String(e.id)===String(evalId);});
   if(!remove&&!legacyDailyRow)return false;
   if(remove){
-    var deleted;
-    if(!isAppOfflineNow()&&typeof sb.from('sa_evaluations').deleteRemote==='function'){
-      deleted=await sb.from('sa_evaluations').deleteRemote('id',evalId);
-    }else{
-      deleted=await sb.from('sa_evaluations').delete().eq('id',evalId);
+    var existingEval=(cache.evaluations||[]).find(function(e){return String(e.id)===String(evalId);});
+    if((existingEval&&(existingEval._local_import||existingEval.local_only_import))||hasLocalImportTombstone('sa_evaluations',evalId)){
+      addLocalImportTombstone('sa_evaluations',evalId);
+      cache.evaluations=(cache.evaluations||[]).filter(function(e){return String(e.id)!==String(evalId);});
+      return true;
     }
+    var deleted=await sb.from('sa_evaluations').delete().eq('id',evalId);
     if(deleted&&deleted.error)throw new Error(deleted.error.message||'حذف سابقه مرتبط ارزشیابی ناموفق بود');
     cache.evaluations=(cache.evaluations||[]).filter(function(e){return String(e.id)!==String(evalId);});
   }else{
