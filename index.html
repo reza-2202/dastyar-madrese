@@ -6351,21 +6351,22 @@ async function unapproveFinance(id){if(user?.role!=='admin')return;const {error}
 async function deleteFinance(id){
   if(!user||user.role!=='admin'){toast('حذف فقط برای مدیر است');return;}
   if(!confirm('این ثبت مالی حذف شود؟'))return;
-  // اول از حافظه محلی
+  var existing=(cache.finance||[]).find(function(r){return String(r.id)===String(id);});
+  var localOnly=!!(existing&&(existing._local_import||existing.local_only_import));
   try{
     cache.finance=(cache.finance||[]).filter(function(r){return String(r.id)!==String(id);});
-    if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
+    if(localOnly)addLocalImportTombstone('sa_finance',id);
+    if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
   }catch(e){console.warn(e);}
-  // سپس سرور
-  try{
-    if(sb){
-      const res=await sb.from('sa_finance').delete().eq('id',id);
-      if(res&&res.error&&!res.offline){ toast('حذف از سرور: '+res.error.message); }
-    }
-  }catch(e){console.warn(e);}
-  try{ renderFinance(); }catch(e){}
-  toast('ثبت مالی حذف شد');
+  if(!localOnly){
+    try{
+      if(sb){const res=await sb.from('sa_finance').delete().eq('id',id);if(res&&res.error&&!res.offline)toast('حذف از سرور: '+res.error.message);}
+    }catch(e){console.warn(e);}
+  }
+  try{renderFinance();}catch(e){}
+  toast(localOnly?'ثبت مالی محلی حذف شد؛ هیچ درخواست حذف سروری ثبت نشد.':'ثبت مالی حذف شد');
 }
+
 function printFinance(mode){
  const clsId=document.getElementById('fin-class')?.value||'';
  let list=cache.finance.filter(r=>(!clsId||r.class_id===clsId)&&(user.role==='admin'||r.class_id===clsId));
@@ -6562,19 +6563,19 @@ async function unapproveDiscipline(id){if(!user||user.role!=='admin')return;cons
 async function deleteDiscipline(id){
   if(!user||user.role!=='admin'){toast('حذف مورد فقط در اختیار مدیر است');return;}
   if(!confirm('این مورد انضباطی حذف شود؟'))return;
+  var existing=(cache.discipline||[]).find(function(r){return String(r.id)===String(id);});
+  var localOnly=!!(existing&&(existing._local_import||existing.local_only_import));
   try{
     cache.discipline=(cache.discipline||[]).filter(function(r){return String(r.id)!==String(id);});
-    if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
+    if(localOnly)addLocalImportTombstone('sa_discipline',id);
+    if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
   }catch(e){console.warn(e);}
-  try{
-    if(sb){
-      const res=await sb.from('sa_discipline').delete().eq('id',id);
-      if(res&&res.error&&!res.offline){ toast('حذف از سرور: '+res.error.message); }
-    }
-  }catch(e){console.warn(e);}
-  try{ renderDisciplineList(); }catch(e){}
+  if(!localOnly){
+    try{if(sb){const res=await sb.from('sa_discipline').delete().eq('id',id);if(res&&res.error&&!res.offline)toast('حذف از سرور: '+res.error.message);}}catch(e){console.warn(e);}
+  }
+  try{renderDisciplineList();}catch(e){}
   try{refreshDash();}catch(e){}
-  toast('مورد انضباطی حذف شد');
+  toast(localOnly?'مورد انضباطی محلی حذف شد؛ هیچ درخواست حذف سروری ثبت نشد.':'مورد انضباطی حذف شد');
 }
 
 /* ATTENDANCE */
