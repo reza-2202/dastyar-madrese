@@ -18354,7 +18354,12 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      }
      return baseline;
     }catch(e){console.warn('Initial local-first baseline sync failed; the saved local snapshot remains available.',e);return null}
-    finally{baselinePromise=null;window.__dastyarDeltaBaselinePending=false}
+    finally{
+     baselinePromise=null;window.__dastyarDeltaBaselinePending=false;
+     if(window.__dastyarPurgeDeferred&&window.__dastyarDeltaSyncReady&&typeof window.purgeNonBaselineStudents==='function'){
+      try{await window.purgeNonBaselineStudents()}catch(e){}
+     }
+    }
    })();
   }
   return {ok:true,local:true,baselinePending:true};
@@ -18366,6 +18371,16 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   await syncDelta();
  }
  return full;
+};
+var originalPurge=window.purgeNonBaselineStudents;
+if(typeof originalPurge==='function')window.purgeNonBaselineStudents=async function(){
+ if(!user||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||
+    (!window.__dastyarDeltaSyncReady&&!(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true))){
+  window.__dastyarPurgeDeferred=true;
+  return;
+ }
+ window.__dastyarPurgeDeferred=false;
+ return originalPurge.apply(this,arguments);
 };
 var originalLogin=window.doLogin;
 if(typeof originalLogin==='function')window.doLogin=async function(){
