@@ -64,6 +64,56 @@
   function putQueue(item){return openDB().then(function(db){return new Promise(function(resolve,reject){var target=item.table==='sa_students'?SYNC_QUEUE:QUEUE;item._queueStore=target;var tx=db.transaction(target,'readwrite'),req=tx.objectStore(target).add(item);req.onsuccess=function(){item.qid=req.result;};tx.oncomplete=function(){resolve(item);};tx.onerror=function(){reject(tx.error||new Error('ذخیره درخواست آفلاین ناموفق بود'));};});});}
   function allQueue(){return openDB().then(function(db){return new Promise(function(resolve,reject){var names=[QUEUE];if(db.objectStoreNames.contains(SYNC_QUEUE))names.push(SYNC_QUEUE);var tx=db.transaction(names,'readonly'),pending=names.length,out=[];names.forEach(function(name){var req=tx.objectStore(name).getAll();req.onsuccess=function(){(req.result||[]).forEach(function(x){if(!x._queueStore)x._queueStore=name;out.push(x);});if(!--pending)resolve(out.sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)||(a.qid||0)-(b.qid||0);}));};req.onerror=function(){reject(req.error||new Error('خواندن صف همگام‌سازی ناموفق بود'));};});});});}
   function removeQueue(item){var qid=typeof item==='object'&&item?item.qid:item;var name=(typeof item==='object'&&item&&item._queueStore)||QUEUE;return store('readwrite',name,function(s){return s.delete(qid);});}
+  function updateQueue(item){if(!item||item.qid==null)return Promise.reject(new Error('شناسه عملیات صف برای به‌روزرسانی مشخص نیست'));var name=item._queueStore||QUEUE;return store('readwrite',name,function(s){return s.put(item);});}
+  function queueRowMatchesFilters(row,filters){return(filters||[]).every(function(f){if(!f||!row)return false;var value=row[f.col];if(f.type==='eq')return String(value)===String(f.val);if(f.type==='in')return Array.isArray(f.val)&&f.val.some(function(v){return String(value)===String(v);});return false;});}
+  function localImportedRowForQueue(table,id){try{if(typeof cache==='undefined'||!cache)return null;var map={sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_finance:'finance'},rows=cache[map[table]];if(!Array.isArray(rows))return null;return rows.find(function(row){return row&&String(row.id)===String(id)&&(row._local_import||row.local_only_import);})||null;}catch(e){return null;}}
+  function skipLocalImportedPatch(table,filters){var idx=(filters||[]).findIndex(function(f){return f&&String(f.col)==='id'&&(f.type==='eq'||f.type==='in');});if(idx<0)return false;var f=filters[idx],ids=(f.type==='eq'?[f.val]:(Array.isArray(f.val)?f.val:[])).map(String),local=new Set();ids.forEach(function(id){var row=localImportedRowForQueue(table,id);if(row&&queueRowMatchesFilters(row,filters))local.add(id);});if(!local.size)return false;if(f.type==='eq')return true;var remain=ids.filter(function(id){return !local.has(id);});if(!remain.length)return true;f.val=remain;return false;}
+  async function cancelQueuedInsertForDelete(table,filters){
+    var idFilterIndex=(filters||[]).findIndex(function(f){return f&&String(f.col)==='id'&&(f.type==='eq'||f.type==='in');});
+    if(idFilterIndex<0)return false;
+    var idFilter=filters[idFilterIndex],targetIds=(idFilter.type==='eq'?[idFilter.val]:(Array.isArray(idFilter.val)?idFilter.val.slice():[])).map(String);
+    if(!targetIds.length)return false;
+    var items=await allQueue(),removedRows=[],removedIds=new Set(),removedPostOrderById={},now=Date.now();
+    targetIds.forEach(function(id){var row=localImportedRowForQueue(table,id);if(row&&queueRowMatchesFilters(row,filters)){removedIds.add(id);removedRows.push(row);removedPostOrderById[id]={createdAt:0,qid:0};}});
+    for(var i=0;i<items.length;i++){
+      var item=items[i];
+      if(String(item.table)!==String(table)||String(item.method).toUpperCase()!=='POST')continue;
+      if(Number(item.createdAt||0)>now)continue;
+      var payload=Array.isArray(item.payload)?item.payload:(item.payload!=null?[item.payload]:[]);
+      var kept=payload.filter(function(row){
+        if(!row||row.id==null)return true;
+        var id=String(row.id);
+        if(targetIds.indexOf(id)<0||!queueRowMatchesFilters(row,filters))return true;
+        removedIds.add(id);removedRows.push(row);var priorOrder=removedPostOrderById[id],order={createdAt:Number(item.createdAt)||0,qid:Number(item.qid)||0};if(!priorOrder||order.createdAt<priorOrder.createdAt||(order.createdAt===priorOrder.createdAt&&order.qid<priorOrder.qid))removedPostOrderById[id]=order;return false;
+      });
+      if(kept.length===payload.length)continue;
+      if(!kept.length)await removeQueue(item);
+      else{item.payload=Array.isArray(item.payload)?kept:kept[0];await updateQueue(item);}
+    }
+    if(!removedIds.size)return false;
+    removedIds.forEach(function(id){addLocalImportTombstone(table,id);});
+    // PATCHهای بعد از INSERT هم محلی جذب می‌شوند؛ برای رکوردی که هرگز به سرور نرفته PATCH لازم نیست.
+    for(var p=0;p<items.length;p++){
+      var patch=items[p];
+      if(String(patch.table)!==String(table)||String(patch.method).toUpperCase()!=='PATCH')continue;
+      var patchIdIndex=(patch.filters||[]).findIndex(function(f){return f&&String(f.col)==='id'&&(f.type==='eq'||f.type==='in');});
+      if(patchIdIndex<0)continue;
+      var pf=patch.filters[patchIdIndex],pids=(pf.type==='eq'?[pf.val]:(Array.isArray(pf.val)?pf.val:[])).map(String);
+      var patchOrder={createdAt:Number(patch.createdAt)||0,qid:Number(patch.qid)||0};var localPatchIds=new Set(removedRows.filter(function(row){var order=removedPostOrderById[String(row.id)]||{createdAt:0,qid:0};var after=patchOrder.createdAt>order.createdAt||(patchOrder.createdAt===order.createdAt&&patchOrder.qid>order.qid);return after&&queueRowMatchesFilters(row,patch.filters);}).map(function(row){return String(row.id);}));
+      if(!localPatchIds.size)continue;
+      if(pf.type==='eq'&&localPatchIds.has(String(pf.val))){await removeQueue(patch);continue;}
+      if(pf.type==='in'){
+        var remain=pids.filter(function(id){return !localPatchIds.has(id);});
+        if(!remain.length)await removeQueue(patch);
+        else{pf.val=remain;patch.url=String(patch.url||'').split('?')[0]+buildQuery(patch.filters);await updateQueue(patch);}
+      }
+    }
+    var remainingIds=targetIds.filter(function(id){return !removedIds.has(id);});
+    if(idFilter.type==='eq')return remainingIds.length===0;
+    if(!remainingIds.length)return true;
+    idFilter.val=remainingIds;
+    return false;
+  }
   function getResponse(key){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(RESPONSES,'readonly'),req=tx.objectStore(RESPONSES).get(key);req.onsuccess=function(){resolve(req.result||null);};req.onerror=function(){reject(req.error);};});});}
   function saveResponse(key,value){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(RESPONSES,'readwrite');tx.objectStore(RESPONSES).put({key:key,value:value,updatedAt:Date.now()});tx.oncomplete=function(){resolve();};tx.onerror=function(){reject(tx.error);};});});}
   function putPendingDocument(row){if(!row||!row.id)return Promise.reject(new Error('شناسه فایل برای صف ارسال مشخص نیست'));return store('readwrite',DOCS,function(s){return s.put(clone(row));});}
@@ -140,7 +190,46 @@
       var filters=[], api={_cols:'*',_maybeSingle:false};
       api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.in=function(col,vals){filters.push({type:'in',col:col,val:Array.isArray(vals)?vals:[]});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
       function makeUrl(method){var q=buildQuery(filters);if((method==='GET'||api._mutationSelect)&&api._cols)q+=(q?'&':'?')+'select='+encodeURIComponent(api._cols);return base+'/'+name+q;}
-      function queueWrite(method,payload,headers){payload=clone(payload);if(method==='POST'&&payload!=null){if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}var item={table:name,method:method,payload:clone(payload),filters:clone(filters),url:makeUrl(method),headers:Object.assign({},baseHeaders,headers||{}),createdAt:Date.now()};return putQueue(item).then(function(){global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();try{ if(typeof persistLocalSchoolCache==='function') persistLocalSchoolCache(); }catch(e){} notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');if(global.navigator.onLine&&!forceLocal){setTimeout(function(){syncQueue();},0);}return {data:clone(payload),error:null,status:202,offline:true};}).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});}
+      function queueWrite(method,payload,headers){
+        payload=clone(payload);
+        if(method==='POST'&&payload!=null){
+          if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});
+          else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();
+        }
+        var originalPayload=clone(payload);
+        if(method==='POST'&&payload!=null){
+          var postRows=Array.isArray(payload)?payload:[payload];
+          var remoteRows=postRows.filter(function(row){return !row||row.id==null||!localImportedRowForQueue(name,row.id);});
+          if(remoteRows.length!==postRows.length){
+            if(!remoteRows.length){
+              updateOfflineBadge();
+              try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
+              notify('تغییر رکورد واردشده فقط محلی ذخیره شد و به سرور ارسال نشد.');
+              return Promise.resolve({data:originalPayload,error:null,status:200,offline:true,localOnly:true});
+            }
+            payload=Array.isArray(payload)?remoteRows:remoteRows[0];
+          }
+        }
+        var prepare=Promise.resolve(false),mutationKind=String(method).toUpperCase();
+        if(mutationKind==='DELETE')prepare=cancelQueuedInsertForDelete(name,filters).catch(function(e){console.warn('لغو INSERT همگام‌نشده انجام نشد؛ DELETE در صف حفظ می‌شود.',e);return false;});
+        else if(mutationKind==='PATCH')prepare=Promise.resolve(skipLocalImportedPatch(name,filters));
+        return prepare.then(function(cancelled){
+          if(cancelled){
+            updateOfflineBadge();
+            try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
+            notify(mutationKind==='PATCH'?'تغییر رکورد واردشده فقط محلی نگه داشته شد و به سرور ارسال نشد.':'رکورد محلی حذف شد؛ چون در سرور ثبت نشده بود، هیچ عملیات سروری برای آن ثبت نشد.');
+            return {data:mutationKind==='PATCH'?clone(payload):null,error:null,status:200,offline:true,cancelled:true,localOnly:true};
+          }
+          var item={table:name,method:method,payload:clone(payload),filters:clone(filters),url:makeUrl(method),headers:Object.assign({},baseHeaders,headers||{}),createdAt:Date.now()};
+          return putQueue(item).then(function(){
+            global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();
+            try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
+            notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');
+            if(global.navigator.onLine&&!forceLocal)setTimeout(function(){syncQueue();},0);
+            return {data:clone(payload),error:null,status:202,offline:true};
+          });
+        }).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});
+      }
       async function run(method,payload,extraHeaders,allowQueue){var url=makeUrl(method),headers=Object.assign({},baseHeaders,extraHeaders||{}),isWrite=method!=='GET';
         if(method==='POST'&&payload!=null){payload=clone(payload);if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}
         /* همه عملیات نوشتن ابتدا به‌صورت پایدار در صف محلی IndexedDB ثبت می‌شوند؛ ارسال سرور فقط پس از commit محلی آغاز می‌شود. */
@@ -955,15 +1044,7 @@ function printStudentList(kind='full'){
   `;
   const markup='<main class="student-roster-print" dir="rtl"><h2>دبستان شهید فتح‌الله فلاح‌پور</h2><h3>'+title+'</h3><div class="roster-meta">کلاس: '+esc(cls?cls.label:'همه کلاس‌ها')+'　 |　 تعداد: '+list.length+' نفر　 |　 سال تحصیلی: ۱۴۰۵–۱۴۰۶</div>'+table+'<footer>مدیر مدرسه: سید حسین نورایی انور</footer></main>';
   w.document.open();
-  w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style><style id="dastyar-dashboard-performance-fix">
-#page-dashboard .home-tile-group,#page-dashboard .home-tiles-grid{animation:none!important;transition:none!important;transform:none!important}
-#page-dashboard .home-tile{transition:background-color .12s ease,border-color .12s ease!important;transform:none!important;will-change:auto!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#page-dashboard .home-tile:active{transform:none!important;filter:brightness(.98)}
-#page-dashboard .home-tiles-grid{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scroll-behavior:auto}
-#app .bnav .ni{transition:background-color .12s ease,color .12s ease!important;transform:none!important;touch-action:manipulation}
-#app .page{animation:none!important}
-@media(prefers-reduced-motion:reduce){#page-dashboard *,#app .bnav *{animation:none!important;transition:none!important}}
-</style></head><body>'+markup+'</body></html>');
+  w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style></head><body>'+markup+'</body></html>');
   w.document.close();
   w.focus();
   setTimeout(()=>{try{w.print();}catch(e){toast('چاپ در این مرورگر اجرا نشد');}},500);
@@ -2754,16 +2835,30 @@ function mergeLocalSchoolCacheIntoMemory(){
       }
     }catch(e){}
   }catch(e){ console.warn('mergeLocalSchoolCacheIntoMemory',e); }
+  try{applyLocalImportTombstones();}catch(e){}
 }
-function removePendingAttendanceRows(classId,date,studentId){
+var LOCAL_IMPORT_TOMBSTONE_KEY='dastyar_local_import_tombstones_v1';
+function readLocalImportTombstones(){try{var rows=JSON.parse(localStorage.getItem(LOCAL_IMPORT_TOMBSTONE_KEY)||'[]');return Array.isArray(rows)?rows.map(String):[];}catch(e){return [];}}
+function writeLocalImportTombstones(rows){try{localStorage.setItem(LOCAL_IMPORT_TOMBSTONE_KEY,JSON.stringify(Array.from(new Set(rows.map(String))).slice(-5000)));}catch(e){console.warn('ذخیره حذف‌های محلی واردشده ناموفق بود',e);}}
+function addLocalImportTombstone(table,id){if(id==null||String(id)==='')return;var rows=readLocalImportTombstones(),key=String(table)+'|'+String(id);if(rows.indexOf(key)<0)rows.push(key);writeLocalImportTombstones(rows);}
+function hasLocalImportTombstone(table,id){return readLocalImportTombstones().indexOf(String(table)+'|'+String(id))>=0;}
+function removeLocalImportTombstone(table,id){if(id==null)return;var key=String(table)+'|'+String(id);writeLocalImportTombstones(readLocalImportTombstones().filter(function(x){return x!==key;}));}
+function applyLocalImportTombstones(){try{if(typeof cache==='undefined'||!cache)return;var map={sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_finance:'finance'},deleted=new Set(readLocalImportTombstones());Object.keys(map).forEach(function(table){var key=map[table];if(Array.isArray(cache[key]))cache[key]=cache[key].filter(function(row){return !row||row.id==null||!deleted.has(table+'|'+String(row.id));});});}catch(e){console.warn('اعمال حذف‌های محلی واردشده ناموفق بود',e);}}
+function mergeLocalImportedRows(previous){try{if(typeof cache==='undefined'||!cache||!previous)return;var map={sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_finance:'finance'};Object.keys(map).forEach(function(table){var key=map[table],localRows=(previous[key]||[]).filter(function(row){return row&&(row._local_import||row.local_only_import);});if(localRows.length)cache[key]=mergeById(cache[key],localRows);});applyLocalImportTombstones();}catch(e){console.warn('بازیابی تغییرات محلی واردشده ناموفق بود',e);}}
+function isPendingLocalAttendanceRow(row){return !!(row&&(row._local_import||row._offline||row._savedAt));}
+function removePendingAttendanceRows(classId,date,studentId,cancelDelete){
   try{
     var q=JSON.parse(localStorage.getItem('dastyar_pending_attendance_v1')||'[]')||[];
     if(!Array.isArray(q))return;
     q=q.map(function(item){
       if(!item||String(item.class_id)!==String(classId)||String(item.date)!==String(date))return item;
-      var rows=(item.rows||[]).filter(function(r){return studentId!=null&&String(r.student_id)!==String(studentId);});
-      return Object.assign({},item,{rows:rows});
-    }).filter(function(item){return item&&Array.isArray(item.rows)&&item.rows.length;});
+      if(studentId==null)return null;
+      var sid=String(studentId);
+      var rows=(item.rows||[]).filter(function(r){return String(r&&r.student_id)!==sid;});
+      var deleted=(item.deleteStudentIds||[]).map(String);
+      if(cancelDelete)deleted=deleted.filter(function(id){return id!==sid;});
+      return Object.assign({},item,{rows:rows,deleteStudentIds:deleted});
+    }).filter(function(item){return item&&((Array.isArray(item.rows)&&item.rows.length)||(Array.isArray(item.deleteStudentIds)&&item.deleteStudentIds.length)||item.deleteAll);});
     localStorage.setItem('dastyar_pending_attendance_v1',JSON.stringify(q));
   }catch(e){console.warn('پاک‌سازی صف محلی حضور و غیاب ناموفق بود',e);}
 }
@@ -2901,6 +2996,7 @@ async function reloadAll(){
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
   try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
+  try{mergeLocalImportedRows(previous);}catch(e){}
   try{ if(navigator.onLine){ await flushPendingAttendanceToServer(); try{ if(typeof refreshSyncStatusPanel==='function') refreshSyncStatusPanel(); }catch(e){} } }catch(e){ console.warn('همگام‌سازی حضور و غیاب در بارگذاری مجدد کامل نشد؛ صف محلی حفظ می‌شود.',e); }
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   // اگر سرور دانش‌آموز داده، همان مبنا است (نه ادغام متورم محلی)
@@ -2935,6 +3031,7 @@ async function reloadAll(){
     try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
   } else if(!(cache.students||[]).length&&!studentsServerAuthoritative){
     await restoreOfflineSnapshot();
+    try{mergeLocalImportedRows(previous);}catch(e){}
     applyCacheDedupe();
     if(!(cache.students||[]).length && navigator.onLine) await ensureStudentsFromServer();
   }
@@ -4178,7 +4275,7 @@ async function importOfflineTeacherPack(ev){
       throw new Error('آرشیو محلی امن فایل‌ها در دسترس نیست؛ بسته وارد نشد.');
     /* ورود بسته مدیر فقط یک import محلی است؛ عملیات معلم هرگز مستقیماً وارد صف ارسال سرور نمی‌شوند. */
     var queueResult={added:q.length,skipped:0,total:q.length,localOnly:true};
-    Object.keys(tableMap).forEach(function(table){var key=tableMap[table];if(Array.isArray(c[key]))cache[key]=mergeById(cache[key],c[key]);});
+    var managerExistingIds={};Object.keys(tableMap).forEach(function(table){var key=tableMap[table];managerExistingIds[table]=new Set((Array.isArray(cache[key])?cache[key]:[]).map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean));if(Array.isArray(c[key]))cache[key]=mergeById(cache[key],c[key]);});
     for(var di=0;di<pendingDocs.length;di++){
       var doc=JSON.parse(JSON.stringify(pendingDocs[di]));
       if(!doc.local_archive_data_url&&String(doc.file_url||'').indexOf('data:')===0)doc.local_archive_data_url=doc.file_url;
@@ -4215,13 +4312,14 @@ async function importOfflineTeacherPack(ev){
     q.forEach(function(item){
       var key=tableMap[item&&item.table];if(!key)return;
       var rows=Array.isArray(cache[key])?cache[key]:[],payload=item.payload;
-      if(item.method==='POST')rows=mergeById(rows,Array.isArray(payload)?payload:(payload?[payload]:[]));
+      if(item.method==='POST'){var postRows=(Array.isArray(payload)?payload:(payload?[payload]:[])).map(function(row){if(!row||row.id==null)return row;removeLocalImportTombstone(item.table,row.id);var copy=Object.assign({},row);if(!managerExistingIds[item.table]||!managerExistingIds[item.table].has(String(row.id)))copy._local_import=true;return copy;});rows=rows.map(function(row){if(row&&row.id!=null&&postRows.some(function(incoming){return incoming&&String(incoming.id)===String(row.id)&&incoming._local_import;}))return Object.assign({},row,{_local_import:true});return row;});rows=mergeById(rows,postRows);}
       else if(item.method==='PATCH'){
-        var found=false;rows=rows.map(function(row){if(matchesFilters(row,item.filters)){found=true;return Object.assign({},row,payload||{});}return row;});
-        if(!found&&payload&&payload.id!=null)rows=mergeById(rows,[payload]);
-      }else if(item.method==='DELETE')rows=rows.filter(function(row){return !matchesFilters(row,item.filters);});
+        var found=false;rows=rows.map(function(row){if(matchesFilters(row,item.filters)){found=true;if(row&&row.id!=null)removeLocalImportTombstone(item.table,row.id);return Object.assign({},row,payload||{},{_local_import:true});}return row;});
+        if(!found&&payload&&payload.id!=null){removeLocalImportTombstone(item.table,payload.id);rows=mergeById(rows,[Object.assign({},payload,{_local_import:true})]);}
+      }else if(item.method==='DELETE'){rows.forEach(function(row){if(row&&row.id!=null&&matchesFilters(row,item.filters))addLocalImportTombstone(item.table,row.id);});rows=rows.filter(function(row){return !matchesFilters(row,item.filters);});}
       cache[key]=rows;
     });
+    try{applyLocalImportTombstones();}catch(e){}
     var localSnapshot={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]};
     var localSnapshotSaved=false,localSnapshotError=null;
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot){await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));localSnapshotSaved=true;}}catch(e){localSnapshotError=e;}
@@ -5071,6 +5169,18 @@ async function deleteStudent(id, name){
   if(!st){toast('یافت نشد');return;}
   if(user.role==='teacher' && !(user.class_ids||[]).includes(st.class_id)){
     toast('فقط دانش‌آموزان کلاس خودتان را می‌توانید حذف کنید');return;
+  }
+  if(st._local_import||st.local_only_import){
+    addLocalImportTombstone('sa_students',id);
+    var dependentMap={sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_finance:'finance'};
+    Object.keys(dependentMap).forEach(function(table){var key=dependentMap[table],rows=Array.isArray(cache[key])?cache[key]:[];rows.forEach(function(row){if(row&&String(row.student_id)===String(id)&&row.id!=null)addLocalImportTombstone(table,row.id);});cache[key]=rows.filter(function(row){return !row||String(row.student_id)!==String(id);});});
+    cache.students=(cache.students||[]).filter(function(row){return String(row.id)!==String(id);});
+    if(Array.isArray(cache.achievements))cache.achievements=cache.achievements.filter(function(row){return !row||String(row.student_id)!==String(id);});
+    try{var localDeleted=JSON.parse(localStorage.getItem('dastyar_deleted_student_ids_v1')||'[]');if(!localDeleted.includes(String(id)))localDeleted.push(String(id));localStorage.setItem('dastyar_deleted_student_ids_v1',JSON.stringify(localDeleted.slice(-1000)));}catch(e){}
+    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
+    try{persistLocalSchoolCache();}catch(e){}
+    try{renderStudents();refreshDash();}catch(e){}
+    toast('دانش‌آموز و سوابق محلی واردشده حذف شدند؛ هیچ درخواست حذف سروری ثبت نشد.');return;
   }
   if(!sb){toast('اتصال پایگاه‌داده آماده نیست؛ حذف انجام نشد');return;}
   try{await awardCertificateApi('delete-student',String(id));}catch(awardDeleteError){toast('پاک‌سازی سوابق افتخارات انجام نشد؛ دانش‌آموز حذف نشد: '+(awardDeleteError&&awardDeleteError.message||awardDeleteError));return;}
@@ -6247,21 +6357,22 @@ async function unapproveFinance(id){if(user?.role!=='admin')return;const {error}
 async function deleteFinance(id){
   if(!user||user.role!=='admin'){toast('حذف فقط برای مدیر است');return;}
   if(!confirm('این ثبت مالی حذف شود؟'))return;
-  // اول از حافظه محلی
+  var existing=(cache.finance||[]).find(function(r){return String(r.id)===String(id);});
+  var localOnly=!!(existing&&(existing._local_import||existing.local_only_import));
   try{
     cache.finance=(cache.finance||[]).filter(function(r){return String(r.id)!==String(id);});
-    if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
+    if(localOnly)addLocalImportTombstone('sa_finance',id);
+    if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
   }catch(e){console.warn(e);}
-  // سپس سرور
-  try{
-    if(sb){
-      const res=await sb.from('sa_finance').delete().eq('id',id);
-      if(res&&res.error&&!res.offline){ toast('حذف از سرور: '+res.error.message); }
-    }
-  }catch(e){console.warn(e);}
-  try{ renderFinance(); }catch(e){}
-  toast('ثبت مالی حذف شد');
+  if(!localOnly){
+    try{
+      if(sb){const res=await sb.from('sa_finance').delete().eq('id',id);if(res&&res.error&&!res.offline)toast('حذف از سرور: '+res.error.message);}
+    }catch(e){console.warn(e);}
+  }
+  try{renderFinance();}catch(e){}
+  toast(localOnly?'ثبت مالی محلی حذف شد؛ هیچ درخواست حذف سروری ثبت نشد.':'ثبت مالی حذف شد');
 }
+
 function printFinance(mode){
  const clsId=document.getElementById('fin-class')?.value||'';
  let list=cache.finance.filter(r=>(!clsId||r.class_id===clsId)&&(user.role==='admin'||r.class_id===clsId));
@@ -6458,19 +6569,19 @@ async function unapproveDiscipline(id){if(!user||user.role!=='admin')return;cons
 async function deleteDiscipline(id){
   if(!user||user.role!=='admin'){toast('حذف مورد فقط در اختیار مدیر است');return;}
   if(!confirm('این مورد انضباطی حذف شود؟'))return;
+  var existing=(cache.discipline||[]).find(function(r){return String(r.id)===String(id);});
+  var localOnly=!!(existing&&(existing._local_import||existing.local_only_import));
   try{
     cache.discipline=(cache.discipline||[]).filter(function(r){return String(r.id)!==String(id);});
-    if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
+    if(localOnly)addLocalImportTombstone('sa_discipline',id);
+    if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
   }catch(e){console.warn(e);}
-  try{
-    if(sb){
-      const res=await sb.from('sa_discipline').delete().eq('id',id);
-      if(res&&res.error&&!res.offline){ toast('حذف از سرور: '+res.error.message); }
-    }
-  }catch(e){console.warn(e);}
-  try{ renderDisciplineList(); }catch(e){}
+  if(!localOnly){
+    try{if(sb){const res=await sb.from('sa_discipline').delete().eq('id',id);if(res&&res.error&&!res.offline)toast('حذف از سرور: '+res.error.message);}}catch(e){console.warn(e);}
+  }
+  try{renderDisciplineList();}catch(e){}
   try{refreshDash();}catch(e){}
-  toast('مورد انضباطی حذف شد');
+  toast(localOnly?'مورد انضباطی محلی حذف شد؛ هیچ درخواست حذف سروری ثبت نشد.':'مورد انضباطی حذف شد');
 }
 
 /* ATTENDANCE */
@@ -6536,33 +6647,29 @@ async function clearAttendance(studentId){
    // رکوردهای منطبق محلی
    const matches=(cache.attendance||[]).filter(a=>String(a.student_id)===String(studentId)&&String(a.class_id)===String(classId)&&String(a.date)===String(date));
    // حذف محلی فوری و جلوگیری از زنده‌شدن دوباره رکورد از صف آفلاین
-   removePendingAttendanceRows(classId,date,studentId);
+   removePendingAttendanceRows(classId,date,studentId,matches.length>0&&matches.every(isPendingLocalAttendanceRow));
    attState[studentId]='';
    cache.attendance=(cache.attendance||[]).filter(a=>!(String(a.student_id)===String(studentId)&&String(a.class_id)===String(classId)&&String(a.date)===String(date)));
    try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(e){}
    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
    // حذف از سرور (تک‌تک با id؛ و یک‌بار با فیلتر ترکیبی)
    var serverOk=false, serverMsg='';
-   if(sb){
+   var serverMatches=matches.filter(function(a){return !isPendingLocalAttendanceRow(a);});
+   if(sb&&serverMatches.length){
      try{
-       if(matches.length){
-         for(var i=0;i<matches.length;i++){
-           var rid=matches[i].id;
-           if(!rid) continue;
-           var r=await sb.from('sa_attendance').delete().eq('id',rid);
-           if(r&&!r.error) serverOk=true;
-           else if(r&&r.error) serverMsg=r.error.message||serverMsg;
-         }
+       for(var i=0;i<serverMatches.length;i++){
+         var rid=serverMatches[i].id;if(!rid)continue;
+         var r=await sb.from('sa_attendance').delete().eq('id',rid);
+         if(r&&!r.error)serverOk=true;
+         else if(r&&r.error)serverMsg=r.error.message||serverMsg;
        }
-       var r2=await sb.from('sa_attendance').delete().eq('student_id',studentId).eq('class_id',classId).eq('date',date);
-       if(r2&&!r2.error) serverOk=true;
-       else if(r2&&r2.error) serverMsg=r2.error.message||serverMsg;
-     }catch(e){ serverMsg=e.message||String(e); }
+     }catch(e){serverMsg=e.message||String(e);}
    }
    loadAttendanceUI();
    try{refreshAttendanceDashboardNow();}catch(e){}
-   if(serverOk) toast('ثبت حضور و غیاب پاک شد.');
-   else toast('ثبت حضور و غیاب از این دستگاه پاک شد'+(serverMsg?('؛ همگام‌سازی سرور: '+serverMsg):'؛ در صورت آفلاین بودن پس از اتصال همگام می‌شود.'));
+   if(matches.length&&matches.every(isPendingLocalAttendanceRow))toast('رکورد محلی حذف شد؛ چون هنوز به سرور نرفته بود، هیچ عملیات حذف سروری ثبت نشد.');
+   else if(serverOk)toast('ثبت حضور و غیاب پاک شد.');
+   else toast('ثبت حضور و غیاب از این دستگاه پاک شد'+(serverMsg?('؛ همگام‌سازی سرور: '+serverMsg):'؛ حذف رکوردهای موجود در سرور در صف محفوظ می‌ماند.'));
  }catch(e){toast('پاک کردن انجام نشد: '+(e&&e.message||e));}
 }
 async function deleteAttendanceRecord(id){
@@ -6577,7 +6684,7 @@ async function deleteAttendanceRecord(id){
  if(!confirm('غیبت/حضور ثبت‌شده '+(st?((st.first_name||'')+' '+(st.last_name||'')):'دانش‌آموز')+' در تاریخ '+(row.date||'')+' حذف شود؟'))return;
  try{
    // حذف محلی فوری و حذف همان رکورد از صف آفلاین
-   removePendingAttendanceRows(row.class_id,row.date,row.student_id);
+   removePendingAttendanceRows(row.class_id,row.date,row.student_id,isPendingLocalAttendanceRow(row));
    cache.attendance=(cache.attendance||[]).filter(a=>String(a.id)!==String(id));
    try{ if(row.student_id) attState[row.student_id]=''; }catch(e){}
    try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(e){}
@@ -6585,16 +6692,17 @@ async function deleteAttendanceRecord(id){
    const node=document.getElementById('att-hist-row-'+String(id).replace(/[^a-zA-Z0-9_-]/g,''));if(node)node.remove();
    // سرور
    var serverOk=false, serverMsg='';
-   if(sb){
+   if(sb&&!isPendingLocalAttendanceRow(row)){
      try{
        const result=await sb.from('sa_attendance').delete().eq('id',id);
-       if(result&&!result.error) serverOk=true;
+       if(result&&!result.error)serverOk=true;
        else serverMsg=(result&&result.error&&result.error.message)||'حذف سرور تأیید نشد';
-     }catch(e){ serverMsg=e.message||String(e); }
+     }catch(e){serverMsg=e.message||String(e);}
    }
    try{loadAttendanceUI();}catch(e){}
    try{refreshAttendanceDashboardNow();}catch(e){}
-   if(serverOk) toast('رکورد حضور و غیاب حذف شد.');
+   if(isPendingLocalAttendanceRow(row))toast('رکورد محلی حذف شد؛ چون هنوز به سرور نرفته بود، هیچ عملیات حذف سروری ثبت نشد.');
+   else if(serverOk)toast('رکورد حضور و غیاب حذف شد.');
    else toast('رکورد از این دستگاه حذف شد'+(serverMsg?('؛ سرور: '+serverMsg):''));
  }catch(e){toast('حذف انجام نشد: '+(e&&e.message||e));}
 }
@@ -6907,15 +7015,16 @@ async function syncQaReportCardAverages(studentIds){
  var grouped=new Map();
  (cache.activities||[]).forEach(function(a){if(!a||!(a.type==='qa'||a.type==='exam')||a.student_id==null||(selected&&!selected.has(String(a.student_id))))return;var subject=assessmentSubjectKey(a),score=assessmentScoreValue(a);if(!subject||score==null)return;var key=JSON.stringify([String(a.student_id),subject]),item=grouped.get(key);if(!item){item={student_id:String(a.student_id),subject:subject,sum:0,count:0};grouped.set(key,item);}item.sum+=score;item.count++;});
  var nextRows=[];
- grouped.forEach(function(item){if(!item.count||manualKeys.has(item.student_id+'|'+item.subject))return;var avg=Math.round((item.sum/item.count)*10)/10,id=qaAutoScoreId(item.student_id,item.subject),old=oldAutoById.get(String(id)),level=scoreLv(avg),row={id:id,student_id:item.student_id,subject:item.subject,score:avg,level:level};if(old&&Number(old.score)===avg&&String(old.level||'')===String(level||'')){if(old.updated_at!=null)row.updated_at=old.updated_at;}else row.updated_at=new Date().toISOString();nextRows.push(row);});
+ grouped.forEach(function(item){if(!item.count||manualKeys.has(item.student_id+'|'+item.subject))return;var avg=Math.round((item.sum/item.count)*10)/10,id=qaAutoScoreId(item.student_id,item.subject),old=oldAutoById.get(String(id)),level=scoreLv(avg),row={id:id,student_id:item.student_id,subject:item.subject,score:avg,level:level};if(old&&old._local_import)row._local_import=true;if(old&&Number(old.score)===avg&&String(old.level||'')===String(level||'')){if(old.updated_at!=null)row.updated_at=old.updated_at;}else row.updated_at=new Date().toISOString();nextRows.push(row);});
  var oldAuto=scoreRows.filter(function(x){return isQaAutoScoreRow(x)&&(!selected||selected.has(String(x.student_id)));}),nextIds=new Set(nextRows.map(function(x){return String(x.id);}));
- var staleIds=oldAuto.filter(function(x){return !nextIds.has(String(x.id));}).map(function(x){return String(x.id);}),changedRows=nextRows.filter(function(x){var old=oldAutoById.get(String(x.id));return !old||Number(old.score)!==Number(x.score)||String(old.level||'')!==String(x.level||'');});
+ var staleRows=oldAuto.filter(function(x){return !nextIds.has(String(x.id));}),staleIds=staleRows.map(function(x){return String(x.id);}),localStaleIds=new Set(staleRows.filter(function(x){return x&&x._local_import;}).map(function(x){return String(x.id);})),changedRows=nextRows.filter(function(x){var old=oldAutoById.get(String(x.id));return !old||Number(old.score)!==Number(x.score)||String(old.level||'')!==String(x.level||'');});
+ staleRows.forEach(function(row){if(row&&row._local_import)addLocalImportTombstone('sa_scores',row.id);});
  if(!changedRows.length&&!staleIds.length)return 0;
  var staleSet=new Set(staleIds),byId=new Map(nextRows.map(function(x){return [String(x.id),x];}));
  cache.scores=scoreRows.filter(function(x){return !staleSet.has(String(x.id));}).map(function(x){var u=byId.get(String(x.id));return u?Object.assign({},x,u):x;});
  var present=new Set(cache.scores.map(function(x){return String(x.id);}));nextRows.forEach(function(x){if(!present.has(String(x.id)))cache.scores.push(x);});
  try{persistLocalSchoolCache();}catch(e){}try{if(window.DastyarOffline&&window.DastyarOffline.saveSnapshot)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
- if(sb){if(changedRows.length){var up=await sb.from('sa_scores').upsert(changedRows);if(up&&up.error)throw up.error;}for(var si=0;si<staleIds.length;si+=50){var del=await sb.from('sa_scores').delete().in('id',staleIds.slice(si,si+50));if(del&&del.error)throw del.error;}}
+ if(sb){if(changedRows.length){var up=await sb.from('sa_scores').upsert(changedRows);if(up&&up.error)throw up.error;}var remoteStaleIds=staleIds.filter(function(id){return !localStaleIds.has(String(id));});for(var si=0;si<remoteStaleIds.length;si+=50){var del=await sb.from('sa_scores').delete().in('id',remoteStaleIds.slice(si,si+50));if(del&&del.error)throw del.error;}}
  return nextRows.length;
 }
 
@@ -7418,12 +7527,13 @@ async function syncOneDailyQaEvaluation(activity,remove,refreshUi){
   var legacyDailyRow=(cache.evaluations||[]).some(function(e){return String(e.id)===String(evalId);});
   if(!remove&&!legacyDailyRow)return false;
   if(remove){
-    var deleted;
-    if(!isAppOfflineNow()&&typeof sb.from('sa_evaluations').deleteRemote==='function'){
-      deleted=await sb.from('sa_evaluations').deleteRemote('id',evalId);
-    }else{
-      deleted=await sb.from('sa_evaluations').delete().eq('id',evalId);
+    var existingEval=(cache.evaluations||[]).find(function(e){return String(e.id)===String(evalId);});
+    if((existingEval&&(existingEval._local_import||existingEval.local_only_import))||hasLocalImportTombstone('sa_evaluations',evalId)){
+      addLocalImportTombstone('sa_evaluations',evalId);
+      cache.evaluations=(cache.evaluations||[]).filter(function(e){return String(e.id)!==String(evalId);});
+      return true;
     }
+    var deleted=await sb.from('sa_evaluations').delete().eq('id',evalId);
     if(deleted&&deleted.error)throw new Error(deleted.error.message||'حذف سابقه مرتبط ارزشیابی ناموفق بود');
     cache.evaluations=(cache.evaluations||[]).filter(function(e){return String(e.id)!==String(evalId);});
   }else{
@@ -8213,7 +8323,9 @@ async function saveScores(){
  const subs=subjectsFor(student.class_id)||[];
  const oldRows=(cache.scores||[]).filter(function(x){return String(x.student_id)===sid;});
  const oldManualIds=oldRows.filter(function(x){return !isQaAutoScoreRow(x)&&!isQaManualOverrideRow(x);}).map(function(x){return String(x.id);});
+ const localImportedScoreRows=oldRows.filter(function(x){return x&&x._local_import;}),localImportedScoreIds=new Set(localImportedScoreRows.map(function(x){return String(x.id);})),localImportedScoreSubjects=new Set(localImportedScoreRows.map(function(x){return String(x.subject||'');}));
  const oldAuto=oldRows.filter(isQaAutoScoreRow),oldOverrides=oldRows.filter(isQaManualOverrideRow),manualRows=[];
+ const oldCompRows=(cache.competencies||[]).filter(function(x){return String(x.student_id)===sid;}),localImportedCompRows=oldCompRows.filter(function(x){return x&&x._local_import;}),localImportedCompIds=new Set(localImportedCompRows.map(function(x){return String(x.id);})),localImportedCompNames=new Set(localImportedCompRows.map(function(x){return String(x.name||'');}));
  for(const sub of subs){
   const input=document.getElementById('sc-'+sub),levelEl=document.getElementById('lv-'+sub);
   if(!input||!levelEl)continue;
@@ -8222,14 +8334,14 @@ async function saveScores(){
   const score=raw===''?null:parseFloat(raw);
   if(score!=null&&(!Number.isFinite(score)||score<0||score>20)){toast('نمره «'+sub+'» معتبر نیست');return;}
   const finalLevel=level||(score!=null?scoreLv(score):null);
-  manualRows.push({id:sid+'_'+sub,student_id:sid,subject:sub,score:score,level:finalLevel});
+  var scoreRow={id:sid+'_'+sub,student_id:sid,subject:sub,score:score,level:finalLevel};if(localImportedScoreIds.has(String(scoreRow.id))||localImportedScoreSubjects.has(String(sub)))scoreRow._local_import=true;manualRows.push(scoreRow);
  }
  const manualSubjects=new Set(manualRows.map(function(x){return String(x.subject);}));
  const keptAuto=oldAuto.filter(function(x){return !manualSubjects.has(String(x.subject));});
  const compRows=[];
- (COMPS||[]).forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv)compRows.push({id:sid+'_'+c,student_id:sid,name:c,level:lv});});
+ (COMPS||[]).forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv){var compRow={id:sid+'_'+c,student_id:sid,name:c,level:lv};if(localImportedCompIds.has(String(compRow.id))||localImportedCompNames.has(String(c)))compRow._local_import=true;compRows.push(compRow);}});
  // حذف شایستگی‌ها باید فقط با شناسه ردیف‌های همین دانش‌آموز انجام شود؛ فیلتر student_id به‌تنهایی برای صف آفلاین ایمن و قابل‌اعتبارسنجی نیست.
- const compDeleteIds=Array.from(new Set((cache.competencies||[]).filter(function(x){return x&&String(x.student_id)===sid&&x.id!=null&&String(x.id)!=='';}).map(function(x){return String(x.id);}).concat((COMPS||[]).map(function(c){return sid+'_'+String(c);})).filter(Boolean)));
+ const compDeleteIds=Array.from(new Set(oldCompRows.filter(function(x){return x&&x.id!=null&&String(x.id)!=='';}).map(function(x){return String(x.id);}).concat((COMPS||[]).map(function(c){return sid+'_'+String(c);})).filter(Boolean)));
  // برای هر دانش‌آموز و درس فقط یک ردیف کارنامه نگه می‌داریم؛ ثبت دستی، ردیف خودکار همان درس را جایگزین می‌کند.
  cache.scores=(cache.scores||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(keptAuto,manualRows);
  cache.competencies=(cache.competencies||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(compRows);
@@ -8240,9 +8352,13 @@ async function saveScores(){
    const newIds=new Set(manualRows.map(function(x){return String(x.id);}));
    const replacedAutoIds=oldAuto.filter(function(x){return manualSubjects.has(String(x.subject));}).map(function(x){return String(x.id);});
    const removed=Array.from(new Set(oldManualIds.filter(function(id){return !newIds.has(id);}).concat(oldOverrides.map(function(x){return String(x.id);}),replacedAutoIds)));
-   for(let i=0;i<removed.length;i+=50){const del=await sb.from('sa_scores').delete().in('id',removed.slice(i,i+50));if(del&&del.error)throw del.error;}
+   removed.filter(function(id){return localImportedScoreIds.has(String(id));}).forEach(function(id){addLocalImportTombstone('sa_scores',id);});
+   const remoteRemoved=removed.filter(function(id){return !localImportedScoreIds.has(String(id));});
+   for(let i=0;i<remoteRemoved.length;i+=50){const del=await sb.from('sa_scores').delete().in('id',remoteRemoved.slice(i,i+50));if(del&&del.error)throw del.error;}
    if(manualRows.length){const up=await sb.from('sa_scores').upsert(manualRows);if(up&&up.error)throw up.error;}
-   if(compDeleteIds.length){const delComp=await sb.from('sa_competencies').delete().in('id',compDeleteIds);if(delComp&&delComp.error)throw delComp.error;}
+   const localCompDeletes=compDeleteIds.filter(function(id){return localImportedCompIds.has(String(id));});localCompDeletes.forEach(function(id){addLocalImportTombstone('sa_competencies',id);});
+   const remoteCompDeletes=compDeleteIds.filter(function(id){return !localImportedCompIds.has(String(id));});
+   if(remoteCompDeletes.length){const delComp=await sb.from('sa_competencies').delete().in('id',remoteCompDeletes);if(delComp&&delComp.error)throw delComp.error;}
    if(compRows.length){const up2=await sb.from('sa_competencies').upsert(compRows);if(up2&&up2.error)console.warn(up2.error);}
   }catch(e){console.warn('ذخیره کارنامه',e);toast('ذخیره محلی انجام شد؛ همگام‌سازی سرور کامل نشد: '+(e.message||e));}
  }
@@ -9138,13 +9254,23 @@ function startDashboardDocumentCounterFallback(){
 }
 var __dastyarTeacherDocumentsHydratedFor='';
 async function loadSchoolDocuments(){
-  try{ensureSchoolDocumentRealtimeSync();}catch(e){}
+  if(!window.__dastyarLocalDocumentOnlyRefresh){try{ensureSchoolDocumentRealtimeSync();}catch(e){}}
   const box=document.getElementById('doc-list');
   if(!box)return;
-  box.innerHTML='در حال دریافت فهرست فایل‌ها از سرور…';
-  if(navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
+  box.innerHTML=window.__dastyarLocalDocumentOnlyRefresh?'در حال بازسازی فهرست محلی فایل‌ها…':'در حال دریافت فهرست فایل‌ها از سرور…';
+  if(!window.__dastyarLocalDocumentOnlyRefresh&&navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
   let data=[],remoteDeletedIds=new Set(),serverLoaded=false,serverError='';
-  var teacherLocalOnly=!!((window.__dastyarDeltaBaselinePending||(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))&&Array.isArray(cache.documents));
+  var teacherLocalOnly=!!(
+    window.__dastyarLocalDocumentOnlyRefresh ||
+    (
+      (
+        window.__dastyarDeltaBaselinePending ||
+        (window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1') ||
+        (window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1') ||
+        (window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())
+      ) && Array.isArray(cache.documents)
+    )
+  );
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
     else if(typeof sb!=='undefined'&&sb&&navigator.onLine&&!window.isOffline){
@@ -9297,25 +9423,46 @@ async function deleteSchoolDocument(id,path){
 }
 async function deleteSchoolDocumentCore(id,path,isAdmin){
  if(!confirm(isAdmin?'آیا فایل برای همیشه از فهرست و سرور حذف شود؟':'فایل برای همیشه حذف شود؟'))return;
- const known=(cache.documents||[]).find(function(d){return String(d.id)===String(id);});
+ var known=(cache.documents||[]).find(function(d){return String(d.id)===String(id);});
+ var localOnly=!!(known&&(known.pending_upload||known.local_only_import||known._local_import));
+ if(!localOnly&&window.DastyarOffline&&typeof DastyarOffline.pendingDocuments==='function'){
+  try{var pendingRows=await DastyarOffline.pendingDocuments();localOnly=(pendingRows||[]).some(function(d){return d&&String(d.id)===String(id);});}catch(e){}
+ }
+ if(!localOnly&&window.dastyarDocumentArchive&&typeof dastyarDocumentArchive.all==='function'){
+  try{var archivedRows=await dastyarDocumentArchive.all();var archivedMatch=(archivedRows||[]).find(function(d){return d&&String(d.id)===String(id);});if(archivedMatch&&(archivedMatch.pending_upload||archivedMatch.local_only_import||archivedMatch._local_import))localOnly=true;}catch(e){}
+ }
  path=path||(known&&known.storage_path)||'';
  if(!path&&known&&known.file_url){
-  try{
-   var fu=String(known.file_url||'');
-   var mm=fu.match(/\/object\/(?:public\/)?teacher-documents\/([^?&#]+)/i)||fu.match(/teacher-documents\/([^?&#]+)/i);
-   if(mm&&mm[1])path=decodeURIComponent(mm[1]);
-  }catch(e){}
+  try{var fu=String(known.file_url||''),mm=fu.match(/\/object\/(?:public\/)?teacher-documents\/([^?&#]+)/i)||fu.match(/teacher-documents\/([^?&#]+)/i);if(mm&&mm[1])path=decodeURIComponent(mm[1]);}catch(e){}
  }
- if(!path){toast('مسیر فایل در اطلاعات موجود نیست؛ برای جلوگیری از باقی ماندن فایل در سرور، حذف انجام نشد.');return;}
  async function finishLocalCleanup(){
   setDocumentDeletedTombstone(id);
   cache.documents=(cache.documents||[]).filter(function(d){return String(d.id)!==String(id);});
   try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
   try{if(window.dastyarDocumentArchive)await window.dastyarDocumentArchive.delete(id);}catch(e){}
   try{if(window.DastyarOffline&&DastyarOffline.removePendingDocument)await DastyarOffline.removePendingDocument(id);}catch(e){}
+  try{var pendingDeletes=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');if(Array.isArray(pendingDeletes))localStorage.setItem('dastyar_pending_document_deletes_v1',JSON.stringify(pendingDeletes.filter(function(item){return String(item&&item.id)!==String(id);})));}catch(e){}
   try{if(typeof removePapersForDoc==='function')removePapersForDoc(id);}catch(e){}
   try{if(typeof window.removeNoticesForDoc==='function')window.removeNoticesForDoc(id);}catch(e){}
  }
+ async function refreshLocalOnly(){
+  try{
+   window.__dastyarLocalOfflineImportActive=true;
+   window.__dastyarLocalDocumentOnlyRefresh=true;
+   if(typeof loadSchoolDocuments==='function')await loadSchoolDocuments();
+   if(typeof renderPaperStats==='function')renderPaperStats();
+   if(typeof renderTeacherNotices==='function')renderTeacherNotices();
+   if(typeof refreshDash==='function')refreshDash();
+  }catch(e){console.warn('به‌روزرسانی محلی فهرست فایل‌ها ناموفق بود',e);}
+  finally{window.__dastyarLocalDocumentOnlyRefresh=false;window.__dastyarLocalOfflineImportActive=false;}
+ }
+ if(localOnly){
+  await finishLocalCleanup();
+  toast('فایل محلی حذف شد؛ چون هنوز در سرور ثبت نشده بود، هیچ درخواست یا صف حذف سروری ایجاد نشد.');
+  await refreshLocalOnly();
+  return;
+ }
+ if(!path){toast('مسیر فایل در اطلاعات موجود نیست؛ برای جلوگیری از باقی ماندن فایل در سرور، حذف انجام نشد.');return;}
  function savePendingDelete(){
   let q=[];try{q=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');}catch(e){q=[];}
   if(!Array.isArray(q))q=[];
@@ -9334,15 +9481,11 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   return;
  }
  try{
-  // اول رکورد را با نشانگر حذف از فهرست مشترک خارج کن؛ شکست حذف باینری نباید حذف ظاهری را متوقف کند.
   await markSchoolDocumentServerDeleted(id);
   await finishLocalCleanup();
   try{
    await removeSchoolDocumentStorageObject(path);
-   try{
-    var completedDeletes=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');
-    if(Array.isArray(completedDeletes))localStorage.setItem('dastyar_pending_document_deletes_v1',JSON.stringify(completedDeletes.filter(function(item){return String(item&&item.id)!==String(id);})));
-   }catch(queueCleanupError){}
+   try{var completedDeletes=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');if(Array.isArray(completedDeletes))localStorage.setItem('dastyar_pending_document_deletes_v1',JSON.stringify(completedDeletes.filter(function(item){return String(item&&item.id)!==String(id);})));}catch(queueCleanupError){}
    toast('فایل و مشخصات آن با موفقیت از سرور حذف شد.');
   }catch(storageError){
    if(!savePendingDelete())throw storageError;
@@ -9354,8 +9497,6 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
  }catch(e){
   console.error('Document deletion',e);
-  // If the server is unavailable or the app is in local-only mode, queue the remote delete and clean up locally.
-  // The tombstone and queue keep the deleted file and its Base64 payload out of subsequent offline exports.
   if(savePendingDelete()){
    await finishLocalCleanup();
    toast('از این دستگاه حذف شد؛ حذف قطعی از سرور پس از اتصال واقعی به‌صورت خودکار تلاش می‌شود.');
@@ -9368,7 +9509,6 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   toast('حذف محلی در صف ذخیره نشد؛ فایل هنوز باقی است. خطا: '+(e.message||e));
  }
 }
-
 async function loadSchoolMessages(){
  const box=document.getElementById('chat-list');if(!box||!sb||!user)return;box.innerHTML='در حال دریافت پیام‌ها...';
  const {data,error}=await sb.from('sa_messages').select('id,kind,sender_name,sender_username,created_at,message_text,audio_url').eq('kind','chat').order('created_at',{ascending:true}).limit(200);

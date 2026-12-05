@@ -1,0 +1,67 @@
+name: Validate inline JavaScript in index.html
+
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - ".github/workflows/validate-index-syntax.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - ".github/workflows/validate-index-syntax.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inline-javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Parse every inline JavaScript block
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const os = require('node:os');
+          const path = require('node:path');
+          const { spawnSync } = require('node:child_process');
+
+          const html = fs.readFileSync('index.html', 'utf8');
+          const blocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+          const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'dastyar-js-check-'));
+          let checked = 0;
+
+          try {
+            for (const match of blocks) {
+              const attrs = match[1] || '';
+              const source = match[2] || '';
+              if (/\bsrc\s*=/i.test(attrs) || !source.trim()) continue;
+
+              const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
+              const type = typeMatch ? typeMatch[1].toLowerCase() : '';
+              if (type && !/(javascript|ecmascript|module)/i.test(type)) continue;
+
+              const isModule = type === 'module';
+              const filename = path.join(temp, 'inline-' + (++checked) + (isModule ? '.mjs' : '.js'));
+              fs.writeFileSync(filename, source, 'utf8');
+              const result = spawnSync(process.execPath, ['--check', filename], { encoding: 'utf8' });
+              if (result.status !== 0) {
+                process.stderr.write(result.stderr || result.stdout || 'JavaScript syntax check failed\n');
+                throw new Error('Inline script ' + checked + ' has a syntax error.');
+              }
+            }
+            if (!checked) throw new Error('No inline JavaScript blocks were found.');
+            console.log('Parsed ' + checked + ' inline JavaScript block(s) successfully.');
+          } finally {
+            fs.rmSync(temp, { recursive: true, force: true });
+          }
+          NODE
+      - name: Test offline queue coalescing
+        run: node scripts/test-offline-queue-coalescing.cjs
