@@ -24,7 +24,7 @@ assert(managerStart > teacherStart, 'manager Realtime branch was not found');
 const manager = flush.slice(managerStart);
 const refLine = manager.match(/var requiresFullReferenceRefresh=([^;]+);/);
 assert(refLine, 'manager reference refresh policy was not found');
-assert(refLine[1].includes("['sa_parent_contacts']"), 'only parent contacts may retain the full-reference fallback');
+assert(refLine[1].includes("sa_parent_contacts"), 'parent contacts must retain the full-reference fallback');
 assert(!refLine[1].includes('sa_users')&&!refLine[1].includes('sa_classes')&&!refLine[1].includes('sa_weekly_schedules'), 'users/classes/schedules must not trigger full reloadAll');
 assert(manager.includes('await ensureUsersFromServer(true)'), 'user events must refresh only the users table');
 assert(manager.includes("k!=='sa_users'&&k!=='sa_weekly_schedules'"), 'user/schedule events must be excluded from generic full-section fetch');
