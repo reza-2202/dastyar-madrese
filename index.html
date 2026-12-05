@@ -2843,6 +2843,7 @@ function mergeLocalSchoolCacheIntoMemory(){
       }
     }catch(e){}
   }catch(e){ console.warn('mergeLocalSchoolCacheIntoMemory',e); }
+  try{applyLocalImportTombstones();}catch(e){}
 }
 var LOCAL_IMPORT_TOMBSTONE_KEY='dastyar_local_import_tombstones_v1';
 function readLocalImportTombstones(){try{var rows=JSON.parse(localStorage.getItem(LOCAL_IMPORT_TOMBSTONE_KEY)||'[]');return Array.isArray(rows)?rows.map(String):[];}catch(e){return [];}}
