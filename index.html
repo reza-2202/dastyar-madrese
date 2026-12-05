@@ -9149,7 +9149,7 @@ async function flushDastyarDashboardRealtimeChanges(){
         var requiresFullReferenceRefresh=dirtyTables.indexOf('sa_parent_contacts')>=0;
         if(requiresFullReferenceRefresh){await reloadAll();}
         else{
-          if(dirty.sa_users&&typeof ensureUsersFromServer==='function')await ensureUsersFromServer(true);
+          if(dirty.sa_users){if(window.__dastyarDeltaSyncReady&&typeof window.__dastyarDeltaSyncNow==='function')await window.__dastyarDeltaSyncNow();else if(typeof ensureUsersFromServer==='function')await ensureUsersFromServer(true);}
           var managerTables=dirtyTables.filter(function(k){return k!=='sa_users'&&k!=='sa_weekly_schedules'&&!(pageId==='dashboard'&&k==='sa_attendance');});
           if(managerTables.length&&typeof refreshDastyarActiveSection==='function')await refreshDastyarActiveSection(true,managerTables);
           if(dirty.sa_weekly_schedules&&typeof loadWeeklySchedules==='function')await loadWeeklySchedules(true);
