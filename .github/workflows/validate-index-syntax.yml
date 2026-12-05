@@ -21,6 +21,8 @@ on:
       - "scripts/test-homework-package-cache-egress.cjs"
       - "scripts/test-chat-message-cache-egress.cjs"
       - "scripts/test-users-delta-egress.cjs"
+      - "scripts/test-realtime-minimal-signal.cjs"
+      - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
     branches:
       - main
@@ -136,3 +138,5 @@ jobs:
         run: npm install --no-save pg@8
       - name: Test teacher token class scope in isolated PostgreSQL
         run: node scripts/test-delta-token-teacher-scope.cjs
+      - name: Test minimal Realtime pulse security and monotonicity
+        run: node scripts/test-realtime-minimal-signal.cjs
