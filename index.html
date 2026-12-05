@@ -9420,12 +9420,12 @@ async function deleteSchoolDocument(id,path){
 async function deleteSchoolDocumentCore(id,path,isAdmin){
  if(!confirm(isAdmin?'آیا فایل برای همیشه از فهرست و سرور حذف شود؟':'فایل برای همیشه حذف شود؟'))return;
  var known=(cache.documents||[]).find(function(d){return String(d.id)===String(id);});
- var localOnly=!!(known&&(known.pending_upload||known.local_only_import));
+ var localOnly=!!(known&&(known.pending_upload||known.local_only_import||known._local_import));
  if(!localOnly&&window.DastyarOffline&&typeof DastyarOffline.pendingDocuments==='function'){
   try{var pendingRows=await DastyarOffline.pendingDocuments();localOnly=(pendingRows||[]).some(function(d){return d&&String(d.id)===String(id);});}catch(e){}
  }
  if(!localOnly&&window.dastyarDocumentArchive&&typeof dastyarDocumentArchive.all==='function'){
-  try{var archivedRows=await dastyarDocumentArchive.all();var archivedMatch=(archivedRows||[]).find(function(d){return d&&String(d.id)===String(id);});if(archivedMatch&&(archivedMatch.pending_upload||archivedMatch.local_only_import))localOnly=true;}catch(e){}
+  try{var archivedRows=await dastyarDocumentArchive.all();var archivedMatch=(archivedRows||[]).find(function(d){return d&&String(d.id)===String(id);});if(archivedMatch&&(archivedMatch.pending_upload||archivedMatch.local_only_import||archivedMatch._local_import))localOnly=true;}catch(e){}
  }
  path=path||(known&&known.storage_path)||'';
  if(!path&&known&&known.file_url){
