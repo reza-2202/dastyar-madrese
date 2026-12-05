@@ -9594,9 +9594,9 @@ function schoolMessagesCacheKey(){
   try{var saved=JSON.parse(localStorage.getItem(key)||'{}');if(saved&&Array.isArray(saved.rows)){cachedRows=saved.rows;cachedAt=Number(saved.at)||0;}}catch(e){}
   var now=Date.now(),force=!!forceMode,manual=forceMode==='manual',changeSeq=Number(window.__dastyarMessagesChangeSeq)||0;
   var dirty=window.__dastyarMessagesCacheDirty===true,retryAt=Number(window.__dastyarMessagesRetryAt)||0;
-  function showCached(){renderSchoolMessages(cachedRows,box);}
+  function showCached(){if(cachedAt||cachedRows.length)renderSchoolMessages(cachedRows,box);else box.textContent='پیام‌های قبلی در این دستگاه ذخیره نشده‌اند؛ پس از اتصال دوباره تلاش کنید.';}
   if(!force&&!dirty&&cachedAt&&now-cachedAt<300000){showCached();return;}
-  if(!manual&&retryAt>now){showCached();return;}
+  if(!manual&&forceMode!=='mutation'&&retryAt>now){showCached();return;}
   if(!sb||!navigator.onLine||window.isOffline||(!manual&&!forceMode&&window.__dastyarDeltaBaselinePending)||(!manual&&!forceMode&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){
    showCached();return;
   }
