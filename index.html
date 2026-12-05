@@ -64,6 +64,52 @@
   function putQueue(item){return openDB().then(function(db){return new Promise(function(resolve,reject){var target=item.table==='sa_students'?SYNC_QUEUE:QUEUE;item._queueStore=target;var tx=db.transaction(target,'readwrite'),req=tx.objectStore(target).add(item);req.onsuccess=function(){item.qid=req.result;};tx.oncomplete=function(){resolve(item);};tx.onerror=function(){reject(tx.error||new Error('ذخیره درخواست آفلاین ناموفق بود'));};});});}
   function allQueue(){return openDB().then(function(db){return new Promise(function(resolve,reject){var names=[QUEUE];if(db.objectStoreNames.contains(SYNC_QUEUE))names.push(SYNC_QUEUE);var tx=db.transaction(names,'readonly'),pending=names.length,out=[];names.forEach(function(name){var req=tx.objectStore(name).getAll();req.onsuccess=function(){(req.result||[]).forEach(function(x){if(!x._queueStore)x._queueStore=name;out.push(x);});if(!--pending)resolve(out.sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)||(a.qid||0)-(b.qid||0);}));};req.onerror=function(){reject(req.error||new Error('خواندن صف همگام‌سازی ناموفق بود'));};});});});}
   function removeQueue(item){var qid=typeof item==='object'&&item?item.qid:item;var name=(typeof item==='object'&&item&&item._queueStore)||QUEUE;return store('readwrite',name,function(s){return s.delete(qid);});}
+  function updateQueue(item){if(!item||item.qid==null)return Promise.reject(new Error('شناسه عملیات صف برای به‌روزرسانی مشخص نیست'));var name=item._queueStore||QUEUE;return store('readwrite',name,function(s){return s.put(item);});}
+  function queueRowMatchesFilters(row,filters){return(filters||[]).every(function(f){if(!f||!row)return false;var value=row[f.col];if(f.type==='eq')return String(value)===String(f.val);if(f.type==='in')return Array.isArray(f.val)&&f.val.some(function(v){return String(value)===String(v);});return false;});}
+  async function cancelQueuedInsertForDelete(table,filters){
+    var idFilterIndex=(filters||[]).findIndex(function(f){return f&&String(f.col)==='id'&&(f.type==='eq'||f.type==='in');});
+    if(idFilterIndex<0)return false;
+    var idFilter=filters[idFilterIndex],targetIds=(idFilter.type==='eq'?[idFilter.val]:(Array.isArray(idFilter.val)?idFilter.val.slice():[])).map(String);
+    if(!targetIds.length)return false;
+    var items=await allQueue(),removedRows=[],removedIds=new Set(),now=Date.now();
+    for(var i=0;i<items.length;i++){
+      var item=items[i];
+      if(String(item.table)!==String(table)||String(item.method).toUpperCase()!=='POST')continue;
+      if(Number(item.createdAt||0)>now)continue;
+      var payload=Array.isArray(item.payload)?item.payload:(item.payload!=null?[item.payload]:[]);
+      var kept=payload.filter(function(row){
+        if(!row||row.id==null)return true;
+        var id=String(row.id);
+        if(targetIds.indexOf(id)<0||!queueRowMatchesFilters(row,filters))return true;
+        removedIds.add(id);removedRows.push(row);return false;
+      });
+      if(kept.length===payload.length)continue;
+      if(!kept.length)await removeQueue(item);
+      else{item.payload=Array.isArray(item.payload)?kept:kept[0];await updateQueue(item);}
+    }
+    if(!removedIds.size)return false;
+    // PATCHهای بعد از INSERT هم محلی جذب می‌شوند؛ برای رکوردی که هرگز به سرور نرفته PATCH لازم نیست.
+    for(var p=0;p<items.length;p++){
+      var patch=items[p];
+      if(String(patch.table)!==String(table)||String(patch.method).toUpperCase()!=='PATCH')continue;
+      var patchIdIndex=(patch.filters||[]).findIndex(function(f){return f&&String(f.col)==='id'&&(f.type==='eq'||f.type==='in');});
+      if(patchIdIndex<0)continue;
+      var pf=patch.filters[patchIdIndex],pids=(pf.type==='eq'?[pf.val]:(Array.isArray(pf.val)?pf.val:[])).map(String);
+      var localPatchIds=new Set(removedRows.filter(function(row){return queueRowMatchesFilters(row,patch.filters);}).map(function(row){return String(row.id);}));
+      if(!localPatchIds.size)continue;
+      if(pf.type==='eq'&&localPatchIds.has(String(pf.val))){await removeQueue(patch);continue;}
+      if(pf.type==='in'){
+        var remain=pids.filter(function(id){return !localPatchIds.has(id);});
+        if(!remain.length)await removeQueue(patch);
+        else{pf.val=remain;patch.url=String(patch.url||'').split('?')[0]+buildQuery(patch.filters);await updateQueue(patch);}
+      }
+    }
+    var remainingIds=targetIds.filter(function(id){return !removedIds.has(id);});
+    if(idFilter.type==='eq')return remainingIds.length===0;
+    if(!remainingIds.length)return true;
+    idFilter.val=remainingIds;
+    return false;
+  }
   function getResponse(key){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(RESPONSES,'readonly'),req=tx.objectStore(RESPONSES).get(key);req.onsuccess=function(){resolve(req.result||null);};req.onerror=function(){reject(req.error);};});});}
   function saveResponse(key,value){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(RESPONSES,'readwrite');tx.objectStore(RESPONSES).put({key:key,value:value,updatedAt:Date.now()});tx.oncomplete=function(){resolve();};tx.onerror=function(){reject(tx.error);};});});}
   function putPendingDocument(row){if(!row||!row.id)return Promise.reject(new Error('شناسه فایل برای صف ارسال مشخص نیست'));return store('readwrite',DOCS,function(s){return s.put(clone(row));});}
@@ -140,7 +186,7 @@
       var filters=[], api={_cols:'*',_maybeSingle:false};
       api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.in=function(col,vals){filters.push({type:'in',col:col,val:Array.isArray(vals)?vals:[]});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
       function makeUrl(method){var q=buildQuery(filters);if((method==='GET'||api._mutationSelect)&&api._cols)q+=(q?'&':'?')+'select='+encodeURIComponent(api._cols);return base+'/'+name+q;}
-      function queueWrite(method,payload,headers){payload=clone(payload);if(method==='POST'&&payload!=null){if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}var item={table:name,method:method,payload:clone(payload),filters:clone(filters),url:makeUrl(method),headers:Object.assign({},baseHeaders,headers||{}),createdAt:Date.now()};return putQueue(item).then(function(){global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();try{ if(typeof persistLocalSchoolCache==='function') persistLocalSchoolCache(); }catch(e){} notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');if(global.navigator.onLine&&!forceLocal){setTimeout(function(){syncQueue();},0);}return {data:clone(payload),error:null,status:202,offline:true};}).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});}
+      function queueWrite(method,payload,headers){payload=clone(payload);if(method==='POST'&&payload!=null){if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}var prepare=Promise.resolve(false);if(String(method).toUpperCase()==='DELETE')prepare=cancelQueuedInsertForDelete(name,filters).catch(function(e){console.warn('لغو INSERT همگام‌نشده انجام نشد؛ DELETE در صف حفظ می‌شود.',e);return false;});return prepare.then(function(cancelled){if(cancelled){updateOfflineBadge();try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}notify('رکوردی که هنوز به سرور نرفته بود، حذف محلی شد و هیچ عملیات سروری برای آن ثبت نشد.');return {data:null,error:null,status:200,offline:true,cancelled:true};}var item={table:name,method:method,payload:clone(payload),filters:clone(filters),url:makeUrl(method),headers:Object.assign({},baseHeaders,headers||{}),createdAt:Date.now()};return putQueue(item).then(function(){global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');if(global.navigator.onLine&&!forceLocal)setTimeout(function(){syncQueue();},0);return {data:clone(payload),error:null,status:202,offline:true};});}).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});}
       async function run(method,payload,extraHeaders,allowQueue){var url=makeUrl(method),headers=Object.assign({},baseHeaders,extraHeaders||{}),isWrite=method!=='GET';
         if(method==='POST'&&payload!=null){payload=clone(payload);if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}
         /* همه عملیات نوشتن ابتدا به‌صورت پایدار در صف محلی IndexedDB ثبت می‌شوند؛ ارسال سرور فقط پس از commit محلی آغاز می‌شود. */
