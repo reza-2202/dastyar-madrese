@@ -3161,7 +3161,7 @@ async function ensureUsersFromServer(force){
     try{
       const r=await withTimeout(sb.from('sa_users').select('*').limit(500),12000,'users');
       // An empty successful result is authoritative too: it must remove deleted users from the local list.
-      if(r&&!r.error&&Array.isArray(r.data)){
+      if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
         cache.users = typeof dedupeUsers==='function' ? dedupeUsers(r.data) : r.data;
         try{ cache.users=applyTeacherPasswordOverrides(cache.users); }catch(e){}
         __dastyarUsersFetchAt=Date.now();
