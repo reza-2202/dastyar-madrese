@@ -27,7 +27,7 @@ CREATE OR REPLACE FUNCTION public.bump_sa_sync_pulse()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'pg_catalog', 'public'
+SET search_path = ''
 AS $function$
 BEGIN
   INSERT INTO public.sa_sync_pulse (id, seq)
