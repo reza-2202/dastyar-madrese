@@ -16,7 +16,7 @@ function assert(condition, message) {
 }
 
 const upload = section('async function uploadSchoolDocument(){', '\n\nvar __dastyarDocumentsRealtimeChannel');
-const insert = section('function insertDocumentWithSchemaFallback(initialRow){', 'function safeSchoolStorageFileName');
+const insert = section('async function insertDocumentWithSchemaFallback(initialRow){', 'function safeSchoolStorageFileName');
 const pendingSync = section('async function syncPendingSchoolDocuments(){', "window.addEventListener('online',function(){setTimeout(async function(){");
 const exporter = section('async function exportOfflineTeacherPack(mode){', 'function mergeById');
 const importer = section('async function importOfflineTeacherPack(ev){', '/* دریافت مستقیم بسته آفلاین از Android Share Target');
