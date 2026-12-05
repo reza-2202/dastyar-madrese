@@ -16,6 +16,11 @@ assert(pendingAt >= 0 && checkedAt > pendingAt && listAt > checkedAt, 'Queued di
 assert(/if\(pendingResult\.error\)throw pendingResult\.error/.test(birthday), 'Failed dismissal sync must preserve the pending queue and avoid falsely clearing it.');
 assert(/localStorage\.removeItem\(pendingKey\)/.test(birthday), 'Successfully synced dismissal queue is not cleared.');
 assert(/if\(alreadyChecked\)\{loadLocal\(\);return;\}/.test(birthday), 'The one-list-fetch-per-day guard is missing.');
+assert(/dailyFailureKey=dailyCheckKey\+':server402'/.test(birthday), 'A same-day quota failure key must be isolated per teacher.');
+assert(/if\(failedForToday\)\{loadLocal\(\);return;\}/.test(birthday), 'A 402 failure must not trigger repeated list/dismiss requests on every dashboard open that day.');
+assert(/birthdayErrorStatus===402/.test(birthday) && /localStorage\.setItem\(dailyFailureKey,tehranDateKey\)/.test(birthday), 'Only quota/resource-limit failures must activate the daily retry guard.');
+assert(/localStorage\.removeItem\(dailyFailureKey\)/.test(birthday), 'A successful list fetch must clear the prior failure marker.');
+
 assert(/if\(tehranClock\.hour<7\|\|\(tehranClock\.hour===7&&tehranClock\.minute<5\)\)\{loadLocal\(\);return;\}/.test(birthday), 'Birthday RPC must wait until the 07:00 server job has completed.');
 assert(/scheduleNextBirthdayReminderRun\(tehranClock\)/.test(birthday), 'An open teacher dashboard must schedule its single 07:00 refresh.');
 assert((birthday.match(/sa_birthday_reminders_list/g) || []).length === 1, 'Birthday list should have only one RPC call site.');
@@ -45,4 +50,4 @@ const renderAt = realtime.indexOf('await renderTeacherNotices()');
 assert(invalidateAt >= 0 && renderAt > invalidateAt, 'Realtime message events must invalidate the teacher message cache before rendering.');
 assert(/if\(dirty\.sa_messages\)/.test(realtime), 'Realtime message invalidation is not scoped to message-change events.');
 
-console.log('Birthday and message egress regression checks passed (15 assertions).');
+console.log('Birthday and message egress regression checks passed (19 assertions).');
