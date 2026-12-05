@@ -138,7 +138,7 @@
     var baseHeaders={'apikey':key,'Authorization':'Bearer '+key,'Content-Type':'application/json','Prefer':'return=representation'};
     function table(name){
       var filters=[], api={_cols:'*',_maybeSingle:false};
-      api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
+      api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.in=function(col,vals){filters.push({type:'in',col:col,val:Array.isArray(vals)?vals:[]});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
       function makeUrl(method){var q=buildQuery(filters);if((method==='GET'||api._mutationSelect)&&api._cols)q+=(q?'&':'?')+'select='+encodeURIComponent(api._cols);return base+'/'+name+q;}
       function queueWrite(method,payload,headers){payload=clone(payload);if(method==='POST'&&payload!=null){if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}var item={table:name,method:method,payload:clone(payload),filters:clone(filters),url:makeUrl(method),headers:Object.assign({},baseHeaders,headers||{}),createdAt:Date.now()};return putQueue(item).then(function(){global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();try{ if(typeof persistLocalSchoolCache==='function') persistLocalSchoolCache(); }catch(e){} notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');if(global.navigator.onLine&&!forceLocal){setTimeout(function(){syncQueue();},0);}return {data:clone(payload),error:null,status:202,offline:true};}).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});}
       async function run(method,payload,extraHeaders,allowQueue){var url=makeUrl(method),headers=Object.assign({},baseHeaders,extraHeaders||{}),isWrite=method!=='GET';
@@ -4255,6 +4255,27 @@ function dastyarDocumentRowsEqual(previousRows,nextRows){
   }
   return true;
 }
+async function fetchTeacherScopedDocuments(){
+  if(!user||user.role!=='teacher'||!sb)return {data:null,error:{message:'Teacher document scope is unavailable.'}};
+  var classes=typeof myClasses==='function'?myClasses():[];
+  var classIds=(Array.isArray(user.class_ids)?user.class_ids:[]).concat((classes||[]).map(function(c){return c&&c.id!=null?c.id:null;})).map(function(id){return id==null?'':String(id).trim();}).filter(Boolean);
+  classIds=Array.from(new Set(classIds));
+  var usernames=[user.username].concat((classes||[]).map(function(c){return c&&c.teacher_user||'';})).map(function(x){return String(x||'').trim();}).filter(Boolean);
+  var names=[user.full_name].concat((classes||[]).map(function(c){return c&&c.teacher_name||'';})).map(function(x){return String(x||'').trim();}).filter(Boolean);
+  usernames=Array.from(new Set(usernames));names=Array.from(new Set(names));
+  if(!classIds.length&&!usernames.length&&!names.length)return {data:null,error:{message:'Teacher identity and assigned classes are unavailable; full-table document fetch is blocked.'}};
+  var requests=[];
+  if(classIds.length)requests.push(sb.from('sa_documents').select('*').in('class_id',classIds).order('uploaded_at',{ascending:false}));
+  if(usernames.length)requests.push(sb.from('sa_documents').select('*').in('teacher_username',usernames).order('uploaded_at',{ascending:false}));
+  if(names.length)requests.push(sb.from('sa_documents').select('*').in('teacher_name',names).order('uploaded_at',{ascending:false}));
+  var results=await Promise.all(requests),byId=new Map();
+  for(var i=0;i<results.length;i++){
+    var result=results[i];
+    if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query returned an invalid response.'}};
+    result.data.forEach(function(row){if(row&&row.id!=null)byId.set(String(row.id),row);});
+  }
+  return {data:Array.from(byId.values()),error:null,scoped:true};
+}
 async function refreshDashboardDocumentCache(){
   if(!user||!sb||!navigator.onLine||window.isOffline)return 0;
   try{if(typeof ensureSchoolDocumentRealtimeSync==='function')ensureSchoolDocumentRealtimeSync();}catch(e){}
@@ -4262,7 +4283,7 @@ async function refreshDashboardDocumentCache(){
   if(Date.now()-__dastyarDashboardDocsRefreshAt<300000)return 0;
   __dastyarDashboardDocsRefreshAt=Date.now();
   __dastyarDashboardDocsRefreshPromise=(async function(){
-    const res=await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).limit(6000);
+    const res=user&&user.role==='teacher'?await fetchTeacherScopedDocuments():await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).limit(6000);
     if(!res||res.error||!Array.isArray(res.data))throw new Error((res&&res.error&&res.error.message)||'دریافت فایل‌های داشبورد از سرور ناموفق بود');
     try{localStorage.setItem('dastyar_delta_docs_hydrated_v1','1')}catch(e){}
     const previous=new Map((cache.documents||[]).filter(function(d){return d&&d.id;}).map(function(d){return [String(d.id),d];}));
@@ -9034,27 +9055,28 @@ async function loadSchoolDocuments(){
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
     else if(typeof sb!=='undefined'&&sb&&navigator.onLine&&!window.isOffline){
-      // ابتدا همه ردیف‌ها را می‌خوانیم؛ فیلتر معلم پس از دریافت و بر اساس کلاس مجاز + هویت انجام می‌شود.
-      var allRows=[], from=0, pageSize=200, fetchOk=false, lastErr='';
-      for(var page=0; page<30; page++){
-        const res=await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).range(from, from+pageSize-1);
-        if(res&&!res.error&&Array.isArray(res.data)){
-          fetchOk=true;
-          allRows=allRows.concat(res.data);
-          if(res.data.length<pageSize) break;
-          from+=pageSize;
-        }else{
-          lastErr=(res&&res.error&&res.error.message)||'پاسخ معتبر از جدول اسناد دریافت نشد';
-          break;
+      var fetchResult=null;
+      if(user&&user.role==='teacher'){
+        fetchResult=await fetchTeacherScopedDocuments();
+      }else{
+        var allRows=[], from=0, pageSize=200, fetchOk=false, lastErr='';
+        for(var page=0; page<30; page++){
+          const res=await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).range(from, from+pageSize-1);
+          if(res&&!res.error&&Array.isArray(res.data)){
+            fetchOk=true;allRows=allRows.concat(res.data);
+            if(res.data.length<pageSize)break;
+            from+=pageSize;
+          }else{lastErr=(res&&res.error&&res.error.message)||'پاسخ معتبر از جدول اسناد دریافت نشد';break;}
         }
+        fetchResult=fetchOk?{data:allRows,error:null}:{data:null,error:{message:lastErr||'پاسخ معتبر از جدول اسناد دریافت نشد'}};
       }
-      if(fetchOk){
-        serverLoaded=true;data=allRows.slice();
+      if(fetchResult&&!fetchResult.error&&Array.isArray(fetchResult.data)){
+        serverLoaded=true;data=fetchResult.data.slice();
         try{localStorage.setItem('dastyar_delta_docs_hydrated_v1','1')}catch(e){}
         if(user&&user.role==='teacher')__dastyarTeacherDocumentsHydratedFor=String(user.username||'');
         data.forEach(function(d){if(d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0)remoteDeletedIds.add(String(d.id));});
         data=data.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')!==0;});
-      }else serverError=lastErr||'پاسخ معتبر از جدول اسناد دریافت نشد';
+      }else serverError=(fetchResult&&fetchResult.error&&fetchResult.error.message)||'پاسخ معتبر از جدول اسناد دریافت نشد';
     }else serverError='اتصال به سرور آماده نیست';
   }catch(e){serverError=e&&e.message?e.message:String(e);}
   // نشانگرهای حذف سرور را روی نسخه‌های محلی نیز اعمال می‌کنیم تا فایل حذف‌شده برنگردد.
