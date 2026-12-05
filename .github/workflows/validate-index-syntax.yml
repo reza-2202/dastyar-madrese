@@ -10,6 +10,7 @@ on:
       - "scripts/test-delta-token-teacher-scope.cjs"
       - "scripts/test-homework-egress-scope.cjs"
       - "scripts/test-achievement-delta-refresh.cjs"
+      - "scripts/test-homework-refresh-deferral.cjs"
   push:
     branches:
       - main
@@ -74,6 +75,8 @@ jobs:
         run: node scripts/test-homework-egress-scope.cjs
       - name: Test achievement delta-first refresh
         run: node scripts/test-achievement-delta-refresh.cjs
+      - name: Test homework off-page refresh deferral
+        run: node scripts/test-homework-refresh-deferral.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
