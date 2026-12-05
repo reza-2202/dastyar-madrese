@@ -138,7 +138,7 @@
     var baseHeaders={'apikey':key,'Authorization':'Bearer '+key,'Content-Type':'application/json','Prefer':'return=representation'};
     function table(name){
       var filters=[], api={_cols:'*',_maybeSingle:false};
-      api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
+      api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.in=function(col,vals){filters.push({type:'in',col:col,val:Array.isArray(vals)?vals:[]});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
       function makeUrl(method){var q=buildQuery(filters);if((method==='GET'||api._mutationSelect)&&api._cols)q+=(q?'&':'?')+'select='+encodeURIComponent(api._cols);return base+'/'+name+q;}
       function queueWrite(method,payload,headers){payload=clone(payload);if(method==='POST'&&payload!=null){if(Array.isArray(payload))payload.forEach(function(row){if(row&&typeof row==='object'&&(row.id==null||row.id===''))row.id=uid();});else if(typeof payload==='object'&&(payload.id==null||payload.id===''))payload.id=uid();}var item={table:name,method:method,payload:clone(payload),filters:clone(filters),url:makeUrl(method),headers:Object.assign({},baseHeaders,headers||{}),createdAt:Date.now()};return putQueue(item).then(function(){global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();try{ if(typeof persistLocalSchoolCache==='function') persistLocalSchoolCache(); }catch(e){} notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');if(global.navigator.onLine&&!forceLocal){setTimeout(function(){syncQueue();},0);}return {data:clone(payload),error:null,status:202,offline:true};}).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});}
       async function run(method,payload,extraHeaders,allowQueue){var url=makeUrl(method),headers=Object.assign({},baseHeaders,extraHeaders||{}),isWrite=method!=='GET';
@@ -2616,8 +2616,9 @@ async function collectOfflineOnlyStudents(serverList){
 }
 
 // دریافت کامل سوابق حضور و غیاب با صفحه‌بندی؛ سقف پیش‌فرض REST نباید سوابق کلاس‌ها را پنهان کند.
-async function fetchAllAttendanceRows(){
+async function fetchAllAttendanceRows(classIds){
   window.__dastyarAttendanceFetchWasRemote=false;
+  if(Array.isArray(classIds)&&classIds.length===0){return {data:null,error:{message:'Teacher class scope is unavailable; baseline must wait for a valid class assignment.'}};}
   // وقتی اینترنت ضعیف است، navigator.onLine ممکن است true بماند؛
   // بنابراین درخواست مستقیم REST باید مهلت مشخص داشته باشد و در شکست، از نسخه محلی استفاده کند.
   async function useLocalAttendanceSnapshot(reason){
@@ -2647,7 +2648,8 @@ async function fetchAllAttendanceRows(){
       if(cached&&!cached.error&&Array.isArray(cached.data)) return cached;
       return await useLocalAttendanceSnapshot((cached&&cached.error&&cached.error.message)||'نسخه محلی سوابق حضور و غیاب در دسترس نیست.');
     }
-    const base=String(SB_URL).replace(/\/$/,'')+'/rest/v1/sa_attendance?select=*&order=id.asc';
+    const classScope=Array.isArray(classIds)?('&class_id='+encodeURIComponent('in.('+classIds.map(function(id){return JSON.stringify(String(id));}).join(',')+')')):'';
+    const base=String(SB_URL).replace(/\/$/,'')+'/rest/v1/sa_attendance?select=*'+classScope+'&order=id.asc';
     const headers={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Accept':'application/json'};
     const all=[],pageSize=500,deadline=Date.now()+15000;
     for(let offset=0;offset<100000;offset+=pageSize){
@@ -2817,19 +2819,65 @@ async function flushPendingAttendanceToServer(){
 
 async function reloadAll(){
   if(window.__dastyarFastNavigation)return Promise.resolve();
-  const [u,c,s,a,sc,co,ac,ev,di,fi,sg] = await Promise.all([
-    sb.from('sa_users').select('*'),
-    sb.from('sa_classes').select('*').order('grade'),
-    sb.from('sa_students').select('*'),
-    fetchAllAttendanceRows(),
-    sb.from('sa_scores').select('*'),
-    sb.from('sa_competencies').select('*'),
-    sb.from('sa_activities').select('*').order('created_at',{ascending:false}),
-    sb.from('sa_evaluations').select('*').order('created_at',{ascending:false}),
-    sb.from('sa_discipline').select('*').order('created_at',{ascending:false}),
-    sb.from('sa_finance').select('*').order('created_at',{ascending:false}),
-    sb.from('sa_student_guidance').select('*').order('created_at',{ascending:false})
-  ]);
+  // Teacher baseline is restricted at the database request itself; manager/admin retain the full-school baseline.
+  var teacherScope=!!(user&&user.role==='teacher');
+  var teacherClassIds=[];
+  if(teacherScope){
+    teacherClassIds=Array.isArray(user.class_ids)?user.class_ids.map(function(id){return String(id).trim();}).filter(Boolean):[];
+    if(!teacherClassIds.length){
+      try{teacherClassIds=(typeof myClasses==='function'?myClasses():[]).map(function(c){return c&&c.id!=null?String(c.id).trim():'';}).filter(Boolean);}catch(e){}
+    }
+    teacherClassIds=Array.from(new Set(teacherClassIds));
+  }
+  var u,c,s,a,sc,co,ac,ev,di,fi,sg;
+  if(teacherScope){
+    var localUsers=Array.isArray(cache.users)?cache.users.slice():[];
+    var currentUser=user;
+    localUsers=localUsers.filter(function(x){return x&&String(x.id||'')!==String(currentUser.id||'')&&String(x.username||'')!==String(currentUser.username||'');});
+    localUsers.push(currentUser);
+    u={data:localUsers,error:null,local:true};
+    const [classResult,studentResult]=await Promise.all([
+      teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),
+      teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}})
+    ]);
+    c=classResult;s=studentResult;
+    var studentIds=Array.isArray(s&&s.data)?s.data.map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean):[];
+    function classRows(table,order){
+      if(!teacherClassIds.length)return Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}});
+      var q=sb.from(table).select('*').in('class_id',teacherClassIds);
+      if(order)q=q.order(order,{ascending:false});
+      return q;
+    }
+    function studentRows(table){
+      if(s&&s.error)return Promise.resolve({data:null,error:s.error});
+      if(!studentIds.length)return Promise.resolve({data:[],error:null});
+      return sb.from(table).select('*').in('student_id',studentIds);
+    }
+    [a,sc,co,ac,ev,di,fi,sg]=await Promise.all([
+      fetchAllAttendanceRows(teacherClassIds),
+      studentRows('sa_scores'),
+      studentRows('sa_competencies'),
+      classRows('sa_activities','created_at'),
+      classRows('sa_evaluations','created_at'),
+      classRows('sa_discipline','created_at'),
+      classRows('sa_finance','created_at'),
+      classRows('sa_student_guidance','created_at')
+    ]);
+  }else{
+    [u,c,s,a,sc,co,ac,ev,di,fi,sg]=await Promise.all([
+      sb.from('sa_users').select('*'),
+      sb.from('sa_classes').select('*').order('grade'),
+      sb.from('sa_students').select('*'),
+      fetchAllAttendanceRows(),
+      sb.from('sa_scores').select('*'),
+      sb.from('sa_competencies').select('*'),
+      sb.from('sa_activities').select('*').order('created_at',{ascending:false}),
+      sb.from('sa_evaluations').select('*').order('created_at',{ascending:false}),
+      sb.from('sa_discipline').select('*').order('created_at',{ascending:false}),
+      sb.from('sa_finance').select('*').order('created_at',{ascending:false}),
+      sb.from('sa_student_guidance').select('*').order('created_at',{ascending:false})
+    ]);
+  }
   if(a&&!a.error&&Array.isArray(a.data)) window.__dastyarAttendanceAuthoritative=true;
   const previous={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
   const results=[u,c,s,a,sc,co,ac,ev,di,fi,sg];
