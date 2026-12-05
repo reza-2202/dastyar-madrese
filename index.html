@@ -8929,7 +8929,7 @@ async function flushDastyarDashboardRealtimeChanges(){
       }else if(pageId==='charts'){if(typeof loadChartStudents==='function')loadChartStudents();if(typeof renderChartView==='function')renderChartView();}
       if(dirty.sa_achievements&&typeof window.refreshStudentAchievements==='function')await window.refreshStudentAchievements();
       if((dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback)&&pageId!=='homework'&&typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);
-      try{if(typeof refreshSharedInboxPanels==='function')refreshSharedInboxPanels();}catch(e){}
+      try{if(typeof refreshSharedInboxPanels==='function')refreshSharedInboxPanels(!!dirty.sa_shared_inbox_files);}catch(e){}
     }else{
       // معلم فقط داده‌های مجاز و مرتبط با بخش بازشده را تازه می‌کند؛ reloadAll اجرا نمی‌شود.
       var dashboardDataTables=['sa_activities','sa_evaluations','sa_discipline','sa_attendance','sa_students','sa_scores','sa_competencies','sa_finance','sa_student_guidance'];
@@ -15259,7 +15259,7 @@ window.sifLoadSharedFiles=async function(force){
   status('shared-inbox-manager-status','تعداد '+data.files.length+' فایل دریافتی نمایش داده شد.');
  }catch(e){sifManagerFilesLastLoadAt=0;box.textContent=e.message||'دریافت فهرست ناموفق بود.';}
 };
-window.refreshSharedInboxPanels=function(){
+window.refreshSharedInboxPanels=function(forceRefresh){
  var u=currentUser();if(!u)return;
  var teacher=document.getElementById('shared-inbox-teacher-card'),manager=document.getElementById('shared-inbox-manager-card');
  if(teacher)teacher.style.display=u.role==='teacher'?'block':'none';
@@ -15272,7 +15272,7 @@ window.refreshSharedInboxPanels=function(){
  if(u.role==='admin'||u.role==='manager'){
   var mt=managerToken(),setupM=document.getElementById('shared-manager-bootstrap'),controlsM=document.getElementById('shared-manager-controls');
   if(setupM)setupM.style.display=mt?'none':'block';if(controlsM)controlsM.style.display=mt?'block':'none';
-  if(mt){sifPopulateTeacherSelect();if(navigator.onLine&&!window.isOffline&&!(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))window.sifLoadSharedFiles();}
+  if(mt){sifPopulateTeacherSelect();if(navigator.onLine&&!window.isOffline&&!window.__dastyarDeltaBaselinePending&&!(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))window.sifLoadSharedFiles(!!forceRefresh);}
  }
  try{var shareState=new URLSearchParams(location.search).get('shared');if(shareState){setTimeout(function(){toastSafe(shareState==='1'?'فایل اشتراک‌گذاری‌شده دریافت شد؛ اگر بسته آفلاین باشد، در صندوق دریافتی مدیر نمایش داده می‌شود.':'دریافت فایل اشتراک‌گذاری‌شده ناموفق بود؛ دوباره تلاش کنید.');},500);var cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('shared');history.replaceState(null,'',cleanUrl.href);}}catch(e){}
 };
