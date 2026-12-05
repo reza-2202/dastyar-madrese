@@ -2646,7 +2646,7 @@ function applyCacheDedupe(){
 /* Class 4B students inject */
 var __dastyarStudentsFetchAt=0,__dastyarStudentsFetchPromise=null;
 async function ensureStudentsFromServer(){
-  if(!sb||!navigator.onLine) return (cache.students||[]).length;
+  if(!sb||!navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly())) return (cache.students||[]).length;
   if((cache.students||[]).length&&Date.now()-__dastyarStudentsFetchAt<300000)return cache.students.length;
   if(__dastyarStudentsFetchPromise)return __dastyarStudentsFetchPromise;
   __dastyarStudentsFetchPromise=(async function(){
@@ -3154,7 +3154,7 @@ function applyTeacherPasswordOverrides(users){
 }
 var __dastyarUsersFetchAt=0,__dastyarUsersFetchPromise=null;
 async function ensureUsersFromServer(force){
-  if(!sb || !navigator.onLine) return (cache.users||[]).length;
+  if(!sb || !navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly())) return (cache.users||[]).length;
   if(!force&&__dastyarUsersFetchAt&&Date.now()-__dastyarUsersFetchAt<600000)return (cache.users||[]).length;
   if(__dastyarUsersFetchPromise)return __dastyarUsersFetchPromise;
   __dastyarUsersFetchPromise=(async function(){
@@ -4572,7 +4572,7 @@ async function refreshDashboardEvaluationDisciplineCache(force){
 var __dastyarAdminQaAutoRefreshBusy=false;
 var __dastyarAdminQaAutoRefreshAt=0;
 async function refreshAdminQaAfterTeacherSync(force){
-  if(__dastyarAdminQaAutoRefreshBusy||!user||(user.role!=='admin'&&user.role!=='manager')||!sb||!navigator.onLine)return false;
+  if(__dastyarAdminQaAutoRefreshBusy||!user||(user.role!=='admin'&&user.role!=='manager')||!sb||!navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly()))return false;
   if(!force&&Date.now()-__dastyarAdminQaAutoRefreshAt<15000)return false;
   __dastyarAdminQaAutoRefreshBusy=true;__dastyarAdminQaAutoRefreshAt=Date.now();
   try{
@@ -18025,7 +18025,7 @@ window.sendAdminUrgentMessage=async function(){
 window.renderAdminUrgentList=async function(){
  var el=document.getElementById('adm-urg-list'),u=usr(),s=db();
  if(!el||!u||u.role!=='admin')return;
- if(!s){el.textContent='اتصال سرور در دسترس نیست.';return}
+ if(!s||window.isOffline||(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly())){el.textContent='در حالت ذخیره محلی؛ دریافت پیام‌های سرور موقتاً متوقف است.';return}
  el.innerHTML='<div class="meta">در حال دریافت پیام‌های ارسال‌شده...</div>';
  var res=await s.from('sa_messages').select('id,message_text,audio_url,recipient_usernames,class_labels,share_enabled,read_by,created_at').eq('kind','admin_urgent').order('created_at',{ascending:false}).limit(100);
  if(res.error){el.textContent='دریافت پیام‌ها ناموفق بود: '+res.error.message;return}
@@ -18092,7 +18092,7 @@ var previousRender=window.renderTeacherNotices;
 window.renderTeacherNotices=async function(){
  if(typeof previousRender==='function')previousRender.apply(this,arguments);
  var u=usr(),s=db(),box=document.getElementById('teacher-notice-list'),inbox=document.getElementById('teacher-notice-inbox');
- if(!u||u.role!=='teacher'||!s||!box)return;
+ if(!u||u.role!=='teacher'||!s||!box||window.isOffline||(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly()))return;
  var c=noticeCache(),now=Date.now(),username=String(u.username);
  if(c.username!==username||now-c.at>300000){
   if(c.pending){try{await c.pending}catch(e){}}
