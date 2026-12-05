@@ -4023,11 +4023,6 @@ function updateOfflineExportCardAvailability(){
 }
 async function exportOfflineTeacherPack(mode){
   try{
-    var hasPendingLocalDocument=(cache.documents||[]).some(function(row){return row&&row.pending_upload&&!isDocumentTombstoned(row.id);});
-    if(mode!=='share'&&!isAppOfflineNow()&&!hasPendingLocalDocument){
-      if(typeof toast==='function')toast('سرور وصل است و فایل یا ثبت محلیِ در انتظار انتقالی وجود ندارد.');
-      updateOfflineExportCardAvailability();return;
-    }
     var u=window.user||user;if(!u){if(typeof toast==='function')toast('ابتدا وارد شوید');return;}
     var allowedTables=['sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations','sa_discipline','sa_documents','sa_finance'];
     var allowedMethods=['POST','PATCH','DELETE'],allPending=[];
@@ -4091,10 +4086,10 @@ async function exportOfflineTeacherPack(mode){
     }catch(e){}
     var docMap=new Map();
     docSources.forEach(function(row){
-      if(!row||!row.id||!row.pending_upload||excludedDocumentIds.has(String(row.id))||!belongsToExportClass(row))return;
+      if(!row||!row.id||!(row.pending_upload||row.sync_status==='pending_upload'||(!row.file_url&&row.local_archive_data_url))||excludedDocumentIds.has(String(row.id))||!belongsToExportClass(row))return;
       var copy=JSON.parse(JSON.stringify(row));
       if(!copy.local_archive_data_url&&String(copy.file_url||'').indexOf('data:')===0)copy.local_archive_data_url=copy.file_url;
-      if(copy.local_archive_data_url)docMap.set(String(copy.id),copy);
+      if(copy.local_archive_data_url){copy.pending_upload=true;copy.sync_status='pending_upload';docMap.set(String(copy.id),copy);}
     });
     pendingDocs=Array.from(docMap.values());
     if(!queue.length&&!pendingDocs.length&&!pendingAttendance.length){if(typeof toast==='function')toast('عملیات یا فایل آفلاینِ قابل انتقال در صف وجود ندارد.');return;}
@@ -8962,6 +8957,24 @@ async function syncPendingSchoolDocuments(){
 }
 window.addEventListener('online',function(){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n&&document.getElementById('doc-list'))loadSchoolDocuments();}catch(e){console.warn(e);}},1200);});
 
+async function persistPendingSchoolDocumentLocally(row){
+ if(!row||!row.id||!row.local_archive_data_url)throw new Error('نسخه محلی فایل برای انتقال آماده نیست.');
+ row.pending_upload=true;row.sync_status='pending_upload';
+ cache.documents=cache.documents||[];
+ cache.documents=cache.documents.filter(function(x){return String(x.id)!==String(row.id);});
+ cache.documents.unshift(Object.assign({},row));
+ if(!window.dastyarDocumentArchive||typeof window.dastyarDocumentArchive.put!=='function')
+  throw new Error('آرشیو محلی فایل در دسترس نیست؛ فایل در صف تأییدنشده باقی نماند.');
+ await window.dastyarDocumentArchive.put(Object.assign({},row));
+ var archived=await window.dastyarDocumentArchive.all();
+ var saved=(archived||[]).find(function(x){return x&&String(x.id)===String(row.id);});
+ if(!saved||!saved.local_archive_data_url)
+  throw new Error('ذخیره پایدار فایل در آرشیو محلی تأیید نشد.');
+ if(window.DastyarOffline&&DastyarOffline.putPendingDocument)await DastyarOffline.putPendingDocument(row);
+ if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
+ try{var meta=JSON.parse(localStorage.getItem('dastyar_documents_meta_v1')||'[]');if(!Array.isArray(meta))meta=[];var light=Object.assign({},row);delete light.local_archive_data_url;meta=meta.filter(function(x){return String(x.id)!==String(row.id);});meta.unshift(light);localStorage.setItem('dastyar_documents_meta_v1',JSON.stringify(meta.slice(0,500)));}catch(e){}
+ return true;
+}
 async function uploadSchoolDocument(){
  if(!user){toast('ابتدا وارد برنامه شوید');return;}
  const input=document.getElementById('doc-file');
@@ -9019,16 +9032,10 @@ async function uploadSchoolDocument(){
    if(!usedCloud){
     try{dataUrl=await readSchoolDocumentAsDataUrl(f);}catch(readErr){failCount++;lastError=f.name+': '+(readErr.message||readErr);continue;}
     row.pending_upload=true;row.sync_status='pending_upload';row.local_archive_data_url=dataUrl;
-    try{
-     cache.documents=cache.documents||[];
-     cache.documents=cache.documents.filter(function(x){return String(x.id)!==String(id);});
-     cache.documents.unshift(Object.assign({},row));
-     if(window.dastyarDocumentArchive)await window.dastyarDocumentArchive.put(Object.assign({},row));
-     if(window.DastyarOffline&&DastyarOffline.putPendingDocument)await DastyarOffline.putPendingDocument(row);
-     if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
-    }catch(e){console.warn('pending document local save',e);}
+    try{await persistPendingSchoolDocumentLocally(row);}
+    catch(localSaveError){failCount++;lastError='فایل به‌طور پایدار در گوشی ذخیره نشد: '+(localSaveError.message||localSaveError);continue;}
     pendingCount++;
-    lastError=storageError||'فایل در صف ارسال مجدد محلی قرار گرفت.';
+    lastError=storageError||'فایل با موفقیت در آرشیو محلی ذخیره شد و آماده انتقال به مدیر است.';
     continue;
    }
    let serverOk=false, queued=false, serverError='';
@@ -9061,14 +9068,9 @@ async function uploadSchoolDocument(){
     okCount++;
    }else{
     try{if(!dataUrl)dataUrl=await readSchoolDocumentAsDataUrl(f);}catch(readErr){failCount++;lastError=f.name+': '+(readErr.message||readErr);continue;}
-    try{
-     row.pending_upload=true; row.sync_status='pending_upload'; row.local_archive_data_url=dataUrl;
-     cache.documents=(cache.documents||[]).filter(function(x){return String(x.id)!==String(id);});
-     cache.documents.unshift(Object.assign({},row));
-     if(window.dastyarDocumentArchive) await window.dastyarDocumentArchive.put(Object.assign({},row));
-     if(window.DastyarOffline&&DastyarOffline.putPendingDocument)await DastyarOffline.putPendingDocument(row);
-    }catch(e){}
-    failCount++; lastError=serverError||storageError||lastError;
+    try{row.pending_upload=true;row.sync_status='pending_upload';row.local_archive_data_url=dataUrl;await persistPendingSchoolDocumentLocally(row);}
+    catch(localSaveError){failCount++;lastError='ثبت سرور ناموفق بود و ذخیره محلی هم تأیید نشد: '+(localSaveError.message||localSaveError);continue;}
+    pendingCount++;lastError=serverError||storageError||'فایل فقط در گوشی ذخیره شد و باید به مدیر منتقل شود.';
    }
   }catch(eLoop){ failCount++; lastError=(eLoop&&eLoop.message)||String(eLoop); }
  }
