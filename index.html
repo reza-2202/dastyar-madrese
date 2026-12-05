@@ -4474,7 +4474,7 @@ async function fetchTeacherScopedDocuments(){
   return {data:Array.from(byId.values()),error:null,scoped:true};
 }
 async function refreshDashboardDocumentCache(){
-  if(!user||!sb||!navigator.onLine||window.isOffline)return 0;
+  if(!user||!sb||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))return 0;
   try{if(typeof ensureSchoolDocumentRealtimeSync==='function')ensureSchoolDocumentRealtimeSync();}catch(e){}
   if(__dastyarDashboardDocsRefreshPromise)return __dastyarDashboardDocsRefreshPromise;
   if(Date.now()-__dastyarDashboardDocsRefreshAt<300000)return 0;
