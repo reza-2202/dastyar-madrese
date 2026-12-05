@@ -17,6 +17,7 @@ on:
       - "scripts/test-student-photo-cache-policy.cjs"
       - "scripts/test-teacher-doc-query-consolidation.cjs"
       - "scripts/test-manager-document-delta-egress.cjs"
+      - "scripts/test-referral-delta-egress.cjs"
   push:
     branches:
       - main
@@ -95,6 +96,8 @@ jobs:
         run: node scripts/test-teacher-doc-query-consolidation.cjs
       - name: Test manager document delta-first egress policy
         run: node scripts/test-manager-document-delta-egress.cjs
+      - name: Test referral delta-first egress
+        run: node scripts/test-referral-delta-egress.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
