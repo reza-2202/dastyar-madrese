@@ -5177,6 +5177,17 @@ async function deleteStudent(id, name){
   if(user.role==='teacher' && !(user.class_ids||[]).includes(st.class_id)){
     toast('فقط دانش‌آموزان کلاس خودتان را می‌توانید حذف کنید');return;
   }
+  if(st._local_import||st.local_only_import){
+    addLocalImportTombstone('sa_students',id);
+    var dependentMap={sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_finance:'finance'};
+    Object.keys(dependentMap).forEach(function(table){var key=dependentMap[table],rows=Array.isArray(cache[key])?cache[key]:[];rows.forEach(function(row){if(row&&String(row.student_id)===String(id)&&row.id!=null)addLocalImportTombstone(table,row.id);});cache[key]=rows.filter(function(row){return !row||String(row.student_id)!==String(id);});});
+    cache.students=(cache.students||[]).filter(function(row){return String(row.id)!==String(id);});
+    try{var localDeleted=JSON.parse(localStorage.getItem('dastyar_deleted_student_ids_v1')||'[]');if(!localDeleted.includes(String(id)))localDeleted.push(String(id));localStorage.setItem('dastyar_deleted_student_ids_v1',JSON.stringify(localDeleted.slice(-1000)));}catch(e){}
+    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
+    try{persistLocalSchoolCache();}catch(e){}
+    try{renderStudents();refreshDash();}catch(e){}
+    toast('دانش‌آموز و سوابق محلی واردشده حذف شدند؛ هیچ درخواست حذف سروری ثبت نشد.');return;
+  }
   if(!sb){toast('اتصال پایگاه‌داده آماده نیست؛ حذف انجام نشد');return;}
   try{await awardCertificateApi('delete-student',String(id));}catch(awardDeleteError){toast('پاک‌سازی سوابق افتخارات انجام نشد؛ دانش‌آموز حذف نشد: '+(awardDeleteError&&awardDeleteError.message||awardDeleteError));return;}
   const dependentTables=['sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations','sa_discipline','sa_finance'];
