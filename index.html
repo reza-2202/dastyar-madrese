@@ -2835,6 +2835,7 @@ async function reloadAll(){
   const previous={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
   const results=[u,c,s,a,sc,co,ac,ev,di,fi,pc,sg];
   window.__dastyarLastFullReloadServerSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error);
+  window.__dastyarDeltaBaselineTablesSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error&&sc&&!sc.error&&co&&!co.error&&ac&&!ac.error&&ev&&!ev.error&&di&&!di.error&&fi&&!fi.error&&sg&&!sg.error);
   const names=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','parent_contacts','student_guidance'];
   names.forEach((name,i)=>{
     const r=results[i];
@@ -9025,7 +9026,7 @@ async function loadSchoolDocuments(){
   box.innerHTML='در حال دریافت فهرست فایل‌ها از سرور…';
   if(navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
   let data=[],remoteDeletedIds=new Set(),serverLoaded=false,serverError='';
-  var teacherLocalOnly=!!(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'&&Array.isArray(cache.documents));
+  var teacherLocalOnly=!!((window.__dastyarDeltaSyncReady||window.__dastyarDeltaBaselinePending)&&Array.isArray(cache.documents));
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
     else if(typeof sb!=='undefined'&&sb){
@@ -18292,28 +18293,33 @@ var originalActiveRefresh=window.refreshDastyarActiveSection;
 var originalReconnect=window.refreshDastyarAfterReconnect;
 var originalReload=window.reloadAll;
 if(typeof window.refreshDashboardDocumentCache==='function')window.refreshDashboardDocumentCache=async function(){
- if(window.__dastyarDeltaSyncReady){await syncDelta();return (cache.documents||[]).length}
+ if(window.__dastyarDeltaBaselinePending)return (cache.documents||[]).length;
+ if(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'){await syncDelta();return (cache.documents||[]).length}
  return originalDocsRefresh.apply(this,arguments);
 };
 if(typeof window.refreshDashboardEvaluationDisciplineCache==='function')window.refreshDashboardEvaluationDisciplineCache=async function(){
+ if(window.__dastyarDeltaBaselinePending)return false;
  if(window.__dastyarDeltaSyncReady)return syncDelta();
  return originalEvalRefresh.apply(this,arguments);
 };
 if(typeof window.refreshTodayAttendanceFromServer==='function')window.refreshTodayAttendanceFromServer=async function(){
+ if(window.__dastyarDeltaBaselinePending)return true;
  if(window.__dastyarDeltaSyncReady){await syncDelta();try{if(typeof refreshDash==='function')refreshDash()}catch(e){}return true}
  return originalTodayAttendance.apply(this,arguments);
 };
 if(typeof window.refreshDastyarActiveSection==='function')window.refreshDastyarActiveSection=async function(){
+ if(window.__dastyarDeltaBaselinePending)return false;
  if(window.__dastyarDeltaSyncReady)return syncDelta();
  return originalActiveRefresh.apply(this,arguments);
 };
 if(typeof window.refreshDastyarAfterReconnect==='function')window.refreshDastyarAfterReconnect=async function(){
+ if(window.__dastyarDeltaBaselinePending)return false;
  if(window.__dastyarDeltaSyncReady)return syncDelta();
  return originalReconnect.apply(this,arguments);
 };
 var originalFallback=window.startDashboardDocumentCounterFallback;
 if(typeof originalFallback==='function')window.startDashboardDocumentCounterFallback=function(){
- if(window.__dastyarDeltaSyncReady)return;
+ if(window.__dastyarDeltaSyncReady||window.__dastyarDeltaBaselinePending)return;
  return originalFallback.apply(this,arguments);
 };
 if(typeof originalReload==='function')window.reloadAll=async function(){
@@ -18331,23 +18337,24 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  }
  if(hasLocal){
   if(!baselinePromise){
+   window.__dastyarDeltaBaselinePending=true;
    baselinePromise=(async function(){
     try{
      var baseline=await originalReload.apply(window,arguments);
-     if(window.__dastyarLastFullReloadServerSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
+     if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
       setCursor(0);
       if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
       await syncDelta();
      }
      return baseline;
     }catch(e){console.warn('Initial local-first baseline sync failed; the saved local snapshot remains available.',e);return null}
-    finally{baselinePromise=null}
+    finally{baselinePromise=null;window.__dastyarDeltaBaselinePending=false}
    })();
   }
   return {ok:true,local:true,baselinePending:true};
  }
  var full=await originalReload.apply(this,arguments);
- if(window.__dastyarLastFullReloadServerSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
+ if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
   setCursor(0);
   if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
   await syncDelta();
