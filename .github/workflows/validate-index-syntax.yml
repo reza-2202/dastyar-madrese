@@ -63,3 +63,5 @@ jobs:
             fs.rmSync(temp, { recursive: true, force: true });
           }
           NODE
+      - name: Test offline queue coalescing
+        run: node scripts/test-offline-queue-coalescing.cjs
