@@ -4072,7 +4072,7 @@ async function importOfflineTeacherPack(ev){
       throw new Error('کلاس‌های بسته با کلاس‌های ثبت‌شده برای این معلم مطابقت ندارد. ابتدا فهرست کلاس‌ها و معلمان را همگام کنید.');
     function belongsToTeacherClass(row){return !row||row.class_id==null||teacherClassIds.has(String(row.class_id));}
     if(Object.keys(c).some(function(key){return Array.isArray(c[key])&&c[key].some(function(row){return !belongsToTeacherClass(row);});}))throw new Error('بسته شامل اطلاعاتی خارج از کلاس‌های ثبت‌شده برای این معلم است.');
-    if(q.some(function(item){var payload=item&&item.payload,rows=Array.isArray(payload)?payload:(payload?[payload]:[]);return rows.some(function(row){return !belongsToTeacherClass(row);})||(item.filters||[]).some(function(f){return f&&f.type==='eq'&&f.col==='class_id'&&!teacherClassIds.has(String(f.val));});}))throw new Error('صف عملیات بسته شامل داده‌ای خارج از کلاس‌های ثبت‌شده برای این معلم است.');
+    if(q.some(function(item){var payload=item&&item.payload,rows=Array.isArray(payload)?payload:(payload?[payload]:[]);return rows.some(function(row){return !belongsToTeacherClass(row);})||(item.filters||[]).some(function(f){if(!f||f.col!=='class_id')return false;if(f.type==='eq')return !teacherClassIds.has(String(f.val));if(f.type==='in')return !Array.isArray(f.val)||f.val.some(function(id){return !teacherClassIds.has(String(id));});return true;});}))throw new Error('صف عملیات بسته شامل داده‌ای خارج از کلاس‌های ثبت‌شده برای این معلم است.');
     if(attendanceQueue.some(function(item){return !teacherClassIds.has(String(item.class_id));}))throw new Error('صف حضور و غیاب بسته شامل کلاسی خارج از کلاس‌های ثبت‌شده برای این معلم است.');
     if(pendingDocs.some(function(row){return row.class_id!=null&&!teacherClassIds.has(String(row.class_id));}))
       throw new Error('بسته شامل فایلی خارج از کلاس‌های ثبت‌شده برای این معلم است.');
@@ -4103,36 +4103,43 @@ async function importOfflineTeacherPack(ev){
       return normalized;
     });
     var tableMap={sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_students:'students',sa_finance:'finance'};
-    if(pendingDocs.length&&(!window.DastyarOffline||typeof DastyarOffline.putPendingDocument!=='function'||!window.dastyarDocumentArchive||typeof dastyarDocumentArchive.put!=='function'))
-      throw new Error('ذخیره‌ساز امن فایل‌های آفلاین در دسترس نیست؛ بسته وارد نشد.');
-    var queueResult={added:0,skipped:0,total:q.length};
-    if(q.length){
-      if(!window.DastyarOffline||typeof DastyarOffline.importPending!=='function')throw new Error('امکان انتقال امن صف عملیات در این نسخه آماده نیست.');
-      queueResult=await DastyarOffline.importPending(q);
-    }
+    if(pendingDocs.length&&(!window.dastyarDocumentArchive||typeof dastyarDocumentArchive.put!=='function'))
+      throw new Error('آرشیو محلی امن فایل‌ها در دسترس نیست؛ بسته وارد نشد.');
+    /* ورود بسته مدیر فقط یک import محلی است؛ عملیات معلم هرگز مستقیماً وارد صف ارسال سرور نمی‌شوند. */
+    var queueResult={added:q.length,skipped:0,total:q.length,localOnly:true};
     Object.keys(tableMap).forEach(function(table){var key=tableMap[table];if(Array.isArray(c[key]))cache[key]=mergeById(cache[key],c[key]);});
     for(var di=0;di<pendingDocs.length;di++){
       var doc=JSON.parse(JSON.stringify(pendingDocs[di]));
       if(!doc.local_archive_data_url&&String(doc.file_url||'').indexOf('data:')===0)doc.local_archive_data_url=doc.file_url;
-      doc.pending_upload=true;doc.sync_status='pending_upload';
+      doc.pending_upload=false;doc.sync_status='local_import';doc.local_only_import=true;
       cache.documents=mergeById(cache.documents,[doc]);
-      await DastyarOffline.putPendingDocument(doc);
       await dastyarDocumentArchive.put(doc);
     }
-    var attendanceQueueResult={added:0,skipped:0,total:attendanceQueue.length};
+    var attendanceQueueResult={added:0,skipped:0,total:attendanceQueue.length,localOnly:true};
     if(attendanceQueue.length){
-      var currentAttendanceQueue=[];try{currentAttendanceQueue=JSON.parse(localStorage.getItem('dastyar_pending_attendance_v1')||'[]')||[];}catch(e){currentAttendanceQueue=[];}
-      if(!Array.isArray(currentAttendanceQueue))currentAttendanceQueue=[];
       var attendanceMarkers={};try{attendanceMarkers=JSON.parse(localStorage.getItem('dastyar_imported_attendance_fingerprints_v1')||'{}')||{};}catch(e){attendanceMarkers={};}
       if(!attendanceMarkers||typeof attendanceMarkers!=='object'||Array.isArray(attendanceMarkers))attendanceMarkers={};
+      var currentAttendance=Array.isArray(cache.attendance)?cache.attendance.slice():[];
       function attendanceFingerprint(item){return JSON.stringify([String(item.class_id),String(item.date),Number(item.savedAt)||0,!!item.deleteAll,(item.deleteStudentIds||[]).map(String).sort(),item.rows||[]]);}
-      var knownAttendance=new Set(currentAttendanceQueue.map(attendanceFingerprint));
-      attendanceQueue.forEach(function(item){var fp=attendanceFingerprint(item);if(attendanceMarkers[fp]||knownAttendance.has(fp)){attendanceMarkers[fp]=true;attendanceQueueResult.skipped++;return;}currentAttendanceQueue.push(JSON.parse(JSON.stringify(item)));knownAttendance.add(fp);attendanceMarkers[fp]=true;attendanceQueueResult.added++;});
-      localStorage.setItem('dastyar_pending_attendance_v1',JSON.stringify(currentAttendanceQueue));
+      attendanceQueue.forEach(function(item){
+        var fp=attendanceFingerprint(item);
+        if(attendanceMarkers[fp]){attendanceQueueResult.skipped++;return;}
+        var deleted=(item.deleteStudentIds||[]).map(String);
+        currentAttendance=currentAttendance.filter(function(row){
+          if(!row||String(row.class_id)!==String(item.class_id)||String(row.date)!==String(item.date))return true;
+          if(item.deleteAll)return false;
+          return deleted.indexOf(String(row.student_id))<0;
+        });
+        (item.rows||[]).forEach(function(row){
+          if(!row||row.id==null)return;
+          currentAttendance=mergeById(currentAttendance,[Object.assign({},row,{_offline:true,_local_import:true})]);
+        });
+        attendanceMarkers[fp]=true;attendanceQueueResult.added++;
+      });
+      cache.attendance=currentAttendance;
       localStorage.setItem('dastyar_imported_attendance_fingerprints_v1',JSON.stringify(attendanceMarkers));
-      try{if(typeof mergeLocalSchoolCacheIntoMemory==='function')mergeLocalSchoolCacheIntoMemory();}catch(e){console.warn('ادغام صف حضور و غیاب واردشده با داشبورد محلی کامل نشد؛ صف حفظ شد.',e);}
     }
-    function matchesFilters(row,filters){return(filters||[]).every(function(f){return f&&f.type==='eq'&&String(row&&row[f.col])===String(f.val);});}
+    function matchesFilters(row,filters){return(filters||[]).every(function(f){if(!f)return false;var value=row&&row[f.col];if(f.type==='eq')return String(value)===String(f.val);if(f.type==='in')return Array.isArray(f.val)&&f.val.some(function(v){return String(value)===String(v);});return false;});}
     q.forEach(function(item){
       var key=tableMap[item&&item.table];if(!key)return;
       var rows=Array.isArray(cache[key])?cache[key]:[],payload=item.payload;
@@ -4145,19 +4152,13 @@ async function importOfflineTeacherPack(ev){
     });
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){console.warn('ذخیره snapshot پس از ورود بسته انجام نشد؛ صف عملیات حفظ شده است.',e);}
     try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]}));}catch(e){}
-    var online=!!navigator.onLine&&!window.isOffline&&!(window.DastyarOffline&&DastyarOffline.isLocalOnly&&DastyarOffline.isLocalOnly());
-    if(online&&(q.length||attendanceQueue.length||pendingDocs.length)){
-      if(q.length){try{await DastyarOffline.sync();}catch(syncError){console.warn('همگام‌سازی بسته واردشده ادامه‌دار/ناموفق بود؛ صف حفظ شد.',syncError);}}
-      if(attendanceQueue.length&&typeof flushPendingAttendanceToServer==='function'){try{await flushPendingAttendanceToServer();}catch(attendanceSyncError){console.warn('همگام‌سازی حضور و غیاب بسته ادامه‌دار/ناموفق بود؛ صف محلی حفظ شد.',attendanceSyncError);}}
-      if(pendingDocs.length&&typeof syncPendingSchoolDocuments==='function'){try{await syncPendingSchoolDocuments();}catch(docSyncError){console.warn('همگام‌سازی فایل‌های آفلاین ادامه‌دار/ناموفق بود؛ فایل‌ها در آرشیو محلی حفظ شدند.',docSyncError);}}
-      try{if(typeof reloadAll==='function')await reloadAll();}catch(reloadError){console.warn('بارگذاری مجدد پس از ورود بسته ناموفق بود؛ اطلاعات محلی حفظ شد.',reloadError);}
-    }
+    /* بسته در این مرحله فقط در حافظه محلی مدیر ثبت می‌شود. هیچ sync، flush، reloadAll یا درخواست شبکه‌ای از مسیر ورود اجرا نمی‌شود. */
+    try{if(typeof mergeLocalSchoolCacheIntoMemory==='function')mergeLocalSchoolCacheIntoMemory();}catch(e){}
     try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     try{if(window.DastyarOffline&&DastyarOffline.updateBadge)DastyarOffline.updateBadge();}catch(e){}
     var pending=[];try{if(window.DastyarOffline&&DastyarOffline.pending)pending=await DastyarOffline.pending();}catch(e){}
     var who=pack.teacher.full_name||pack.teacher.username||'معلم';
-    var message='بسته آفلاین «'+who+'» وارد شد؛ عملیات جدید: '+queueResult.added+'، تکراریِ ردشده: '+queueResult.skipped+'؛ صف حضور و غیاب جدید: '+attendanceQueueResult.added+'، تکراری: '+attendanceQueueResult.skipped;
-    if(online)message+='، فایل‌های آفلاین: '+pendingDocs.length+'، باقی‌مانده در صف همگام‌سازی: '+pending.length;else message+='؛ عملیات و فایل‌ها پس از اتصال واقعی به سرور همگام‌سازی می‌شوند.';
+    var message='بسته آفلاین «'+who+'» فقط در دستگاه مدیر ذخیره شد؛ عملیات محلی: '+queueResult.added+'، ردیف‌های حضور و غیاب محلی: '+attendanceQueueResult.added+'، فایل‌های آرشیوشده: '+pendingDocs.length+'؛ هیچ اطلاعاتی به سرور ارسال نشد.';
     if(typeof toast==='function')toast(message);
     return true;
   }catch(e){console.error(e);if(typeof toast==='function')toast('ورود بسته ناموفق بود: '+(e&&e.message||'خطای نامشخص'));return false;}
