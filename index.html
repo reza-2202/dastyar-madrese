@@ -91,6 +91,7 @@
       else{item.payload=Array.isArray(item.payload)?kept:kept[0];await updateQueue(item);}
     }
     if(!removedIds.size)return false;
+    removedIds.forEach(function(id){addLocalImportTombstone(table,id);});
     // PATCHهای بعد از INSERT هم محلی جذب می‌شوند؛ برای رکوردی که هرگز به سرور نرفته PATCH لازم نیست.
     for(var p=0;p<items.length;p++){
       var patch=items[p];
