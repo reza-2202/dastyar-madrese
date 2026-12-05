@@ -22,6 +22,7 @@ on:
       - "scripts/test-chat-message-cache-egress.cjs"
       - "scripts/test-users-delta-egress.cjs"
       - "scripts/test-realtime-minimal-signal.cjs"
+      - "scripts/test-queue-recovery-egress.cjs"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
     branches:
@@ -83,6 +84,8 @@ jobs:
           NODE
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
+      - name: Test queue recovery and attendance egress
+        run: node scripts/test-queue-recovery-egress.cjs
       - name: Test homework egress class scoping
         run: node scripts/test-homework-egress-scope.cjs
       - name: Test achievement delta-first refresh
