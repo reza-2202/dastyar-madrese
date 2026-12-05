@@ -6,6 +6,7 @@ on:
       - "index.html"
       - ".github/workflows/validate-index-syntax.yml"
       - "supabase/migrations/**"
+      - "supabase/rollback/**"
       - "scripts/test-delta-token-teacher-scope.cjs"
   push:
     branches:
