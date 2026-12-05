@@ -25,12 +25,14 @@ assert(/if\(isAppOfflineNow\(\)\)storageError=/.test(upload), 'Document upload d
 assert(!/DastyarOffline\.setLocalOnly\(false\)/.test(upload), 'Document upload still clears local-only mode.');
 assert(!/window\.isOffline\s*=\s*false/.test(upload), 'Document upload still forces the app online.');
 assert(/activateDocumentLocalOnlyOnServerFailure/.test(insert), 'Metadata insert does not activate local-only mode after quota/server failure.');
+assert(/isAppOfflineNow\(\)\)return \{ok:false,error:lastError/.test(insert), 'Metadata insert retries the fallback client after local-only mode is activated.');
 assert(!/DastyarOffline\.setLocalOnly\(false\)/.test(insert), 'Metadata insert still clears local-only mode.');
 assert(/isAppOfflineNow\(\)/.test(pendingSync), 'Pending document sync does not pause while local-only mode is active.');
+assert(/pauseForServer\|\|!\[408,425,429,500,502,503,504\]/.test(source), 'Storage upload retries are not stopped after a server restriction.');
 assert(/pending_documents:pendingDocs/.test(exporter), 'Offline export does not include pending document files.');
 assert(/local_archive_data_url/.test(exporter), 'Offline export does not require the locally archived file bytes.');
 assert(/pendingDocs\.length/.test(exporter), 'Offline export does not report included document files.');
 assert(/dastyarDocumentArchive\.put\(doc\)/.test(importer) && /local_only_import=true/.test(importer), 'Manager import does not persist documents as local-only files.');
 assert(/هیچ اطلاعاتی به سرور ارسال نشد/.test(importer), 'Manager import local-only guarantee is missing.');
 
-console.log('Offline document local-first regression checks passed (11 assertions).');
+console.log('Offline document local-first regression checks passed (13 assertions).');
