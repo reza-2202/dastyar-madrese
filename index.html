@@ -4013,17 +4013,19 @@ function updateOfflineExportCardAvailability(){
   var card=document.getElementById('st-offexp-card');
   if(!card) return;
   var offline=isAppOfflineNow();
-  // معلم و مدیر هر دو می‌توانند ببینند؛ اما فقط در آفلاین فعال است
-  card.style.opacity=offline?'1':'0.45';
-  card.style.pointerEvents=offline?'auto':'none';
-  card.title=offline?'خروجی فقط داده‌های ثبت‌شده در حالت آفلاین':'فقط وقتی سرور/اینترنت قطع است فعال می‌شود';
+  var hasPendingDocuments=(cache.documents||[]).some(function(row){return row&&row.pending_upload&&!isDocumentTombstoned(row.id);});
+  var enabled=offline||hasPendingDocuments;
+  var shareCard=document.getElementById('st-offshare-card');
+  [card,shareCard].filter(Boolean).forEach(function(target){target.style.opacity=enabled?'1':'0.45';target.style.pointerEvents=enabled?'auto':'none';target.title=enabled?'انتقال اطلاعات و فایل‌های ذخیره‌شده محلی به مدیر':'فقط هنگام آفلاین بودن یا وجود فایل/ثبت در انتظار انتقال فعال است';});
   var small=card.querySelector('.l small');
-  if(small) small.textContent=offline?'فقط داده آفلاین':'غیرفعال — سرور وصل است';
+  if(small) small.textContent=enabled?(hasPendingDocuments?'فایل یا ثبت در انتظار انتقال':'فقط داده آفلاین'):'غیرفعال — سرور وصل است';
+  if(shareCard){var shareSmall=shareCard.querySelector('.l small');if(shareSmall)shareSmall.textContent=enabled?'ارسال بسته محلی برای مدیر':'فقط هنگام اختلال یا وجود داده محلی';}
 }
 async function exportOfflineTeacherPack(mode){
   try{
-    if(mode!=='share'&&!isAppOfflineNow()){
-      if(typeof toast==='function')toast('سرور وصل است؛ دانلود بسته آفلاین فقط هنگام قطع اتصال فعال است');
+    var hasPendingLocalDocument=(cache.documents||[]).some(function(row){return row&&row.pending_upload&&!isDocumentTombstoned(row.id);});
+    if(mode!=='share'&&!isAppOfflineNow()&&!hasPendingLocalDocument){
+      if(typeof toast==='function')toast('سرور وصل است و فایل یا ثبت محلیِ در انتظار انتقالی وجود ندارد.');
       updateOfflineExportCardAvailability();return;
     }
     var u=window.user||user;if(!u){if(typeof toast==='function')toast('ابتدا وارد شوید');return;}
@@ -8665,6 +8667,18 @@ function applyDocPrintStatusMap(list){
 function getDeletedDocumentIds(){try{var a=JSON.parse(localStorage.getItem('dastyar_deleted_document_ids_v1')||'[]');return Array.isArray(a)?a.map(String):[];}catch(e){return [];}}
 function setDocumentDeletedTombstone(id){try{var a=getDeletedDocumentIds();if(!a.includes(String(id)))a.push(String(id));localStorage.setItem('dastyar_deleted_document_ids_v1',JSON.stringify(a.slice(-1000)));try{var meta=JSON.parse(localStorage.getItem('dastyar_documents_meta_v1')||'[]');if(Array.isArray(meta)){localStorage.setItem('dastyar_documents_meta_v1',JSON.stringify(meta.filter(function(x){return String(x&&x.id)!==String(id);})));}}catch(_e){}}catch(e){console.warn('ذخیره نشانگر حذف سند ممکن نشد',e);}}
 function isDocumentTombstoned(id){return getDeletedDocumentIds().includes(String(id));}
+function activateDocumentLocalOnlyOnServerFailure(error){
+  var status=Number(error&&(error.status||error.statusCode)||0);
+  var message=String(error&&(error.message||error.details||error.hint)||error||'').toLowerCase();
+  var shouldPause=[402,408,425,429,500,502,503,504,507,509].indexOf(status)>=0||
+    /exceed_egress_quota|service for this project is restricted|project is restricted|egress quota|quota exceeded|resource exhausted|usage limit|storage limit|over.?quota|billing|project.*paused|failed to fetch|networkerror|network request failed|load failed|fetch failed/.test(message);
+  if(!shouldPause)return false;
+  try{localStorage.setItem('dastyar_server_restricted_v1','1');}catch(e){}
+  try{if(window.DastyarOffline&&typeof DastyarOffline.setLocalOnly==='function')DastyarOffline.setLocalOnly(true);}catch(e){}
+  window.isOffline=true;
+  try{if(typeof updateOfflineExportCardAvailability==='function')updateOfflineExportCardAvailability();}catch(e){}
+  return true;
+}
 async function insertDocumentWithSchemaFallback(initialRow){
   var row=Object.assign({},initialRow), lastError='';
   var core={id:1,file_name:1,file_url:1,teacher_name:1,teacher_username:1,class_id:1,class_name:1,uploaded_at:1};
@@ -8700,6 +8714,8 @@ async function insertDocumentWithSchemaFallback(initialRow){
     try{ var b=JSON.parse(raw); msg=b.message||b.details||msg; }catch(e){}
     var err=new Error(msg);
     err.raw=raw;
+    err.status=resp.status;
+    activateDocumentLocalOnlyOnServerFailure(err);
     throw err;
   }
   // اول مسیر مستقیم آنلاین
@@ -8719,17 +8735,18 @@ async function insertDocumentWithSchemaFallback(initialRow){
       }
     }
   }
+  // اگر پاسخ مستقیم، محدودیت سهمیه/سرور را فعال کرده باشد، درخواست دوم به سرور نزن.
+  if(typeof isAppOfflineNow==='function'&&isAppOfflineNow())return {ok:false,error:lastError||'سرور محدود است؛ فایل در صف محلی باقی می‌ماند.',row:row};
   // بعد کلاینت داخلی (ممکن است صف شود)
   try{
-    if(window.DastyarOffline&&DastyarOffline.setLocalOnly) DastyarOffline.setLocalOnly(false);
-    window.isOffline=false;
     var res=await sb.from('sa_documents').insert([row]);
     if(res&&!res.error){
       if(res.offline) return {ok:true,queued:true,row:row};
       return {ok:true,queued:false,row:row};
     }
     lastError=(res&&res.error&&(res.error.message||res.error))||lastError||'ثبت سند ناموفق';
-  }catch(e){ lastError=e.message||String(e); }
+    activateDocumentLocalOnlyOnServerFailure(res&&res.error);
+  }catch(e){ lastError=e.message||String(e); activateDocumentLocalOnlyOnServerFailure(e); }
   return {ok:false,error:lastError||'ثبت سند ناموفق بود',row:row};
 }
 
@@ -8785,15 +8802,16 @@ async function uploadSchoolStorageObjectReliable(path,file,mimeOverride){
     const folder=String(path).split('/').slice(0,-1).join('/');
     const filename=String(path).split('/').pop();
     const check=await sb.storage.from('teacher-documents').list(folder,{search:filename,limit:20});
-    if(!check||check.error||!Array.isArray(check.data))throw new Error((check&&check.error&&check.error.message)||'فایل ارسال شد اما تأیید وجود آن در سرور ناموفق بود.');
+    if(!check||check.error||!Array.isArray(check.data)){var checkError=check&&check.error||new Error('فایل ارسال شد اما تأیید وجود آن در سرور ناموفق بود.');activateDocumentLocalOnlyOnServerFailure(checkError);throw new Error((checkError&&checkError.message)||'فایل ارسال شد اما تأیید وجود آن در سرور ناموفق بود.');}
     if(!check.data.some(function(item){return item&&String(item.name||'')===filename;}))throw new Error('سرور فایل را در فهرست ذخیره‌سازی تأیید نکرد.');
     return base+'/storage/v1/object/public/teacher-documents/'+encoded;
    }
    let detail=raw;
    try{const parsed=JSON.parse(raw);detail=parsed.message||parsed.error||parsed.statusCode||raw;}catch(e){}
    lastError='HTTP '+response.status+': '+String(detail||'بارگذاری ناموفق بود').slice(0,350);
-   if(![408,425,429,500,502,503,504].includes(response.status))break;
-  }catch(e){lastError=e&&e.message?e.message:String(e);}
+   var pauseForServer=activateDocumentLocalOnlyOnServerFailure({status:response.status,message:lastError});
+   if(pauseForServer||![408,425,429,500,502,503,504].includes(response.status))break;
+  }catch(e){lastError=e&&e.message?e.message:String(e);if(activateDocumentLocalOnlyOnServerFailure(e))break;}
   if(attempt<2)await new Promise(function(resolve){setTimeout(resolve,500*(attempt+1));});
  }
  throw new Error(lastError);
@@ -8870,7 +8888,7 @@ async function syncPendingSchoolDocumentDeletes(){
 let __dastyarDocumentSyncPromise=null;
 async function syncPendingSchoolDocuments(){
  if(__dastyarDocumentSyncPromise)return __dastyarDocumentSyncPromise;
- if(!user||!sb||!navigator.onLine||window.isOffline)return 0;
+ if(!user||!sb||!navigator.onLine||window.isOffline||(typeof isAppOfflineNow==='function'&&isAppOfflineNow()))return 0;
  __dastyarDocumentSyncPromise=(async function(){
   let done=0, archivedRows=[];
   try{if(window.DastyarOffline&&DastyarOffline.pendingDocuments)archivedRows=archivedRows.concat(await DastyarOffline.pendingDocuments());}catch(e){}
@@ -8975,11 +8993,10 @@ async function uploadSchoolDocument(){
    let dataUrl='';
    let pub='', usedCloud=false, storageError='';
    try{
-    try{if(window.DastyarOffline&&DastyarOffline.setLocalOnly)DastyarOffline.setLocalOnly(false);}catch(e){}
-    window.isOffline=false;
-    if(navigator.onLine){pub=await uploadSchoolStorageObjectReliable(path,f,schoolDocumentMimeType(f));usedCloud=!!pub;}
+    if(isAppOfflineNow())storageError='حالت محلی فعال است؛ فایل بدون مراجعه به سرور ذخیره و در بسته آفلاین قرار می‌گیرد.';
+    else if(navigator.onLine){pub=await uploadSchoolStorageObjectReliable(path,f,schoolDocumentMimeType(f));usedCloud=!!pub;}
     else storageError='اینترنت قطع است؛ فایل پس از اتصال دوباره ارسال خواهد شد.';
-   }catch(e){storageError=e&&e.message?e.message:String(e);}
+   }catch(e){storageError=e&&e.message?e.message:String(e);activateDocumentLocalOnlyOnServerFailure(e);}
 
    const row={id:id,file_name:f.name,title:title,storage_path:path,file_url:pub,mime_type:schoolDocumentMimeType(f),file_size:f.size,teacher_name:user.full_name||user.username,teacher_username:user.username,exam_name:examName,exam_date:examDate,class_id:classId,class_name:cl.label,copies_count:Math.max(1,Number((document.getElementById('doc-copies')||{}).value)||1),papers_used:papersCount,print_sides:printSides,print_status:'pending',description:subjectName?(title+' | درس: '+subjectName):title,uploaded_at:new Date().toISOString()};
    try{
@@ -9026,7 +9043,7 @@ async function uploadSchoolDocument(){
     try{
      const verify=await sb.from('sa_documents').select('id,storage_path').eq('id',id).limit(1);
      if(!verify||verify.error||!Array.isArray(verify.data)||!verify.data.some(function(x){return String(x.id)===String(id)&&String(x.storage_path||'')===String(path);}))throw new Error((verify&&verify.error&&verify.error.message)||'رکورد فایل در فهرست سرور تأیید نشد');
-    }catch(e){serverOk=false;serverError=e.message||String(e);}
+    }catch(e){serverOk=false;serverError=e.message||String(e);activateDocumentLocalOnlyOnServerFailure(e);}
    }
    if(serverOk&&queued&&!dataUrl){
     try{dataUrl=await readSchoolDocumentAsDataUrl(f);}catch(readErr){serverOk=false;serverError=readErr.message||String(readErr);}
@@ -9056,6 +9073,7 @@ async function uploadSchoolDocument(){
   }catch(eLoop){ failCount++; lastError=(eLoop&&eLoop.message)||String(eLoop); }
  }
  try{input.value='';if(window.onDocFileSelected)window.onDocFileSelected(input);}catch(e){}
+ try{updateOfflineExportCardAvailability();}catch(e){}
  ['doc-title','doc-exam-name','doc-subject-name'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
  if((okCount||pendingCount) && !failCount && !pendingCount) toast(okCount+' فایل برای مدیر در سرور ثبت شد.');
  else if(okCount||pendingCount) toast(okCount+' فایل ثبت شد؛ '+pendingCount+' فایل در انتظار بارگذاری Storage و '+failCount+' مورد ناموفق است. '+(lastError||''));
