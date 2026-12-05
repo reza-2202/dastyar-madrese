@@ -16,7 +16,7 @@ const helperSource = extract('function buildTeacherDocumentOrFilter(', '\nasync 
 const buildFilter = vm.runInNewContext(helperSource + '\nbuildTeacherDocumentOrFilter');
 const values = buildFilter(['c1ب', 'c,2'], ['teacher-1'], ['نام "معلم"\\ب']);
 assert.equal(values.clauses.length, 3, 'class, username, and teacher-name scopes must all be retained');
-assert.deepEqual(values.clauses.map(x => x.col), ['class_id', 'teacher_username', 'teacher_name']);
+assert.equal(values.clauses.map(x => x.col).join(','), 'class_id,teacher_username,teacher_name');
 assert(values.expression.startsWith('(') && values.expression.endsWith(')'), 'PostgREST OR expression must be parenthesized');
 assert(values.expression.includes('class_id.in.("c1ب","c,2")'), 'class IDs must remain quoted, including commas');
 assert(values.expression.includes('teacher_username.in.("teacher-1")'), 'username scope must be included');
