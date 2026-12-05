@@ -29,7 +29,8 @@ assert(!refLine[1].includes('sa_users')&&!refLine[1].includes('sa_classes')&&!re
 assert(manager.includes('await ensureUsersFromServer(true)'), 'user events must refresh only the users table');
 assert(manager.includes("k!=='sa_users'&&k!=='sa_weekly_schedules'"), 'user/schedule events must be excluded from generic full-section fetch');
 assert(manager.includes('await loadWeeklySchedules(true)'), 'schedule events must refresh only the schedule dataset');
-assert(manager.includes("'sa_classes'"), 'class events must use the existing scoped table refresh path');
+assert(!manager.includes("k!=='sa_classes'"), 'class events must remain in the scoped table refresh list');
+assert(html.includes("allowedRefreshTables=['sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations','sa_discipline','sa_finance','sa_student_guidance','sa_students','sa_classes']"), 'existing refresh helper must support scoped class refresh');
 assert(manager.includes("if((dirty.sa_users||dirty.sa_classes)&&typeof renderTeacherAdminList==='function')renderTeacherAdminList()"), 'manager teacher list must rerender after user/class changes');
 assert(manager.includes("if((dirty.sa_users||dirty.sa_classes)&&typeof fillTeacherSelect==='function')fillTeacherSelect()"), 'teacher selector must rerender after user/class changes');
 
