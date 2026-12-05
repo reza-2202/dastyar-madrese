@@ -48,7 +48,7 @@
 (function(global){
   'use strict';
   var DB_NAME='dastyar_offline_db', DB_VERSION=3, QUEUE='queue', SYNC_QUEUE='sync_queue', RESPONSES='responses', DOCS='pending_documents';
-  var dbPromise=null, syncRunning=false, syncRequested=false, forceLocal=false, activeEndpoint='', activeApiKey='', syncRetryTimer=null, syncRetryDelay=60000;
+  var dbPromise=null, syncRunning=false, syncRequested=false, forceLocal=false, activeEndpoint='', activeApiKey='', syncRetryTimer=null, syncRetryDelay=60000, serverRecoveryTimer=null, serverRecoveryDelay=60000, serverRecoveryRunning=false;
   global.isOffline=false;
   function openDB(){
     if(dbPromise)return dbPromise;
@@ -127,14 +127,59 @@
   var serverProbeFailures=0,lastServerProbeFailureAt=0,lastServerProbeSuccessAt=0;
   function noteServerProbeSuccess(){
     serverProbeFailures=0;lastServerProbeFailureAt=0;lastServerProbeSuccessAt=Date.now();
-    forceLocal=false;global.isOffline=!!networkOfflineConfirmed;
+    forceLocal=false;global.isOffline=!!networkOfflineConfirmed;serverRecoveryDelay=60000;
+    try{global.localStorage.removeItem('dastyar_server_restricted_v1');}catch(e){}
+    if(serverRecoveryTimer){clearTimeout(serverRecoveryTimer);serverRecoveryTimer=null;}
   }
   function isServerLimitFailure(err){
     var msg=String(err&&(err.message||err.details||err.hint)||err||'').toLowerCase();
     var status=Number(err&&err.status||0);
     return [402,429,507,509].indexOf(status)>=0||/(?:http\s*)?(?:402|429|507|509)\b|quota|rate.?limit|resource exhausted|too many requests|usage limit|storage limit|over.?quota|billing|project.*paused|quota exceeded|exceeded.{0,30}quota|egress.{0,20}(?:limit|quota)|limit.{0,20}exceeded|پایان سهمیه|محدودیت مصرف|سقف مصرف|ظرفیت سرور/.test(msg);
   }
-  function activateServerLimitMode(){forceLocal=true;global.isOffline=true;try{global.localStorage.setItem('dastyar_server_restricted_v1','1');}catch(e){}}
+  function manualOfflineRequested(){try{return global.localStorage.getItem('dastyar_manual_offline')==='1';}catch(e){return false;}}
+  async function hasPendingLocalOperations(){
+    var queued=await allQueue().catch(function(){return [];});
+    var attendance=[];try{attendance=JSON.parse(global.localStorage.getItem('dastyar_pending_attendance_v1')||'[]')||[];}catch(e){}
+    var docs=await allPendingDocuments().catch(function(){return [];});
+    var deletes=[];try{deletes=JSON.parse(global.localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]')||[];}catch(e){}
+    return !!((queued&&queued.length)||(Array.isArray(attendance)&&attendance.length)||(docs&&docs.length)||(Array.isArray(deletes)&&deletes.length));
+  }
+  function scheduleServerRecoveryRetry(delay){
+    if(serverRecoveryTimer||serverRecoveryRunning||!global.navigator.onLine||manualOfflineRequested())return;
+    var wait=Number(delay)||serverRecoveryDelay;
+    serverRecoveryTimer=setTimeout(async function(){
+      serverRecoveryTimer=null;
+      if(!global.navigator.onLine||manualOfflineRequested()||serverRecoveryRunning)return;
+      serverRecoveryRunning=true;
+      try{
+        if(!await hasPendingLocalOperations())return;
+        var restrictedMode=false;try{restrictedMode=global.localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
+        if(forceLocal||restrictedMode){
+          forceLocal=false;global.isOffline=!!networkOfflineConfirmed;
+          try{global.localStorage.removeItem('dastyar_server_restricted_v1');}catch(e){}
+        }
+        try{await syncQueue();}catch(e){console.warn('تلاش کم‌تواتر برای بازیابی صف اصلی ناموفق بود؛ داده‌ها حفظ شدند.',e);}
+        if(!forceLocal&&typeof global.flushPendingAttendanceToServer==='function'){
+          try{var attendanceResult=await global.flushPendingAttendanceToServer();if(attendanceResult&&attendanceResult.ok&&Number(attendanceResult.count)>0)noteServerProbeSuccess();}catch(e){console.warn('تلاش مجدد حضور و غیاب ناموفق بود؛ صف حفظ شد.',e);}
+        }
+        if(!forceLocal&&typeof global.syncPendingSchoolDocumentDeletes==='function'){
+          try{var deletedCount=await global.syncPendingSchoolDocumentDeletes();if(Number(deletedCount)>0)noteServerProbeSuccess();}catch(e){console.warn('تلاش مجدد حذف فایل‌ها ناموفق بود؛ صف حفظ شد.',e);}
+        }
+        if(!forceLocal&&typeof global.syncPendingSchoolDocuments==='function'){
+          try{var uploadedCount=await global.syncPendingSchoolDocuments();if(Number(uploadedCount)>0)noteServerProbeSuccess();}catch(e){console.warn('تلاش مجدد فایل‌ها ناموفق بود؛ نسخه محلی حفظ شد.',e);}
+        }
+      }finally{
+        serverRecoveryRunning=false;
+        var stillPending=await hasPendingLocalOperations().catch(function(){return false;});
+        if(stillPending&&global.navigator.onLine&&!manualOfflineRequested()){
+          var quota=false;try{quota=global.localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
+          serverRecoveryDelay=Math.min(Math.max(serverRecoveryDelay*2,quota?900000:60000),quota?3600000:900000);
+          scheduleServerRecoveryRetry(serverRecoveryDelay);
+        }else if(!stillPending){serverRecoveryDelay=60000;}
+      }
+    },wait);
+  }
+  function activateServerLimitMode(){forceLocal=true;global.isOffline=true;serverRecoveryDelay=Math.max(serverRecoveryDelay,900000);try{global.localStorage.setItem('dastyar_server_restricted_v1','1');}catch(e){}scheduleServerRecoveryRetry(serverRecoveryDelay);}
   function noteServerProbeFailure(err){
     if(isServerLimitFailure(err)){activateServerLimitMode();notify('سرور به محدودیت مصرف یا سهمیه رسیده است؛ ارسال خودکار موقتاً متوقف شد و اطلاعات در صف محلی محفوظ ماند.');return;}
     var now=Date.now();
@@ -142,7 +187,7 @@
     lastServerProbeFailureAt=now;
     /* یک خطای گذرا یا timeout منفرد، اتصال سالم را آفلاین اعلام نمی‌کند. */
     if(serverProbeFailures>=2&&(!lastServerProbeSuccessAt||now-lastServerProbeSuccessAt>=15000)){
-      forceLocal=true;global.isOffline=true;
+      forceLocal=true;global.isOffline=true;scheduleServerRecoveryRetry(serverRecoveryDelay);
     }
   }
   function updateOfflineBadge(){
@@ -225,7 +270,7 @@
             global.DastyarOffline.lastQueuedAt=Date.now();updateOfflineBadge();
             try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
             notify('ذخیره شد؛ '+name+' پس از اتصال اینترنت همگام‌سازی می‌شود.');
-            if(global.navigator.onLine&&!forceLocal)setTimeout(function(){syncQueue();},0);
+            if(global.navigator.onLine){if(!forceLocal)setTimeout(function(){syncQueue();},0);else scheduleServerRecoveryRetry(serverRecoveryDelay);}
             return {data:clone(payload),error:null,status:202,offline:true};
           });
         }).catch(function(e){return {data:null,error:{message:'ذخیره آفلاین انجام نشد: '+e.message},status:0};});
@@ -237,7 +282,7 @@
         if(method==='GET'&&(!global.navigator.onLine||forceLocal)){var saved=await getResponse(url).catch(function(){return null;});if(saved){var cached=await overlayPending(name,filters,clone(saved.value));if(api._maybeSingle&&Array.isArray(cached))cached=cached[0]||null;return {data:cached,error:null,status:200,offline:true,cached:true};}return {data:null,error:{message:'این اطلاعات هنوز روی گوشی ذخیره نشده است؛ یک‌بار با اینترنت برنامه را باز کنید.'},status:0,offline:true};}
         var controller=typeof AbortController!=='undefined'?new AbortController():null,timer=controller?setTimeout(function(){controller.abort();},12000):null;
         try{var res=await fetch(url,{method:method,headers:headers,body:payload!==undefined&&payload!==null?JSON.stringify(payload):undefined,signal:controller?controller.signal:undefined});var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
-          if(!res.ok){var msg=(data&&(data.message||data.error||data.hint))||txt||('HTTP '+res.status);return {data:null,error:{message:String(msg),code:data&&data.code},status:res.status};}
+          if(!res.ok){var msg=(data&&(data.message||data.error||data.hint))||txt||('HTTP '+res.status);if(isServerLimitFailure({status:res.status,message:String(msg)}))activateServerLimitMode();return {data:null,error:{message:String(msg),code:data&&data.code},status:res.status};}
           if(method==='GET'){await saveResponse(url,data).catch(function(e){console.warn('Offline cache write failed',e);});data=await overlayPending(name,filters,data);}
           if(api._maybeSingle&&Array.isArray(data))data=data[0]||null;
           return {data:data,error:null,status:res.status};
@@ -528,14 +573,7 @@
     return removed;
   }
 
-async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syncRunning){syncRequested=true;return;}syncRunning=true;var probeAttempted=false;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
-      // پیش از ارسال هر مورد، اتصال واقعی به سرور را بررسی کن؛ صرفاً navigator.onLine کافی نیست.
-      var liveClient=null;try{liveClient=(typeof sb!=='undefined'&&sb)?sb:global.sb||null;}catch(e){liveClient=global.sb||null;}
-      if(!liveClient||typeof liveClient.from!=='function')throw new Error('کلاینت سرور هنوز آماده نیست');
-      var probeSucceeded=false;probeAttempted=true;
-      var probe=await Promise.race([liveClient.from('sa_users').select('id').limit(1),new Promise(function(_,reject){setTimeout(function(){reject(new Error('مهلت بررسی سرور تمام شد'))},10000)})]);
-      if(!probe)throw new Error('سرور پاسخ معتبر نداد');if(probe.error){var probeError=new Error(probe.error.message||'سرور پاسخ معتبر نداد');probeError.status=probe.error.status||0;probeError.details=probe.error.details||'';probeError.code=probe.error.code||'';throw probeError;}
-      probeSucceeded=true;noteServerProbeSuccess();
+async function syncQueue(){if(!global.navigator.onLine)return;if(forceLocal){scheduleServerRecoveryRetry(serverRecoveryDelay);return;}if(syncRunning){syncRequested=true;return;}syncRunning=true;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
       // پاسخ موفق سرور، وضعیت آنلاین را تثبیت می‌کند؛ خطای یک ردیف به‌تنهایی اتصال را قطع نمی‌کند.
       /* فقط فشرده‌سازی محلی صف در مسیر سریع انجام می‌شود. پاک‌سازی قبلی برای تک‌تک ردیف‌ها GET ترتیبی می‌زد و ارسال را بسیار کند می‌کرد؛ تکراری‌های POST هنگام ارسال با شناسهٔ اصلی و پاسخ 23505 ایمن مدیریت می‌شوند. */
       try{await compactQueue();}catch(e){console.warn('فشرده‌سازی صف انجام نشد؛ ادامه با حفظ صف:',e);}
@@ -546,6 +584,7 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
         try{
           await syncOne(item);
           await removeQueue(item);
+          noteServerProbeSuccess();
           sentCount++;
           if(String(item.table||'')==='sa_activities')sentActivities=true;if(String(item.table||'')==='sa_evaluations')sentEvaluations=true;if(String(item.table||'')==='sa_discipline')sentDiscipline=true;if(String(item.table||'')==='sa_weekly_schedules')sentWeeklySchedules=true;
         }catch(e){
@@ -583,7 +622,7 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
         else notify('تعداد '+left.length+' مورد هنوز همگام نشده است'+(firstFailure?'؛ خطا: '+firstFailure.table+' / '+firstFailure.message:''));
       }
       updateOfflineBadge();
-    }catch(e){if(probeAttempted&&!probeSucceeded)noteServerProbeFailure(e);console.warn('بررسی/همگام‌سازی سرور ناموفق بود؛ وضعیت اتصال با خطای موقت تغییر نمی‌کند و اطلاعات محفوظ می‌مانند.',e);}finally{syncRunning=false;updateOfflineBadge();if(syncRequested&&global.navigator.onLine&&!forceLocal){syncRequested=false;setTimeout(function(){syncQueue();},50);}if(!forceLocal&&global.navigator.onLine){allQueue().then(function(pending){if(pending.length&&!syncRetryTimer){var wait=syncRetryDelay;syncRetryDelay=Math.min(syncRetryDelay*2,900000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;if(!forceLocal&&global.navigator.onLine)syncQueue();},wait);}else if(!pending.length){syncRetryDelay=60000;if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}}}).catch(function(e){console.warn('بررسی صف برای تلاش مجدد ناموفق بود؛ داده‌ها حفظ شدند.',e);});}}}
+    }catch(e){console.warn('بررسی/همگام‌سازی سرور ناموفق بود؛ وضعیت اتصال با خطای موقت تغییر نمی‌کند و اطلاعات محفوظ می‌مانند.',e);}finally{syncRunning=false;updateOfflineBadge();if(syncRequested&&global.navigator.onLine&&!forceLocal){syncRequested=false;setTimeout(function(){syncQueue();},50);}if(!forceLocal&&global.navigator.onLine){allQueue().then(function(pending){if(pending.length&&!syncRetryTimer){var wait=syncRetryDelay;syncRetryDelay=Math.min(syncRetryDelay*2,900000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;if(!forceLocal&&global.navigator.onLine)syncQueue();},wait);}else if(!pending.length){syncRetryDelay=60000;if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}}}).catch(function(e){console.warn('بررسی صف برای تلاش مجدد ناموفق بود؛ داده‌ها حفظ شدند.',e);});}}}
   function queueFingerprint(item){
     return JSON.stringify([String(item.table||''),String(item.method||''),String(item.url||''),item.filters||[],item.payload===undefined?null:item.payload,Number(item.createdAt)||0]);
   }
@@ -660,7 +699,8 @@ async function syncQueue(){if(!global.navigator.onLine||forceLocal)return;if(syn
   }
   global.supabase={createClient:createClient};global.DastyarOffline={
     sync:syncQueue,pending:allQueue,importPending:importPendingQueue,dbName:DB_NAME,lastQueuedAt:0,compactQueue:compactQueue,purgeQueueAlreadyOnServer:purgeQueueAlreadyOnServer,updateBadge:updateOfflineBadge,
-    setLocalOnly:function(v){var next=!!v,changed=forceLocal!==next;forceLocal=next;global.isOffline=!!networkOfflineConfirmed||forceLocal;if(changed)updateOfflineBadge();},
+    setLocalOnly:function(v){var next=!!v,changed=forceLocal!==next;forceLocal=next;global.isOffline=!!networkOfflineConfirmed||forceLocal;if(changed)updateOfflineBadge();var restricted=false;try{restricted=global.localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}if(next&&restricted)scheduleServerRecoveryRetry(serverRecoveryDelay);if(!next){serverRecoveryDelay=60000;if(serverRecoveryTimer){clearTimeout(serverRecoveryTimer);serverRecoveryTimer=null;}}},
+    scheduleRecovery:scheduleServerRecoveryRetry,noteServerProbeSuccess:noteServerProbeSuccess,
     isLocalOnly:function(){return forceLocal;},
     saveSnapshot:function(value){return saveResponse('__dastyar_full_snapshot__',value);},
     putPendingDocument:putPendingDocument,pendingDocuments:allPendingDocuments,removePendingDocument:removePendingDocument,
@@ -2868,9 +2908,11 @@ function mergePendingAttendanceIntoCache(){ try{ mergeLocalSchoolCacheIntoMemory
 async function flushPendingAttendanceToServer(){
   try{window.flushPendingAttendanceToServer=flushPendingAttendanceToServer;}catch(e){}
   if(!navigator.onLine||!(typeof SB_URL!=='undefined'?SB_URL:window.SB_URL))return {ok:false,msg:'آفلاین'};
+  var manuallyOffline=false,quotaRestricted=false;try{manuallyOffline=localStorage.getItem('dastyar_manual_offline')==='1';quotaRestricted=localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
+  if(manuallyOffline||quotaRestricted||(typeof isAppOfflineNow==='function'&&isAppOfflineNow())){try{if(window.DastyarOffline&&typeof window.DastyarOffline.scheduleRecovery==='function')window.DastyarOffline.scheduleRecovery();}catch(e){}return {ok:false,msg:'حالت ذخیره محلی؛ صف حضور و غیاب محفوظ است',left:null};}
   var q=[];try{q=JSON.parse(localStorage.getItem('dastyar_pending_attendance_v1')||'[]')||[];}catch(e){}
   if(!Array.isArray(q)||!q.length)return {ok:true,msg:'صف خالی',count:0};
-  var remain=[],sent=0;
+  var remain=[],sent=0,quotaBlocked=false;
   for(var i=0;i<q.length;i++){
     var item=q[i]||{},rows=Array.isArray(item.rows)?item.rows:[],deleteIds=Array.isArray(item.deleteStudentIds)?item.deleteStudentIds:[];
     if(!rows.length&&!deleteIds.length&&!item.deleteAll)continue;
@@ -2880,28 +2922,55 @@ async function flushPendingAttendanceToServer(){
       var headers={'apikey':_sbKey,'Authorization':'Bearer '+_sbKey,'Content-Type':'application/json','Accept':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'};
       if(item.deleteAll){
         var du=base+'?class_id=eq.'+encodeURIComponent(String(item.class_id))+'&date=eq.'+encodeURIComponent(String(item.date));
-        var dr=await fetch(du,{method:'DELETE',headers:headers});if(!dr.ok)throw new Error(await dr.text());
+        var dr=await fetch(du,{method:'DELETE',headers:headers});if(!dr.ok)throw new Error('HTTP '+dr.status+' '+await dr.text());
       }else if(deleteIds.length){
         var filter='in.('+deleteIds.map(function(id){return '"'+String(id).replace(/"/g,'\\\"')+'"';}).join(',')+')';
         var du=base+'?class_id=eq.'+encodeURIComponent(String(item.class_id))+'&date=eq.'+encodeURIComponent(String(item.date))+'&student_id='+encodeURIComponent(filter);
-        var dr=await fetch(du,{method:'DELETE',headers:headers});if(!dr.ok)throw new Error(await dr.text());
+        var dr=await fetch(du,{method:'DELETE',headers:headers});if(!dr.ok)throw new Error('HTTP '+dr.status+' '+await dr.text());
       }
+      var needsDeleteVerification=!!(item.deleteAll||deleteIds.length);
       if(rows.length){
-        var response=await fetch(base+'?on_conflict=id',{method:'POST',headers:headers,body:JSON.stringify(rows)});
-        if(!response.ok)throw new Error(await response.text());
+        var postHeaders=headers,postUrl=base+'?on_conflict=id';
+        if(!needsDeleteVerification){postHeaders=Object.assign({},headers,{Prefer:'resolution=merge-duplicates,return=representation'});postUrl+='&select=id,student_id,class_id,date,status';}
+        var response=await fetch(postUrl,{method:'POST',headers:postHeaders,body:JSON.stringify(rows)});
+        if(!response.ok)throw new Error('HTTP '+response.status+' '+await response.text());
+        if(!needsDeleteVerification){
+          var postRaw=await response.text(),postData=null;try{postData=postRaw?JSON.parse(postRaw):null;}catch(e){}
+          if(!Array.isArray(postData))throw new Error('پاسخ تأیید ثبت حضور و غیاب معتبر نیست: '+(postRaw||'بدون داده'));
+          var postByStudent={};postData.forEach(function(r){postByStudent[String(r.student_id)]=r;});
+          var postMissing=rows.filter(function(r){var found=postByStudent[String(r.student_id)];return !found||String(found.status)!==String(r.status)||String(found.class_id)!==String(item.class_id)||String(found.date)!==String(item.date);});
+          if(postMissing.length)throw new Error('تأیید ثبت سرور کامل نیست؛ ثبت‌نشده: '+postMissing.length);
+        }
       }
-      // HTTP 2xx به‌تنهایی کافی نیست؛ پیش از حذف صف، نتیجه واقعی روی سرور بررسی می‌شود.
-      var verifyUrl=base+'?select=id,student_id,class_id,date,status&class_id=eq.'+encodeURIComponent(String(item.class_id))+'&date=eq.'+encodeURIComponent(String(item.date));
-      var verifyResponse=await fetch(verifyUrl,{method:'GET',headers:headers});
-      var verifyRaw=await verifyResponse.text(),verifyData=null;try{verifyData=verifyRaw?JSON.parse(verifyRaw):null;}catch(e){}
-      if(!verifyResponse.ok||!Array.isArray(verifyData))throw new Error((verifyData&&(verifyData.message||verifyData.details))||verifyRaw||'بررسی نهایی حضور و غیاب از سرور ناموفق بود');
-      var byStudent={};verifyData.forEach(function(r){byStudent[String(r.student_id)]=r;});
-      var missing=rows.filter(function(r){var found=byStudent[String(r.student_id)];return !found||String(found.status)!==String(r.status);});
-      var undeleted=item.deleteAll?verifyData.length:deleteIds.filter(function(id){return !!byStudent[String(id)];}).length;
-      if(missing.length||undeleted)throw new Error('تأیید سرور کامل نیست؛ ثبت‌نشده: '+missing.length+'، حذف‌نشده: '+undeleted);
+      if(needsDeleteVerification){
+        // حذف‌ها فقط با شناسه‌های همان عملیات بررسی می‌شوند؛ کل حضور و غیاب کلاس دوباره دانلود نمی‌شود.
+        var verifyUrl=base+'?select=id,student_id,class_id,date,status&class_id=eq.'+encodeURIComponent(String(item.class_id))+'&date=eq.'+encodeURIComponent(String(item.date));
+        if(!item.deleteAll){
+          var verifyIds=Array.from(new Set(deleteIds.concat(rows.map(function(r){return r&&r.student_id!=null?String(r.student_id):'';})).filter(Boolean).map(String)));
+          var verifyList=verifyIds.map(function(id){return '"'+String(id).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';}).join(',');
+          if(verifyList)verifyUrl+='&student_id='+encodeURIComponent('in.('+verifyList+')');
+        }
+        var verifyResponse=await fetch(verifyUrl,{method:'GET',headers:headers});
+        var verifyRaw=await verifyResponse.text(),verifyData=null;try{verifyData=verifyRaw?JSON.parse(verifyRaw):null;}catch(e){}
+        if(!verifyResponse.ok||!Array.isArray(verifyData))throw new Error('HTTP '+verifyResponse.status+' '+((verifyData&&(verifyData.message||verifyData.details))||verifyRaw||'بررسی نهایی حضور و غیاب از سرور ناموفق بود'));
+        var byStudent={};verifyData.forEach(function(r){byStudent[String(r.student_id)]=r;});
+        var missing=rows.filter(function(r){var found=byStudent[String(r.student_id)];return !found||String(found.status)!==String(r.status);});
+        var undeleted=item.deleteAll?verifyData.filter(function(r){return !rows.some(function(w){return String(w.student_id)===String(r.student_id);});}).length:deleteIds.filter(function(id){return !!byStudent[String(id)];}).length;
+        if(missing.length||undeleted)throw new Error('تأیید سرور کامل نیست؛ ثبت‌نشده: '+missing.length+'، حذف‌نشده: '+undeleted);
+      }
       sent+=rows.length;
       try{var ids={};rows.forEach(function(r){ids[String(r.id)]=1;});(cache.attendance||[]).forEach(function(r){if(r&&ids[String(r.id)]){delete r._offline;delete r._savedAt;}});}catch(e){}
-    }catch(e){remain.push(item);console.warn('flush attendance failed; local queue retained',e);}
+    }catch(e){
+      remain.push(item);console.warn('flush attendance failed; local queue retained',e);
+      var failureText=String(e&&e.message||e);
+      if(/HTTP\s*(402|429|507|509)|\b(402|429|507|509)\b|quota|egress|project.*restricted|محدودیت مصرف|سقف مصرف/i.test(failureText)){
+        quotaBlocked=true;
+        try{localStorage.setItem('dastyar_server_restricted_v1','1');}catch(storageError){}
+        try{if(window.DastyarOffline&&typeof window.DastyarOffline.setLocalOnly==='function')window.DastyarOffline.setLocalOnly(true);}catch(modeError){}
+        if(i+1<q.length)remain.push.apply(remain,q.slice(i+1));
+        break;
+      }
+    }
   }
   try{localStorage.setItem('dastyar_pending_attendance_v1',JSON.stringify(remain));}catch(e){}
   try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({
@@ -2909,8 +2978,19 @@ async function flushPendingAttendanceToServer(){
     scores:cache.scores,competencies:cache.competencies,activities:cache.activities,
     evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]
   }));}catch(e){}
+  if(sent>0&&!quotaBlocked){try{if(window.DastyarOffline&&typeof window.DastyarOffline.noteServerProbeSuccess==='function')window.DastyarOffline.noteServerProbeSuccess();}catch(e){}}
+  if(remain.length){try{if(window.DastyarOffline&&typeof window.DastyarOffline.scheduleRecovery==='function')window.DastyarOffline.scheduleRecovery();}catch(e){}}
   return {ok:remain.length===0,msg:sent+' رکورد ارسال شد؛ باقی‌مانده: '+remain.length,count:sent,left:remain.length};
 }
+var __dastyarAttendanceFlushPromise=null;
+var __dastyarAttendanceFlushCore=flushPendingAttendanceToServer;
+flushPendingAttendanceToServer=async function(){
+  if(__dastyarAttendanceFlushPromise)return __dastyarAttendanceFlushPromise;
+  __dastyarAttendanceFlushPromise=__dastyarAttendanceFlushCore.apply(this,arguments);
+  try{return await __dastyarAttendanceFlushPromise;}finally{__dastyarAttendanceFlushPromise=null;}
+};
+window.flushPendingAttendanceToServer=flushPendingAttendanceToServer;
+
 
 async function reloadAll(){
   if(window.__dastyarFastNavigation)return Promise.resolve();
@@ -12501,7 +12581,7 @@ function addWordButton(){var panel=byId('page-absentees');if(!panel||byId('absen
 
 /* Server-first startup/login: verify the real Supabase client before disabling local-only mode. */
 var serverCheckRunning=false;
-async function serverFirstSync(){if(serverCheckRunning||!navigator.onLine)return false;var client=(typeof sb!=='undefined'&&sb)?sb:window.sb;if(!client||typeof client.from!=='function')return false;serverCheckRunning=true;try{var probe=await Promise.race([client.from('sa_users').select('id').limit(1),new Promise(function(_,reject){setTimeout(function(){reject(new Error('timeout'))},9000)})]);if(probe&&probe.error)throw new Error(probe.error.message||'server unavailable');if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(false);if(window.DastyarOffline&&window.DastyarOffline.sync)await window.DastyarOffline.sync();/* Optional server persistence: only succeeds if the existing sa_students table already supports custom_fields; never alters schema or discards local copies. */try{var specs=(window.cache&&cache.customStudentSpecs)||{};for(var sid of Object.keys(specs)){var pairs=objectToPairs(specs[sid]);var st=(cache.students||[]).find(function(x){return String(x.id)===String(sid)});if(!st||!pairs.length)continue;var remoteResult=await client.from('sa_students').update({custom_fields:pairsToObject(pairs)}).eq('id',sid);if(remoteResult&&remoteResult.error)console.warn('مشخصات سفارشی فقط محلی باقی ماندند؛ ستون سرور در دسترس نیست یا ذخیره نشد.',remoteResult.error);}}catch(customSyncError){console.warn('ارسال مشخصات سفارشی انجام نشد؛ نسخه محلی حفظ شد.',customSyncError)}/* بارگذاری اولیه و کامل داده‌ها در doLogin انجام می‌شود؛ این بررسی اتصال نباید همان ۱۲ جدول را دوباره دریافت کند. */return true;}catch(e){if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);console.warn('Server-first probe failed; local data retained',e);return false;}finally{serverCheckRunning=false;}}
+async function serverFirstSync(){if(serverCheckRunning||!navigator.onLine)return false;var client=(typeof sb!=='undefined'&&sb)?sb:window.sb;if(!client||!window.DastyarOffline)return false;serverCheckRunning=true;try{if(window.DastyarOffline.isLocalOnly&&window.DastyarOffline.isLocalOnly()){if(window.DastyarOffline.sync)await window.DastyarOffline.sync();return false;}if(window.DastyarOffline.sync)await window.DastyarOffline.sync();/* اتصال در شروع برنامه بررسی شده است؛ این مسیر نباید پس از ورود یک GET تکراری به sa_users بزند. */try{var specs=(window.cache&&cache.customStudentSpecs)||{};for(var sid of Object.keys(specs)){var pairs=objectToPairs(specs[sid]);var st=(cache.students||[]).find(function(x){return String(x.id)===String(sid)});if(!st||!pairs.length)continue;var remoteResult=await client.from('sa_students').update({custom_fields:pairsToObject(pairs)}).eq('id',sid);if(remoteResult&&remoteResult.error)console.warn('مشخصات سفارشی فقط محلی باقی ماندند؛ ستون سرور در دسترس نیست یا ذخیره نشد.',remoteResult.error);}}catch(customSyncError){console.warn('ارسال مشخصات سفارشی انجام نشد؛ نسخه محلی حفظ شد.',customSyncError)}return true;}catch(e){console.warn('Server-first sync deferred; local data retained',e);return false;}finally{serverCheckRunning=false;}}
 var originalDoLogin=window.doLogin;if(typeof originalDoLogin==='function'){window.doLogin=async function(){var result=await originalDoLogin.apply(this,arguments);setTimeout(function(){serverFirstSync();},200);return result;};}
 function initAdditive(){addWordButton();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initAdditive);else initAdditive();
