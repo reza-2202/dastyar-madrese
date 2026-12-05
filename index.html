@@ -8101,7 +8101,8 @@ window.loadTeacherBirthdayReminders=async function(){
   }catch(e){window.__dastyarBirthdayReminderRecords=[];}
   checkUpcomingStudentBirthdays();
  }
- var failedForToday=false;try{failedForToday=localStorage.getItem(dailyFailureKey)===tehranDateKey;}catch(e){}
+ /* اگر سرور همان روز محدودیت ۴۰۲ اعلام کرده باشد، داده محلی و صف حذف حفظ می‌شوند و درخواست تکراری نمی‌فرستیم. */
+  var failedForToday=false;try{failedForToday=localStorage.getItem(dailyFailureKey)===tehranDateKey;}catch(e){}
   if(failedForToday){loadLocal();return;}
   if(!window.sb||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){loadLocal();return;}
  try{
