@@ -8065,9 +8065,9 @@ function birthdayReminderTehranClock(){
  return {date:fallback.getUTCFullYear()+'-'+String(fallback.getUTCMonth()+1).padStart(2,'0')+'-'+String(fallback.getUTCDate()).padStart(2,'0'),hour:fallback.getUTCHours(),minute:fallback.getUTCMinutes(),second:fallback.getUTCSeconds()};
 }
 function scheduleNextBirthdayReminderRun(clock){
- if(!clock||clock.hour>=7||window.__dastyarBirthdayReminderTimer)return;
+ if(!clock||(clock.hour>7||(clock.hour===7&&clock.minute>=5))||window.__dastyarBirthdayReminderTimer)return;
  var elapsed=clock.hour*3600+clock.minute*60+clock.second;
- var delay=Math.max(1000,(7*3600-elapsed)*1000);
+ var delay=Math.max(1000,(7*3600+5*60-elapsed)*1000);
  window.__dastyarBirthdayReminderTimer=setTimeout(function(){
   window.__dastyarBirthdayReminderTimer=null;
   if(document.visibilityState==='visible'&&window.user&&window.user.role==='teacher'&&typeof window.loadTeacherBirthdayReminders==='function')window.loadTeacherBirthdayReminders();
@@ -8108,8 +8108,8 @@ window.loadTeacherBirthdayReminders=async function(){
    localStorage.removeItem(pendingKey);
   }
   /* پیش از اجرای مستقل ساعت ۰۷ تهران، فقط نسخه محلی نمایش داده می‌شود.
-     پس از ۰۷، دریافت فهرست در هر روز حداکثر یک بار انجام می‌شود. */
-  if(tehranClock.hour<7){loadLocal();return;}
+     از ساعت ۰۷:۰۵ به بعد، دریافت فهرست در هر روز حداکثر یک بار انجام می‌شود. */
+  if(tehranClock.hour<7||(tehranClock.hour===7&&tehranClock.minute<5)){loadLocal();return;}
   var alreadyChecked=false;
   try{alreadyChecked=localStorage.getItem(dailyCheckKey)===tehranDateKey;}catch(e){}
   if(alreadyChecked){loadLocal();return;}
