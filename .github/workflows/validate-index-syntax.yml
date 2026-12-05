@@ -16,6 +16,7 @@ on:
       - "scripts/test-birthday-message-egress.cjs"
       - "scripts/test-student-photo-cache-policy.cjs"
       - "scripts/test-teacher-doc-query-consolidation.cjs"
+      - "scripts/test-manager-document-delta-egress.cjs"
   push:
     branches:
       - main
@@ -92,6 +93,8 @@ jobs:
         run: node scripts/test-student-photo-cache-policy.cjs
       - name: Test consolidated teacher document scope query
         run: node scripts/test-teacher-doc-query-consolidation.cjs
+      - name: Test manager document delta-first egress policy
+        run: node scripts/test-manager-document-delta-egress.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
