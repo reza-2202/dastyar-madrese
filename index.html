@@ -1044,15 +1044,7 @@ function printStudentList(kind='full'){
   `;
   const markup='<main class="student-roster-print" dir="rtl"><h2>دبستان شهید فتح‌الله فلاح‌پور</h2><h3>'+title+'</h3><div class="roster-meta">کلاس: '+esc(cls?cls.label:'همه کلاس‌ها')+'　 |　 تعداد: '+list.length+' نفر　 |　 سال تحصیلی: ۱۴۰۵–۱۴۰۶</div>'+table+'<footer>مدیر مدرسه: سید حسین نورایی انور</footer></main>';
   w.document.open();
-  w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style><style id="dastyar-dashboard-performance-fix">
-#page-dashboard .home-tile-group,#page-dashboard .home-tiles-grid{animation:none!important;transition:none!important;transform:none!important}
-#page-dashboard .home-tile{transition:background-color .12s ease,border-color .12s ease!important;transform:none!important;will-change:auto!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#page-dashboard .home-tile:active{transform:none!important;filter:brightness(.98)}
-#page-dashboard .home-tiles-grid{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scroll-behavior:auto}
-#app .bnav .ni{transition:background-color .12s ease,color .12s ease!important;transform:none!important;touch-action:manipulation}
-#app .page{animation:none!important}
-@media(prefers-reduced-motion:reduce){#page-dashboard *,#app .bnav *{animation:none!important;transition:none!important}}
-</style></head><body>'+markup+'</body></html>');
+  w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style></head><body>'+markup+'</body></html>');
   w.document.close();
   w.focus();
   setTimeout(()=>{try{w.print();}catch(e){toast('چاپ در این مرورگر اجرا نشد');}},500);
