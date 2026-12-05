@@ -2804,6 +2804,13 @@ function mergeLocalSchoolCacheIntoMemory(){
     }catch(e){}
   }catch(e){ console.warn('mergeLocalSchoolCacheIntoMemory',e); }
 }
+var LOCAL_IMPORT_TOMBSTONE_KEY='dastyar_local_import_tombstones_v1';
+function readLocalImportTombstones(){try{var rows=JSON.parse(localStorage.getItem(LOCAL_IMPORT_TOMBSTONE_KEY)||'[]');return Array.isArray(rows)?rows.map(String):[];}catch(e){return [];}}
+function writeLocalImportTombstones(rows){try{localStorage.setItem(LOCAL_IMPORT_TOMBSTONE_KEY,JSON.stringify(Array.from(new Set(rows.map(String))).slice(-5000)));}catch(e){console.warn('ذخیره حذف‌های محلی واردشده ناموفق بود',e);}}
+function addLocalImportTombstone(table,id){if(id==null||String(id)==='')return;var rows=readLocalImportTombstones(),key=String(table)+'|'+String(id);if(rows.indexOf(key)<0)rows.push(key);writeLocalImportTombstones(rows);}
+function removeLocalImportTombstone(table,id){if(id==null)return;var key=String(table)+'|'+String(id);writeLocalImportTombstones(readLocalImportTombstones().filter(function(x){return x!==key;}));}
+function applyLocalImportTombstones(){try{if(typeof cache==='undefined'||!cache)return;var map={sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_finance:'finance'},deleted=new Set(readLocalImportTombstones());Object.keys(map).forEach(function(table){var key=map[table];if(Array.isArray(cache[key]))cache[key]=cache[key].filter(function(row){return !row||row.id==null||!deleted.has(table+'|'+String(row.id));});});}catch(e){console.warn('اعمال حذف‌های محلی واردشده ناموفق بود',e);}}
+function mergeLocalImportedRows(previous){try{if(typeof cache==='undefined'||!cache||!previous)return;var map={sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_documents:'documents',sa_finance:'finance'};Object.keys(map).forEach(function(table){var key=map[table],localRows=(previous[key]||[]).filter(function(row){return row&&(row._local_import||row.local_only_import);});if(localRows.length)cache[key]=mergeById(cache[key],localRows);});applyLocalImportTombstones();}catch(e){console.warn('بازیابی تغییرات محلی واردشده ناموفق بود',e);}}
 function isPendingLocalAttendanceRow(row){return !!(row&&(row._local_import||row._offline||row._savedAt));}
 function removePendingAttendanceRows(classId,date,studentId,cancelDelete){
   try{
@@ -2955,6 +2962,7 @@ async function reloadAll(){
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
   try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
+  try{mergeLocalImportedRows(previous);}catch(e){}
   try{ if(navigator.onLine){ await flushPendingAttendanceToServer(); try{ if(typeof refreshSyncStatusPanel==='function') refreshSyncStatusPanel(); }catch(e){} } }catch(e){ console.warn('همگام‌سازی حضور و غیاب در بارگذاری مجدد کامل نشد؛ صف محلی حفظ می‌شود.',e); }
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   // اگر سرور دانش‌آموز داده، همان مبنا است (نه ادغام متورم محلی)
@@ -2989,6 +2997,7 @@ async function reloadAll(){
     try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
   } else if(!(cache.students||[]).length&&!studentsServerAuthoritative){
     await restoreOfflineSnapshot();
+    try{mergeLocalImportedRows(previous);}catch(e){}
     applyCacheDedupe();
     if(!(cache.students||[]).length && navigator.onLine) await ensureStudentsFromServer();
   }
@@ -4269,13 +4278,14 @@ async function importOfflineTeacherPack(ev){
     q.forEach(function(item){
       var key=tableMap[item&&item.table];if(!key)return;
       var rows=Array.isArray(cache[key])?cache[key]:[],payload=item.payload;
-      if(item.method==='POST'){var postRows=(Array.isArray(payload)?payload:(payload?[payload]:[])).map(function(row){if(!row||row.id==null)return row;var copy=Object.assign({},row);if(!managerExistingIds[item.table]||!managerExistingIds[item.table].has(String(row.id)))copy._local_import=true;return copy;});rows=rows.map(function(row){if(row&&row.id!=null&&postRows.some(function(incoming){return incoming&&String(incoming.id)===String(row.id)&&incoming._local_import;}))return Object.assign({},row,{_local_import:true});return row;});rows=mergeById(rows,postRows);}
+      if(item.method==='POST'){var postRows=(Array.isArray(payload)?payload:(payload?[payload]:[])).map(function(row){if(!row||row.id==null)return row;removeLocalImportTombstone(item.table,row.id);var copy=Object.assign({},row);if(!managerExistingIds[item.table]||!managerExistingIds[item.table].has(String(row.id)))copy._local_import=true;return copy;});rows=rows.map(function(row){if(row&&row.id!=null&&postRows.some(function(incoming){return incoming&&String(incoming.id)===String(row.id)&&incoming._local_import;}))return Object.assign({},row,{_local_import:true});return row;});rows=mergeById(rows,postRows);}
       else if(item.method==='PATCH'){
-        var found=false;rows=rows.map(function(row){if(matchesFilters(row,item.filters)){found=true;return Object.assign({},row,payload||{});}return row;});
-        if(!found&&payload&&payload.id!=null)rows=mergeById(rows,[Object.assign({},payload,{_local_import:true})]);
-      }else if(item.method==='DELETE')rows=rows.filter(function(row){return !matchesFilters(row,item.filters);});
+        var found=false;rows=rows.map(function(row){if(matchesFilters(row,item.filters)){found=true;if(row&&row.id!=null)removeLocalImportTombstone(item.table,row.id);return Object.assign({},row,payload||{},{_local_import:true});}return row;});
+        if(!found&&payload&&payload.id!=null){removeLocalImportTombstone(item.table,payload.id);rows=mergeById(rows,[Object.assign({},payload,{_local_import:true})]);}
+      }else if(item.method==='DELETE'){rows.forEach(function(row){if(row&&row.id!=null&&matchesFilters(row,item.filters))addLocalImportTombstone(item.table,row.id);});rows=rows.filter(function(row){return !matchesFilters(row,item.filters);});}
       cache[key]=rows;
     });
+    try{applyLocalImportTombstones();}catch(e){}
     var localSnapshot={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]};
     var localSnapshotSaved=false,localSnapshotError=null;
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot){await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));localSnapshotSaved=true;}}catch(e){localSnapshotError=e;}
