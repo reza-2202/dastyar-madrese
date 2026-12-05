@@ -8098,19 +8098,22 @@ window.loadTeacherBirthdayReminders=async function(){
  }
  if(!window.sb||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){loadLocal();return;}
  try{
-  /* در هر یک از سه نوبت ۰۷، ۱۸ و ۲۳ تهران فقط یک بار از سرور دریافت می‌شود؛
-     جستجو و تولید یادآوری‌ها همچنان فقط در زمان‌بندی مستقل سرور انجام می‌شود. */
-  var alreadyChecked=false;
-  try{alreadyChecked=localStorage.getItem(dailyCheckKey)===tehranDateKey;}catch(e){}
-  if(alreadyChecked){loadLocal();return;}
+  /* حذف‌های آفلاین باید حتی در همان نوبت زمانی، بلافاصله پس از اتصال دوباره ثبت شوند.
+     این RPC فقط وقتی صف حذف واقعاً موردی داشته باشد اجرا می‌شود. */
   var pending=[];
   try{pending=JSON.parse(localStorage.getItem(pendingKey)||'[]')||[];}catch(e){}
   if(Array.isArray(pending)&&pending.length){
    var pendingResult=await sb.rpc('sa_birthday_reminders_dismiss',{
     p_username:username,p_password:String(window.__dastyarSessionPassword||''),p_ids:pending
    });
-   if(!pendingResult.error)localStorage.removeItem(pendingKey);
+   if(pendingResult.error)throw pendingResult.error;
+   localStorage.removeItem(pendingKey);
   }
+  /* دریافت فهرست در هر نوبت ۰۷، ۱۸ و ۲۳ تهران حداکثر یک بار انجام می‌شود؛
+     بازشدن مکرر داشبورد یا رندر مجدد، درخواست فهرست تازه تولید نمی‌کند. */
+  var alreadyChecked=false;
+  try{alreadyChecked=localStorage.getItem(dailyCheckKey)===tehranDateKey;}catch(e){}
+  if(alreadyChecked){loadLocal();return;}
   var result=await sb.rpc('sa_birthday_reminders_list',{
    p_username:username,p_password:String(window.__dastyarSessionPassword||'')
   });
@@ -8137,7 +8140,9 @@ async function dismissStudentBirthdayReminders(){
  if(!u||u.role!=='teacher')return;
  var username=String(u.username||''),cacheKey=birthdayReminderCacheKey(username);
  var now=new Date().toISOString();
- if(!window.sb||!navigator.onLine||window.isOffline){
+ var localOnly=false;
+ try{localOnly=!!(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly());}catch(e){}
+ if(!window.sb||!navigator.onLine||window.isOffline||localOnly){
   try{
    var key=birthdayReminderPendingKey(username),pending=JSON.parse(localStorage.getItem(key)||'[]')||[];
    localStorage.setItem(key,JSON.stringify(Array.from(new Set(pending.concat(ids).map(String)))));
@@ -9144,7 +9149,13 @@ async function flushDastyarDashboardRealtimeChanges(){
       var tp=document.querySelector('.page.on'),pid=tp?String(tp.id||'').replace(/^page-/,''):'';
       try{if(pid==='attendance'&&typeof loadAttendance==='function')await loadAttendance(true);else if(pid==='activity'&&typeof loadActivities==='function')await loadActivities(true);else if(pid==='evaluation'&&typeof loadEvals==='function')await loadEvals(true);else if(pid==='discipline'&&typeof renderDisciplineList==='function'){fillDisciplineStudents();renderDisciplineList();}else if(pid==='finance'){if(typeof fillFinanceStudents==='function')fillFinanceStudents();if(typeof renderFinance==='function')renderFinance();}else if(pid==='charts'){if(typeof loadChartStudents==='function')loadChartStudents();if(typeof renderChartView==='function')renderChartView();}else if((pid==='students'||pid==='studentdata')&&typeof renderStudents==='function')renderStudents();}catch(renderError){console.warn('رندر رویداد زنده معلم ناموفق بود؛ نسخه محلی حفظ شد.',renderError);}
     }
-    if(dirty.sa_messages){try{if(typeof renderTeacherNotices==='function')renderTeacherNotices();if(pid==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages();}catch(e){}}
+    if(dirty.sa_messages){try{
+      /* Realtime فقط اعلان تغییر را می‌آورد؛ کش پیام‌های گیرنده را منقضی می‌کنیم
+         تا دقیقاً یک دریافت محدود برای معلم انجام شود، نه انتظار تا چرخه ۵ دقیقه‌ای. */
+      if(window.__urgentServerCache&&String(window.__urgentServerCache.username||'')===String(user&&user.username||''))window.__urgentServerCache.at=0;
+      if(typeof renderTeacherNotices==='function')await renderTeacherNotices();
+      if(pid==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages();
+    }catch(e){}}
     if(dirty.sa_weekly_schedules){try{if(typeof loadWeeklySchedules==='function')await loadWeeklySchedules(true);}catch(e){}}
     if(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback){
       window.__dastyarHomeworkCenterRefreshPending=true;window.__dastyarClasswideHomeworkRefreshPending=true;
