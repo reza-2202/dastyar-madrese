@@ -8751,9 +8751,15 @@ async function syncPendingSchoolDocuments(){
   // هیچ فایل در انتظار بارگذاری نیست؛ بررسی ۶۰۰۰ ردیف سرور در این وضعیت کاملاً غیرضروری است.
   const pendingArchived=archived.filter(function(x){return x&&x.pending_upload&&!isDocumentTombstoned(x.id);});
   if(!pendingArchived.length)return 0;
-  const serverState=await sb.from('sa_documents').select('id,file_name').limit(6000);
-  if(!serverState||serverState.error||!Array.isArray(serverState.data))throw new Error((serverState&&serverState.error&&serverState.error.message)||'بررسی نشانگرهای حذف سرور ناموفق بود؛ برای جلوگیری از بازگشت فایل، ارسال مجدد متوقف شد.');
-  const remoteDeletedIds=new Set(serverState.data.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0;}).map(function(d){return String(d.id);}));
+  // فقط شناسه‌های فایل‌های منتظر ارسال را بررسی کن؛ خواندن ۶۰۰۰ رکورد کل جدول لازم نیست.
+  const pendingIds=Array.from(new Set(pendingArchived.map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean)));
+  const serverRows=[];
+  for(var pendingOffset=0;pendingOffset<pendingIds.length;pendingOffset+=200){
+    const serverState=await sb.from('sa_documents').select('id,file_name').in('id',pendingIds.slice(pendingOffset,pendingOffset+200));
+    if(!serverState||serverState.error||!Array.isArray(serverState.data))throw new Error((serverState&&serverState.error&&serverState.error.message)||'بررسی نشانگرهای حذف فایل‌های در انتظار ناموفق بود؛ برای جلوگیری از بازگشت فایل، ارسال مجدد متوقف شد.');
+    serverRows.push.apply(serverRows,serverState.data);
+  }
+  const remoteDeletedIds=new Set(serverRows.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0;}).map(function(d){return String(d.id);}));
   for(const deletedId of remoteDeletedIds){
     if(pendingArchived.some(function(a){return a&&String(a.id)===deletedId;})){
       setDocumentDeletedTombstone(deletedId);
