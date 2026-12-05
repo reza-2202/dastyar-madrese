@@ -9186,13 +9186,13 @@ function startDashboardDocumentCounterFallback(){
 }
 var __dastyarTeacherDocumentsHydratedFor='';
 async function loadSchoolDocuments(){
-  try{ensureSchoolDocumentRealtimeSync();}catch(e){}
+  if(!window.__dastyarLocalDocumentOnlyRefresh){try{ensureSchoolDocumentRealtimeSync();}catch(e){}}
   const box=document.getElementById('doc-list');
   if(!box)return;
-  box.innerHTML='در حال دریافت فهرست فایل‌ها از سرور…';
-  if(navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
+  box.innerHTML=window.__dastyarLocalDocumentOnlyRefresh?'در حال بازسازی فهرست محلی فایل‌ها…':'در حال دریافت فهرست فایل‌ها از سرور…';
+  if(!window.__dastyarLocalDocumentOnlyRefresh&&navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
   let data=[],remoteDeletedIds=new Set(),serverLoaded=false,serverError='';
-  var teacherLocalOnly=!!((window.__dastyarDeltaBaselinePending||(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))&&Array.isArray(cache.documents));
+  var teacherLocalOnly=!!(window.__dastyarLocalDocumentOnlyRefresh||((window.__dastyarDeltaBaselinePending||(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))&&Array.isArray(cache.documents));
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
     else if(typeof sb!=='undefined'&&sb&&navigator.onLine&&!window.isOffline){
@@ -9345,16 +9345,18 @@ async function deleteSchoolDocument(id,path){
 }
 async function deleteSchoolDocumentCore(id,path,isAdmin){
  if(!confirm(isAdmin?'آیا فایل برای همیشه از فهرست و سرور حذف شود؟':'فایل برای همیشه حذف شود؟'))return;
- const known=(cache.documents||[]).find(function(d){return String(d.id)===String(id);});
+ var known=(cache.documents||[]).find(function(d){return String(d.id)===String(id);});
+ var localOnly=!!(known&&(known.pending_upload||known.local_only_import));
+ if(!localOnly&&window.DastyarOffline&&typeof DastyarOffline.pendingDocuments==='function'){
+  try{var pendingRows=await DastyarOffline.pendingDocuments();localOnly=(pendingRows||[]).some(function(d){return d&&String(d.id)===String(id);});}catch(e){}
+ }
+ if(!localOnly&&window.dastyarDocumentArchive&&typeof dastyarDocumentArchive.all==='function'){
+  try{var archivedRows=await dastyarDocumentArchive.all();var archivedMatch=(archivedRows||[]).find(function(d){return d&&String(d.id)===String(id);});if(archivedMatch&&(archivedMatch.pending_upload||archivedMatch.local_only_import))localOnly=true;}catch(e){}
+ }
  path=path||(known&&known.storage_path)||'';
  if(!path&&known&&known.file_url){
-  try{
-   var fu=String(known.file_url||'');
-   var mm=fu.match(/\/object\/(?:public\/)?teacher-documents\/([^?&#]+)/i)||fu.match(/teacher-documents\/([^?&#]+)/i);
-   if(mm&&mm[1])path=decodeURIComponent(mm[1]);
-  }catch(e){}
+  try{var fu=String(known.file_url||''),mm=fu.match(/\/object\/(?:public\/)?teacher-documents\/([^?&#]+)/i)||fu.match(/teacher-documents\/([^?&#]+)/i);if(mm&&mm[1])path=decodeURIComponent(mm[1]);}catch(e){}
  }
- if(!path){toast('مسیر فایل در اطلاعات موجود نیست؛ برای جلوگیری از باقی ماندن فایل در سرور، حذف انجام نشد.');return;}
  async function finishLocalCleanup(){
   setDocumentDeletedTombstone(id);
   cache.documents=(cache.documents||[]).filter(function(d){return String(d.id)!==String(id);});
@@ -9364,6 +9366,24 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   try{if(typeof removePapersForDoc==='function')removePapersForDoc(id);}catch(e){}
   try{if(typeof window.removeNoticesForDoc==='function')window.removeNoticesForDoc(id);}catch(e){}
  }
+ async function refreshLocalOnly(){
+  try{
+   window.__dastyarLocalOfflineImportActive=true;
+   window.__dastyarLocalDocumentOnlyRefresh=true;
+   if(typeof loadSchoolDocuments==='function')await loadSchoolDocuments();
+   if(typeof renderPaperStats==='function')renderPaperStats();
+   if(typeof renderTeacherNotices==='function')renderTeacherNotices();
+   if(typeof refreshDash==='function')refreshDash();
+  }catch(e){console.warn('به‌روزرسانی محلی فهرست فایل‌ها ناموفق بود',e);}
+  finally{window.__dastyarLocalDocumentOnlyRefresh=false;window.__dastyarLocalOfflineImportActive=false;}
+ }
+ if(localOnly){
+  await finishLocalCleanup();
+  toast('فایل محلی حذف شد؛ چون هنوز در سرور ثبت نشده بود، هیچ درخواست یا صف حذف سروری ایجاد نشد.');
+  await refreshLocalOnly();
+  return;
+ }
+ if(!path){toast('مسیر فایل در اطلاعات موجود نیست؛ برای جلوگیری از باقی ماندن فایل در سرور، حذف انجام نشد.');return;}
  function savePendingDelete(){
   let q=[];try{q=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');}catch(e){q=[];}
   if(!Array.isArray(q))q=[];
@@ -9382,15 +9402,11 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   return;
  }
  try{
-  // اول رکورد را با نشانگر حذف از فهرست مشترک خارج کن؛ شکست حذف باینری نباید حذف ظاهری را متوقف کند.
   await markSchoolDocumentServerDeleted(id);
   await finishLocalCleanup();
   try{
    await removeSchoolDocumentStorageObject(path);
-   try{
-    var completedDeletes=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');
-    if(Array.isArray(completedDeletes))localStorage.setItem('dastyar_pending_document_deletes_v1',JSON.stringify(completedDeletes.filter(function(item){return String(item&&item.id)!==String(id);})));
-   }catch(queueCleanupError){}
+   try{var completedDeletes=JSON.parse(localStorage.getItem('dastyar_pending_document_deletes_v1')||'[]');if(Array.isArray(completedDeletes))localStorage.setItem('dastyar_pending_document_deletes_v1',JSON.stringify(completedDeletes.filter(function(item){return String(item&&item.id)!==String(id);})));}catch(queueCleanupError){}
    toast('فایل و مشخصات آن با موفقیت از سرور حذف شد.');
   }catch(storageError){
    if(!savePendingDelete())throw storageError;
@@ -9402,8 +9418,6 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
  }catch(e){
   console.error('Document deletion',e);
-  // If the server is unavailable or the app is in local-only mode, queue the remote delete and clean up locally.
-  // The tombstone and queue keep the deleted file and its Base64 payload out of subsequent offline exports.
   if(savePendingDelete()){
    await finishLocalCleanup();
    toast('از این دستگاه حذف شد؛ حذف قطعی از سرور پس از اتصال واقعی به‌صورت خودکار تلاش می‌شود.');
@@ -9416,7 +9430,6 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   toast('حذف محلی در صف ذخیره نشد؛ فایل هنوز باقی است. خطا: '+(e.message||e));
  }
 }
-
 async function loadSchoolMessages(){
  const box=document.getElementById('chat-list');if(!box||!sb||!user)return;box.innerHTML='در حال دریافت پیام‌ها...';
  const {data,error}=await sb.from('sa_messages').select('id,kind,sender_name,sender_username,created_at,message_text,audio_url').eq('kind','chat').order('created_at',{ascending:true}).limit(200);
