@@ -4182,7 +4182,7 @@ async function importOfflineTeacherPack(ev){
     if(importedAttendanceMarkers)localStorage.setItem('dastyar_imported_attendance_fingerprints_v1',JSON.stringify(importedAttendanceMarkers));
     /* بسته در این مرحله فقط در حافظه محلی مدیر ثبت می‌شود. هیچ sync، flush، reloadAll یا درخواست شبکه‌ای از مسیر ورود اجرا نمی‌شود. */
     try{if(typeof mergeLocalSchoolCacheIntoMemory==='function')mergeLocalSchoolCacheIntoMemory();}catch(e){}
-    try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
+    try{window.__dastyarLocalOfflineImportActive=true;if(typeof refreshDash==='function')refreshDash();}catch(e){}finally{window.__dastyarLocalOfflineImportActive=false;}
     try{if(window.DastyarOffline&&DastyarOffline.updateBadge)DastyarOffline.updateBadge();}catch(e){}
     var who=pack.teacher.full_name||pack.teacher.username||'معلم';
     var message='بسته آفلاین «'+who+'» فقط در دستگاه مدیر ذخیره شد؛ عملیات محلی: '+queueResult.added+'، ردیف‌های حضور و غیاب محلی: '+attendanceQueueResult.added+'، فایل‌های آرشیوشده: '+pendingDocs.length+'؛ هیچ اطلاعاتی به سرور ارسال نشد.';
@@ -4442,6 +4442,7 @@ async function refreshAdminQaAfterTeacherSync(force){
 /* کارهای شبکه‌ای و پردازش آرشیو داشبورد پس از نمایش اولیه و در زمان بیکاری مرورگر اجرا شوند. */
 var __dastyarDashboardIdleRefreshPending=false;
 function scheduleDastyarDashboardBackgroundRefresh(){
+  if(window.__dastyarLocalOfflineImportActive)return;
   if(user&&user.role==='teacher')return;
   if(__dastyarDashboardIdleRefreshPending)return;
   __dastyarDashboardIdleRefreshPending=true;
@@ -4468,11 +4469,11 @@ function refreshDash(){
   // Keep the dashboard refresh synchronous and data-authoritative, but walk each
   // large cache collection once and reuse role-scoped indexes throughout.
   try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
-  scheduleDastyarDashboardBackgroundRefresh();
+  if(!window.__dastyarLocalOfflineImportActive)scheduleDastyarDashboardBackgroundRefresh();
   try{if(typeof renderSmartReminders==='function')renderSmartReminders();}catch(e){}
   var students=typeof myStudents==='function'?myStudents():(cache.students||[]);
   var classes=typeof myClasses==='function'?myClasses():(cache.classes||[]);
-  if(navigator.onLine&&sb&&!students.length&&typeof ensureStudentsFromServer==='function'){
+  if(!window.__dastyarLocalOfflineImportActive&&navigator.onLine&&sb&&!students.length&&typeof ensureStudentsFromServer==='function'){
     ensureStudentsFromServer().then(function(n){if(n>0){try{refreshDash();}catch(e){}}});
   }
   var allStudents=cache.students||[];
