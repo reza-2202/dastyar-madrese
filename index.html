@@ -18218,10 +18218,15 @@ async function applyDeltaPage(events){
   found.forEach(function(row){if(row&&row[cfg.pk]!=null)byId[String(row[cfg.pk])]=row});
   items.forEach(function(item){
    var row=byId[item.id];
-   if(item.op==='DELETE'||!row){
+   if(item.op==='DELETE'){
     if(removeCacheRow(cfg.key,cfg.pk,item.id))changed=true;
     if(table==='sa_students')removeStudentDependents(item.id);
     return;
+   }
+   if(!row){
+    // A missing SELECT result is not proof of deletion (RLS, transient visibility,
+    // or a replication race can hide a row). Do not advance the cursor past it.
+    throw new Error('Delta row is not visible for '+table+'/'+item.id+'; cursor retained for safe retry');
    }
    if(table==='sa_documents'&&String(row.file_name||'').indexOf('__DASTYAR_DELETED__:')===0){
     if(removeCacheRow(cfg.key,cfg.pk,item.id))changed=true;
