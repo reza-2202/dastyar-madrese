@@ -43,11 +43,12 @@ const context = {
   },
   indexedDB: {}
 };
-vm.runInNewContext(fs.readFileSync("sw.js", "utf8"), context, { filename: "sw.js" });
+const source = fs.readFileSync("sw.js", "utf8");
+vm.runInNewContext(source, context, { filename: "sw.js" });
 
-async function dispatch(request) {
+async function dispatch(request, targetListeners = listeners) {
   let responsePromise;
-  listeners.fetch({
+  targetListeners.fetch({
     request,
     respondWith(promise) { responsePromise = Promise.resolve(promise); },
     waitUntil() {}
@@ -57,23 +58,28 @@ async function dispatch(request) {
 }
 
 (async () => {
+  let installPromise;
+  listeners.install({ waitUntil(promise) { installPromise = Promise.resolve(promise); } });
+  await installPromise;
   const shellUrl = origin + "/dastyar-madrese/index.html";
-  entries.set(shellUrl, new Response("cached-shell"));
+  const rootUrl = origin + "/dastyar-madrese/";
+  assert.ok(entries.has(shellUrl), "install should precache the canonical HTML shell");
+  assert.ok(!entries.has(rootUrl), "install should not download the same HTML shell twice");
+  assert.equal(fetchCalls, 5, "install should fetch only the five distinct shell resources");
 
   const beforeNavigation = fetchCalls;
   const navigation = await dispatch({
-    url: origin + "/dastyar-madrese/",
+    url: rootUrl,
     method: "GET",
     mode: "navigate"
   });
-  assert.equal(await navigation.text(), "cached-shell");
+  assert.equal(await navigation.text(), "network:" + shellUrl);
   assert.equal(fetchCalls, beforeNavigation, "cached app launch must not download HTML again");
 
   const assetUrl = origin + "/dastyar-madrese/icon-192.png";
-  entries.set(assetUrl, new Response("cached-icon"));
   const beforeAsset = fetchCalls;
   const asset = await dispatch({ url: assetUrl, method: "GET", mode: "no-cors" });
-  assert.equal(await asset.text(), "cached-icon");
+  assert.equal(await asset.text(), "network:" + assetUrl);
   assert.equal(fetchCalls, beforeAsset, "cached same-origin assets must be served locally");
 
   const missingUrl = origin + "/dastyar-madrese/new-asset.js";
@@ -82,36 +88,46 @@ async function dispatch(request) {
   assert.equal(fetchCalls, beforeAsset + 1, "cache miss should fetch exactly once");
   assert.ok(entries.has(missingUrl), "successful network response should be cached");
 
-  const failedContext = Object.assign({}, context, {
-    fetch: async () => { throw new Error("offline"); }
-  });
+  const offlineEntries = new Map();
+  const offlineCache = {
+    async match(key) {
+      const response = offlineEntries.get(normalize(key));
+      return response ? response.clone() : undefined;
+    },
+    async put(key, response) { offlineEntries.set(normalize(key), response.clone()); }
+  };
   const failedListeners = {};
-  failedContext.self = Object.assign({}, context.self, {
-    addEventListener(name, fn) { failedListeners[name] = fn; }
-  });
-  vm.runInNewContext(fs.readFileSync("sw.js", "utf8"), failedContext, { filename: "sw-offline-test.js" });
-  let offlineResponse;
-  failedListeners.fetch({
-    request: { url: origin + "/dastyar-madrese/", method: "GET", mode: "navigate" },
-    respondWith(promise) { offlineResponse = Promise.resolve(promise); },
-    waitUntil() {}
-  });
-  assert.equal((await offlineResponse).status, 503, "uncached offline navigation should return a controlled fallback");
+  const failedContext = {
+    URL, Response, Request, Promise, Date, Math, console,
+    fetch: async () => { throw new Error("offline"); },
+    caches: { async open() { return offlineCache; } },
+    self: {
+      location: { origin },
+      addEventListener(name, fn) { failedListeners[name] = fn; },
+      async skipWaiting() {},
+      clients: { async claim() {} }
+    },
+    indexedDB: {}
+  };
+  vm.runInNewContext(source, failedContext, { filename: "sw-offline-test.js" });
+  const offlineResponse = await dispatch({
+    url: rootUrl,
+    method: "GET",
+    mode: "navigate"
+  }, failedListeners);
+  assert.equal(offlineResponse.status, 503, "uncached offline navigation should return a controlled fallback");
 
   let activationPromise;
-  listeners.activate({
-    waitUntil(promise) { activationPromise = Promise.resolve(promise); }
-  });
+  listeners.activate({ waitUntil(promise) { activationPromise = Promise.resolve(promise); } });
   await activationPromise;
   assert.deepEqual(deletedCaches, ["dastyar-shell-old"], "activation must preserve caches owned by other apps");
 
-  const source = fs.readFileSync("sw.js", "utf8");
   assert.ok(source.includes("handleSharedInboxPost"), "Share Target handler must remain present");
   assert.ok(source.includes("dastyar_shared_inbox_pending"), "Share Target IndexedDB store must remain present");
   assert.ok(source.includes("searchParams.has('share-target')"), "Share Target route must remain present");
   assert.ok(source.includes("key.indexOf('dastyar-shell-') === 0"), "activation cleanup must be limited to Dastyar cache names");
 
-  console.log("PWA cache-first egress tests passed (cache hit, cache miss, offline fallback, safe cache cleanup, Share Target preservation).");
+  console.log("PWA cache-first egress tests passed (precache, cache hit, cache miss, offline fallback, safe cache cleanup, Share Target preservation).");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
