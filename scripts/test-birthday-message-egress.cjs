@@ -26,11 +26,11 @@ const clock = source.slice(clockStart, clockEnd);
 assert(/timeZone:'Asia\/Tehran'/.test(clock), 'Birthday schedule must use Tehran local time.');
 assert(/clock\.hour===7&&clock\.minute>=5/.test(clock), 'Birthday timer must stop scheduling after 07:00.');
 const migration = fs.readFileSync('supabase/migrations/20261205150114_birthday_reminders_once_daily.sql', 'utf8');
-assert(/cron\\.alter_job\\(1, '30 3 \\* \\* \\*'/.test(migration), 'Database cron must run only once at 03:30 UTC (07:00 Tehran).');
-assert(!/UPDATE\\s+cron\\.job/i.test(migration), 'Cron migration must use the supported pg_cron API.');
-assert(/v_jobs <> 1/.test(migration), 'Cron migration must fail safely unless exactly one expected job exists.');
+assert(migration.includes("cron.alter_job(1, '30 3 * * *'"), 'Database cron must run only once at 03:30 UTC (07:00 Tehran).');
+assert(!migration.includes('UPDATE cron.job'), 'Cron migration must use the supported pg_cron API.');
+assert(migration.includes('v_jobs <> 1'), 'Cron migration must fail safely unless exactly one expected job exists.');
 const rollback = fs.readFileSync('supabase/rollback/20261205150114_birthday_reminders_once_daily.sql', 'utf8');
-assert(/cron\\.alter_job\\(1, '30 3,14,19 \\* \\* \\*'/.test(rollback), 'Rollback must restore the previous three-run schedule.');
+assert(rollback.includes("cron.alter_job(1, '30 3,14,19 * * *'"), 'Rollback must restore the previous three-run schedule.');
 
 const dismissStart = source.indexOf('async function dismissStudentBirthdayReminders(){');
 const dismissEnd = source.indexOf('function checkUpcomingStudentBirthdays(){', dismissStart);
