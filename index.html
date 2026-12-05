@@ -2078,7 +2078,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="fg"><label>پیام نوشتاری</label><textarea id="chat-text" placeholder="پیام خود را بنویسید..." rows="3"></textarea></div>
 <button class="btn primary" onclick="sendSchoolMessage()">ارسال پیام</button>
 <div style="margin-top:14px"><button class="btn" id="voice-start" onclick="startVoiceMessage()">🎙️ ضبط پیام صوتی</button> <button class="btn" disabled="" id="voice-stop" onclick="stopVoiceMessage()">⏹ پایان ضبط</button><span class="muted" id="voice-status"></span></div>
-<button class="btn" onclick="loadSchoolMessages()" style="margin-top:12px">به‌روزرسانی پیام‌ها</button>
+<button class="btn" onclick="loadSchoolMessages('manual')" style="margin-top:12px">به‌روزرسانی پیام‌ها</button>
 </div>
 </div>
 <div class="page" id="page-weekly">
@@ -9117,6 +9117,7 @@ function applyTeacherRealtimeEvents(events){
 function queueDastyarDashboardRealtimeRefresh(table,payload){
   if(!table)return;
   __dastyarDashboardRealtimeDirtyTables[table]=true;
+   if(table==='sa_messages'){window.__dastyarMessagesCacheDirty=true;window.__dastyarMessagesChangeSeq=(Number(window.__dastyarMessagesChangeSeq)||0)+1;}
   if(payload&&user&&user.role==='teacher'){if(!__dastyarTeacherRealtimeEvents[table])__dastyarTeacherRealtimeEvents[table]=[];__dastyarTeacherRealtimeEvents[table].push(payload);if(__dastyarTeacherRealtimeEvents[table].length>500)__dastyarTeacherRealtimeEvents[table]=__dastyarTeacherRealtimeEvents[table].slice(-500);}
   if(__dastyarDocumentsRealtimeRefreshTimer)clearTimeout(__dastyarDocumentsRealtimeRefreshTimer);
   __dastyarDocumentsRealtimeRefreshTimer=setTimeout(flushDastyarDashboardRealtimeChanges,350);
@@ -9160,7 +9161,7 @@ async function flushDastyarDashboardRealtimeChanges(){
          تا دقیقاً یک دریافت محدود برای معلم انجام شود، نه انتظار تا چرخه ۵ دقیقه‌ای. */
       if(window.__urgentServerCache&&String(window.__urgentServerCache.username||'')===String(user&&user.username||''))window.__urgentServerCache.at=0;
       if(typeof renderTeacherNotices==='function')await renderTeacherNotices();
-      if(pid==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages();
+      if(pid==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages('event');
     }catch(e){}}
     if(dirty.sa_weekly_schedules){try{if(typeof loadWeeklySchedules==='function')await loadWeeklySchedules(true);}catch(e){}}
     if(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback){
@@ -9213,7 +9214,7 @@ async function flushDastyarDashboardRealtimeChanges(){
       else if(pageId==='evaluation'&&typeof loadEvals==='function')await loadEvals(true);
       else if(pageId==='finance'){if(typeof fillFinanceStudents==='function')fillFinanceStudents();if(typeof renderFinance==='function')renderFinance();}
       else if(pageId==='studentfile'&&typeof searchStudentFile==='function')searchStudentFile();
-      else if(pageId==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages();
+      else if(pageId==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages('event');
       else if(pageId==='homework'&&(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback)){
         window.__dastyarHomeworkCenterRefreshPending=true;window.__dastyarClasswideHomeworkRefreshPending=true;
         if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);
@@ -9579,13 +9580,43 @@ async function deleteSchoolDocumentCore(id,path,isAdmin){
   toast('حذف محلی در صف ذخیره نشد؛ فایل هنوز باقی است. خطا: '+(e.message||e));
  }
 }
-async function loadSchoolMessages(){
- const box=document.getElementById('chat-list');if(!box||!sb||!user)return;box.innerHTML='در حال دریافت پیام‌ها...';
- const {data,error}=await sb.from('sa_messages').select('id,kind,sender_name,sender_username,created_at,message_text,audio_url').eq('kind','chat').order('created_at',{ascending:true}).limit(200);
- if(error){box.textContent='خطا در دریافت پیام‌ها: '+error.message;return;}
- if(!data||!data.length){box.textContent='هنوز پیامی ثبت نشده است.';return;}
- box.innerHTML=data.map(m=>{const canDelete=user.role==='admin'||m.sender_username===user.username;return '<div class="card" style="margin:8px 0"><b>'+escHtml(m.sender_name||m.sender_username||'کاربر')+'</b><small> — '+escHtml(m.created_at?new Date(m.created_at).toLocaleString('fa-IR'):'')+'</small><p style="white-space:pre-wrap">'+escHtml(m.message_text||'')+'</p>'+(m.audio_url?'<audio controls src="'+escHtml(m.audio_url)+'" style="width:100%"></audio>':'')+(canDelete?'<button class="btn btn-o btn-sm" style="margin-top:8px;color:#b91c1c" onclick="deleteSchoolMessage(\''+String(m.id).replace(/'/g,'')+'\')">🗑️ حذف پیام</button>':'')+'</div>';}).join('');box.scrollTop=box.scrollHeight;
-}
+function schoolMessagesCacheKey(){
+  return 'dastyar_school_messages_cache_v1:'+String(user&&user.role||'')+':'+String(user&&(user.username||user.full_name)||'');
+ }
+ function renderSchoolMessages(data,box){
+  if(!Array.isArray(data)||!data.length){box.textContent='هنوز پیامی ثبت نشده است.';return;}
+  box.innerHTML=data.map(m=>{const canDelete=user.role==='admin'||m.sender_username===user.username;return '<div class="card" style="margin:8px 0"><b>'+escHtml(m.sender_name||m.sender_username||'کاربر')+'</b><small> — '+escHtml(m.created_at?new Date(m.created_at).toLocaleString('fa-IR'):'')+'</small><p style="white-space:pre-wrap">'+escHtml(m.message_text||'')+'</p>'+(m.audio_url?'<audio controls src="'+escHtml(m.audio_url)+'" style="width:100%"></audio>':'')+(canDelete?'<button class="btn btn-o btn-sm" style="margin-top:8px;color:#b91c1c" onclick="deleteSchoolMessage(\''+String(m.id).replace(/'/g,'')+'\')">🗑️ حذف پیام</button>':'')+'</div>';}).join('');
+  box.scrollTop=box.scrollHeight;
+ }
+ async function loadSchoolMessages(forceMode){
+  const box=document.getElementById('chat-list');if(!box||!user)return;
+  var key=schoolMessagesCacheKey(),cachedRows=[],cachedAt=0;
+  try{var saved=JSON.parse(localStorage.getItem(key)||'{}');if(saved&&Array.isArray(saved.rows)){cachedRows=saved.rows;cachedAt=Number(saved.at)||0;}}catch(e){}
+  var now=Date.now(),force=!!forceMode,manual=forceMode==='manual',changeSeq=Number(window.__dastyarMessagesChangeSeq)||0;
+  var dirty=window.__dastyarMessagesCacheDirty===true,retryAt=Number(window.__dastyarMessagesRetryAt)||0;
+  function showCached(){renderSchoolMessages(cachedRows,box);}
+  if(!force&&!dirty&&cachedAt&&now-cachedAt<300000){showCached();return;}
+  if(!manual&&retryAt>now){showCached();return;}
+  if(!sb||!navigator.onLine||window.isOffline||(!manual&&!forceMode&&window.__dastyarDeltaBaselinePending)||(!manual&&!forceMode&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){
+   showCached();return;
+  }
+  box.innerHTML='در حال دریافت پیام‌ها...';
+  try{
+   const {data,error}=await sb.from('sa_messages').select('id,kind,sender_name,sender_username,created_at,message_text,audio_url').eq('kind','chat').order('created_at',{ascending:true}).limit(200);
+   if(error)throw error;
+   var rows=Array.isArray(data)?data:[];
+   try{localStorage.setItem(key,JSON.stringify({at:Date.now(),rows:rows}));}catch(e){}
+   window.__dastyarMessagesRetryAt=0;
+   if(Number(window.__dastyarMessagesChangeSeq||0)===changeSeq)window.__dastyarMessagesCacheDirty=false;
+   else window.__dastyarMessagesCacheDirty=true;
+   renderSchoolMessages(rows,box);
+  }catch(error){
+   window.__dastyarMessagesRetryAt=Date.now()+60000;
+   window.__dastyarMessagesCacheDirty=true;
+   if(cachedAt||cachedRows.length)showCached();
+   else box.textContent='خطا در دریافت پیام‌ها: '+(error&&error.message||error);
+  }
+ }
 async function deleteSchoolMessage(id){
  if(!user||!sb){toast('ابتدا وارد شوید');return;}
  if(!confirm('این پیام برای همیشه حذف شود؟'))return;
@@ -9593,13 +9624,13 @@ async function deleteSchoolMessage(id){
  if(user.role!=='admin')q=q.eq('sender_username',user.username);
  const {error}=await q;
  if(error){toast('حذف انجام نشد؛ مجوز حذف جدول پیام‌ها را بررسی کنید: '+error.message);return;}
- toast('پیام حذف شد');await loadSchoolMessages();
+ toast('پیام حذف شد');await loadSchoolMessages('mutation');
 }
 async function sendSchoolMessage(audioUrl=null){
  if(!user||!sb){toast('ابتدا وارد شوید');return;}const txt=document.getElementById('chat-text').value.trim();if(!txt&&!audioUrl){toast('متن یا پیام صوتی لازم است');return;}
  const row={id:uid(),sender_name:user.full_name||user.username,sender_username:user.username,sender_role:user.role,message_text:txt,audio_url:audioUrl};
  const {error}=await sb.from('sa_messages').insert(row);if(error){toast('خطا در ارسال پیام: '+error.message);return;}
- document.getElementById('chat-text').value='';toast('پیام ارسال شد');loadSchoolMessages();
+ document.getElementById('chat-text').value='';toast('پیام ارسال شد');loadSchoolMessages('mutation');
 }
 async function startVoiceMessage(){
  if(!navigator.mediaDevices||!window.MediaRecorder){toast('ضبط صدا در این مرورگر پشتیبانی نمی‌شود');return;}
@@ -18658,7 +18689,7 @@ async function refreshDeltaUi(result){
   // Invalidate the longer-lived inbox cache on an actual server change.
   try{if(window.__urgentServerCache)window.__urgentServerCache.at=0}catch(e){}
   try{if(typeof renderTeacherNotices==='function')renderTeacherNotices()}catch(e){}
-  if(pageId==='chat'&&typeof loadSchoolMessages==='function'){try{await loadSchoolMessages()}catch(e){}}
+  if(pageId==='chat'&&typeof loadSchoolMessages==='function'){try{await loadSchoolMessages('event')}catch(e){}}
  }
  if(s.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements()}catch(e){}}
  if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function'){try{refreshSharedInboxPanels()}catch(e){}}
