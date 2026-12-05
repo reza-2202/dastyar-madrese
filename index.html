@@ -18209,8 +18209,13 @@ async function applyDeltaPage(events){
  await Promise.all(work);
  return {changed:changed,special:special};
 }
+var deltaUiTimer=null;
 async function refreshDeltaUi(result){
  var page=document.querySelector('.page.on'),pageId=page?String(page.id||'').replace(/^page-/,''):'';
+ if(result.changed&&(window.__dastyarFastNavigation||(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850))){
+  if(!deltaUiTimer)deltaUiTimer=setTimeout(function(){deltaUiTimer=null;refreshDeltaUi(result)},900);
+  return;
+ }
  if(result.changed){
   try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache()}catch(e){}
   try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
@@ -18367,6 +18372,13 @@ if(typeof originalLogin==='function')window.doLogin=async function(){
  await loadLocalSnapshot();
  return originalLogin.apply(this,arguments);
 };
+if(!window.__dastyarDeltaRecoveryTimer&&typeof setInterval==='function'){
+ window.__dastyarDeltaRecoveryTimer=setInterval(function(){
+  if(!user||user.role!=='teacher'||!sb||!navigator.onLine||window.isOffline||document.visibilityState!=='visible'||!window.__dastyarDeltaSyncReady)return;
+  if(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850)return;
+  syncDelta();
+ },600000);
+}
 console.info('[دستیار] همگام‌سازی افزایشی پایدار آماده است.');
 })();
 </script>
