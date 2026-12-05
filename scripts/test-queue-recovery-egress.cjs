@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
-const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)].map(match => match[2] || '');
+const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].map(match => match[2] || '');
 const core = scripts.find(source => source.includes('Supabase-compatible REST client'));
 if (!core) throw new Error('Offline REST client script was not found.');
 
