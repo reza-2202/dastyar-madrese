@@ -9153,12 +9153,15 @@ async function flushDastyarDashboardRealtimeChanges(){
       else if(pageId==='finance'){if(typeof fillFinanceStudents==='function')fillFinanceStudents();if(typeof renderFinance==='function')renderFinance();}
       else if(pageId==='studentfile'&&typeof searchStudentFile==='function')searchStudentFile();
       else if(pageId==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages();
-      else if(pageId==='homework'){
+      else if(pageId==='homework'&&(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback)){
+        window.__dastyarHomeworkCenterRefreshPending=true;window.__dastyarClasswideHomeworkRefreshPending=true;
         if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);
         if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true);
       }else if(pageId==='charts'){if(typeof loadChartStudents==='function')loadChartStudents();if(typeof renderChartView==='function')renderChartView();}
       if(dirty.sa_achievements&&typeof window.refreshStudentAchievements==='function')await window.refreshStudentAchievements();
-      if((dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback)&&pageId!=='homework'&&typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);
+      if((dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback)&&pageId!=='homework'){
+        window.__dastyarHomeworkCenterRefreshPending=true;window.__dastyarClasswideHomeworkRefreshPending=true;
+      }
       try{if(typeof refreshSharedInboxPanels==='function')refreshSharedInboxPanels(!!dirty.sa_shared_inbox_files);}catch(e){}
     }else{
       // معلم فقط داده‌های مجاز و مرتبط با بخش بازشده را تازه می‌کند؛ reloadAll اجرا نمی‌شود.
@@ -9170,9 +9173,12 @@ async function flushDastyarDashboardRealtimeChanges(){
         if(dirty.sa_messages&&typeof renderTeacherNotices==='function')renderTeacherNotices();
       }
       if(pageId==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages();
-      if(pageId==='homework'){
+      if(pageId==='homework'&&(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback)){
+        window.__dastyarHomeworkCenterRefreshPending=true;window.__dastyarClasswideHomeworkRefreshPending=true;
         if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);
         if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true);
+      }else if(dirty.sa_homework_tasks||dirty.sa_homework_feedback||dirty.sa_class_homework||dirty.sa_class_homework_feedback){
+        window.__dastyarHomeworkCenterRefreshPending=true;window.__dastyarClasswideHomeworkRefreshPending=true;
       }
       if(dirty.sa_achievements&&typeof window.refreshStudentAchievements==='function')await window.refreshStudentAchievements();
     }
@@ -17238,9 +17244,9 @@ async function loadCenter(force){
  else if(u.role==='teacher'&&cls.length)sel.value=String(cls[0].id);
  else if(u.role!=='teacher')sel.value='all';
  if(!document.getElementById('hw-date').value)document.getElementById('hw-date').value=isoToJalaliInput(tomorrowIso());
- if(force||!state.loadedAt||Date.now()-state.loadedAt>30000){
+ if(force||window.__dastyarHomeworkCenterRefreshPending||!state.loadedAt||Date.now()-state.loadedAt>30000){
   state.loading=true;var root=document.getElementById('hw-list');if(root)root.innerHTML='<div class="empty">در حال دریافت تکالیف و بازخوردها…</div>';
-  try{await queryHomework(classIds);}
+  try{await queryHomework(classIds);window.__dastyarHomeworkCenterRefreshPending=false;}
   catch(e){console.warn('Homework center load failed',e);if(root)root.innerHTML='<div class="card" style="background:#fff7ed;color:#9a3412">دریافت اطلاعات ناموفق بود: '+esc(e&&e.message||e)+'</div>';state.loading=false;return;}
   state.loading=false;
  }
@@ -18162,7 +18168,7 @@ function mount(){
 async function load(force){
  var box=document.getElementById('classwide-homework-panel');if(!box||state.loading)return;
  var classId=box.querySelector('#ch-class').value;if(!classId)return;
- if(!force&&state.classId===String(classId)&&state.loadedAt&&Date.now()-state.loadedAt<20000){render();return}
+ if(!force&&!window.__dastyarClasswideHomeworkRefreshPending&&state.classId===String(classId)&&state.loadedAt&&Date.now()-state.loadedAt<20000){render();return}
  var client=dbNow(),root=box.querySelector('#ch-list');if(!client||!navigator.onLine||window.isOffline){root.innerHTML='<div class="empty">برای دریافت و ثبت سوابق تکالیف گروهی، اتصال اینترنت لازم است.</div>';return}
  state.loading=true;root.innerHTML='<div class="empty">در حال دریافت سوابق کلاس…</div>';
  try{
@@ -18172,7 +18178,7 @@ async function load(force){
   ]);
   if(results[0].error)throw results[0].error;if(results[1].error)throw results[1].error;
   state.tasks=Array.isArray(results[0].data)?results[0].data:[];state.feedback=Array.isArray(results[1].data)?results[1].data:[];
-  state.classId=String(classId);state.loadedAt=Date.now();render();
+  state.classId=String(classId);state.loadedAt=Date.now();window.__dastyarClasswideHomeworkRefreshPending=false;render();
  }catch(e){root.innerHTML='<div class="card" style="background:#fff7ed;color:#9a3412">دریافت سوابق ناموفق بود: '+esc(e.message||e)+'</div>'}
  finally{state.loading=false}
 }
@@ -18544,8 +18550,12 @@ async function refreshDeltaUi(result){
  var s=result.special||{};
  if(s.sa_weekly_schedules&&typeof loadWeeklySchedules==='function'){try{await loadWeeklySchedules(true)}catch(e){}}
  if((s.sa_homework_tasks||s.sa_homework_feedback||s.sa_class_homework||s.sa_class_homework_feedback)){
-  try{if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true)}catch(e){}
-  try{if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true)}catch(e){}
+  window.__dastyarHomeworkCenterRefreshPending=true;
+  window.__dastyarClasswideHomeworkRefreshPending=true;
+  if(pageId==='homework'){
+   try{if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true)}catch(e){}
+   try{if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true)}catch(e){}
+  }
  }
  if(s.sa_messages){
   try{if(typeof renderTeacherNotices==='function')renderTeacherNotices()}catch(e){}
