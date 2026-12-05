@@ -3198,7 +3198,7 @@ async function doLogin(){
         await reloadAll();
         try{ if(typeof mergeLocalSchoolCacheIntoMemory==='function') mergeLocalSchoolCacheIntoMemory(); }catch(e){}
         try{ if(navigator.onLine&&typeof flushPendingAttendanceToServer==='function') await flushPendingAttendanceToServer(); }catch(e){}
-        if(typeof loadSchoolDocuments==='function') await loadSchoolDocuments();
+        if(typeof loadSchoolDocuments==='function'&&user.role!=='teacher') await loadSchoolDocuments();
         if(typeof ensureStudentsFromServer==='function') await ensureStudentsFromServer();
         // پس از تکمیل بارگذاری فهرست دانش‌آموزان، سوابق قبلی پرسش‌وپاسخ و آزمون را نیز یکپارچه کن.
         try{
@@ -8999,6 +8999,7 @@ function startDashboardDocumentCounterFallback(){
     refreshDashboardDocumentCache();
   },600000);
 }
+var __dastyarTeacherDocumentsHydratedFor='';
 async function loadSchoolDocuments(){
   try{ensureSchoolDocumentRealtimeSync();}catch(e){}
   const box=document.getElementById('doc-list');
@@ -9006,8 +9007,10 @@ async function loadSchoolDocuments(){
   box.innerHTML='در حال دریافت فهرست فایل‌ها از سرور…';
   if(navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
   let data=[],remoteDeletedIds=new Set(),serverLoaded=false,serverError='';
+  var teacherLocalOnly=!!(user&&user.role==='teacher'&&String(user.username||'')===__dastyarTeacherDocumentsHydratedFor);
   try{
-    if(typeof sb!=='undefined'&&sb){
+    if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
+    else if(typeof sb!=='undefined'&&sb){
       // ابتدا همه ردیف‌ها را می‌خوانیم؛ فیلتر معلم پس از دریافت و بر اساس کلاس مجاز + هویت انجام می‌شود.
       var allRows=[], from=0, pageSize=200, fetchOk=false, lastErr='';
       for(var page=0; page<30; page++){
@@ -9024,6 +9027,7 @@ async function loadSchoolDocuments(){
       }
       if(fetchOk){
         serverLoaded=true;data=allRows.slice();
+        if(user&&user.role==='teacher')__dastyarTeacherDocumentsHydratedFor=String(user.username||'');
         data.forEach(function(d){if(d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0)remoteDeletedIds.add(String(d.id));});
         data=data.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')!==0;});
       }else serverError=lastErr||'پاسخ معتبر از جدول اسناد دریافت نشد';
