@@ -4264,14 +4264,24 @@ async function fetchTeacherScopedDocuments(){
   var names=[user.full_name].concat((classes||[]).map(function(c){return c&&c.teacher_name||'';})).map(function(x){return String(x||'').trim();}).filter(Boolean);
   usernames=Array.from(new Set(usernames));names=Array.from(new Set(names));
   if(!classIds.length&&!usernames.length&&!names.length)return {data:null,error:{message:'Teacher identity and assigned classes are unavailable; full-table document fetch is blocked.'}};
-  var requests=[];
-  if(classIds.length)requests.push(sb.from('sa_documents').select('*').in('class_id',classIds).order('uploaded_at',{ascending:false}));
-  if(usernames.length)requests.push(sb.from('sa_documents').select('*').in('teacher_username',usernames).order('uploaded_at',{ascending:false}));
-  if(names.length)requests.push(sb.from('sa_documents').select('*').in('teacher_name',names).order('uploaded_at',{ascending:false}));
-  var results=await Promise.all(requests),byId=new Map();
+  var factories=[];
+  if(classIds.length)factories.push(function(){return sb.from('sa_documents').select('*').in('class_id',classIds).order('uploaded_at',{ascending:false});});
+  if(usernames.length)factories.push(function(){return sb.from('sa_documents').select('*').in('teacher_username',usernames).order('uploaded_at',{ascending:false});});
+  if(names.length)factories.push(function(){return sb.from('sa_documents').select('*').in('teacher_name',names).order('uploaded_at',{ascending:false});});
+  async function readScoped(factory){
+    var rows=[],pageSize=200;
+    for(var page=0;page<30;page++){
+      var result=await factory().range(page*pageSize,(page+1)*pageSize-1);
+      if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query returned an invalid response.'}};
+      rows=rows.concat(result.data);
+      if(result.data.length<pageSize)return {data:rows,error:null};
+    }
+    return {data:null,error:{message:'Scoped teacher document result exceeded the 6000-row safety limit; local cache was preserved.'}};
+  }
+  var results=await Promise.all(factories.map(readScoped)),byId=new Map();
   for(var i=0;i<results.length;i++){
     var result=results[i];
-    if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query returned an invalid response.'}};
+    if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query failed.'}};
     result.data.forEach(function(row){if(row&&row.id!=null)byId.set(String(row.id),row);});
   }
   return {data:Array.from(byId.values()),error:null,scoped:true};
