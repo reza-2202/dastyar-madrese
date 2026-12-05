@@ -8,6 +8,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/rollback/**"
       - "scripts/test-delta-token-teacher-scope.cjs"
+      - "scripts/test-homework-egress-scope.cjs"
   push:
     branches:
       - main
@@ -68,6 +69,8 @@ jobs:
           NODE
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
+      - name: Test homework egress class scoping
+        run: node scripts/test-homework-egress-scope.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
