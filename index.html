@@ -1514,7 +1514,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
   <button type="button" class="btn btn-o btn-sm" onclick="sifCreateTeacherCode()">ساخت کد ارسال برای معلم</button>
   <div id="shared-manager-teacher-code-result" style="display:none;margin-top:8px;padding:10px;border:1px dashed #8b5cf6;border-radius:10px;background:#fff;direction:rtl"></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 8px">
-   <button type="button" class="btn btn-p btn-sm" onclick="sifLoadSharedFiles()">🔄 دریافت فهرست فایل‌ها</button>
+   <button type="button" class="btn btn-p btn-sm" onclick="sifLoadSharedFiles(true)">🔄 دریافت فهرست فایل‌ها</button>
   </div>
   <div id="shared-manager-files-list" class="meta">برای مشاهده فایل‌های دریافتی، دکمه دریافت فهرست را بزنید.</div>
   <p id="shared-inbox-manager-status" class="meta" role="status" style="margin-top:8px"></p>
@@ -4629,7 +4629,7 @@ function loadStudentPhotosMap(){try{return JSON.parse(localStorage.getItem('dast
 function saveStudentPhotoLocal(id,dataUrl){var m=loadStudentPhotosMap();id=String(id||'');if(!id)return;if(dataUrl)m[id]=dataUrl;else delete m[id];try{localStorage.setItem('dastyar_student_photos_v1',JSON.stringify(m));}catch(e){console.warn('photo local save',e);}}
 function applyStudentPhotosFromLocal(){var m=loadStudentPhotosMap();(cache.students||[]).forEach(function(s){if(s&&!s.photo&&m[String(s.id)])s.photo=m[String(s.id)];});}
 var studentPhotoSessionToken='';
-async function ensureStudentPhotoSession(){if(studentPhotoSessionToken)return studentPhotoSessionToken;if(!navigator.onLine||!sb||!user||!window.__dastyarSessionPassword)return '';var result=await sb.rpc('issue_sa_student_photo_token',{p_username:String(user.username||user.full_name||''),p_password:String(window.__dastyarSessionPassword||'')});if(result&&result.error)throw new Error(result.error.message||'دریافت دسترسی عکس ناموفق بود');studentPhotoSessionToken=String(result&&result.data||'');if(studentPhotoSessionToken.length<48)throw new Error('نشست عکس معتبر دریافت نشد');return studentPhotoSessionToken;}
+async function ensureStudentPhotoSession(){if(studentPhotoSessionToken)return studentPhotoSessionToken;if(!navigator.onLine||window.isOffline||!sb||!user||!window.__dastyarSessionPassword)return '';var result=await sb.rpc('issue_sa_student_photo_token',{p_username:String(user.username||user.full_name||''),p_password:String(window.__dastyarSessionPassword||'')});if(result&&result.error)throw new Error(result.error.message||'دریافت دسترسی عکس ناموفق بود');studentPhotoSessionToken=String(result&&result.data||'');if(studentPhotoSessionToken.length<48)throw new Error('نشست عکس معتبر دریافت نشد');return studentPhotoSessionToken;}
 async function studentPhotoJson(action,extra){var token=await ensureStudentPhotoSession();if(!token)throw new Error('برای همگام‌سازی عکس‌ها اتصال اینترنت لازم است');var res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action,token:token},extra||{}))});var data={};try{data=await res.json();}catch(e){}if(!res.ok||!data.ok)throw new Error(data.error||('خطای سرور عکس: '+res.status));return data;}
 async function studentPhotoUpload(studentId,blob){var token=await ensureStudentPhotoSession();if(!token)throw new Error('نشست عکس فعال نیست');var form=new FormData();form.append('token',token);form.append('student_id',String(studentId));form.append('file',blob,'student-photo.jpg');var res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY},body:form});var data={};try{data=await res.json();}catch(e){}if(!res.ok||!data.ok)throw new Error(data.error||('بارگذاری عکس ناموفق بود: '+res.status));return data;}
 function updateVisibleStudentPhotoNodes(){
@@ -4657,7 +4657,7 @@ function updateVisibleStudentPhotoNodes(){
   }
  });
 }
-async function refreshStudentPhotosFromServer(migrateLocal){if(!navigator.onLine||!user||!sb)return false;try{await ensureStudentPhotoSession();var result=await studentPhotoJson('list');var serverMap={};(result.photos||[]).forEach(function(p){serverMap[String(p.student_id)]=p;});var localMap=loadStudentPhotosMap(),allowed=new Set((typeof myStudents==='function'?myStudents():[]).map(function(s){return String(s.id);}));var migrated=0;if(migrateLocal){for(var id of Object.keys(localMap)){if(!allowed.has(String(id))||serverMap[String(id)]||!String(localMap[id]||'').startsWith('data:image/jpeg'))continue;try{var blob=await fetch(localMap[id]).then(function(r){return r.blob();});if(blob.type!=='image/jpeg'||!blob.size||blob.size>256*1024)continue;var uploaded=await studentPhotoUpload(id,blob);if(uploaded.signed_url)serverMap[String(id)]={student_id:String(id),signed_url:uploaded.signed_url,photo_path:uploaded.photo_path};migrated++;}catch(e){console.warn('انتقال عکس محلی دانش‌آموز '+id,e);}}} (cache.students||[]).forEach(function(st){if(!st)return;var remote=serverMap[String(st.id)];if(remote&&remote.signed_url){st.photo=remote.signed_url;st.photo_path=remote.photo_path||'';}else if(!st.photo&&localMap[String(st.id)])st.photo=localMap[String(st.id)];});try{updateVisibleStudentPhotoNodes();}catch(photoDomError){console.warn('به‌روزرسانی تصویرهای قابل مشاهده انجام نشد:',photoDomError);}if(migrated&&typeof toast==='function')toast('تعداد '+migrated+' عکس قبلی به فضای امن سرور منتقل شد.');return true;}catch(e){console.warn('همگام‌سازی عکس دانش‌آموزان:',e);return false;}}
+async function refreshStudentPhotosFromServer(migrateLocal){if(!navigator.onLine||window.isOffline||!user||!sb)return false;try{await ensureStudentPhotoSession();var result=await studentPhotoJson('list');var serverMap={};(result.photos||[]).forEach(function(p){serverMap[String(p.student_id)]=p;});var localMap=loadStudentPhotosMap(),allowed=new Set((typeof myStudents==='function'?myStudents():[]).map(function(s){return String(s.id);}));var migrated=0;if(migrateLocal){for(var id of Object.keys(localMap)){if(!allowed.has(String(id))||serverMap[String(id)]||!String(localMap[id]||'').startsWith('data:image/jpeg'))continue;try{var blob=await fetch(localMap[id]).then(function(r){return r.blob();});if(blob.type!=='image/jpeg'||!blob.size||blob.size>256*1024)continue;var uploaded=await studentPhotoUpload(id,blob);if(uploaded.signed_url)serverMap[String(id)]={student_id:String(id),signed_url:uploaded.signed_url,photo_path:uploaded.photo_path};migrated++;}catch(e){console.warn('انتقال عکس محلی دانش‌آموز '+id,e);}}} (cache.students||[]).forEach(function(st){if(!st)return;var remote=serverMap[String(st.id)];if(remote&&remote.signed_url){st.photo=remote.signed_url;st.photo_path=remote.photo_path||'';}else if(!st.photo&&localMap[String(st.id)])st.photo=localMap[String(st.id)];});try{updateVisibleStudentPhotoNodes();}catch(photoDomError){console.warn('به‌روزرسانی تصویرهای قابل مشاهده انجام نشد:',photoDomError);}if(migrated&&typeof toast==='function')toast('تعداد '+migrated+' عکس قبلی به فضای امن سرور منتقل شد.');return true;}catch(e){console.warn('همگام‌سازی عکس دانش‌آموزان:',e);return false;}}
 var studentPhotoRefreshPromise=null;
 var studentPhotoLastRefreshAt=0;
 function ensureStudentPhotosFromServer(force){
@@ -7864,7 +7864,7 @@ window.loadTeacherBirthdayReminders=async function(){
   }catch(e){window.__dastyarBirthdayReminderRecords=[];}
   checkUpcomingStudentBirthdays();
  }
- if(!window.sb||!navigator.onLine){loadLocal();return;}
+ if(!window.sb||!navigator.onLine||window.isOffline){loadLocal();return;}
  try{
   /* در هر یک از سه نوبت ۰۷، ۱۸ و ۲۳ تهران فقط یک بار از سرور دریافت می‌شود؛
      جستجو و تولید یادآوری‌ها همچنان فقط در زمان‌بندی مستقل سرور انجام می‌شود. */
@@ -7905,7 +7905,7 @@ async function dismissStudentBirthdayReminders(){
  if(!u||u.role!=='teacher')return;
  var username=String(u.username||''),cacheKey=birthdayReminderCacheKey(username);
  var now=new Date().toISOString();
- if(!window.sb||!navigator.onLine){
+ if(!window.sb||!navigator.onLine||window.isOffline){
   try{
    var key=birthdayReminderPendingKey(username),pending=JSON.parse(localStorage.getItem(key)||'[]')||[];
    localStorage.setItem(key,JSON.stringify(Array.from(new Set(pending.concat(ids).map(String)))));
@@ -9029,7 +9029,7 @@ async function loadSchoolDocuments(){
   var teacherLocalOnly=!!((window.__dastyarDeltaBaselinePending||(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'))&&Array.isArray(cache.documents));
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
-    else if(typeof sb!=='undefined'&&sb){
+    else if(typeof sb!=='undefined'&&sb&&navigator.onLine&&!window.isOffline){
       // ابتدا همه ردیف‌ها را می‌خوانیم؛ فیلتر معلم پس از دریافت و بر اساس کلاس مجاز + هویت انجام می‌شود.
       var allRows=[], from=0, pageSize=200, fetchOk=false, lastErr='';
       for(var page=0; page<30; page++){
@@ -15226,8 +15226,12 @@ window.sifMarkSharedPrinted=async function(id){
  try{await apiJson({action:'set_status',token:managerToken(),id:id,status:'printed'});await window.sifLoadSharedFiles();}
  catch(e){status('shared-inbox-manager-status',e.message||e);}
 };
-window.sifLoadSharedFiles=async function(){
+var sifManagerFilesLastLoadAt=0;
+window.sifLoadSharedFiles=async function(force){
  var box=document.getElementById('shared-manager-files-list');if(!box)return;
+ if(!navigator.onLine||window.isOffline){box.textContent='در حالت آفلاین، فهرست آخرین فایل‌های دریافت‌شده نمایش داده می‌شود؛ برای تازه‌سازی به سرور وصل شوید.';return false;}
+ var now=Date.now();if(!force&&now-sifManagerFilesLastLoadAt<60000)return false;
+ sifManagerFilesLastLoadAt=now;
  if(!managerToken()){box.textContent='ابتدا دسترسی مدیر را فعال کنید.';return;}
  box.textContent='در حال دریافت فایل‌های دریافتی…';
  try{
@@ -15249,7 +15253,7 @@ window.sifLoadSharedFiles=async function(){
    card.appendChild(actions);box.appendChild(card);
   });
   status('shared-inbox-manager-status','تعداد '+data.files.length+' فایل دریافتی نمایش داده شد.');
- }catch(e){box.textContent=e.message||'دریافت فهرست ناموفق بود.';}
+ }catch(e){sifManagerFilesLastLoadAt=0;box.textContent=e.message||'دریافت فهرست ناموفق بود.';}
 };
 window.refreshSharedInboxPanels=function(){
  var u=currentUser();if(!u)return;
@@ -15264,7 +15268,7 @@ window.refreshSharedInboxPanels=function(){
  if(u.role==='admin'||u.role==='manager'){
   var mt=managerToken(),setupM=document.getElementById('shared-manager-bootstrap'),controlsM=document.getElementById('shared-manager-controls');
   if(setupM)setupM.style.display=mt?'none':'block';if(controlsM)controlsM.style.display=mt?'block':'none';
-  if(mt){sifPopulateTeacherSelect();window.sifLoadSharedFiles();}
+  if(mt){sifPopulateTeacherSelect();if(navigator.onLine&&!window.isOffline)window.sifLoadSharedFiles();}
  }
  try{var shareState=new URLSearchParams(location.search).get('shared');if(shareState){setTimeout(function(){toastSafe(shareState==='1'?'فایل اشتراک‌گذاری‌شده دریافت شد؛ اگر بسته آفلاین باشد، در صندوق دریافتی مدیر نمایش داده می‌شود.':'دریافت فایل اشتراک‌گذاری‌شده ناموفق بود؛ دوباره تلاش کنید.');},500);var cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('shared');history.replaceState(null,'',cleanUrl.href);}}catch(e){}
 };
@@ -18300,11 +18304,16 @@ if(typeof originalRestore==='function')window.restoreOfflineSnapshot=async funct
 };
 var originalDocsRefresh=window.refreshDashboardDocumentCache;
 var originalAdminQaRefresh=window.refreshAdminQaAfterTeacherSync;
+var originalEnsureStudents=window.ensureStudentsFromServer;
 var originalEvalRefresh=window.refreshDashboardEvaluationDisciplineCache;
 var originalTodayAttendance=window.refreshTodayAttendanceFromServer;
 var originalActiveRefresh=window.refreshDastyarActiveSection;
 var originalReconnect=window.refreshDastyarAfterReconnect;
 var originalReload=window.reloadAll;
+if(typeof originalEnsureStudents==='function')window.ensureStudentsFromServer=async function(){
+ if(window.__dastyarDeltaSyncReady)return (cache.students||[]).length;
+ return originalEnsureStudents.apply(this,arguments);
+};
 if(typeof originalAdminQaRefresh==='function')window.refreshAdminQaAfterTeacherSync=async function(){
  if(window.__dastyarDeltaSyncReady)return syncDelta();
  return originalAdminQaRefresh.apply(this,arguments);
@@ -18343,7 +18352,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  if(!user||!sb)return originalReload.apply(this,arguments);
  if(!navigator.onLine||window.isOffline){
   await loadLocalSnapshot();
-  return originalReload.apply(this,arguments);
+  return {ok:true,local:true,offline:true};
  }
  var hasLocal=await loadLocalSnapshot();
  var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null;
