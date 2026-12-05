@@ -3153,18 +3153,22 @@ function applyTeacherPasswordOverrides(users){
   });
 }
 var __dastyarUsersFetchAt=0,__dastyarUsersFetchPromise=null;
-async function ensureUsersFromServer(){
+async function ensureUsersFromServer(force){
   if(!sb || !navigator.onLine) return (cache.users||[]).length;
-  if((cache.users||[]).length&&Date.now()-__dastyarUsersFetchAt<600000)return cache.users.length;
+  if(!force&&__dastyarUsersFetchAt&&Date.now()-__dastyarUsersFetchAt<600000)return (cache.users||[]).length;
   if(__dastyarUsersFetchPromise)return __dastyarUsersFetchPromise;
   __dastyarUsersFetchPromise=(async function(){
     try{
       const r=await withTimeout(sb.from('sa_users').select('*').limit(500),12000,'users');
+      // An empty successful result is authoritative too: it must remove deleted users from the local list.
       if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
         cache.users = typeof dedupeUsers==='function' ? dedupeUsers(r.data) : r.data;
         try{ cache.users=applyTeacherPasswordOverrides(cache.users); }catch(e){}
         __dastyarUsersFetchAt=Date.now();
-        fillTeacherSelect();
+        try{fillTeacherSelect();}catch(e){}
+        try{if(typeof renderTeacherAdminList==='function')renderTeacherAdminList();}catch(e){}
+        try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
+        try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
         return cache.users.length;
       }
     }catch(e){ console.warn(e); }
@@ -9141,14 +9145,19 @@ async function flushDastyarDashboardRealtimeChanges(){
       var chatOnlyTables=dirtyTables.every(function(k){return k==='sa_messages';});
       if(qaOnlyTables&&typeof refreshAdminQaAfterTeacherSync==='function'){var qaSynced=await refreshAdminQaAfterTeacherSync(true);if(qaSynced===false)throw new Error('به‌روزرسانی داده‌های پرسش‌وپاسخ، ارزشیابی یا انضباط تأیید نشد.');}
       else if(!homeworkOnlyTables&&!achievementsOnlyTables&&!chatOnlyTables){
-        var requiresFullReferenceRefresh=dirtyTables.some(function(k){return ['sa_users','sa_classes','sa_weekly_schedules','sa_parent_contacts'].indexOf(k)>=0;});
-        if(requiresFullReferenceRefresh){await reloadAll();if(typeof refreshDash==='function')refreshDash();}
+        // فقط مرجع واقعاً تغییرکرده را تازه کن؛ تغییر حساب معلم نباید همه جدول‌های مدرسه را دوباره بارگیری کند.
+        var requiresFullReferenceRefresh=dirtyTables.indexOf('sa_parent_contacts')>=0;
+        if(requiresFullReferenceRefresh){await reloadAll();}
         else{
-          var managerTables=dirtyTables.filter(function(k){return !(pageId==='dashboard'&&k==='sa_attendance');});
+          if(dirty.sa_users&&typeof ensureUsersFromServer==='function')await ensureUsersFromServer(true);
+          var managerTables=dirtyTables.filter(function(k){return k!=='sa_users'&&k!=='sa_weekly_schedules'&&!(pageId==='dashboard'&&k==='sa_attendance');});
           if(managerTables.length&&typeof refreshDastyarActiveSection==='function')await refreshDastyarActiveSection(true,managerTables);
+          if(dirty.sa_weekly_schedules&&typeof loadWeeklySchedules==='function')await loadWeeklySchedules(true);
           if(pageId==='dashboard'&&dirty.sa_attendance&&typeof refreshTodayAttendanceFromServer==='function')await refreshTodayAttendanceFromServer();
-          if(typeof refreshDash==='function')refreshDash();
         }
+        if((dirty.sa_users||dirty.sa_classes)&&typeof renderTeacherAdminList==='function')renderTeacherAdminList();
+        if((dirty.sa_users||dirty.sa_classes)&&typeof fillTeacherSelect==='function')fillTeacherSelect();
+        if(typeof refreshDash==='function')refreshDash();
       }
       page=document.querySelector('.page.on');pageId=page?String(page.id||'').replace(/^page-/,''):'';
       if(pageId==='students'||pageId==='studentdata'){if(typeof renderStudents==='function')renderStudents();}
