@@ -8666,7 +8666,7 @@ function applyDocPrintStatusMap(list){
 function getDeletedDocumentIds(){try{var a=JSON.parse(localStorage.getItem('dastyar_deleted_document_ids_v1')||'[]');return Array.isArray(a)?a.map(String):[];}catch(e){return [];}}
 function setDocumentDeletedTombstone(id){try{var a=getDeletedDocumentIds();if(!a.includes(String(id)))a.push(String(id));localStorage.setItem('dastyar_deleted_document_ids_v1',JSON.stringify(a.slice(-1000)));try{var meta=JSON.parse(localStorage.getItem('dastyar_documents_meta_v1')||'[]');if(Array.isArray(meta)){localStorage.setItem('dastyar_documents_meta_v1',JSON.stringify(meta.filter(function(x){return String(x&&x.id)!==String(id);})));}}catch(_e){}}catch(e){console.warn('ذخیره نشانگر حذف سند ممکن نشد',e);}}
 function isDocumentTombstoned(id){return getDeletedDocumentIds().includes(String(id));}
-async function activateDocumentLocalOnlyOnServerFailure(error){
+function activateDocumentLocalOnlyOnServerFailure(error){
   var status=Number(error&&(error.status||error.statusCode)||0);
   var message=String(error&&(error.message||error.details||error.hint)||error||'').toLowerCase();
   var shouldPause=[402,408,425,429,500,502,503,504,507,509].indexOf(status)>=0||
@@ -8678,7 +8678,7 @@ async function activateDocumentLocalOnlyOnServerFailure(error){
   try{if(typeof updateOfflineExportCardAvailability==='function')updateOfflineExportCardAvailability();}catch(e){}
   return true;
 }
-function insertDocumentWithSchemaFallback(initialRow){
+async function insertDocumentWithSchemaFallback(initialRow){
   var row=Object.assign({},initialRow), lastError='';
   var core={id:1,file_name:1,file_url:1,teacher_name:1,teacher_username:1,class_id:1,class_name:1,uploaded_at:1};
   try{
