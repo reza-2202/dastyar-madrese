@@ -74,7 +74,7 @@ async function tokenClasses(username, password) {
   try { await tokenClasses('teacher.one', 'wrong-pass'); } catch (_) { rejected = true; }
   assert(rejected, 'invalid password unexpectedly issued a token');
 
-  console.log('Delta token teacher-scope regression tests passed (6 assertions groups).');
+  console.log('Delta token teacher-scope regression tests passed (8 assertions groups).');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
