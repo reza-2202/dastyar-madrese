@@ -8317,9 +8317,9 @@ async function saveScores(){
  const subs=subjectsFor(student.class_id)||[];
  const oldRows=(cache.scores||[]).filter(function(x){return String(x.student_id)===sid;});
  const oldManualIds=oldRows.filter(function(x){return !isQaAutoScoreRow(x)&&!isQaManualOverrideRow(x);}).map(function(x){return String(x.id);});
- const localImportedScoreIds=new Set(oldRows.filter(function(x){return x&&x._local_import;}).map(function(x){return String(x.id);}));
+ const localImportedScoreRows=oldRows.filter(function(x){return x&&x._local_import;}),localImportedScoreIds=new Set(localImportedScoreRows.map(function(x){return String(x.id);})),localImportedScoreSubjects=new Set(localImportedScoreRows.map(function(x){return String(x.subject||'');}));
  const oldAuto=oldRows.filter(isQaAutoScoreRow),oldOverrides=oldRows.filter(isQaManualOverrideRow),manualRows=[];
- const oldCompRows=(cache.competencies||[]).filter(function(x){return String(x.student_id)===sid;}),localImportedCompIds=new Set(oldCompRows.filter(function(x){return x&&x._local_import;}).map(function(x){return String(x.id);}));
+ const oldCompRows=(cache.competencies||[]).filter(function(x){return String(x.student_id)===sid;}),localImportedCompRows=oldCompRows.filter(function(x){return x&&x._local_import;}),localImportedCompIds=new Set(localImportedCompRows.map(function(x){return String(x.id);})),localImportedCompNames=new Set(localImportedCompRows.map(function(x){return String(x.name||'');}));
  for(const sub of subs){
   const input=document.getElementById('sc-'+sub),levelEl=document.getElementById('lv-'+sub);
   if(!input||!levelEl)continue;
@@ -8328,12 +8328,12 @@ async function saveScores(){
   const score=raw===''?null:parseFloat(raw);
   if(score!=null&&(!Number.isFinite(score)||score<0||score>20)){toast('نمره «'+sub+'» معتبر نیست');return;}
   const finalLevel=level||(score!=null?scoreLv(score):null);
-  var scoreRow={id:sid+'_'+sub,student_id:sid,subject:sub,score:score,level:finalLevel};if(localImportedScoreIds.has(String(scoreRow.id)))scoreRow._local_import=true;manualRows.push(scoreRow);
+  var scoreRow={id:sid+'_'+sub,student_id:sid,subject:sub,score:score,level:finalLevel};if(localImportedScoreIds.has(String(scoreRow.id))||localImportedScoreSubjects.has(String(sub)))scoreRow._local_import=true;manualRows.push(scoreRow);
  }
  const manualSubjects=new Set(manualRows.map(function(x){return String(x.subject);}));
  const keptAuto=oldAuto.filter(function(x){return !manualSubjects.has(String(x.subject));});
  const compRows=[];
- (COMPS||[]).forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv){var compRow={id:sid+'_'+c,student_id:sid,name:c,level:lv};if(localImportedCompIds.has(String(compRow.id)))compRow._local_import=true;compRows.push(compRow);}});
+ (COMPS||[]).forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv){var compRow={id:sid+'_'+c,student_id:sid,name:c,level:lv};if(localImportedCompIds.has(String(compRow.id))||localImportedCompNames.has(String(c)))compRow._local_import=true;compRows.push(compRow);}});
  // حذف شایستگی‌ها باید فقط با شناسه ردیف‌های همین دانش‌آموز انجام شود؛ فیلتر student_id به‌تنهایی برای صف آفلاین ایمن و قابل‌اعتبارسنجی نیست.
  const compDeleteIds=Array.from(new Set(oldCompRows.filter(function(x){return x&&x.id!=null&&String(x.id)!=='';}).map(function(x){return String(x.id);}).concat((COMPS||[]).map(function(c){return sid+'_'+String(c);})).filter(Boolean)));
  // برای هر دانش‌آموز و درس فقط یک ردیف کارنامه نگه می‌داریم؛ ثبت دستی، ردیف خودکار همان درس را جایگزین می‌کند.
