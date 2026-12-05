@@ -2617,6 +2617,7 @@ async function collectOfflineOnlyStudents(serverList){
 
 // دریافت کامل سوابق حضور و غیاب با صفحه‌بندی؛ سقف پیش‌فرض REST نباید سوابق کلاس‌ها را پنهان کند.
 async function fetchAllAttendanceRows(){
+  window.__dastyarAttendanceFetchWasRemote=false;
   // وقتی اینترنت ضعیف است، navigator.onLine ممکن است true بماند؛
   // بنابراین درخواست مستقیم REST باید مهلت مشخص داشته باشد و در شکست، از نسخه محلی استفاده کند.
   async function useLocalAttendanceSnapshot(reason){
@@ -2672,7 +2673,7 @@ async function fetchAllAttendanceRows(){
       if(!response.ok)throw new Error((data&&(data.message||data.details||data.hint))||raw||('HTTP '+response.status));
       const page=Array.isArray(data)?data:[];
       all.push(...page);
-      if(page.length<pageSize)return {data:all,error:null};
+      if(page.length<pageSize){window.__dastyarAttendanceFetchWasRemote=true;return {data:all,error:null};}
     }
     throw new Error('تعداد سوابق حضور و غیاب از حد امن بارگذاری بیشتر است');
   }catch(error){
@@ -2816,7 +2817,7 @@ async function flushPendingAttendanceToServer(){
 
 async function reloadAll(){
   if(window.__dastyarFastNavigation)return Promise.resolve();
-  const [u,c,s,a,sc,co,ac,ev,di,fi,pc,sg] = await Promise.all([
+  const [u,c,s,a,sc,co,ac,ev,di,fi,sg] = await Promise.all([
     sb.from('sa_users').select('*'),
     sb.from('sa_classes').select('*').order('grade'),
     sb.from('sa_students').select('*'),
@@ -2827,14 +2828,15 @@ async function reloadAll(){
     sb.from('sa_evaluations').select('*').order('created_at',{ascending:false}),
     sb.from('sa_discipline').select('*').order('created_at',{ascending:false}),
     sb.from('sa_finance').select('*').order('created_at',{ascending:false}),
-    sb.from('sa_parent_contacts').select('*').order('created_at',{ascending:false}),
     sb.from('sa_student_guidance').select('*').order('created_at',{ascending:false})
   ]);
   if(a&&!a.error&&Array.isArray(a.data)) window.__dastyarAttendanceAuthoritative=true;
   const previous={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
-  const results=[u,c,s,a,sc,co,ac,ev,di,fi,pc,sg];
+  const results=[u,c,s,a,sc,co,ac,ev,di,fi,sg];
   window.__dastyarLastFullReloadServerSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error);
-  const names=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','parent_contacts','student_guidance'];
+  window.__dastyarDeltaBaselineTablesSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error&&sc&&!sc.error&&co&&!co.error&&ac&&!ac.error&&ev&&!ev.error&&di&&!di.error&&fi&&!fi.error&&sg&&!sg.error);
+  cache.parent_contacts=Array.isArray(previous.parent_contacts)?previous.parent_contacts:[];
+  const names=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
   names.forEach((name,i)=>{
     const r=results[i];
     const prev=previous[name]||[];
@@ -3104,11 +3106,22 @@ async function doLogin(){
   // آنلاین: کاربران را مستقیم از سرور بگیر
   if(navigator.onLine && sb){
     try{
-      const r=await withTimeout(sb.from('sa_users').select('*').limit(500),12000,'users');
+      let r=await withTimeout(sb.from('sa_users').select('*').eq('username',username).limit(1),12000,'users');
+      if(r&&!r.error&&Array.isArray(r.data)&&!r.data.length){
+        r=await withTimeout(sb.from('sa_users').select('*').eq('full_name',username).limit(1),12000,'users-name');
+      }
       if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
-        cache.users = typeof dedupeUsers==='function' ? dedupeUsers(r.data) : r.data;
+        const incoming=r.data[0], incomingId=String(incoming.id||'');
+        const prior=Array.isArray(cache.users)?cache.users:[];
+        cache.users=typeof dedupeUsers==='function'
+          ? dedupeUsers(prior.filter(x=>String(x.id||'')!==incomingId).concat([incoming]))
+          : prior.filter(x=>String(x.id||'')!==incomingId).concat([incoming]);
         networkFailed=false;
         try{ globalStatus(false); }catch(e){}
+      }else if(r&&!r.error&&Array.isArray(r.data)){
+        const wantedLogin=normalizeLoginName(username);
+        cache.users=(cache.users||[]).filter(x=>normalizeLoginName(x.username)!==wantedLogin&&normalizeLoginName(x.full_name)!==wantedLogin);
+        networkFailed=false;
       }else if(r&&r.error){ networkFailed=true; }
     }catch(e){
       networkFailed=true;
@@ -4247,6 +4260,7 @@ async function refreshDashboardDocumentCache(){
   __dastyarDashboardDocsRefreshPromise=(async function(){
     const res=await sb.from('sa_documents').select('*').order('uploaded_at',{ascending:false}).limit(6000);
     if(!res||res.error||!Array.isArray(res.data))throw new Error((res&&res.error&&res.error.message)||'دریافت فایل‌های داشبورد از سرور ناموفق بود');
+    try{localStorage.setItem('dastyar_delta_docs_hydrated_v1','1')}catch(e){}
     const previous=new Map((cache.documents||[]).filter(function(d){return d&&d.id;}).map(function(d){return [String(d.id),d];}));
     let rows=res.data.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')!==0&&!isDocumentTombstoned(d.id);});
     rows=rows.map(function(d){
@@ -9012,7 +9026,7 @@ async function loadSchoolDocuments(){
   box.innerHTML='در حال دریافت فهرست فایل‌ها از سرور…';
   if(navigator.onLine&&!window.isOffline){setTimeout(async function(){try{await syncPendingSchoolDocumentDeletes();}catch(e){}try{var n=await syncPendingSchoolDocuments();if(n)loadSchoolDocuments();}catch(e){console.warn(e);}},0);}
   let data=[],remoteDeletedIds=new Set(),serverLoaded=false,serverError='';
-  var teacherLocalOnly=!!(user&&user.role==='teacher'&&String(user.username||'')===__dastyarTeacherDocumentsHydratedFor);
+  var teacherLocalOnly=!!((window.__dastyarDeltaBaselinePending||(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'))&&Array.isArray(cache.documents));
   try{
     if(teacherLocalOnly){data=(cache.documents||[]).slice();serverLoaded=true;}
     else if(typeof sb!=='undefined'&&sb){
@@ -9032,6 +9046,7 @@ async function loadSchoolDocuments(){
       }
       if(fetchOk){
         serverLoaded=true;data=allRows.slice();
+        try{localStorage.setItem('dastyar_delta_docs_hydrated_v1','1')}catch(e){}
         if(user&&user.role==='teacher')__dastyarTeacherDocumentsHydratedFor=String(user.username||'');
         data.forEach(function(d){if(d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')===0)remoteDeletedIds.add(String(d.id));});
         data=data.filter(function(d){return d&&String(d.file_name||'').indexOf('__DASTYAR_DELETED__:')!==0;});
@@ -13444,7 +13459,7 @@ var __dastyarReloadWithLocalFirst=window.reloadAll;
 if(typeof __dastyarReloadWithLocalFirst==='function')window.reloadAll=async function(){
   if(user&&user.role==='teacher'&&String(user.username||'')===__dastyarTeacherHydratedUser)return;
   var result=await __dastyarReloadWithLocalFirst.apply(this,arguments);
-  if(user&&user.role==='teacher'&&window.__dastyarLastFullReloadServerSuccess===true&&Array.isArray(cache.students)&&Array.isArray(cache.classes))__dastyarTeacherHydratedUser=String(user.username||'');
+  if(user&&user.role==='teacher'&&window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true&&Array.isArray(cache.students)&&Array.isArray(cache.classes))__dastyarTeacherHydratedUser=String(user.username||'');
   return result;
 };
 var oldLogin=window.doLogin;
@@ -18082,5 +18097,303 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       card.classList.add('dastyar-stat-selected');
     }
   },true);
+})();
+</script>
+
+
+
+<script id="dastyar-persistent-delta-sync-20261205">
+(function(){
+'use strict';
+if(window.__dastyarPersistentDeltaInstalled)return;
+window.__dastyarPersistentDeltaInstalled=true;
+var CURSOR_KEY='dastyar_sync_cursor_v1';
+var snapshotLoaded=false,snapshotValid=false,deltaPromise=null,baselinePromise=null;
+var TABLES={
+ sa_users:{key:'users',pk:'id'},
+ sa_classes:{key:'classes',pk:'id'},
+ sa_students:{key:'students',pk:'id'},
+ sa_attendance:{key:'attendance',pk:'id'},
+ sa_scores:{key:'scores',pk:'id'},
+ sa_competencies:{key:'competencies',pk:'id'},
+ sa_activities:{key:'activities',pk:'id'},
+ sa_evaluations:{key:'evaluations',pk:'id'},
+ sa_documents:{key:'documents',pk:'id'},
+ sa_discipline:{key:'discipline',pk:'id'},
+ sa_finance:{key:'finance',pk:'id'},
+ sa_student_guidance:{key:'student_guidance',pk:'id'}
+};
+function readJson(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
+async function loadLocalSnapshot(){
+ if(snapshotLoaded)return snapshotValid;
+ var snap=null,local=readJson('dastyar_school_snapshot_v1');
+ try{if(window.DastyarOffline&&typeof DastyarOffline.loadSnapshot==='function')snap=await DastyarOffline.loadSnapshot()}catch(e){}
+ if(!snap||typeof snap!=='object'||!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))snap=local;
+ if(!snap||typeof snap!=='object')return false;
+ if(!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))return false;
+ ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','parent_contacts','student_guidance'].forEach(function(k){
+  if(Array.isArray(snap[k]))cache[k]=snap[k].slice();
+  else if(!Array.isArray(cache[k]))cache[k]=[];
+ });
+ if(local&&Array.isArray(local.student_guidance)&&!Array.isArray(snap.student_guidance))cache.student_guidance=local.student_guidance.slice();
+ if(snap.customStudentSpecs&&typeof snap.customStudentSpecs==='object')cache.customStudentSpecs=snap.customStudentSpecs;
+ try{if(typeof mergeLocalSchoolCacheIntoMemory==='function')mergeLocalSchoolCacheIntoMemory()}catch(e){}
+ try{if(typeof applyQaTombstones==='function')cache.activities=applyQaTombstones(cache.activities||[])}catch(e){}
+ snapshotLoaded=true;snapshotValid=true;
+ try{if(typeof refreshDash==='function'&&window.user)refreshDash()}catch(e){}
+ return true;
+}
+function cursorValue(){var n=Number(localStorage.getItem(CURSOR_KEY));return Number.isFinite(n)&&n>=0?n:0}
+function setCursor(n){try{localStorage.setItem(CURSOR_KEY,String(Math.max(0,Number(n)||0)))}catch(e){}}
+function removeCacheRow(key,pk,id){
+ var arr=Array.isArray(cache[key])?cache[key]:[];
+ var before=arr.length;
+ cache[key]=arr.filter(function(r){return !r||String(r[pk])!==String(id)});
+ return cache[key].length!==before;
+}
+function removeStudentDependents(id){
+ ['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){
+  if(Array.isArray(cache[k]))cache[k]=cache[k].filter(function(r){return !r||String(r.student_id)!==String(id)});
+ });
+ try{
+  var tomb=readJson('dastyar_deleted_student_ids_v1');if(!Array.isArray(tomb))tomb=[];
+  if(!tomb.map(String).includes(String(id)))tomb.push(String(id));
+  localStorage.setItem('dastyar_deleted_student_ids_v1',JSON.stringify(tomb.slice(-1000)));
+ }catch(e){}
+}
+function upsertCacheRow(key,pk,row){
+ var arr=Array.isArray(cache[key])?cache[key]:[];
+ var id=String(row[pk]),ix=arr.findIndex(function(x){return x&&String(x[pk])===id});
+ var next=ix>=0?Object.assign({},arr[ix],row):Object.assign({},row);
+ if(key==='documents'&&ix>=0&&arr[ix].local_archive_data_url&&!next.local_archive_data_url)next.local_archive_data_url=arr[ix].local_archive_data_url;
+ delete next._offline;delete next._savedAt;
+ if(ix>=0)arr[ix]=next;else arr.push(next);
+ cache[key]=arr;
+}
+async function applyDeltaPage(events){
+ var grouped=Object.create(null),special=Object.create(null),changed=false;
+ (events||[]).forEach(function(e){
+  if(!e||!e.table_name||e.record_id==null)return;
+  var table=String(e.table_name),id=String(e.record_id);
+  if(!grouped[table])grouped[table]=Object.create(null);
+  var prev=grouped[table][id];
+  if(!prev||Number(e.seq)>Number(prev.seq))grouped[table][id]={id:id,op:String(e.operation||'').toUpperCase(),seq:Number(e.seq)};
+ });
+ var work=Object.keys(grouped).map(async function(table){
+  var cfg=TABLES[table],items=Object.keys(grouped[table]).map(function(id){return grouped[table][id]});
+  if(!cfg){special[table]=true;return}
+  var ids=items.filter(function(x){return x.op!=='DELETE'}).map(function(x){return x.id});
+  var found=[];
+  for(var off=0;off<ids.length;off+=100){
+   var batch=ids.slice(off,off+100);
+   var result=await sb.from(table).select('*').in(cfg.pk,batch);
+   if(!result||result.error||!Array.isArray(result.data))throw new Error('Delta fetch failed for '+table+': '+(result&&result.error&&result.error.message||'invalid response'));
+   found=found.concat(result.data);
+  }
+  var byId=Object.create(null);
+  found.forEach(function(row){if(row&&row[cfg.pk]!=null)byId[String(row[cfg.pk])]=row});
+  items.forEach(function(item){
+   var row=byId[item.id];
+   if(item.op==='DELETE'||!row){
+    if(removeCacheRow(cfg.key,cfg.pk,item.id))changed=true;
+    if(table==='sa_students')removeStudentDependents(item.id);
+    return;
+   }
+   if(table==='sa_documents'&&String(row.file_name||'').indexOf('__DASTYAR_DELETED__:')===0){
+    if(removeCacheRow(cfg.key,cfg.pk,item.id))changed=true;
+    return;
+   }
+   upsertCacheRow(cfg.key,cfg.pk,row);changed=true;
+  });
+ });
+ await Promise.all(work);
+ return {changed:changed,special:special};
+}
+var deltaUiTimer=null;
+async function refreshDeltaUi(result){
+ var page=document.querySelector('.page.on'),pageId=page?String(page.id||'').replace(/^page-/,''):'';
+ if(result.changed&&(window.__dastyarFastNavigation||(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850))){
+  if(!deltaUiTimer)deltaUiTimer=setTimeout(function(){deltaUiTimer=null;refreshDeltaUi(result)},900);
+  return;
+ }
+ if(result.changed){
+  try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache()}catch(e){}
+  try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
+  try{if(typeof refreshDash==='function')refreshDash()}catch(e){}
+  try{
+   if(pageId==='attendance'&&typeof loadAttendance==='function')await loadAttendance(true);
+   else if(pageId==='activity'&&typeof loadActivities==='function')await loadActivities(true);
+   else if(pageId==='evaluation'&&typeof loadEvals==='function')await loadEvals(true);
+   else if(pageId==='discipline'){if(typeof fillDisciplineStudents==='function')fillDisciplineStudents();if(typeof renderDisciplineList==='function')renderDisciplineList()}
+   else if(pageId==='finance'){if(typeof fillFinanceStudents==='function')fillFinanceStudents();if(typeof renderFinance==='function')renderFinance()}
+   else if(pageId==='students'&&typeof renderStudents==='function')renderStudents();
+   else if(pageId==='charts'){if(typeof loadChartStudents==='function')loadChartStudents();if(typeof renderChartView==='function')renderChartView()}
+   else if(pageId==='documents'&&typeof loadSchoolDocuments==='function')await loadSchoolDocuments();
+  }catch(e){console.warn('Delta UI refresh deferred; local cache is preserved',e)}
+ }
+ var s=result.special||{};
+ if(s.sa_weekly_schedules&&typeof loadWeeklySchedules==='function'){try{await loadWeeklySchedules(true)}catch(e){}}
+ if((s.sa_homework_tasks||s.sa_homework_feedback||s.sa_class_homework||s.sa_class_homework_feedback)){
+  try{if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true)}catch(e){}
+  try{if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true)}catch(e){}
+ }
+ if(s.sa_messages){
+  try{if(typeof renderTeacherNotices==='function')renderTeacherNotices()}catch(e){}
+  if(pageId==='chat'&&typeof loadSchoolMessages==='function'){try{await loadSchoolMessages()}catch(e){}}
+ }
+ if(s.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements()}catch(e){}}
+ if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function'){try{refreshSharedInboxPanels()}catch(e){}}
+}
+async function syncDelta(){
+ if(!user||!sb||!navigator.onLine||window.isOffline||typeof sb.rpc!=='function')return false;
+ if(deltaPromise)return deltaPromise;
+ deltaPromise=(async function(){
+  var cursor=cursorValue(),total=0,anyChanged=false,allSpecial=Object.create(null);
+  for(var page=0;page<40;page++){
+   var response=await sb.rpc('get_sa_sync_changes',{p_after:cursor,p_limit:500});
+   if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&response.error.message||'Incremental sync endpoint unavailable');
+   var events=response.data;
+   if(!events.length)break;
+   var applied=await applyDeltaPage(events);
+   Object.keys(applied.special||{}).forEach(function(k){allSpecial[k]=true});
+   anyChanged=anyChanged||applied.changed;
+   var maxSeq=events.reduce(function(m,e){return Math.max(m,Number(e.seq)||0)},cursor);
+   if(maxSeq<=cursor)throw new Error('Incremental sync cursor did not advance');
+   cursor=maxSeq;setCursor(cursor);total+=events.length;
+   if(events.length<500)break;
+   if(page===39)throw new Error('Incremental sync backlog exceeds safe page limit');
+  }
+  var result={changed:anyChanged,special:allSpecial,events:total,cursor:cursor};
+  await refreshDeltaUi(result);
+  window.__dastyarDeltaSyncReady=true;
+  window.__dastyarLastDeltaSyncAt=Date.now();
+  return true;
+ })().catch(function(e){console.warn('همگام‌سازی افزایشی ناموفق بود؛ نشانگر جلو برده نشد و اطلاعات محلی حفظ شد.',e);return false})
+ .finally(function(){deltaPromise=null});
+ return deltaPromise;
+}
+window.__dastyarDeltaSyncNow=syncDelta;
+var originalPersist=window.persistLocalSchoolCache;
+if(typeof originalPersist==='function')window.persistLocalSchoolCache=function(){
+ var result=originalPersist.apply(this,arguments);
+ try{
+  var snap=readJson('dastyar_school_snapshot_v1')||{};
+  snap.student_guidance=Array.isArray(cache.student_guidance)?cache.student_guidance:[];
+  localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(snap));
+ }catch(e){}
+ try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
+ return result;
+};
+var originalRestore=window.restoreOfflineSnapshot;
+if(typeof originalRestore==='function')window.restoreOfflineSnapshot=async function(){
+ var result=await originalRestore.apply(this,arguments);
+ var local=readJson('dastyar_school_snapshot_v1');
+ if(local&&Array.isArray(local.student_guidance))cache.student_guidance=local.student_guidance.slice();
+ return result;
+};
+var originalDocsRefresh=window.refreshDashboardDocumentCache;
+var originalEvalRefresh=window.refreshDashboardEvaluationDisciplineCache;
+var originalTodayAttendance=window.refreshTodayAttendanceFromServer;
+var originalActiveRefresh=window.refreshDastyarActiveSection;
+var originalReconnect=window.refreshDastyarAfterReconnect;
+var originalReload=window.reloadAll;
+if(typeof window.refreshDashboardDocumentCache==='function')window.refreshDashboardDocumentCache=async function(){
+ if(window.__dastyarDeltaBaselinePending)return (cache.documents||[]).length;
+ if(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'){await syncDelta();return (cache.documents||[]).length}
+ return originalDocsRefresh.apply(this,arguments);
+};
+if(typeof window.refreshDashboardEvaluationDisciplineCache==='function')window.refreshDashboardEvaluationDisciplineCache=async function(){
+ if(window.__dastyarDeltaBaselinePending)return false;
+ if(window.__dastyarDeltaSyncReady)return syncDelta();
+ return originalEvalRefresh.apply(this,arguments);
+};
+if(typeof window.refreshTodayAttendanceFromServer==='function')window.refreshTodayAttendanceFromServer=async function(){
+ if(window.__dastyarDeltaBaselinePending)return true;
+ if(window.__dastyarDeltaSyncReady){await syncDelta();try{if(typeof refreshDash==='function')refreshDash()}catch(e){}return true}
+ return originalTodayAttendance.apply(this,arguments);
+};
+if(typeof window.refreshDastyarActiveSection==='function')window.refreshDastyarActiveSection=async function(){
+ if(window.__dastyarDeltaBaselinePending)return false;
+ if(window.__dastyarDeltaSyncReady)return syncDelta();
+ return originalActiveRefresh.apply(this,arguments);
+};
+if(typeof window.refreshDastyarAfterReconnect==='function')window.refreshDastyarAfterReconnect=async function(){
+ if(window.__dastyarDeltaBaselinePending)return false;
+ if(window.__dastyarDeltaSyncReady)return syncDelta();
+ return originalReconnect.apply(this,arguments);
+};
+var originalFallback=window.startDashboardDocumentCounterFallback;
+if(typeof originalFallback==='function')window.startDashboardDocumentCounterFallback=function(){
+ if(window.__dastyarDeltaSyncReady||window.__dastyarDeltaBaselinePending)return;
+ return originalFallback.apply(this,arguments);
+};
+if(typeof originalReload==='function')window.reloadAll=async function(){
+ if(!user||!sb)return originalReload.apply(this,arguments);
+ if(!navigator.onLine||window.isOffline){
+  await loadLocalSnapshot();
+  return originalReload.apply(this,arguments);
+ }
+ var hasLocal=await loadLocalSnapshot();
+ var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null;
+ if(cursorPresent&&hasLocal){
+  var ok=await syncDelta();
+  if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
+  if(user&&user.role==='teacher')window.__dastyarTeacherHydratedUser='';
+  return originalReload.apply(this,arguments);
+ }
+ if(hasLocal){
+  if(!baselinePromise){
+   window.__dastyarDeltaBaselinePending=true;
+   baselinePromise=(async function(){
+    try{
+     var baseline=await originalReload.apply(window,arguments);
+     if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
+      setCursor(0);
+      if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
+      await syncDelta();
+     }
+     return baseline;
+    }catch(e){console.warn('Initial local-first baseline sync failed; the saved local snapshot remains available.',e);return null}
+    finally{
+     baselinePromise=null;window.__dastyarDeltaBaselinePending=false;
+     if(window.__dastyarPurgeDeferred&&window.__dastyarDeltaSyncReady&&typeof window.purgeNonBaselineStudents==='function'){
+      try{await window.purgeNonBaselineStudents()}catch(e){}
+     }
+    }
+   })();
+  }
+  return {ok:true,local:true,baselinePending:true};
+ }
+ var full=await originalReload.apply(this,arguments);
+ if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
+  setCursor(0);
+  if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
+  await syncDelta();
+ }
+ return full;
+};
+var originalPurge=window.purgeNonBaselineStudents;
+if(typeof originalPurge==='function')window.purgeNonBaselineStudents=async function(){
+ if(!user||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||
+    (!window.__dastyarDeltaSyncReady&&!(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true))){
+  window.__dastyarPurgeDeferred=true;
+  return;
+ }
+ window.__dastyarPurgeDeferred=false;
+ return originalPurge.apply(this,arguments);
+};
+var originalLogin=window.doLogin;
+if(typeof originalLogin==='function')window.doLogin=async function(){
+ await loadLocalSnapshot();
+ return originalLogin.apply(this,arguments);
+};
+if(!window.__dastyarDeltaRecoveryTimer&&typeof setInterval==='function'){
+ window.__dastyarDeltaRecoveryTimer=setInterval(function(){
+  if(!user||user.role!=='teacher'||!sb||!navigator.onLine||window.isOffline||document.visibilityState!=='visible'||!window.__dastyarDeltaSyncReady)return;
+  if(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850)return;
+  syncDelta();
+ },600000);
+}
+console.info('[دستیار] همگام‌سازی افزایشی پایدار آماده است.');
 })();
 </script>
