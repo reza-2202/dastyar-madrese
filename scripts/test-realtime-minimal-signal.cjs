@@ -20,6 +20,8 @@ assert(!realtime.includes('var watchedTables='), 'The 17 full-row table subscrip
 assert(realtime.includes('queueDastyarMinimalRealtimeSync();'), 'A pulse must trigger the authorized delta sync');
 assert(html.includes('window.__dastyarDeltaSyncNow=syncDelta;'), 'The token-authorized Delta RPC must remain the only record-detail sync path');
 assert(html.includes('window.__dastyarPulseSyncActive'), 'Pulse-triggered Delta sync must be de-duplicated');
+assert(html.includes('tables:Object.keys(grouped)'), 'Delta application must report the changed table names');
+assert(html.includes("changedTables.indexOf('sa_users')>=0||changedTables.indexOf('sa_classes')>=0"), 'Manager teacher/class selectors must still refresh after user or class changes');
 assert(html.includes('if(__dastyarPulseSyncVersion>__dastyarPulseSyncHandledVersion)scheduleDastyarMinimalRealtimeSync();'), 'Pulses arriving during an active sync must trigger a follow-up pass');
 assert(migration.includes('ENABLE ROW LEVEL SECURITY'), 'Pulse table must have RLS enabled');
 assert(migration.includes('TO anon, authenticated'), 'Only the low-sensitivity pulse signal is readable by app roles');
