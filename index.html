@@ -175,7 +175,7 @@
           var quota=false;try{quota=global.localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
           serverRecoveryDelay=Math.min(Math.max(serverRecoveryDelay*2,quota?900000:60000),quota?3600000:900000);
           scheduleServerRecoveryRetry(serverRecoveryDelay);
-        }else if(!stillPending){serverRecoveryDelay=60000;}
+        }else if(!stillPending){var quotaStillActive=false;try{quotaStillActive=global.localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}serverRecoveryDelay=quotaStillActive?Math.max(serverRecoveryDelay,900000):60000;}
       }
     },wait);
   }
