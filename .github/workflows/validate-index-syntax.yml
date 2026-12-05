@@ -15,6 +15,7 @@ on:
       - "scripts/test-offline-document-local-first.cjs"
       - "scripts/test-birthday-message-egress.cjs"
       - "scripts/test-student-photo-cache-policy.cjs"
+      - "scripts/test-teacher-doc-query-consolidation.cjs"
   push:
     branches:
       - main
@@ -89,6 +90,8 @@ jobs:
         run: node scripts/test-birthday-message-egress.cjs
       - name: Test student photo URL cache policy
         run: node scripts/test-student-photo-cache-policy.cjs
+      - name: Test consolidated teacher document scope query
+        run: node scripts/test-teacher-doc-query-consolidation.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
