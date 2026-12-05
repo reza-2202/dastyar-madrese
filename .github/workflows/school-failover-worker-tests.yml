@@ -1,0 +1,73 @@
+name: School failover backend safety tests
+on:
+  push:
+    branches:
+      - school-failover-release-candidate-20261204
+      - school-failover-controller-hardening-20261204
+      - school-failover-replication-core-20261202
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "cloudflare/worker/**"
+      - "cloudflare/replication-dispatcher/**"
+      - "cloudflare/d1/**"
+      - "supabase/functions/replication-*/**"
+      - "supabase/functions/school-auth-sync/**"
+      - "supabase/migrations/202612*"
+      - ".github/workflows/school-failover-worker-tests.yml"
+jobs:
+  backend-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the live PWA shell is unchanged from main
+        run: |
+          git fetch origin main --depth=1
+          git diff --exit-code FETCH_HEAD HEAD -- index.html sw.js
+      - name: Generate Supabase-authoritative D1 lab schema
+        run: node cloudflare/d1/lab/generate-supabase-authoritative-d1-schema.mjs
+      - name: Verify D1 table and column inventory against authoritative Supabase schema
+        run: node cloudflare/d1/lab/check-supabase-schema-inventory.mjs
+      - name: Test Supabase D1 codecs
+        run: node cloudflare/d1/lab/test-supabase-d1-codecs.mjs
+      - name: Execute canonical D1 schema in SQLite
+        run: python cloudflare/d1/lab/test-supabase-authoritative-d1-schema.py
+      - name: Verify additive auth session revision migration
+        run: python cloudflare/d1/test/test-auth-session-revision-migration.py
+      - name: Verify durable mutation idempotency migration
+        run: python cloudflare/d1/test/test-mutation-idempotency-migration.py
+      - name: Verify supported CRUD source unique constraints
+        run: python cloudflare/d1/test/test-supported-crud-constraints-migration.py
+      - name: Verify Stage 5 supported resource registry
+        run: python cloudflare/d1/test/test-stage5-resource-registry-migration.py
+      - name: Run Worker safety contract tests
+        working-directory: cloudflare/worker
+        run: npm test
+      - name: Run scheduled replication dispatcher tests
+        working-directory: cloudflare/replication-dispatcher
+        run: npm test
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase school auth sync bridge
+        run: deno check supabase/functions/school-auth-sync/index.ts
+      - name: Test teacher class assignment reconciliation
+        run: deno test supabase/functions/school-auth-sync/class-assignment-audit.test.ts
+      - name: Test source schema readiness preflight
+        run: deno test supabase/functions/school-auth-sync/source-schema-preflight.test.ts
+      - name: Test secure synthetic auth account transformation
+        run: deno test supabase/functions/school-auth-sync/auth-user-transform.test.ts
+      - name: Type-check Supabase replication dispatcher
+        run: deno check supabase/functions/replication-dispatch/index.ts
+      - name: Type-check Supabase watermark verifier
+        run: deno check supabase/functions/replication-verify-watermark/index.ts
+      - name: Type-check Supabase baseline exporter
+        run: deno check supabase/functions/replication-baseline/index.ts
+      - name: Type-check Supabase failback orchestrator
+        run: deno check supabase/functions/replication-failback/index.ts
+      - name: Type-check Supabase Storage baseline exporter
+        run: deno check supabase/functions/replication-storage-baseline/index.ts

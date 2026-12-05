@@ -1,0 +1,3311 @@
+{
+  "authority": "Supabase public schema is the sole source of truth; D1 must conform to this manifest, never the reverse.",
+  "captured_from": "Connected primary Supabase catalog (read-only)",
+  "tables": [
+    {
+      "rls": true,
+      "name": "sa_achievements",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_activities",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_attendance",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_class_homework",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_class_homework_feedback",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_classes",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_competencies",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_discipline",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_documents",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_evaluations",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_finance",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_homework_feedback",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_homework_tasks",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_messages",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_parent_portal_packages",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_scores",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_shared_inbox_bootstrap",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_shared_inbox_files",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_shared_inbox_tokens",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_student_guidance",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_student_photo_tokens",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_students",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_teacher_parent_link_permission",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_users",
+      "force_rls": false
+    },
+    {
+      "rls": true,
+      "name": "sa_weekly_schedules",
+      "force_rls": false
+    }
+  ],
+  "columns": [
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "kind",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": "'pending'::text",
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "title",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "category",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "reason",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "source_section",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "source_record_id",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 10,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "created_by",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 11,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "created_by_username",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 12,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "created_role",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 13,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "target_teacher_username",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 14,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "reviewed_by",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 15,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "reviewed_at",
+      "type": "timestamp with time zone",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 16,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "decision_text",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 17,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "award_type",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 18,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "medal_level",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 19,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "medal_image_url",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 20,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_achievements",
+      "default": "now()",
+      "ordinal": 21,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sa_achievements",
+      "default": "now()",
+      "ordinal": 22,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "date",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 23,
+      "nullable": true
+    },
+    {
+      "udt": "bool",
+      "name": "manager_hidden",
+      "type": "boolean",
+      "table": "sa_achievements",
+      "default": "false",
+      "ordinal": 24,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "manager_hidden_by",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 25,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "manager_hidden_at",
+      "type": "timestamp with time zone",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 26,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "certificate_path",
+      "type": "text",
+      "table": "sa_achievements",
+      "default": null,
+      "ordinal": 27,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "type",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 4,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "subject",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "weekday",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "date",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "level",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 8,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "notes",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "recorded_by",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 10,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_activities",
+      "default": "now()",
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "float8",
+      "name": "score",
+      "type": "double precision",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 12,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "teacher_group",
+      "type": "text",
+      "table": "sa_activities",
+      "default": null,
+      "ordinal": 13,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "date",
+      "type": "text",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "recorded_by",
+      "type": "text",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_attendance",
+      "default": "now()",
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "weekday",
+      "type": "text",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 8,
+      "nullable": true
+    },
+    {
+      "udt": "bool",
+      "name": "notice_approved",
+      "type": "boolean",
+      "table": "sa_attendance",
+      "default": "false",
+      "ordinal": 9,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "notice_approved_by",
+      "type": "text",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 10,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "notice_approved_at",
+      "type": "timestamp with time zone",
+      "table": "sa_attendance",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sa_class_homework",
+      "default": "gen_random_uuid()",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_class_homework",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_name",
+      "type": "text",
+      "table": "sa_class_homework",
+      "default": "''::text",
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "title",
+      "type": "text",
+      "table": "sa_class_homework",
+      "default": "'تکالیف امروز کلاس'::text",
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "jsonb",
+      "name": "items",
+      "type": "jsonb",
+      "table": "sa_class_homework",
+      "default": "'[]'::jsonb",
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "assigned_by",
+      "type": "text",
+      "table": "sa_class_homework",
+      "default": "''::text",
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "assigned_username",
+      "type": "text",
+      "table": "sa_class_homework",
+      "default": "''::text",
+      "ordinal": 7,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "assigned_at",
+      "type": "timestamp with time zone",
+      "table": "sa_class_homework",
+      "default": "now()",
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "date",
+      "name": "due_date",
+      "type": "date",
+      "table": "sa_class_homework",
+      "default": null,
+      "ordinal": 9,
+      "nullable": false
+    },
+    {
+      "udt": "bool",
+      "name": "active",
+      "type": "boolean",
+      "table": "sa_class_homework",
+      "default": "true",
+      "ordinal": 10,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_class_homework",
+      "default": "now()",
+      "ordinal": 11,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sa_class_homework",
+      "default": "now()",
+      "ordinal": 12,
+      "nullable": false
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sa_class_homework_feedback",
+      "default": "gen_random_uuid()",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "uuid",
+      "name": "task_id",
+      "type": "uuid",
+      "table": "sa_class_homework_feedback",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_class_homework_feedback",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_class_homework_feedback",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sa_class_homework_feedback",
+      "default": null,
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "comment",
+      "type": "text",
+      "table": "sa_class_homework_feedback",
+      "default": "''::text",
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "teacher_username",
+      "type": "text",
+      "table": "sa_class_homework_feedback",
+      "default": "''::text",
+      "ordinal": 7,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "teacher_name",
+      "type": "text",
+      "table": "sa_class_homework_feedback",
+      "default": "''::text",
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_class_homework_feedback",
+      "default": "now()",
+      "ordinal": 9,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_classes",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "label",
+      "type": "text",
+      "table": "sa_classes",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "grade",
+      "type": "text",
+      "table": "sa_classes",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "section",
+      "type": "text",
+      "table": "sa_classes",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "teacher_name",
+      "type": "text",
+      "table": "sa_classes",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "teacher_user",
+      "type": "text",
+      "table": "sa_classes",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_competencies",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_competencies",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "name",
+      "type": "text",
+      "table": "sa_competencies",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "level",
+      "type": "text",
+      "table": "sa_competencies",
+      "default": null,
+      "ordinal": 4,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "date",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "weekday",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "details",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "created_by",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "created_role",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 8,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": "'pending'::text",
+      "ordinal": 9,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "approved_by",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 10,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "approved_at",
+      "type": "timestamp with time zone",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "decision_text",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 12,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_discipline",
+      "default": "now()",
+      "ordinal": 13,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "category",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 14,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "feedback",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 15,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "invite_date",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 16,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "invite_time",
+      "type": "text",
+      "table": "sa_discipline",
+      "default": null,
+      "ordinal": 17,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "file_name",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "title",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 3,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "storage_path",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "file_url",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "mime_type",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "int8",
+      "name": "file_size",
+      "type": "bigint",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "teacher_name",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 8,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "teacher_username",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "uploaded_at",
+      "type": "timestamp with time zone",
+      "table": "sa_documents",
+      "default": "now()",
+      "ordinal": 10,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "class_name",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 12,
+      "nullable": true
+    },
+    {
+      "udt": "int4",
+      "name": "copies_count",
+      "type": "integer",
+      "table": "sa_documents",
+      "default": "1",
+      "ordinal": 13,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "description",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 14,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "exam_name",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 15,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "exam_date",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 16,
+      "nullable": true
+    },
+    {
+      "udt": "int4",
+      "name": "papers_used",
+      "type": "integer",
+      "table": "sa_documents",
+      "default": "1",
+      "ordinal": 17,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "print_sides",
+      "type": "text",
+      "table": "sa_documents",
+      "default": "'single'::text",
+      "ordinal": 18,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "print_status",
+      "type": "text",
+      "table": "sa_documents",
+      "default": "'pending'::text",
+      "ordinal": 19,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "printed_at",
+      "type": "timestamp with time zone",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 20,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "printed_by",
+      "type": "text",
+      "table": "sa_documents",
+      "default": null,
+      "ordinal": 21,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "month",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 4,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "subject",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "weekday",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "date",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "float8",
+      "name": "score",
+      "type": "double precision",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 8,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "level",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "notes",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 10,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "recorded_by",
+      "type": "text",
+      "table": "sa_evaluations",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_evaluations",
+      "default": "now()",
+      "ordinal": 12,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "date",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "numeric",
+      "name": "amount",
+      "type": "numeric",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "topic",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "notes",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "created_by",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 8,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "created_role",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sa_finance",
+      "default": "'pending'::text",
+      "ordinal": 10,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "approved_by",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "approved_at",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 12,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "approval_text",
+      "type": "text",
+      "table": "sa_finance",
+      "default": null,
+      "ordinal": 13,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_finance",
+      "default": "now()",
+      "ordinal": 14,
+      "nullable": false
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sa_homework_feedback",
+      "default": "gen_random_uuid()",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "uuid",
+      "name": "task_id",
+      "type": "uuid",
+      "table": "sa_homework_feedback",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_homework_feedback",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_homework_feedback",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sa_homework_feedback",
+      "default": null,
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "comment",
+      "type": "text",
+      "table": "sa_homework_feedback",
+      "default": "''::text",
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "next_step",
+      "type": "text",
+      "table": "sa_homework_feedback",
+      "default": "''::text",
+      "ordinal": 7,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "teacher_username",
+      "type": "text",
+      "table": "sa_homework_feedback",
+      "default": null,
+      "ordinal": 8,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "teacher_name",
+      "type": "text",
+      "table": "sa_homework_feedback",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_homework_feedback",
+      "default": "now()",
+      "ordinal": 10,
+      "nullable": false
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sa_homework_tasks",
+      "default": "gen_random_uuid()",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "guidance_id",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "source_type",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "source_id",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "subject",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "homework",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "guidance",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "duration",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 10,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "assigned_by",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "assigned_role",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 12,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "assigned_at",
+      "type": "timestamp with time zone",
+      "table": "sa_homework_tasks",
+      "default": "now()",
+      "ordinal": 13,
+      "nullable": false
+    },
+    {
+      "udt": "date",
+      "name": "due_date",
+      "type": "date",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 14,
+      "nullable": false
+    },
+    {
+      "udt": "bool",
+      "name": "active",
+      "type": "boolean",
+      "table": "sa_homework_tasks",
+      "default": "true",
+      "ordinal": 15,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_homework_tasks",
+      "default": "now()",
+      "ordinal": 16,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sa_homework_tasks",
+      "default": "now()",
+      "ordinal": 17,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "completed_at",
+      "type": "timestamp with time zone",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 18,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "completed_by",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 19,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "completed_role",
+      "type": "text",
+      "table": "sa_homework_tasks",
+      "default": null,
+      "ordinal": 20,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "sender_name",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 2,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "sender_username",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 3,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "sender_role",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 4,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "message_text",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "audio_url",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_messages",
+      "default": "now()",
+      "ordinal": 7,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "kind",
+      "type": "text",
+      "table": "sa_messages",
+      "default": "'chat'::text",
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "jsonb",
+      "name": "recipient_usernames",
+      "type": "jsonb",
+      "table": "sa_messages",
+      "default": "'[]'::jsonb",
+      "ordinal": 9,
+      "nullable": false
+    },
+    {
+      "udt": "jsonb",
+      "name": "class_ids",
+      "type": "jsonb",
+      "table": "sa_messages",
+      "default": "'[]'::jsonb",
+      "ordinal": 10,
+      "nullable": false
+    },
+    {
+      "udt": "jsonb",
+      "name": "class_labels",
+      "type": "jsonb",
+      "table": "sa_messages",
+      "default": "'[]'::jsonb",
+      "ordinal": 11,
+      "nullable": false
+    },
+    {
+      "udt": "bool",
+      "name": "share_enabled",
+      "type": "boolean",
+      "table": "sa_messages",
+      "default": "false",
+      "ordinal": 12,
+      "nullable": false
+    },
+    {
+      "udt": "jsonb",
+      "name": "read_by",
+      "type": "jsonb",
+      "table": "sa_messages",
+      "default": "'[]'::jsonb",
+      "ordinal": 13,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "from_user",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 14,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "to_user",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 15,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "body",
+      "type": "text",
+      "table": "sa_messages",
+      "default": null,
+      "ordinal": 16,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_parent_portal_packages",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "token",
+      "type": "text",
+      "table": "sa_parent_portal_packages",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "jsonb",
+      "name": "package",
+      "type": "jsonb",
+      "table": "sa_parent_portal_packages",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "bool",
+      "name": "enabled",
+      "type": "boolean",
+      "table": "sa_parent_portal_packages",
+      "default": "true",
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "table": "sa_parent_portal_packages",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "updated_by",
+      "type": "text",
+      "table": "sa_parent_portal_packages",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sa_parent_portal_packages",
+      "default": "now()",
+      "ordinal": 7,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_scores",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_scores",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "subject",
+      "type": "text",
+      "table": "sa_scores",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "float8",
+      "name": "score",
+      "type": "double precision",
+      "table": "sa_scores",
+      "default": null,
+      "ordinal": 4,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "level",
+      "type": "text",
+      "table": "sa_scores",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sa_scores",
+      "default": "now()",
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "bool",
+      "name": "id",
+      "type": "boolean",
+      "table": "sa_shared_inbox_bootstrap",
+      "default": "true",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "token_hash",
+      "type": "text",
+      "table": "sa_shared_inbox_bootstrap",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "bool",
+      "name": "used",
+      "type": "boolean",
+      "table": "sa_shared_inbox_bootstrap",
+      "default": "false",
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_shared_inbox_bootstrap",
+      "default": "now()",
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "used_at",
+      "type": "timestamp with time zone",
+      "table": "sa_shared_inbox_bootstrap",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sa_shared_inbox_files",
+      "default": "gen_random_uuid()",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "uuid",
+      "name": "token_id",
+      "type": "uuid",
+      "table": "sa_shared_inbox_files",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "teacher_username",
+      "type": "text",
+      "table": "sa_shared_inbox_files",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "teacher_name",
+      "type": "text",
+      "table": "sa_shared_inbox_files",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "jsonb",
+      "name": "class_ids",
+      "type": "jsonb",
+      "table": "sa_shared_inbox_files",
+      "default": "'[]'::jsonb",
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "jsonb",
+      "name": "class_names",
+      "type": "jsonb",
+      "table": "sa_shared_inbox_files",
+      "default": "'[]'::jsonb",
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "file_name",
+      "type": "text",
+      "table": "sa_shared_inbox_files",
+      "default": null,
+      "ordinal": 7,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "storage_path",
+      "type": "text",
+      "table": "sa_shared_inbox_files",
+      "default": null,
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "mime_type",
+      "type": "text",
+      "table": "sa_shared_inbox_files",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "int8",
+      "name": "file_size",
+      "type": "bigint",
+      "table": "sa_shared_inbox_files",
+      "default": "0",
+      "ordinal": 10,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "title",
+      "type": "text",
+      "table": "sa_shared_inbox_files",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "source",
+      "type": "text",
+      "table": "sa_shared_inbox_files",
+      "default": "'share'::text",
+      "ordinal": 12,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sa_shared_inbox_files",
+      "default": "'received'::text",
+      "ordinal": 13,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_shared_inbox_files",
+      "default": "now()",
+      "ordinal": 14,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sa_shared_inbox_files",
+      "default": "now()",
+      "ordinal": 15,
+      "nullable": false
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sa_shared_inbox_tokens",
+      "default": "gen_random_uuid()",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "token_hash",
+      "type": "text",
+      "table": "sa_shared_inbox_tokens",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "role",
+      "type": "text",
+      "table": "sa_shared_inbox_tokens",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "teacher_username",
+      "type": "text",
+      "table": "sa_shared_inbox_tokens",
+      "default": null,
+      "ordinal": 4,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "teacher_name",
+      "type": "text",
+      "table": "sa_shared_inbox_tokens",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "jsonb",
+      "name": "class_ids",
+      "type": "jsonb",
+      "table": "sa_shared_inbox_tokens",
+      "default": "'[]'::jsonb",
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "bool",
+      "name": "active",
+      "type": "boolean",
+      "table": "sa_shared_inbox_tokens",
+      "default": "true",
+      "ordinal": 7,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_shared_inbox_tokens",
+      "default": "now()",
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "last_used_at",
+      "type": "timestamp with time zone",
+      "table": "sa_shared_inbox_tokens",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "jsonb",
+      "name": "class_names",
+      "type": "jsonb",
+      "table": "sa_shared_inbox_tokens",
+      "default": "'[]'::jsonb",
+      "ordinal": 10,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "student_id",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "source_type",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "source_id",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "month",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "subject",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "guidance",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": "''::text",
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "homework",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": "''::text",
+      "ordinal": 9,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "duration",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 10,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "created_by",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "created_role",
+      "type": "text",
+      "table": "sa_student_guidance",
+      "default": null,
+      "ordinal": 12,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_student_guidance",
+      "default": "now()",
+      "ordinal": 13,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sa_student_guidance",
+      "default": "now()",
+      "ordinal": 14,
+      "nullable": false
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sa_student_photo_tokens",
+      "default": "gen_random_uuid()",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "token",
+      "type": "text",
+      "table": "sa_student_photo_tokens",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "user_id",
+      "type": "text",
+      "table": "sa_student_photo_tokens",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "username",
+      "type": "text",
+      "table": "sa_student_photo_tokens",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "role",
+      "type": "text",
+      "table": "sa_student_photo_tokens",
+      "default": null,
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "_text",
+      "name": "class_ids",
+      "type": "ARRAY",
+      "table": "sa_student_photo_tokens",
+      "default": "'{}'::text[]",
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "table": "sa_student_photo_tokens",
+      "default": "(now() + '12:00:00'::interval)",
+      "ordinal": 7,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_student_photo_tokens",
+      "default": "now()",
+      "ordinal": 8,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "last_used_at",
+      "type": "timestamp with time zone",
+      "table": "sa_student_photo_tokens",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "first_name",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "last_name",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "code",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "father_name",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_students",
+      "default": "now()",
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "shad_phone",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 8,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "emergency_phone_1",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 9,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "emergency_phone_2",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 10,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "emergency_phone_3",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 11,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "nationality",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 12,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "birth_date",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 13,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "photo_path",
+      "type": "text",
+      "table": "sa_students",
+      "default": null,
+      "ordinal": 14,
+      "nullable": true
+    },
+    {
+      "udt": "bool",
+      "name": "id",
+      "type": "boolean",
+      "table": "sa_teacher_parent_link_permission",
+      "default": "true",
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "bool",
+      "name": "enabled",
+      "type": "boolean",
+      "table": "sa_teacher_parent_link_permission",
+      "default": "false",
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "updated_by",
+      "type": "text",
+      "table": "sa_teacher_parent_link_permission",
+      "default": null,
+      "ordinal": 3,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sa_teacher_parent_link_permission",
+      "default": "now()",
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_users",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "username",
+      "type": "text",
+      "table": "sa_users",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "password",
+      "type": "text",
+      "table": "sa_users",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "full_name",
+      "type": "text",
+      "table": "sa_users",
+      "default": null,
+      "ordinal": 4,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "role",
+      "type": "text",
+      "table": "sa_users",
+      "default": null,
+      "ordinal": 5,
+      "nullable": false
+    },
+    {
+      "udt": "_text",
+      "name": "class_ids",
+      "type": "ARRAY",
+      "table": "sa_users",
+      "default": "'{}'::text[]",
+      "ordinal": 6,
+      "nullable": true
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_users",
+      "default": "now()",
+      "ordinal": 7,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "id",
+      "type": "text",
+      "table": "sa_weekly_schedules",
+      "default": null,
+      "ordinal": 1,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "class_id",
+      "type": "text",
+      "table": "sa_weekly_schedules",
+      "default": null,
+      "ordinal": 2,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "owner",
+      "type": "text",
+      "table": "sa_weekly_schedules",
+      "default": null,
+      "ordinal": 3,
+      "nullable": false
+    },
+    {
+      "udt": "text",
+      "name": "owner_name",
+      "type": "text",
+      "table": "sa_weekly_schedules",
+      "default": null,
+      "ordinal": 4,
+      "nullable": true
+    },
+    {
+      "udt": "text",
+      "name": "updated_at",
+      "type": "text",
+      "table": "sa_weekly_schedules",
+      "default": null,
+      "ordinal": 5,
+      "nullable": true
+    },
+    {
+      "udt": "jsonb",
+      "name": "slots",
+      "type": "jsonb",
+      "table": "sa_weekly_schedules",
+      "default": "'{}'::jsonb",
+      "ordinal": 6,
+      "nullable": false
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sa_weekly_schedules",
+      "default": "now()",
+      "ordinal": 7,
+      "nullable": false
+    }
+  ],
+  "indexes": [
+    {
+      "name": "sa_achievements_class_status_idx",
+      "table": "sa_achievements",
+      "definition": "CREATE INDEX sa_achievements_class_status_idx ON public.sa_achievements USING btree (class_id, status, created_at DESC)"
+    },
+    {
+      "name": "sa_achievements_pkey",
+      "table": "sa_achievements",
+      "definition": "CREATE UNIQUE INDEX sa_achievements_pkey ON public.sa_achievements USING btree (id)"
+    },
+    {
+      "name": "sa_achievements_student_date_idx",
+      "table": "sa_achievements",
+      "definition": "CREATE INDEX sa_achievements_student_date_idx ON public.sa_achievements USING btree (student_id, created_at DESC)"
+    },
+    {
+      "name": "sa_activities_pkey",
+      "table": "sa_activities",
+      "definition": "CREATE UNIQUE INDEX sa_activities_pkey ON public.sa_activities USING btree (id)"
+    },
+    {
+      "name": "sa_attendance_pkey",
+      "table": "sa_attendance",
+      "definition": "CREATE UNIQUE INDEX sa_attendance_pkey ON public.sa_attendance USING btree (id)"
+    },
+    {
+      "name": "sa_attendance_student_id_class_id_date_key",
+      "table": "sa_attendance",
+      "definition": "CREATE UNIQUE INDEX sa_attendance_student_id_class_id_date_key ON public.sa_attendance USING btree (student_id, class_id, date)"
+    },
+    {
+      "name": "sa_class_homework_assigned_idx",
+      "table": "sa_class_homework",
+      "definition": "CREATE INDEX sa_class_homework_assigned_idx ON public.sa_class_homework USING btree (assigned_at DESC)"
+    },
+    {
+      "name": "sa_class_homework_class_due_idx",
+      "table": "sa_class_homework",
+      "definition": "CREATE INDEX sa_class_homework_class_due_idx ON public.sa_class_homework USING btree (class_id, due_date DESC, assigned_at DESC)"
+    },
+    {
+      "name": "sa_class_homework_pkey",
+      "table": "sa_class_homework",
+      "definition": "CREATE UNIQUE INDEX sa_class_homework_pkey ON public.sa_class_homework USING btree (id)"
+    },
+    {
+      "name": "sa_class_homework_feedback_class_idx",
+      "table": "sa_class_homework_feedback",
+      "definition": "CREATE INDEX sa_class_homework_feedback_class_idx ON public.sa_class_homework_feedback USING btree (class_id, created_at DESC)"
+    },
+    {
+      "name": "sa_class_homework_feedback_pkey",
+      "table": "sa_class_homework_feedback",
+      "definition": "CREATE UNIQUE INDEX sa_class_homework_feedback_pkey ON public.sa_class_homework_feedback USING btree (id)"
+    },
+    {
+      "name": "sa_class_homework_feedback_task_idx",
+      "table": "sa_class_homework_feedback",
+      "definition": "CREATE INDEX sa_class_homework_feedback_task_idx ON public.sa_class_homework_feedback USING btree (task_id, student_id, created_at DESC)"
+    },
+    {
+      "name": "sa_classes_pkey",
+      "table": "sa_classes",
+      "definition": "CREATE UNIQUE INDEX sa_classes_pkey ON public.sa_classes USING btree (id)"
+    },
+    {
+      "name": "sa_competencies_pkey",
+      "table": "sa_competencies",
+      "definition": "CREATE UNIQUE INDEX sa_competencies_pkey ON public.sa_competencies USING btree (id)"
+    },
+    {
+      "name": "sa_competencies_student_id_name_key",
+      "table": "sa_competencies",
+      "definition": "CREATE UNIQUE INDEX sa_competencies_student_id_name_key ON public.sa_competencies USING btree (student_id, name)"
+    },
+    {
+      "name": "sa_discipline_pkey",
+      "table": "sa_discipline",
+      "definition": "CREATE UNIQUE INDEX sa_discipline_pkey ON public.sa_discipline USING btree (id)"
+    },
+    {
+      "name": "sa_documents_pkey",
+      "table": "sa_documents",
+      "definition": "CREATE UNIQUE INDEX sa_documents_pkey ON public.sa_documents USING btree (id)"
+    },
+    {
+      "name": "sa_evaluations_pkey",
+      "table": "sa_evaluations",
+      "definition": "CREATE UNIQUE INDEX sa_evaluations_pkey ON public.sa_evaluations USING btree (id)"
+    },
+    {
+      "name": "sa_finance_pkey",
+      "table": "sa_finance",
+      "definition": "CREATE UNIQUE INDEX sa_finance_pkey ON public.sa_finance USING btree (id)"
+    },
+    {
+      "name": "sa_homework_feedback_pkey",
+      "table": "sa_homework_feedback",
+      "definition": "CREATE UNIQUE INDEX sa_homework_feedback_pkey ON public.sa_homework_feedback USING btree (id)"
+    },
+    {
+      "name": "sa_homework_feedback_student_idx",
+      "table": "sa_homework_feedback",
+      "definition": "CREATE INDEX sa_homework_feedback_student_idx ON public.sa_homework_feedback USING btree (student_id, created_at DESC)"
+    },
+    {
+      "name": "sa_homework_feedback_task_idx",
+      "table": "sa_homework_feedback",
+      "definition": "CREATE INDEX sa_homework_feedback_task_idx ON public.sa_homework_feedback USING btree (task_id, created_at DESC)"
+    },
+    {
+      "name": "sa_homework_tasks_class_due_idx",
+      "table": "sa_homework_tasks",
+      "definition": "CREATE INDEX sa_homework_tasks_class_due_idx ON public.sa_homework_tasks USING btree (class_id, due_date, active)"
+    },
+    {
+      "name": "sa_homework_tasks_guidance_id_key",
+      "table": "sa_homework_tasks",
+      "definition": "CREATE UNIQUE INDEX sa_homework_tasks_guidance_id_key ON public.sa_homework_tasks USING btree (guidance_id)"
+    },
+    {
+      "name": "sa_homework_tasks_pkey",
+      "table": "sa_homework_tasks",
+      "definition": "CREATE UNIQUE INDEX sa_homework_tasks_pkey ON public.sa_homework_tasks USING btree (id)"
+    },
+    {
+      "name": "sa_homework_tasks_student_idx",
+      "table": "sa_homework_tasks",
+      "definition": "CREATE INDEX sa_homework_tasks_student_idx ON public.sa_homework_tasks USING btree (student_id, assigned_at DESC)"
+    },
+    {
+      "name": "sa_messages_kind_created_at_idx",
+      "table": "sa_messages",
+      "definition": "CREATE INDEX sa_messages_kind_created_at_idx ON public.sa_messages USING btree (kind, created_at DESC)"
+    },
+    {
+      "name": "sa_messages_pkey",
+      "table": "sa_messages",
+      "definition": "CREATE UNIQUE INDEX sa_messages_pkey ON public.sa_messages USING btree (id)"
+    },
+    {
+      "name": "sa_parent_portal_packages_pkey",
+      "table": "sa_parent_portal_packages",
+      "definition": "CREATE UNIQUE INDEX sa_parent_portal_packages_pkey ON public.sa_parent_portal_packages USING btree (class_id)"
+    },
+    {
+      "name": "sa_parent_portal_packages_token_key",
+      "table": "sa_parent_portal_packages",
+      "definition": "CREATE UNIQUE INDEX sa_parent_portal_packages_token_key ON public.sa_parent_portal_packages USING btree (token)"
+    },
+    {
+      "name": "sa_scores_pkey",
+      "table": "sa_scores",
+      "definition": "CREATE UNIQUE INDEX sa_scores_pkey ON public.sa_scores USING btree (id)"
+    },
+    {
+      "name": "sa_scores_student_id_subject_key",
+      "table": "sa_scores",
+      "definition": "CREATE UNIQUE INDEX sa_scores_student_id_subject_key ON public.sa_scores USING btree (student_id, subject)"
+    },
+    {
+      "name": "sa_shared_inbox_bootstrap_pkey",
+      "table": "sa_shared_inbox_bootstrap",
+      "definition": "CREATE UNIQUE INDEX sa_shared_inbox_bootstrap_pkey ON public.sa_shared_inbox_bootstrap USING btree (id)"
+    },
+    {
+      "name": "sa_shared_inbox_files_pkey",
+      "table": "sa_shared_inbox_files",
+      "definition": "CREATE UNIQUE INDEX sa_shared_inbox_files_pkey ON public.sa_shared_inbox_files USING btree (id)"
+    },
+    {
+      "name": "sa_shared_inbox_files_storage_path_key",
+      "table": "sa_shared_inbox_files",
+      "definition": "CREATE UNIQUE INDEX sa_shared_inbox_files_storage_path_key ON public.sa_shared_inbox_files USING btree (storage_path)"
+    },
+    {
+      "name": "sa_shared_inbox_tokens_pkey",
+      "table": "sa_shared_inbox_tokens",
+      "definition": "CREATE UNIQUE INDEX sa_shared_inbox_tokens_pkey ON public.sa_shared_inbox_tokens USING btree (id)"
+    },
+    {
+      "name": "sa_shared_inbox_tokens_token_hash_key",
+      "table": "sa_shared_inbox_tokens",
+      "definition": "CREATE UNIQUE INDEX sa_shared_inbox_tokens_token_hash_key ON public.sa_shared_inbox_tokens USING btree (token_hash)"
+    },
+    {
+      "name": "sa_student_guidance_class_source_idx",
+      "table": "sa_student_guidance",
+      "definition": "CREATE INDEX sa_student_guidance_class_source_idx ON public.sa_student_guidance USING btree (class_id, source_type, source_id)"
+    },
+    {
+      "name": "sa_student_guidance_pkey",
+      "table": "sa_student_guidance",
+      "definition": "CREATE UNIQUE INDEX sa_student_guidance_pkey ON public.sa_student_guidance USING btree (id)"
+    },
+    {
+      "name": "sa_student_guidance_student_created_idx",
+      "table": "sa_student_guidance",
+      "definition": "CREATE INDEX sa_student_guidance_student_created_idx ON public.sa_student_guidance USING btree (student_id, created_at DESC)"
+    },
+    {
+      "name": "sa_student_photo_tokens_pkey",
+      "table": "sa_student_photo_tokens",
+      "definition": "CREATE UNIQUE INDEX sa_student_photo_tokens_pkey ON public.sa_student_photo_tokens USING btree (id)"
+    },
+    {
+      "name": "sa_student_photo_tokens_token_key",
+      "table": "sa_student_photo_tokens",
+      "definition": "CREATE UNIQUE INDEX sa_student_photo_tokens_token_key ON public.sa_student_photo_tokens USING btree (token)"
+    },
+    {
+      "name": "sa_students_code_key",
+      "table": "sa_students",
+      "definition": "CREATE UNIQUE INDEX sa_students_code_key ON public.sa_students USING btree (code)"
+    },
+    {
+      "name": "sa_students_pkey",
+      "table": "sa_students",
+      "definition": "CREATE UNIQUE INDEX sa_students_pkey ON public.sa_students USING btree (id)"
+    },
+    {
+      "name": "sa_teacher_parent_link_permission_pkey",
+      "table": "sa_teacher_parent_link_permission",
+      "definition": "CREATE UNIQUE INDEX sa_teacher_parent_link_permission_pkey ON public.sa_teacher_parent_link_permission USING btree (id)"
+    },
+    {
+      "name": "sa_users_pkey",
+      "table": "sa_users",
+      "definition": "CREATE UNIQUE INDEX sa_users_pkey ON public.sa_users USING btree (id)"
+    },
+    {
+      "name": "sa_users_username_key",
+      "table": "sa_users",
+      "definition": "CREATE UNIQUE INDEX sa_users_username_key ON public.sa_users USING btree (username)"
+    },
+    {
+      "name": "sa_weekly_schedules_class_owner_key",
+      "table": "sa_weekly_schedules",
+      "definition": "CREATE UNIQUE INDEX sa_weekly_schedules_class_owner_key ON public.sa_weekly_schedules USING btree (class_id, owner)"
+    },
+    {
+      "name": "sa_weekly_schedules_pkey",
+      "table": "sa_weekly_schedules",
+      "definition": "CREATE UNIQUE INDEX sa_weekly_schedules_pkey ON public.sa_weekly_schedules USING btree (id)"
+    }
+  ],
+  "captured_at": "2026-12-03T08:51:34.90377+00:00",
+  "constraints": [
+    {
+      "name": "sa_achievements_created_role_check",
+      "type": "CHECK",
+      "table": "sa_achievements",
+      "definition": "CHECK ((created_role = ANY (ARRAY['admin'::text, 'teacher'::text])))"
+    },
+    {
+      "name": "sa_achievements_kind_check",
+      "type": "CHECK",
+      "table": "sa_achievements",
+      "definition": "CHECK ((kind = ANY (ARRAY['recognition'::text, 'nomination'::text, 'nomination_request'::text])))"
+    },
+    {
+      "name": "sa_achievements_medal_level_check",
+      "type": "CHECK",
+      "table": "sa_achievements",
+      "definition": "CHECK (((medal_level IS NULL) OR (medal_level = ANY (ARRAY['bronze'::text, 'silver'::text, 'gold'::text, 'special'::text]))))"
+    },
+    {
+      "name": "sa_achievements_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_achievements",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_achievements_status_check",
+      "type": "CHECK",
+      "table": "sa_achievements",
+      "definition": "CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'answered'::text])))"
+    },
+    {
+      "name": "sa_activities_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_activities",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_attendance_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_attendance",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_attendance_student_id_class_id_date_key",
+      "type": "UNIQUE",
+      "table": "sa_attendance",
+      "definition": "UNIQUE (student_id, class_id, date)"
+    },
+    {
+      "name": "sa_class_homework_items_array",
+      "type": "CHECK",
+      "table": "sa_class_homework",
+      "definition": "CHECK ((jsonb_typeof(items) = 'array'::text))"
+    },
+    {
+      "name": "sa_class_homework_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_class_homework",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_class_homework_feedback_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_class_homework_feedback",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_class_homework_feedback_status_check",
+      "type": "CHECK",
+      "table": "sa_class_homework_feedback",
+      "definition": "CHECK ((status = ANY (ARRAY['done'::text, 'partial'::text, 'not_done'::text])))"
+    },
+    {
+      "name": "sa_class_homework_feedback_task_id_fkey",
+      "type": "FOREIGN KEY",
+      "table": "sa_class_homework_feedback",
+      "definition": "FOREIGN KEY (task_id) REFERENCES sa_class_homework(id) ON DELETE RESTRICT"
+    },
+    {
+      "name": "sa_classes_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_classes",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_competencies_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_competencies",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_competencies_student_id_name_key",
+      "type": "UNIQUE",
+      "table": "sa_competencies",
+      "definition": "UNIQUE (student_id, name)"
+    },
+    {
+      "name": "sa_discipline_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_discipline",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_documents_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_documents",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_evaluations_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_evaluations",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_finance_amount_check",
+      "type": "CHECK",
+      "table": "sa_finance",
+      "definition": "CHECK ((amount > (0)::numeric))"
+    },
+    {
+      "name": "sa_finance_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_finance",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_homework_feedback_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_homework_feedback",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_homework_feedback_status_check",
+      "type": "CHECK",
+      "table": "sa_homework_feedback",
+      "definition": "CHECK ((status = ANY (ARRAY['done'::text, 'partial'::text, 'not_done'::text])))"
+    },
+    {
+      "name": "sa_homework_feedback_task_id_fkey",
+      "type": "FOREIGN KEY",
+      "table": "sa_homework_feedback",
+      "definition": "FOREIGN KEY (task_id) REFERENCES sa_homework_tasks(id) ON DELETE RESTRICT"
+    },
+    {
+      "name": "sa_homework_tasks_guidance_id_key",
+      "type": "UNIQUE",
+      "table": "sa_homework_tasks",
+      "definition": "UNIQUE (guidance_id)"
+    },
+    {
+      "name": "sa_homework_tasks_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_homework_tasks",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_messages_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_messages",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_parent_portal_packages_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_parent_portal_packages",
+      "definition": "PRIMARY KEY (class_id)"
+    },
+    {
+      "name": "sa_parent_portal_packages_token_key",
+      "type": "UNIQUE",
+      "table": "sa_parent_portal_packages",
+      "definition": "UNIQUE (token)"
+    },
+    {
+      "name": "sa_scores_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_scores",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_scores_student_id_subject_key",
+      "type": "UNIQUE",
+      "table": "sa_scores",
+      "definition": "UNIQUE (student_id, subject)"
+    },
+    {
+      "name": "sa_shared_inbox_bootstrap_id_check",
+      "type": "CHECK",
+      "table": "sa_shared_inbox_bootstrap",
+      "definition": "CHECK ((id = true))"
+    },
+    {
+      "name": "sa_shared_inbox_bootstrap_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_shared_inbox_bootstrap",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_shared_inbox_files_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_shared_inbox_files",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_shared_inbox_files_status_check",
+      "type": "CHECK",
+      "table": "sa_shared_inbox_files",
+      "definition": "CHECK ((status = ANY (ARRAY['received'::text, 'opened'::text, 'printed'::text, 'deleted'::text])))"
+    },
+    {
+      "name": "sa_shared_inbox_files_storage_path_key",
+      "type": "UNIQUE",
+      "table": "sa_shared_inbox_files",
+      "definition": "UNIQUE (storage_path)"
+    },
+    {
+      "name": "sa_shared_inbox_files_token_id_fkey",
+      "type": "FOREIGN KEY",
+      "table": "sa_shared_inbox_files",
+      "definition": "FOREIGN KEY (token_id) REFERENCES sa_shared_inbox_tokens(id)"
+    },
+    {
+      "name": "sa_shared_inbox_tokens_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_shared_inbox_tokens",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_shared_inbox_tokens_role_check",
+      "type": "CHECK",
+      "table": "sa_shared_inbox_tokens",
+      "definition": "CHECK ((role = ANY (ARRAY['manager'::text, 'teacher'::text])))"
+    },
+    {
+      "name": "sa_shared_inbox_tokens_token_hash_key",
+      "type": "UNIQUE",
+      "table": "sa_shared_inbox_tokens",
+      "definition": "UNIQUE (token_hash)"
+    },
+    {
+      "name": "sa_student_guidance_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_student_guidance",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_student_photo_tokens_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_student_photo_tokens",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_student_photo_tokens_token_key",
+      "type": "UNIQUE",
+      "table": "sa_student_photo_tokens",
+      "definition": "UNIQUE (token)"
+    },
+    {
+      "name": "sa_students_class_id_fkey",
+      "type": "FOREIGN KEY",
+      "table": "sa_students",
+      "definition": "FOREIGN KEY (class_id) REFERENCES sa_classes(id)"
+    },
+    {
+      "name": "sa_students_code_key",
+      "type": "UNIQUE",
+      "table": "sa_students",
+      "definition": "UNIQUE (code)"
+    },
+    {
+      "name": "sa_students_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_students",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_teacher_parent_link_permission_id_check",
+      "type": "CHECK",
+      "table": "sa_teacher_parent_link_permission",
+      "definition": "CHECK ((id = true))"
+    },
+    {
+      "name": "sa_teacher_parent_link_permission_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_teacher_parent_link_permission",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_users_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_users",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sa_users_role_check",
+      "type": "CHECK",
+      "table": "sa_users",
+      "definition": "CHECK ((role = ANY (ARRAY['admin'::text, 'teacher'::text])))"
+    },
+    {
+      "name": "sa_users_username_key",
+      "type": "UNIQUE",
+      "table": "sa_users",
+      "definition": "UNIQUE (username)"
+    },
+    {
+      "name": "sa_weekly_schedules_class_owner_key",
+      "type": "UNIQUE",
+      "table": "sa_weekly_schedules",
+      "definition": "UNIQUE (class_id, owner)"
+    },
+    {
+      "name": "sa_weekly_schedules_pkey",
+      "type": "PRIMARY KEY",
+      "table": "sa_weekly_schedules",
+      "definition": "PRIMARY KEY (id)"
+    }
+  ]
+}

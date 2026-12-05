@@ -1,0 +1,34 @@
+name: Standby Worker safety tests
+
+on:
+  push:
+    branches:
+      - school-failover-replication-core-20261202
+      - school-failover-release-candidate-20261204
+    paths:
+      - "cloudflare/worker/**"
+      - ".github/workflows/standby-read-api-tests.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "cloudflare/worker/**"
+      - ".github/workflows/standby-read-api-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated standby branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Worker safety and API tests
+        working-directory: cloudflare/worker
+        run: npm test
