@@ -14,6 +14,7 @@ on:
       - "scripts/test-manager-user-refresh.cjs"
       - "scripts/test-offline-document-local-first.cjs"
       - "scripts/test-birthday-message-egress.cjs"
+      - "scripts/test-student-photo-cache-policy.cjs"
   push:
     branches:
       - main
@@ -86,6 +87,8 @@ jobs:
         run: node scripts/test-offline-document-local-first.cjs
       - name: Test birthday and message egress
         run: node scripts/test-birthday-message-egress.cjs
+      - name: Test student photo URL cache policy
+        run: node scripts/test-student-photo-cache-policy.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
