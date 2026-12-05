@@ -5175,6 +5175,7 @@ async function deleteStudent(id, name){
     var dependentMap={sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_finance:'finance'};
     Object.keys(dependentMap).forEach(function(table){var key=dependentMap[table],rows=Array.isArray(cache[key])?cache[key]:[];rows.forEach(function(row){if(row&&String(row.student_id)===String(id)&&row.id!=null)addLocalImportTombstone(table,row.id);});cache[key]=rows.filter(function(row){return !row||String(row.student_id)!==String(id);});});
     cache.students=(cache.students||[]).filter(function(row){return String(row.id)!==String(id);});
+    if(Array.isArray(cache.achievements))cache.achievements=cache.achievements.filter(function(row){return !row||String(row.student_id)!==String(id);});
     try{var localDeleted=JSON.parse(localStorage.getItem('dastyar_deleted_student_ids_v1')||'[]');if(!localDeleted.includes(String(id)))localDeleted.push(String(id));localStorage.setItem('dastyar_deleted_student_ids_v1',JSON.stringify(localDeleted.slice(-1000)));}catch(e){}
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
     try{persistLocalSchoolCache();}catch(e){}
