@@ -13,7 +13,7 @@ function section(source, startMarker, endMarker) {
   return source.slice(start, end);
 }
 
-const realtime = section(html, 'async function ensureSchoolDocumentRealtimeSync(){', 'var __dastyarDocumentCounterFallbackTimer=null;');
+const realtime = section(html, 'function ensureSchoolDocumentRealtimeSync(){', 'var __dastyarDocumentCounterFallbackTimer=null;');
 assert(realtime.includes("table:'sa_sync_pulse'"), 'Realtime must subscribe to the minimal pulse table');
 assert(realtime.includes("event:'UPDATE'"), 'Realtime pulse subscription must listen only for updates');
 assert(!realtime.includes('var watchedTables='), 'The 17 full-row table subscriptions must be removed');
