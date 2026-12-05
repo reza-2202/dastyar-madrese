@@ -18246,6 +18246,8 @@ async function refreshDeltaUi(result){
 }
 async function syncDelta(){
  if(!user||!sb||!navigator.onLine||window.isOffline||typeof sb.rpc!=='function')return false;
+ var circuitUntil=0;try{circuitUntil=Number(localStorage.getItem('dastyar_delta_circuit_until_v1'))||0}catch(e){}
+ if(circuitUntil>Date.now())return false;
  if(deltaPromise)return deltaPromise;
  deltaPromise=(async function(){
   var cursor=cursorValue(),total=0,anyChanged=false,allSpecial=Object.create(null);
@@ -18265,10 +18267,15 @@ async function syncDelta(){
   }
   var result={changed:anyChanged,special:allSpecial,events:total,cursor:cursor};
   await refreshDeltaUi(result);
+  try{localStorage.removeItem('dastyar_delta_circuit_until_v1')}catch(e){}
   window.__dastyarDeltaSyncReady=true;
   window.__dastyarLastDeltaSyncAt=Date.now();
   return true;
- })().catch(function(e){console.warn('همگام‌سازی افزایشی ناموفق بود؛ نشانگر جلو برده نشد و اطلاعات محلی حفظ شد.',e);return false})
+ })().catch(function(e){
+  try{localStorage.setItem('dastyar_delta_circuit_until_v1',String(Date.now()+300000))}catch(ignore){}
+  console.warn('همگام‌سازی افزایشی ناموفق بود؛ برای جلوگیری از فشار مجدد، درخواست‌های افزایشی تا پنج دقیقه متوقف شدند و اطلاعات محلی حفظ شد.',e);
+  return false;
+ })
  .finally(function(){deltaPromise=null});
  return deltaPromise;
 }
@@ -18292,11 +18299,16 @@ if(typeof originalRestore==='function')window.restoreOfflineSnapshot=async funct
  return result;
 };
 var originalDocsRefresh=window.refreshDashboardDocumentCache;
+var originalAdminQaRefresh=window.refreshAdminQaAfterTeacherSync;
 var originalEvalRefresh=window.refreshDashboardEvaluationDisciplineCache;
 var originalTodayAttendance=window.refreshTodayAttendanceFromServer;
 var originalActiveRefresh=window.refreshDastyarActiveSection;
 var originalReconnect=window.refreshDastyarAfterReconnect;
 var originalReload=window.reloadAll;
+if(typeof originalAdminQaRefresh==='function')window.refreshAdminQaAfterTeacherSync=async function(){
+ if(window.__dastyarDeltaSyncReady)return syncDelta();
+ return originalAdminQaRefresh.apply(this,arguments);
+};
 if(typeof window.refreshDashboardDocumentCache==='function')window.refreshDashboardDocumentCache=async function(){
  if(window.__dastyarDeltaBaselinePending)return (cache.documents||[]).length;
  if(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'){await syncDelta();return (cache.documents||[]).length}
@@ -18339,7 +18351,8 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   var ok=await syncDelta();
   if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
   if(user&&user.role==='teacher')window.__dastyarTeacherHydratedUser='';
-  return originalReload.apply(this,arguments);
+  // شکست Delta هرگز مجوز بازخوانی کامل همه جدول‌ها نیست؛ snapshot محلی معتبر می‌ماند.
+  return {ok:false,local:true,deltaDeferred:true,circuitOpen:true};
  }
  if(hasLocal){
   if(!baselinePromise){
