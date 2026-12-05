@@ -3219,7 +3219,11 @@ async function doLogin(){
           if(typeof syncQaReportCardAverages==='function') await syncQaReportCardAverages();
         }catch(assessmentSyncError){console.warn('همگام‌سازی سوابق قبلی ارزشیابی و کارنامه ناموفق بود؛ در ورود بعدی دوباره تلاش می‌شود.',assessmentSyncError);}
         /* ensureClass4BStudents disabled — no auto student injection */
-        try{if(typeof refreshStudentPhotosFromServer==='function')await refreshStudentPhotosFromServer(true);}catch(photoSyncError){console.warn('student photos sync skipped',photoSyncError);}
+        try{
+          if(typeof hasPendingLocalStudentPhotoMigration==='function'&&hasPendingLocalStudentPhotoMigration()){
+            if(typeof refreshStudentPhotosFromServer==='function')await refreshStudentPhotosFromServer(true);
+          }else if(typeof ensureStudentPhotosFromServer==='function')await ensureStudentPhotosFromServer(false);
+        }catch(photoSyncError){console.warn('student photos sync skipped',photoSyncError);}
         if(typeof refreshDash==='function') refreshDash();
         if(user&&user.role==='teacher'&&typeof renderTeacherTodaySchedule==='function') renderTeacherTodaySchedule();
         if(typeof fillTeacherSelect==='function') fillTeacherSelect();
@@ -15131,7 +15135,7 @@ window.sifUseExistingManagerToken=async function(){
   var setup=document.getElementById('shared-manager-bootstrap'),controls=document.getElementById('shared-manager-controls');
   if(setup)setup.style.display='none';if(controls)controls.style.display='block';
   status('shared-inbox-manager-status','کد مدیر تأیید شد و این دستگاه فعال شد.');
-  sifPopulateTeacherSelect();window.sifLoadSharedFiles();
+  sifPopulateTeacherSelect();window.sifLoadSharedFiles(true);
  }catch(e){status('shared-inbox-manager-status',e.message||e);}
 };
 function sifPopulateTeacherSelect(){
@@ -15219,11 +15223,11 @@ window.sifOpenSharedEditor=async function(item){
 };
 window.sifDeleteSharedFile=async function(id){
  if(!managerToken()||!confirm('این فایل اشتراکی و نسخه ذخیره‌شده آن برای همیشه حذف شود؟'))return;
- try{await apiJson({action:'delete',token:managerToken(),id:id});toastSafe('فایل اشتراکی حذف شد.');await window.sifLoadSharedFiles();}
+ try{await apiJson({action:'delete',token:managerToken(),id:id});toastSafe('فایل اشتراکی حذف شد.');await window.sifLoadSharedFiles(true);}
  catch(e){status('shared-inbox-manager-status',e.message||e);}
 };
 window.sifMarkSharedPrinted=async function(id){
- try{await apiJson({action:'set_status',token:managerToken(),id:id,status:'printed'});await window.sifLoadSharedFiles();}
+ try{await apiJson({action:'set_status',token:managerToken(),id:id,status:'printed'});await window.sifLoadSharedFiles(true);}
  catch(e){status('shared-inbox-manager-status',e.message||e);}
 };
 var sifManagerFilesLastLoadAt=0;
@@ -18178,6 +18182,17 @@ function upsertCacheRow(key,pk,row){
  if(ix>=0)arr[ix]=next;else arr.push(next);
  cache[key]=arr;
 }
+function hasPendingLocalStudentPhotoMigration(){
+ try{
+  var localMap=typeof loadStudentPhotosMap==='function'?loadStudentPhotosMap():{};
+  var allowed=new Set((typeof myStudents==='function'?myStudents():[]).map(function(st){return String(st.id);}));
+  return Object.keys(localMap||{}).some(function(id){
+   if(!allowed.has(String(id))||!String(localMap[id]||'').startsWith('data:image/jpeg'))return false;
+   var student=(cache.students||[]).find(function(st){return st&&String(st.id)===String(id);});
+   return !student||!student.photo_path;
+  });
+ }catch(e){return false;}
+}
 async function applyDeltaPage(events){
  var grouped=Object.create(null),special=Object.create(null),changed=false;
  (events||[]).forEach(function(e){
@@ -18210,6 +18225,10 @@ async function applyDeltaPage(events){
    if(table==='sa_documents'&&String(row.file_name||'').indexOf('__DASTYAR_DELETED__:')===0){
     if(removeCacheRow(cfg.key,cfg.pk,item.id))changed=true;
     return;
+   }
+   if(table==='sa_students'){
+    var oldStudent=(cache.students||[]).find(function(st){return st&&String(st.id)===String(item.id);});
+    if(row.photo_path&&(!oldStudent||String(oldStudent.photo_path||'')!==String(row.photo_path||'')))special.sa_student_photo_paths=true;
    }
    upsertCacheRow(cfg.key,cfg.pk,row);changed=true;
   });
@@ -18251,6 +18270,7 @@ async function refreshDeltaUi(result){
  }
  if(s.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements()}catch(e){}}
  if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function'){try{refreshSharedInboxPanels()}catch(e){}}
+ if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{await refreshStudentPhotosFromServer(false)}catch(e){}}
 }
 async function syncDelta(){
  if(!user||!sb||!navigator.onLine||window.isOffline||typeof sb.rpc!=='function')return false;
@@ -18389,6 +18409,9 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     }catch(e){if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();console.warn('Initial local-first baseline sync failed; the saved local snapshot remains available.',e);return null}
     finally{
      baselinePromise=null;window.__dastyarDeltaBaselinePending=false;
+     if(window.__dastyarDeltaSyncReady&&typeof window.ensureStudentPhotosFromServer==='function'){
+      setTimeout(function(){try{if(typeof hasPendingLocalStudentPhotoMigration==='function'&&hasPendingLocalStudentPhotoMigration())refreshStudentPhotosFromServer(true);else window.ensureStudentPhotosFromServer(false)}catch(e){}},250);
+     }
      if(window.__dastyarPurgeDeferred&&window.__dastyarDeltaSyncReady&&typeof window.purgeNonBaselineStudents==='function'){
       try{await window.purgeNonBaselineStudents()}catch(e){}
      }
