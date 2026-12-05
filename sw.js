@@ -1,6 +1,6 @@
-const CACHE = 'dastyar-shell-v55-20261205-offline-document-localfirst1';const BASE = '/dastyar-madrese/';
+const CACHE = 'dastyar-shell-v56-20261205-cache-first-egress1';
+const BASE = '/dastyar-madrese/';
 const SHELL = [
-  BASE,
   BASE + 'index.html',
   BASE + 'manifest.webmanifest',
   BASE + 'icon-192.png',
@@ -8,11 +8,12 @@ const SHELL = [
   BASE + 'apple-touch-icon.png'
 ];
 
-self.addEventListener('install', function (e) {
-  e.waitUntil(
-    caches.open(CACHE).then(function (c) {
-      return Promise.all(SHELL.map(function (u) {
-        return c.add(u).catch(function () {});
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE).then(function (cache) {
+      // index.html is the canonical shell; avoid downloading BASE and index.html twice.
+      return Promise.all(SHELL.map(function (url) {
+        return cache.add(url).catch(function () {});
       }));
     }).then(function () {
       return self.skipWaiting();
@@ -20,12 +21,15 @@ self.addEventListener('install', function (e) {
   );
 });
 
-self.addEventListener('activate', function (e) {
-  e.waitUntil(
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
     caches.keys().then(function (keys) {
+      // Never delete caches owned by another app on the same origin.
       return Promise.all(
-        keys.filter(function (k) { return k !== CACHE; }).map(function (k) {
-          return caches.delete(k);
+        keys.filter(function (key) {
+          return key.indexOf('dastyar-shell-') === 0 && key !== CACHE;
+        }).map(function (key) {
+          return caches.delete(key);
         })
       );
     }).then(function () {
@@ -76,79 +80,56 @@ async function handleSharedInboxPost(request) {
   return Response.redirect(new URL(BASE + '?shared=1', self.location.origin).href, 303);
 }
 
-self.addEventListener('fetch', function (e) {
-  var shareUrl = new URL(e.request.url);
-  if (e.request.method === 'POST' && shareUrl.origin === self.location.origin &&
-      shareUrl.pathname === BASE && shareUrl.searchParams.has('share-target')) {
-    e.respondWith(handleSharedInboxPost(e.request).catch(function(err) {
+function cacheSuccessfulResponse(cache, request, response) {
+  if (!response || !response.ok || response.type === 'opaque') return Promise.resolve();
+  return cache.put(request, response.clone()).catch(function () {});
+}
+
+self.addEventListener('fetch', function (event) {
+  var requestUrl = new URL(event.request.url);
+
+  // Preserve the Android/Web Share Target path exactly as a local IndexedDB handoff.
+  if (event.request.method === 'POST' &&
+      requestUrl.origin === self.location.origin &&
+      requestUrl.pathname === BASE &&
+      requestUrl.searchParams.has('share-target')) {
+    event.respondWith(handleSharedInboxPost(event.request).catch(function(err) {
       console.error('Share target receive failed', err);
       return Response.redirect(new URL(BASE + '?shared=error', self.location.origin).href, 303);
     }));
     return;
   }
-  if (e.request.method !== 'GET') return;
-  var url = new URL(e.request.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.indexOf(BASE) !== 0) return;
 
-  // Serve the cached app shell immediately; refresh it in the background.
-  // This prevents every icon launch from waiting on a network round trip.
-  if (e.request.mode === 'navigate') {
-    var shellKey = BASE + 'index.html';
-    var cachedShell = caches.match(shellKey).then(function (cached) {
-      return cached || caches.match(BASE);
-    });
-    var controller = new AbortController();
-    var timeout = setTimeout(function () { controller.abort(); }, 7000);
-    var networkUpdate = fetch(e.request, { signal: controller.signal, cache: 'no-cache' }).then(function (response) {
-      clearTimeout(timeout);
-      if (response && response.ok) {
-        var copy = response.clone();
-        return caches.open(CACHE).then(function (cache) {
-          return cache.put(shellKey, copy).then(function () { return response; });
-        });
+  if (event.request.method !== 'GET' ||
+      requestUrl.origin !== self.location.origin ||
+      requestUrl.pathname.indexOf(BASE) !== 0) return;
+
+  event.respondWith((async function () {
+    var cache = await caches.open(CACHE);
+
+    // Cache-first navigation avoids downloading the ~1.7 MB app shell on every launch.
+    if (event.request.mode === 'navigate') {
+      var shell = await cache.match(BASE + 'index.html') || await cache.match(BASE);
+      if (shell) return shell;
+
+      try {
+        var freshShell = await fetch(event.request);
+        await cacheSuccessfulResponse(cache, BASE + 'index.html', freshShell);
+        return freshShell;
+      } catch (error) {
+        return new Response(
+          '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دستیار مدرسه</title><body style="font-family:tahoma;text-align:center;padding:24px">اتصال صفحه برقرار نشد. لطفاً اتصال اینترنت را بررسی و دوباره تلاش کنید.</body></html>',
+          { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        );
       }
-      return response;
-    }).catch(function (error) {
-      clearTimeout(timeout);
-      throw error;
-    });
+    }
 
-    // Keep the service worker alive for the background refresh, but never
-    // make a cached launch wait for that refresh.
-    e.waitUntil(cachedShell.then(function (cached) {
-      if (!cached) return;
-      return networkUpdate.then(function () {}).catch(function () {});
-    }));
+    // Same-origin static assets are also cache-first; successful misses are cached.
+    var cached = await cache.match(event.request);
+    if (cached) return cached;
 
-    e.respondWith(cachedShell.then(function (cached) {
-      if (cached) return cached;
-      return networkUpdate.catch(function () {
-        return caches.match(shellKey).then(function (fallback) {
-          if (fallback) return fallback;
-          return new Response('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دستیار مدرسه</title><body style="font-family:tahoma;text-align:center;padding:24px">اتصال صفحه برقرار نشد. لطفاً اتصال اینترنت را بررسی و دوباره تلاش کنید.</body></html>', {
-            status: 503,
-            headers: { 'Content-Type': 'text/html; charset=utf-8' }
-          });
-        });
-      });
-    }));
-    return;
-  }
-
-  e.respondWith(
-    fetch(e.request).then(function (res) {
-      if (res && res.ok) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) {
-          c.put(e.request, copy);
-        }).catch(function () {});
-      }
-      return res;
-    }).catch(function () {
-      return caches.match(e.request).then(function (r) {
-        return r || caches.match(BASE + 'index.html');
-      });
-    })
-  );
+    var response = await fetch(event.request);
+    await cacheSuccessfulResponse(cache, event.request, response);
+    return response;
+  })());
 });
