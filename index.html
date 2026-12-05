@@ -2849,6 +2849,7 @@ async function reloadAll(){
       return q;
     }
     function studentRows(table){
+      if(s&&s.error)return Promise.resolve({data:null,error:s.error});
       if(!studentIds.length)return Promise.resolve({data:[],error:null});
       return sb.from(table).select('*').in('student_id',studentIds);
     }
