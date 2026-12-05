@@ -2801,15 +2801,20 @@ function mergeLocalSchoolCacheIntoMemory(){
     }catch(e){}
   }catch(e){ console.warn('mergeLocalSchoolCacheIntoMemory',e); }
 }
-function removePendingAttendanceRows(classId,date,studentId){
+function isPendingLocalAttendanceRow(row){return !!(row&&(row._local_import||row._offline||row._savedAt));}
+function removePendingAttendanceRows(classId,date,studentId,cancelDelete){
   try{
     var q=JSON.parse(localStorage.getItem('dastyar_pending_attendance_v1')||'[]')||[];
     if(!Array.isArray(q))return;
     q=q.map(function(item){
       if(!item||String(item.class_id)!==String(classId)||String(item.date)!==String(date))return item;
-      var rows=(item.rows||[]).filter(function(r){return studentId!=null&&String(r.student_id)!==String(studentId);});
-      return Object.assign({},item,{rows:rows});
-    }).filter(function(item){return item&&Array.isArray(item.rows)&&item.rows.length;});
+      if(studentId==null)return null;
+      var sid=String(studentId);
+      var rows=(item.rows||[]).filter(function(r){return String(r&&r.student_id)!==sid;});
+      var deleted=(item.deleteStudentIds||[]).map(String);
+      if(cancelDelete)deleted=deleted.filter(function(id){return id!==sid;});
+      return Object.assign({},item,{rows:rows,deleteStudentIds:deleted});
+    }).filter(function(item){return item&&((Array.isArray(item.rows)&&item.rows.length)||(Array.isArray(item.deleteStudentIds)&&item.deleteStudentIds.length)||item.deleteAll);});
     localStorage.setItem('dastyar_pending_attendance_v1',JSON.stringify(q));
   }catch(e){console.warn('پاک‌سازی صف محلی حضور و غیاب ناموفق بود',e);}
 }
@@ -6582,33 +6587,29 @@ async function clearAttendance(studentId){
    // رکوردهای منطبق محلی
    const matches=(cache.attendance||[]).filter(a=>String(a.student_id)===String(studentId)&&String(a.class_id)===String(classId)&&String(a.date)===String(date));
    // حذف محلی فوری و جلوگیری از زنده‌شدن دوباره رکورد از صف آفلاین
-   removePendingAttendanceRows(classId,date,studentId);
+   removePendingAttendanceRows(classId,date,studentId,matches.length>0&&matches.every(isPendingLocalAttendanceRow));
    attState[studentId]='';
    cache.attendance=(cache.attendance||[]).filter(a=>!(String(a.student_id)===String(studentId)&&String(a.class_id)===String(classId)&&String(a.date)===String(date)));
    try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(e){}
    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
    // حذف از سرور (تک‌تک با id؛ و یک‌بار با فیلتر ترکیبی)
    var serverOk=false, serverMsg='';
-   if(sb){
+   var serverMatches=matches.filter(function(a){return !isPendingLocalAttendanceRow(a);});
+   if(sb&&serverMatches.length){
      try{
-       if(matches.length){
-         for(var i=0;i<matches.length;i++){
-           var rid=matches[i].id;
-           if(!rid) continue;
-           var r=await sb.from('sa_attendance').delete().eq('id',rid);
-           if(r&&!r.error) serverOk=true;
-           else if(r&&r.error) serverMsg=r.error.message||serverMsg;
-         }
+       for(var i=0;i<serverMatches.length;i++){
+         var rid=serverMatches[i].id;if(!rid)continue;
+         var r=await sb.from('sa_attendance').delete().eq('id',rid);
+         if(r&&!r.error)serverOk=true;
+         else if(r&&r.error)serverMsg=r.error.message||serverMsg;
        }
-       var r2=await sb.from('sa_attendance').delete().eq('student_id',studentId).eq('class_id',classId).eq('date',date);
-       if(r2&&!r2.error) serverOk=true;
-       else if(r2&&r2.error) serverMsg=r2.error.message||serverMsg;
-     }catch(e){ serverMsg=e.message||String(e); }
+     }catch(e){serverMsg=e.message||String(e);}
    }
    loadAttendanceUI();
    try{refreshAttendanceDashboardNow();}catch(e){}
-   if(serverOk) toast('ثبت حضور و غیاب پاک شد.');
-   else toast('ثبت حضور و غیاب از این دستگاه پاک شد'+(serverMsg?('؛ همگام‌سازی سرور: '+serverMsg):'؛ در صورت آفلاین بودن پس از اتصال همگام می‌شود.'));
+   if(matches.length&&matches.every(isPendingLocalAttendanceRow))toast('رکورد محلی حذف شد؛ چون هنوز به سرور نرفته بود، هیچ عملیات حذف سروری ثبت نشد.');
+   else if(serverOk)toast('ثبت حضور و غیاب پاک شد.');
+   else toast('ثبت حضور و غیاب از این دستگاه پاک شد'+(serverMsg?('؛ همگام‌سازی سرور: '+serverMsg):'؛ حذف رکوردهای موجود در سرور در صف محفوظ می‌ماند.'));
  }catch(e){toast('پاک کردن انجام نشد: '+(e&&e.message||e));}
 }
 async function deleteAttendanceRecord(id){
@@ -6623,7 +6624,7 @@ async function deleteAttendanceRecord(id){
  if(!confirm('غیبت/حضور ثبت‌شده '+(st?((st.first_name||'')+' '+(st.last_name||'')):'دانش‌آموز')+' در تاریخ '+(row.date||'')+' حذف شود؟'))return;
  try{
    // حذف محلی فوری و حذف همان رکورد از صف آفلاین
-   removePendingAttendanceRows(row.class_id,row.date,row.student_id);
+   removePendingAttendanceRows(row.class_id,row.date,row.student_id,isPendingLocalAttendanceRow(row));
    cache.attendance=(cache.attendance||[]).filter(a=>String(a.id)!==String(id));
    try{ if(row.student_id) attState[row.student_id]=''; }catch(e){}
    try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(e){}
@@ -6631,16 +6632,17 @@ async function deleteAttendanceRecord(id){
    const node=document.getElementById('att-hist-row-'+String(id).replace(/[^a-zA-Z0-9_-]/g,''));if(node)node.remove();
    // سرور
    var serverOk=false, serverMsg='';
-   if(sb){
+   if(sb&&!isPendingLocalAttendanceRow(row)){
      try{
        const result=await sb.from('sa_attendance').delete().eq('id',id);
-       if(result&&!result.error) serverOk=true;
+       if(result&&!result.error)serverOk=true;
        else serverMsg=(result&&result.error&&result.error.message)||'حذف سرور تأیید نشد';
-     }catch(e){ serverMsg=e.message||String(e); }
+     }catch(e){serverMsg=e.message||String(e);}
    }
    try{loadAttendanceUI();}catch(e){}
    try{refreshAttendanceDashboardNow();}catch(e){}
-   if(serverOk) toast('رکورد حضور و غیاب حذف شد.');
+   if(isPendingLocalAttendanceRow(row))toast('رکورد محلی حذف شد؛ چون هنوز به سرور نرفته بود، هیچ عملیات حذف سروری ثبت نشد.');
+   else if(serverOk)toast('رکورد حضور و غیاب حذف شد.');
    else toast('رکورد از این دستگاه حذف شد'+(serverMsg?('؛ سرور: '+serverMsg):''));
  }catch(e){toast('حذف انجام نشد: '+(e&&e.message||e));}
 }
