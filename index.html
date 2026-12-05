@@ -4023,8 +4023,9 @@ function updateOfflineExportCardAvailability(){
 }
 async function exportOfflineTeacherPack(mode){
   try{
-    if(mode!=='share'&&!isAppOfflineNow()){
-      if(typeof toast==='function')toast('سرور وصل است؛ دانلود بسته آفلاین فقط هنگام قطع اتصال فعال است');
+    var hasPendingLocalDocument=(cache.documents||[]).some(function(row){return row&&row.pending_upload&&!isDocumentTombstoned(row.id);});
+    if(mode!=='share'&&!isAppOfflineNow()&&!hasPendingLocalDocument){
+      if(typeof toast==='function')toast('سرور وصل است و فایل یا ثبت محلیِ در انتظار انتقالی وجود ندارد.');
       updateOfflineExportCardAvailability();return;
     }
     var u=window.user||user;if(!u){if(typeof toast==='function')toast('ابتدا وارد شوید');return;}
