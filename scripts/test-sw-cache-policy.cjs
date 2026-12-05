@@ -73,7 +73,7 @@ async function dispatch(request, targetListeners = listeners) {
     method: "GET",
     mode: "navigate"
   });
-  assert.equal(await navigation.text(), "network:" + shellUrl);
+  assert.equal(await navigation.text(), "network:/dastyar-madrese/index.html");
   assert.equal(fetchCalls, beforeNavigation, "cached app launch must not download HTML again");
 
   const assetUrl = origin + "/dastyar-madrese/icon-192.png";
