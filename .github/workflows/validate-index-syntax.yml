@@ -5,6 +5,8 @@ on:
     paths:
       - "index.html"
       - ".github/workflows/validate-index-syntax.yml"
+      - "supabase/migrations/**"
+      - "scripts/test-delta-token-teacher-scope.cjs"
   push:
     branches:
       - main
@@ -65,3 +67,32 @@ jobs:
           NODE
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
+
+  postgres-token-scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: lab-only-password
+          POSTGRES_DB: replication_lab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lab -d replication_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PG_URL: postgresql://lab:lab-only-password@localhost:5432/replication_lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install PostgreSQL client library
+        run: npm install --no-save pg@8
+      - name: Test teacher token class scope in isolated PostgreSQL
+        run: node scripts/test-delta-token-teacher-scope.cjs
