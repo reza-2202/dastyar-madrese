@@ -8851,7 +8851,7 @@ async function flushDastyarDashboardRealtimeChanges(){
   __dastyarRealtimeFlushBusy=true;
   try{
   __dastyarDocumentsRealtimeRefreshTimer=null;
-  if(!window.user||!window.sb||!navigator.onLine||window.isOffline){__dastyarDashboardRealtimeDirtyTables={};return;}
+  if(!window.user||!window.sb||!navigator.onLine||window.isOffline||((user.role==='admin'||user.role==='manager')&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){__dastyarDashboardRealtimeDirtyTables={};return;}
   var dirty=__dastyarDashboardRealtimeDirtyTables;__dastyarDashboardRealtimeDirtyTables={};
   var activePage=document.querySelector('.page.on');
   if(dirty.sa_documents&&!(user&&user.role==='teacher')){
@@ -18114,6 +18114,7 @@ window.__dastyarPersistentDeltaInstalled=true;
 var CURSOR_KEY='dastyar_sync_cursor_v1';
 var CIRCUIT_KEY='dastyar_delta_circuit_until_v1';
 window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(localStorage.getItem(CIRCUIT_KEY))||0}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;return until>Date.now();};
+window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(CIRCUIT_KEY,String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
 window.__dastyarIsDeltaCircuitOpen();
 var snapshotLoaded=false,snapshotValid=false,deltaPromise=null,baselinePromise=null;
 var TABLES={
@@ -18279,9 +18280,7 @@ async function syncDelta(){
   window.__dastyarLastDeltaSyncAt=Date.now();
   return true;
  })().catch(function(e){
-  var blockedUntil=Date.now()+300000;
-  try{localStorage.setItem(CIRCUIT_KEY,String(blockedUntil))}catch(ignore){}
-  window.__dastyarDeltaCircuitOpenUntil=blockedUntil;
+  if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
   console.warn('همگام‌سازی افزایشی ناموفق بود؛ برای جلوگیری از فشار مجدد، درخواست‌های افزایشی تا پنج دقیقه متوقف شدند و اطلاعات محلی حفظ شد.',e);
   return false;
  })
@@ -18366,6 +18365,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  }
  var hasLocal=await loadLocalSnapshot();
  var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null;
+ if(!cursorPresent&&hasLocal&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return {ok:false,local:true,baselineDeferred:true,circuitOpen:true};
  if(cursorPresent&&hasLocal){
   var ok=await syncDelta();
   if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
@@ -18383,9 +18383,9 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
       setCursor(0);
       if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
       await syncDelta();
-     }
+     }else if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
      return baseline;
-    }catch(e){console.warn('Initial local-first baseline sync failed; the saved local snapshot remains available.',e);return null}
+    }catch(e){if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();console.warn('Initial local-first baseline sync failed; the saved local snapshot remains available.',e);return null}
     finally{
      baselinePromise=null;window.__dastyarDeltaBaselinePending=false;
      if(window.__dastyarPurgeDeferred&&window.__dastyarDeltaSyncReady&&typeof window.purgeNonBaselineStudents==='function'){
@@ -18401,7 +18401,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   setCursor(0);
   if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
   await syncDelta();
- }
+ }else if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
  return full;
 };
 var originalPurge=window.purgeNonBaselineStudents;
