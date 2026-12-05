@@ -19,6 +19,7 @@ on:
       - "scripts/test-manager-document-delta-egress.cjs"
       - "scripts/test-referral-delta-egress.cjs"
       - "scripts/test-homework-package-cache-egress.cjs"
+      - "scripts/test-chat-message-cache-egress.cjs"
   push:
     branches:
       - main
@@ -101,6 +102,8 @@ jobs:
         run: node scripts/test-referral-delta-egress.cjs
       - name: Test homework package cache egress
         run: node scripts/test-homework-package-cache-egress.cjs
+      - name: Test chat message cache egress
+        run: node scripts/test-chat-message-cache-egress.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
