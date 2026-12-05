@@ -9329,8 +9329,9 @@ function ensureSchoolDocumentRealtimeSync(){
     __dastyarRealtimeRole=user.role;
     __dastyarDocumentsRealtimeChannel=channel.subscribe(function(status,error){
       if(status==='SUBSCRIBED'){
-        console.info('دریافت زنده تغییرات داشبورد فعال شد');
-        window.__dastyarSchedulePulseDeltaSync();
+        console.info('دریافت زنده اعلان تغییرات داشبورد فعال شد');
+        // پس از اتصال، یک Delta محدود اجرا می‌شود تا رویدادهای زمان قطع ارتباط جا نمانند.
+        queueDastyarMinimalRealtimeSync();
       }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
         console.warn('اتصال زنده داشبورد برقرار نماند؛ تلاش مجدد انجام می‌شود.',error||status);
         if(__dastyarDocumentsRealtimeChannel===channel){
