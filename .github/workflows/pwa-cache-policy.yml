@@ -33,11 +33,11 @@ jobs:
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            base="\${{ github.event.pull_request.base.sha }}"
-            head="\${{ github.event.pull_request.head.sha }}"
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
           else
-            base="\${{ github.event.before }}"
-            head="\${{ github.sha }}"
+            base="${{ github.event.before }}"
+            head="${{ github.sha }}"
           fi
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
             echo "No previous commit is available; skipping cache-version comparison."
@@ -47,8 +47,8 @@ jobs:
             echo "index.html is unchanged; no cache-version bump is required."
             exit 0
           fi
-          old_cache="$(git show "$base:sw.js" | sed -n "s/^const CACHE = '\\([^']*\\)';$/\\1/p")"
-          new_cache="$(git show "$head:sw.js" | sed -n "s/^const CACHE = '\\([^']*\\)';$/\\1/p")"
+          old_cache="$(git show "$base:sw.js" | sed -n "s/^const CACHE = '\([^']*\)';$/\1/p")"
+          new_cache="$(git show "$head:sw.js" | sed -n "s/^const CACHE = '\([^']*\)';$/\1/p")"
           if [ -z "$old_cache" ] || [ -z "$new_cache" ] || [ "$old_cache" = "$new_cache" ]; then
             echo "index.html changed but the Service Worker CACHE version was not changed."
             exit 1
