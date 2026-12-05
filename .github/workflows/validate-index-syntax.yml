@@ -11,6 +11,7 @@ on:
       - "scripts/test-homework-egress-scope.cjs"
       - "scripts/test-achievement-delta-refresh.cjs"
       - "scripts/test-homework-refresh-deferral.cjs"
+      - "scripts/test-manager-user-refresh.cjs"
   push:
     branches:
       - main
@@ -77,6 +78,8 @@ jobs:
         run: node scripts/test-achievement-delta-refresh.cjs
       - name: Test homework off-page refresh deferral
         run: node scripts/test-homework-refresh-deferral.cjs
+      - name: Test manager user refresh isolation
+        run: node scripts/test-manager-user-refresh.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
