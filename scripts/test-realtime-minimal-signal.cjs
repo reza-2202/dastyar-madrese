@@ -79,7 +79,7 @@ async function main() {
     assert.equal(grants.rows[0].can_insert_pulse, false, 'anon must not insert pulse rows');
     assert.equal(grants.rows[0].rls_enabled, true, 'RLS must be enabled');
     await client.query('RESET ROLE');
-    console.log('Minimal Realtime pulse migration checks passed (20 assertions).');
+    console.log('Minimal Realtime pulse migration checks passed.');
   } finally {
     await client.end();
   }
