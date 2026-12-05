@@ -16252,14 +16252,36 @@ function refreshTeacherParentPackage(rows){
 async function fetchStudentRefs(id){
  if(!sb||!navigator.onLine||window.isOffline||!id||busyTeacher)return;
  busyTeacher=true;
- try{var q=await sb.from('sa_activities').select('*').eq('type',TYPE).eq('student_id',String(id)).order('created_at',{ascending:false});if(q&&!q.error&&Array.isArray(q.data)){mergeRows(q.data,String(id));renderTeacher(id);refreshTeacherParentPackage(q.data);}}
- catch(e){console.warn('teacher referral refresh',e);}finally{busyTeacher=false;}
+ try{
+  if(window.__dastyarDeltaSyncReady&&typeof window.__dastyarDeltaSyncNow==='function'){
+   // Referral rows are already part of sa_activities Delta Sync. Reuse the local cache
+   // after the small change-feed request instead of downloading every referral again.
+   await window.__dastyarDeltaSyncNow();
+   var localRows=A(C().activities).filter(function(r){return r&&r.type===TYPE&&String(r.student_id)===String(id);});
+   mergeRows(localRows,String(id));renderTeacher(id);refreshTeacherParentPackage(localRows);
+   return;
+  }
+  var q=await sb.from('sa_activities').select('*').eq('type',TYPE).eq('student_id',String(id)).order('created_at',{ascending:false});
+  if(q&&!q.error&&Array.isArray(q.data)){mergeRows(q.data,String(id));renderTeacher(id);refreshTeacherParentPackage(q.data);}
+ }catch(e){console.warn('teacher referral refresh',e);}finally{busyTeacher=false;}
 }
 async function fetchManagerRefs(silent){
  if(!M()||!sb||!navigator.onLine||window.isOffline||busyManager)return;
  busyManager=true;
- try{var q=await sb.from('sa_activities').select('*').eq('type',TYPE).order('created_at',{ascending:false});if(q&&q.error)throw q.error;if(Array.isArray(q.data)){mergeRows(q.data,null);renderManager();if(!silent&&typeof toast==='function')toast('ارجاع‌های تازه دریافت شد');}}
- catch(e){if(!silent&&typeof toast==='function')toast('دریافت ارجاع‌ها انجام نشد: '+(e.message||e));console.warn('manager referrals refresh',e);}finally{busyManager=false;}
+ try{
+  if(window.__dastyarDeltaSyncReady&&typeof window.__dastyarDeltaSyncNow==='function'){
+   // sa_activities is already synchronized by record ID. Keep the 60-second
+   // fallback lightweight and render the manager list from the shared local cache.
+   await window.__dastyarDeltaSyncNow();
+   var localRows=A(C().activities).filter(function(r){return r&&r.type===TYPE;});
+   mergeRows(localRows,null);renderManager();
+   if(!silent&&typeof toast==='function')toast('ارجاع‌ها از داده‌های همگام‌شده به‌روزرسانی شدند');
+   return;
+  }
+  var q=await sb.from('sa_activities').select('*').eq('type',TYPE).order('created_at',{ascending:false});
+  if(q&&q.error)throw q.error;
+  if(Array.isArray(q.data)){mergeRows(q.data,null);renderManager();if(!silent&&typeof toast==='function')toast('ارجاع‌های تازه دریافت شد');}
+ }catch(e){if(!silent&&typeof toast==='function')toast('دریافت ارجاع‌ها انجام نشد: '+(e.message||e));console.warn('manager referrals refresh',e);}finally{busyManager=false;}
 }
 function teacherPanelFor(root,cat){
  var all=root.querySelectorAll('.dossier-section'),target=null,need=cat.key;
