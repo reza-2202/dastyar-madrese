@@ -119,7 +119,7 @@
   function putPendingDocument(row){if(!row||!row.id)return Promise.reject(new Error('شناسه فایل برای صف ارسال مشخص نیست'));return store('readwrite',DOCS,function(s){return s.put(clone(row));});}
   function allPendingDocuments(){return openDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(DOCS,'readonly'),req=tx.objectStore(DOCS).getAll();req.onsuccess=function(){resolve(req.result||[]);};req.onerror=function(){reject(req.error||new Error('خواندن صف فایل‌های ارسالی ناموفق بود'));};});});}
   function removePendingDocument(id){return store('readwrite',DOCS,function(s){return s.delete(String(id));});}
-  function buildQuery(filters){var qs=[];(filters||[]).forEach(function(f){if(f.type==='eq')qs.push(encodeURIComponent(f.col)+'=eq.'+encodeURIComponent(f.val));if(f.type==='in'){var vals=Array.isArray(f.val)?f.val:[];var list=vals.map(function(v){return '"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';}).join(',');qs.push(encodeURIComponent(f.col)+'='+encodeURIComponent('in.('+list+')'));}if(f.type==='limit')qs.push('limit='+encodeURIComponent(f.val));if(f.type==='range'){qs.push('offset='+encodeURIComponent(f.from));qs.push('limit='+encodeURIComponent(Math.max(1,f.to-f.from+1)));}if(f.type==='order')qs.push('order='+encodeURIComponent(f.col)+'.'+(f.asc?'asc':'desc'));if(f.type==='on_conflict')qs.push('on_conflict='+encodeURIComponent(f.val));});return qs.length?'?'+qs.join('&'):'';}
+  function buildQuery(filters){var qs=[];(filters||[]).forEach(function(f){if(f.type==='eq')qs.push(encodeURIComponent(f.col)+'=eq.'+encodeURIComponent(f.val));if(f.type==='in'){var vals=Array.isArray(f.val)?f.val:[];var list=vals.map(function(v){return '"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';}).join(',');qs.push(encodeURIComponent(f.col)+'='+encodeURIComponent('in.('+list+')'));}if(f.type==='limit')qs.push('limit='+encodeURIComponent(f.val));if(f.type==='range'){qs.push('offset='+encodeURIComponent(f.from));qs.push('limit='+encodeURIComponent(Math.max(1,f.to-f.from+1)));}if(f.type==='or'&&f.val)qs.push('or='+encodeURIComponent(f.val));if(f.type==='order')qs.push('order='+encodeURIComponent(f.col)+'.'+(f.asc?'asc':'desc'));if(f.type==='on_conflict')qs.push('on_conflict='+encodeURIComponent(f.val));});return qs.length?'?'+qs.join('&'):'';}
   function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
   function notify(text){try{console.info('[دستیار آفلاین]',text);}catch(e){}}
   var lastBadgeLabel=null,lastBadgeColor=null,badgeRefreshTimer=null,badgeRefreshBusy=false;
@@ -178,7 +178,7 @@
   }
   function installBadge(){updateOfflineBadge();}
   function tableForCache(name){var map={sa_users:'users',sa_classes:'classes',sa_students:'students',sa_attendance:'attendance',sa_scores:'scores',sa_competencies:'competencies',sa_activities:'activities',sa_evaluations:'evaluations',sa_discipline:'discipline',sa_finance:'finance',sa_student_guidance:'student_guidance'};return map[name]||null;}
-  function rowMatches(row,filters){return (filters||[]).every(function(f){if(f.type==='in')return Array.isArray(f.val)&&f.val.some(function(v){return String(row&&row[f.col])===String(v);});if(f.type!=='eq')return true;return String(row&&row[f.col])===String(f.val);});}
+  function rowMatches(row,filters){return (filters||[]).every(function(f){if(f.type==='or')return Array.isArray(f.clauses)&&f.clauses.some(function(c){return c.type==='in'&&Array.isArray(c.val)&&c.val.some(function(v){return String(row&&row[c.col])===String(v);});});if(f.type==='in')return Array.isArray(f.val)&&f.val.some(function(v){return String(row&&row[f.col])===String(v);});if(f.type!=='eq')return true;return String(row&&row[f.col])===String(f.val);});}
   function overlayPending(name,filters,data){return allQueue().then(function(items){var out=clone(data);items.filter(function(i){return i.table===name;}).forEach(function(i){var rows=Array.isArray(out)?out:(out?[out]:[]);if(i.method==='POST'){var payload=Array.isArray(i.payload)?i.payload:[i.payload];payload.forEach(function(p){if(!p)return;var ix=rows.findIndex(function(r){return r&&p.id!=null&&String(r.id)===String(p.id);});if(ix<0&&p.code)ix=rows.findIndex(function(r){return r&&r.code&&String(r.code)===String(p.code);});if(ix<0&&p.username)ix=rows.findIndex(function(r){return r&&r.username&&String(r.username)===String(p.username);});if(ix>=0)rows[ix]=Object.assign({},rows[ix],p);else if(rowMatches(p,filters))rows.push(clone(p));});}else if(i.method==='PATCH'){rows.forEach(function(r){if(rowMatches(r,i.filters))Object.assign(r,clone(i.payload));});}else if(i.method==='DELETE'){rows=rows.filter(function(r){return !rowMatches(r,i.filters);});}out=Array.isArray(out)?rows:(rows[0]||null);});return out;}).catch(function(){return data;});}
   function isNetworkFailure(err){return !global.navigator.onLine||!!(err&&(err.name==='TypeError'||err.name==='AbortError'||/fetch|network|failed|timeout|اتصال|پاسخ نگرفت/i.test(String(err.message||err))));}
   function createClient(url,key){
@@ -188,7 +188,7 @@
     var baseHeaders={'apikey':key,'Authorization':'Bearer '+key,'Content-Type':'application/json','Prefer':'return=representation'};
     function table(name){
       var filters=[], api={_cols:'*',_maybeSingle:false};
-      api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.in=function(col,vals){filters.push({type:'in',col:col,val:Array.isArray(vals)?vals:[]});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
+      api.select=function(cols){api._cols=cols||'*';return api;};api.eq=function(col,val){filters.push({type:'eq',col:col,val:val});return api;};api.in=function(col,vals){filters.push({type:'in',col:col,val:Array.isArray(vals)?vals:[]});return api;};api.or=function(expression,options){filters.push({type:'or',val:String(expression||''),clauses:options&&Array.isArray(options.localClauses)?options.localClauses:[]});return api;};api.limit=function(n){filters.push({type:'limit',val:n});return api;};api.range=function(from,to){from=Math.max(0,Number(from)||0);to=Math.max(from,Number(to)||from);filters.push({type:'range',from:from,to:to});return api;};api.order=function(col,opts){filters.push({type:'order',col:col,asc:!(opts&&opts.ascending===false)});return api;};api.maybeSingle=function(){api._maybeSingle=true;return api;};
       function makeUrl(method){var q=buildQuery(filters);if((method==='GET'||api._mutationSelect)&&api._cols)q+=(q?'&':'?')+'select='+encodeURIComponent(api._cols);return base+'/'+name+q;}
       function queueWrite(method,payload,headers){
         payload=clone(payload);
@@ -4439,6 +4439,18 @@ function dastyarDocumentRowsEqual(previousRows,nextRows){
   }
   return true;
 }
+function buildTeacherDocumentOrFilter(classIds,usernames,names){
+  var clauses=[],parts=[];
+  function add(col,values){
+    var clean=Array.from(new Set((values||[]).map(function(v){return String(v==null?'':v).trim();}).filter(Boolean)));
+    if(!clean.length)return;
+    clauses.push({type:'in',col:col,val:clean});
+    var quoted=clean.map(function(v){return '"'+v.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';}).join(',');
+    parts.push(col+'.in.('+quoted+')');
+  }
+  add('class_id',classIds);add('teacher_username',usernames);add('teacher_name',names);
+  return {expression:'('+parts.join(',')+')',clauses:clauses};
+}
 async function fetchTeacherScopedDocuments(){
   if(!user||user.role!=='teacher'||!sb)return {data:null,error:{message:'Teacher document scope is unavailable.'}};
   var classes=typeof myClasses==='function'?myClasses():[];
@@ -4448,27 +4460,14 @@ async function fetchTeacherScopedDocuments(){
   var names=[user.full_name].concat((classes||[]).map(function(c){return c&&c.teacher_name||'';})).map(function(x){return String(x||'').trim();}).filter(Boolean);
   usernames=Array.from(new Set(usernames));names=Array.from(new Set(names));
   if(!classIds.length&&!usernames.length&&!names.length)return {data:null,error:{message:'Teacher identity and assigned classes are unavailable; full-table document fetch is blocked.'}};
-  var factories=[];
-  if(classIds.length)factories.push(function(){return sb.from('sa_documents').select('*').in('class_id',classIds).order('uploaded_at',{ascending:false});});
-  if(usernames.length)factories.push(function(){return sb.from('sa_documents').select('*').in('teacher_username',usernames).order('uploaded_at',{ascending:false});});
-  if(names.length)factories.push(function(){return sb.from('sa_documents').select('*').in('teacher_name',names).order('uploaded_at',{ascending:false});});
-  async function readScoped(factory){
-    var rows=[],pageSize=200;
-    for(var page=0;page<30;page++){
-      var result=await factory().range(page*pageSize,(page+1)*pageSize-1);
-      if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query returned an invalid response.'}};
-      rows=rows.concat(result.data);
-      if(result.data.length<pageSize)return {data:rows,error:null};
-    }
-    return {data:null,error:{message:'Scoped teacher document result exceeded the 6000-row safety limit; local cache was preserved.'}};
+  var filter=buildTeacherDocumentOrFilter(classIds,usernames,names),rows=[],pageSize=200;
+  for(var page=0;page<90;page++){
+    var result=await sb.from('sa_documents').select('*').or(filter.expression,{localClauses:filter.clauses}).order('uploaded_at',{ascending:false}).range(page*pageSize,(page+1)*pageSize-1);
+    if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query returned an invalid response; local cache was preserved.'}};
+    rows=rows.concat(result.data);
+    if(result.data.length<pageSize)return {data:rows,error:null,scoped:true};
   }
-  var results=await Promise.all(factories.map(readScoped)),byId=new Map();
-  for(var i=0;i<results.length;i++){
-    var result=results[i];
-    if(!result||result.error||!Array.isArray(result.data))return {data:null,error:result&&result.error||{message:'Scoped teacher document query failed.'}};
-    result.data.forEach(function(row){if(row&&row.id!=null)byId.set(String(row.id),row);});
-  }
-  return {data:Array.from(byId.values()),error:null,scoped:true};
+  return {data:null,error:{message:'Scoped teacher document result exceeded the 18000-row safety limit; local cache was preserved.'}};
 }
 async function refreshDashboardDocumentCache(){
   if(!user||!sb||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))return 0;
