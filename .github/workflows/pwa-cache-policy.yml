@@ -7,6 +7,8 @@ on:
       - "sw.js"
       - "school-management.html"
       - "scripts/test-school-management.cjs"
+      - "scripts/test-delta-reset.cjs"
+      - "supabase/migrations/20261206143000_academic_year_archive_and_rollover.sql"
       - "scripts/test-sw-cache-policy.cjs"
       - ".github/workflows/pwa-cache-policy.yml"
   push:
@@ -79,3 +81,5 @@ jobs:
           NODE
       - name: Test manager backup and school-year workspace
         run: node scripts/test-school-management.cjs
+      - name: Test incremental RESET handling and rollover sync
+        run: node scripts/test-delta-reset.cjs
