@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v60-20261206-parent-file-import-fix';
+const CACHE = 'dastyar-shell-v61-20261206-parent-portal-network-first';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
@@ -108,10 +108,31 @@ self.addEventListener('fetch', function (event) {
   event.respondWith((async function () {
     var cache = await caches.open(CACHE);
 
-    // Keep the app shell cache-first, but serve other HTML pages (notably parents.html) by their own URL.
+    // The main app shell remains cache-first for instant/offline startup.
+    // The parent portal is network-first so a recently deployed login/import fix
+    // cannot be hidden behind an older cached parents.html. Offline use still
+    // falls back to the last successfully cached copy.
     if (event.request.mode === 'navigate') {
       var isAppShell = requestUrl.pathname === BASE || requestUrl.pathname === BASE + 'index.html';
+      var isParentPortal = requestUrl.pathname === BASE + 'parents.html';
       var pageKey = isAppShell ? BASE + 'index.html' : event.request;
+
+      if (isParentPortal) {
+        try {
+          var freshParentPage = await fetch(event.request, { cache: 'no-store' });
+          if (freshParentPage && freshParentPage.ok) {
+            await cacheSuccessfulResponse(cache, pageKey, freshParentPage);
+            return freshParentPage;
+          }
+          var fallbackParentPage = await cache.match(pageKey);
+          return fallbackParentPage || freshParentPage;
+        } catch (error) {
+          var offlineParentPage = await cache.match(pageKey);
+          if (offlineParentPage) return offlineParentPage;
+          throw error;
+        }
+      }
+
       var cachedPage = await cache.match(pageKey) || (isAppShell ? await cache.match(BASE) : undefined);
       if (cachedPage) return cachedPage;
 
