@@ -401,6 +401,9 @@ $("btn-load-file").onclick=async function(e){
   $("password").onkeydown=function(e){ if(e.key==="Enter"){ e.preventDefault(); doLogin(); } };
   $("identity").onkeydown=function(e){ if(e.key==="Enter"){ e.preventDefault(); doLogin(); } };
   $("btn-out").onclick=function(){ location.reload(); };
+  try{
+    if(navigator.serviceWorker)navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(function(error){console.warn("Parent portal offline page cache registration failed",error);});
+  }catch(error){}
   loadPackage();
 })();
 </script>
