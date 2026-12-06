@@ -64,7 +64,7 @@ assert.ok(share.includes("text:'لینک صفحه ورود والدین: '+item.
 assert.ok(share.includes('window.downloadParentPortalFile()'), 'unsupported share sheet must retain file download fallback');
 assert.ok(index.includes('بعداً'));
 
-assert.ok(serviceWorker.includes("dastyar-shell-v66-20261206-overview-detail-report"));
+assert.ok(serviceWorker.includes("dastyar-shell-v67-20261206-school-backup-year"));
 const assessmentDetail = section(index, 'function openAssessmentStudentDetail', '// گزارش مستقل ماهانه هر دانش‌آموز');
 assert.ok(assessmentDetail.includes('monthlyStudentAssessmentHtml(student,rows,month,cl,\'\',analysis)'), 'overview action must render the selected student report');
 assert.ok(assessmentDetail.includes('renderMonthlyStudentGuidance(student,month)'), 'overview report must include the existing teacher guidance');
