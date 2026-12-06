@@ -126,7 +126,7 @@ async function localPackage(){
  const out={snapshot:null,stores:{},localStorage:{}};
  try{const raw=localStorage.getItem('dastyar_school_snapshot_v1');if(raw)out.snapshot=cleanSecrets(JSON.parse(raw));}catch(e){}
  let db=null;
- try{db=await openLocalDb();for(const n of ['responses','queue','sync_queue'])out.stores[n]=cleanSecrets(await readStore(db,n));}catch(e){out.localStorage.read_warning=String(e.message||e);}finally{if(db)db.close();}
+ try{db=await openLocalDb();for(const n of ['responses','queue','sync_queue','pending_documents'])out.stores[n]=cleanSecrets(await readStore(db,n));}catch(e){out.localStorage.read_warning=String(e.message||e);}finally{if(db)db.close();}
  let inboxDb=null;
  try{
   inboxDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_shared_inbox_pending',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('items'))req.result.createObjectStore('items',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
@@ -137,6 +137,11 @@ async function localPackage(){
    return copy;
   }));
  }catch(e){out.sharedInboxPendingError=String(e.message||e);}finally{if(inboxDb)inboxDb.close();}
+ let archiveDb=null;
+ try{
+  archiveDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_school_document_archive_v1',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('documents'))req.result.createObjectStore('documents',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  out.documentArchive=cleanSecrets(await readStore(archiveDb,'documents'));
+ }catch(e){out.documentArchiveError=String(e.message||e);}finally{if(archiveDb)archiveDb.close();}
  const safeKeys=['dastyar_manual_offline','dastyar_server_restricted_v1','dastyar_pending_attendance_v1','dastyar_deleted_qa_ids_v1','dastyar_deleted_document_ids_v1','dastyar_pending_document_deletes_v1','dastyar_documents_meta_v1','dastyar_student_photos_v1','dastyar_teacher_notices_v1','dastyar_admin_urgent_v1'];
  safeKeys.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)out.localStorage[k]=cleanSecrets(JSON.parse(v));}catch(e){}});
  return out;
@@ -215,7 +220,7 @@ async function createBackup(){
   const local=await localPackage();
   const totalRows=Object.values(counts).reduce((a,b)=>a+b,0);
   const fileCount=Object.values(files).reduce((a,b)=>a+b.length,0);
-  const localComplete=!(local.localStorage&&local.localStorage.read_warning)&&!local.sharedInboxPendingError;
+  const localComplete=!(local.localStorage&&local.localStorage.read_warning)&&!local.sharedInboxPendingError&&!local.documentArchiveError;
   const pkg={
    format:'dastyar-school-full-backup',format_version:1,created_at:new Date().toISOString(),
    school:'دبستان شهید فتح‌الله فلاح‌پور',created_by:{username:manager.username,full_name:manager.full_name,role:'admin'},
@@ -291,8 +296,32 @@ async function restoreLocalPackage(local,errors,done){
    });
    done.push(name+': '+incoming.length+' مورد بررسی شد');
   }
+  const pendingDocs=Array.isArray(local.stores&&local.stores.pending_documents)?local.stores.pending_documents:[];
+  if(pendingDocs.length&&db.objectStoreNames.contains('pending_documents')){
+   const existing=await readStore(db,'pending_documents'),ids=new Set(existing.map(x=>String(x.id)));
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('pending_documents','readwrite'),store=tx.objectStore('pending_documents');
+    pendingDocs.forEach(row=>{if(row&&row.id!=null&&!ids.has(String(row.id))){store.add(row);ids.add(String(row.id));}});
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('بازیابی صف فایل‌های ارسالی ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('بازیابی صف فایل‌های ارسالی لغو شد'));
+   });
+   done.push('صف فایل‌های ارسالی محلی');
+  }
  }catch(e){errors.push('حافظه محلی و صف‌های آفلاین: '+(e.message||e));}
  finally{if(db)db.close();}
+ if(Array.isArray(local.documentArchive)&&local.documentArchive.length){
+  let archiveDb=null;
+  try{
+   archiveDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_school_document_archive_v1',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('documents'))req.result.createObjectStore('documents',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+   const existing=await readStore(archiveDb,'documents'),ids=new Set(existing.map(x=>String(x.id)));
+   await new Promise((resolve,reject)=>{
+    const tx=archiveDb.transaction('documents','readwrite'),store=tx.objectStore('documents');
+    local.documentArchive.forEach(row=>{if(row&&row.id!=null&&!ids.has(String(row.id))){store.add(row);ids.add(String(row.id));}});
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('بازیابی آرشیو محلی اسناد ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('بازیابی آرشیو محلی اسناد لغو شد'));
+   });
+   done.push('آرشیو محلی اسناد و فایل‌ها');
+  }catch(e){errors.push('آرشیو محلی اسناد: '+(e.message||e));}
+  finally{if(archiveDb)archiveDb.close();}
+ }
  if(Array.isArray(local.sharedInboxPending)&&local.sharedInboxPending.length){
   let inboxDb=null;
   try{
