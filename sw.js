@@ -1,7 +1,8 @@
-const CACHE = 'dastyar-shell-v56-20261205-cache-first-egress1';
+const CACHE = 'dastyar-shell-v58-20261206-parent-page-cache1';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
+  BASE + 'parents.html',
   BASE + 'manifest.webmanifest',
   BASE + 'icon-192.png',
   BASE + 'icon-512.png',
@@ -107,15 +108,17 @@ self.addEventListener('fetch', function (event) {
   event.respondWith((async function () {
     var cache = await caches.open(CACHE);
 
-    // Cache-first navigation avoids downloading the ~1.7 MB app shell on every launch.
+    // Keep the app shell cache-first, but serve other HTML pages (notably parents.html) by their own URL.
     if (event.request.mode === 'navigate') {
-      var shell = await cache.match(BASE + 'index.html') || await cache.match(BASE);
-      if (shell) return shell;
+      var isAppShell = requestUrl.pathname === BASE || requestUrl.pathname === BASE + 'index.html';
+      var pageKey = isAppShell ? BASE + 'index.html' : event.request;
+      var cachedPage = await cache.match(pageKey) || (isAppShell ? await cache.match(BASE) : undefined);
+      if (cachedPage) return cachedPage;
 
       try {
-        var freshShell = await fetch(event.request);
-        await cacheSuccessfulResponse(cache, BASE + 'index.html', freshShell);
-        return freshShell;
+        var freshPage = await fetch(event.request);
+        await cacheSuccessfulResponse(cache, pageKey, freshPage);
+        return freshPage;
       } catch (error) {
         return new Response(
           '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دستیار مدرسه</title><body style="font-family:tahoma;text-align:center;padding:24px">اتصال صفحه برقرار نشد. لطفاً اتصال اینترنت را بررسی و دوباره تلاش کنید.</body></html>',

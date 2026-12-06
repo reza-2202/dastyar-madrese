@@ -57,6 +57,13 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     <h1 style="text-align:center">پرونده الکترونیکی اولیا</h1>
     <p class="meta" style="text-align:center;margin:0 0 8px">صاحب امتیاز و سازنده: <b>رضا فلاحتکار</b><br>نسخه 2026.10.28.54</p>
     <p class="meta" id="pkg-meta">در حال بارگذاری لینک امن…</p>
+    <div id="file-package-picker" style="display:none;margin-top:12px;padding:12px;border:1px dashed #0f766e;border-radius:12px;background:#f0fdfa">
+      <b style="color:#115e59">دریافت فایل رمزگذاری‌شده پرونده</b>
+      <p class="meta">این لینک از روش فایل استفاده می‌کند و برای دریافت پرونده به Supabase وصل نمی‌شود. فایل JSON اختصاصی برنامه را که معلم در گروه شاد فرستاده، یک‌بار از همین‌جا انتخاب کنید. پس از ذخیره در این گوشی، دفعات بعد نیازی به انتخاب دوباره فایل نیست.</p>
+      <input id="parent-package-file" type="file" accept=".json,application/json" style="margin-top:8px;background:#fff"/>
+      <button type="button" id="btn-load-file" style="background:#0f766e">انتخاب و ذخیره فایل پرونده</button>
+      <div class="meta" id="file-cache-status" style="margin-top:7px"></div>
+    </div>
     <div id="login-fields" style="display:none">
       <label id="id-label">شناسه ورود</label>
       <input id="identity" autocomplete="username"/>
@@ -80,8 +87,46 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
 (function(){
   var SB_URL="https://ulaxykeiusmihfvuxnxy.supabase.co";
   var SB_KEY="sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0";
-  var pkg=null, token="";
+  var pkg=null, token="", filePackageId="", fileMode=false;
+  var FILE_DB_NAME="dastyar_parent_portal_files_v1",FILE_STORE="packages";
   function $(id){return document.getElementById(id);}
+  function openFileDb(){
+    return new Promise(function(resolve,reject){
+      if(!window.indexedDB){reject(new Error("ذخیره‌سازی محلی این مرورگر در دسترس نیست."));return;}
+      var req=indexedDB.open(FILE_DB_NAME,1);
+      req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains(FILE_STORE))db.createObjectStore(FILE_STORE,{keyPath:"package_id"});};
+      req.onsuccess=function(){resolve(req.result);};
+      req.onerror=function(){reject(req.error||new Error("بازکردن حافظه محلی ناموفق بود."));};
+    });
+  }
+  async function getCachedFilePackage(id){
+    var db=await openFileDb();
+    try{return await new Promise(function(resolve,reject){var tx=db.transaction(FILE_STORE,"readonly"),req=tx.objectStore(FILE_STORE).get(String(id));req.onsuccess=function(){resolve(req.result||null);};req.onerror=function(){reject(req.error);};});}
+    finally{db.close();}
+  }
+  async function saveCachedFilePackage(wrapper){
+    var db=await openFileDb();
+    try{return await new Promise(function(resolve,reject){var tx=db.transaction(FILE_STORE,"readwrite");tx.objectStore(FILE_STORE).put({package_id:String(wrapper.package_id),package:wrapper.package,expires_at:wrapper.expires_at||null,saved_at:new Date().toISOString()});tx.oncomplete=function(){resolve(true);};tx.onerror=function(){reject(tx.error||new Error("ذخیره پرونده در گوشی ناموفق بود."));};tx.onabort=function(){reject(tx.error||new Error("ذخیره پرونده لغو شد."));};});}
+    finally{db.close();}
+  }
+  function packageNotExpired(expiresAt){
+    if(!expiresAt)return true;
+    var time=Date.parse(expiresAt);
+    return Number.isFinite(time)&&time>Date.now();
+  }
+  function showPackageReady(){
+    if(!pkg||!pkg.records){$("pkg-meta").textContent="بسته پرونده معتبر نیست.";return;}
+    if(!packageNotExpired(pkg.expires_at)){pkg=null;$("pkg-meta").textContent="اعتبار این نسخه از پرونده به پایان رسیده است؛ از معلم فایل جدید دریافت کنید.";return;}
+    var mode=pkg.login_mode||"code_password";
+    $("pkg-meta").innerHTML="مدرسه: <b>"+(pkg.school||"—")+"</b><br>کلاس: <b>"+(pkg.class_name||"—")+"</b><br>روش ورود: <span class=\"badge\">"+mode+"</span>"+(fileMode?"<br><span class=\"badge\">نسخه ذخیره‌شده روی همین گوشی — بدون دریافت از سرور</span>":"");
+    var idLabel="شناسه ورود";
+    if(mode==="code_only"||mode==="code_password")idLabel="کد دانش‌آموزی / کد ملی";
+    if(mode==="name_only"||mode==="name_password")idLabel="نام و نام خانوادگی دانش‌آموز";
+    if(mode==="password_only"){$("identity").style.display="none";$("id-label").style.display="none";}
+    $("id-label").textContent=idLabel;
+    $("login-fields").style.display="block";
+    $("file-package-picker").style.display="none";
+  }
   function showErr(m){var e=$("err");e.style.display="block";e.textContent=m||"خطا";}
   function clearErr(){var e=$("err");e.style.display="none";e.textContent="";}
   function digits(v){
@@ -139,7 +184,25 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     var h=(location.hash||"").replace(/^#/,"");
     var q=new URLSearchParams(h.indexOf("=")>=0?h:("t="+h));
     token=q.get("t")||q.get("token")||"";
+    filePackageId=q.get("f")||q.get("file")||"";
     if(!token) token=new URLSearchParams(location.search).get("t")||"";
+    if(filePackageId){
+      fileMode=true;
+      $("file-package-picker").style.display="block";
+      $("login-fields").style.display="none";
+      $("pkg-meta").textContent="روش فایل رمزگذاری‌شده — در حال بررسی حافظه همین گوشی…";
+      try{
+        var cached=await getCachedFilePackage(filePackageId);
+        if(cached&&cached.package){
+          if(!packageNotExpired(cached.expires_at)){ $("pkg-meta").textContent="اعتبار نسخه ذخیره‌شده تمام شده است؛ فایل جدید را از معلم دریافت کنید.";return; }
+          pkg=cached.package;showPackageReady();
+          $("pkg-meta").innerHTML+="<br><span class=\"badge\">نسخه قبلی از حافظه همین گوشی بارگذاری شد؛ بدون مراجعه به Supabase</span>";
+          return;
+        }
+      }catch(e){$("file-cache-status").textContent=e.message||String(e);}
+      $("pkg-meta").textContent="مدرسه: دبستان شهید فتح‌الله فلاح‌پور<br>برای اولین مشاهده، فایل رمزگذاری‌شده‌ای را که معلم همراه لینک در گروه شاد فرستاده انتخاب کنید.";
+      return;
+    }
     if(!token){ $("pkg-meta").textContent="لینک نامعتبر است."; return; }
     var tries=[
       ["get_parent_portal_package",{p_token:token}],
@@ -172,14 +235,48 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
       $("pkg-meta").textContent="دریافت پرونده ممکن نشد: "+lastErr;
       return;
     }
-    var mode=pkg.login_mode||"code_password";
-    $("pkg-meta").innerHTML="مدرسه: <b>"+(pkg.school||"—")+"</b><br>کلاس: <b>"+(pkg.class_name||"—")+"</b><br>روش ورود: <span class=\"badge\">"+mode+"</span>";
-    var idLabel="شناسه ورود";
-    if(mode==="code_only"||mode==="code_password") idLabel="کد دانش‌آموزی / کد ملی";
-    if(mode==="name_only"||mode==="name_password") idLabel="نام و نام خانوادگی دانش‌آموز";
-    if(mode==="password_only"){ $("identity").style.display="none"; $("id-label").style.display="none"; }
-    $("id-label").textContent=idLabel;
-    $("login-fields").style.display="block";
+    showPackageReady();
+  }
+  async function importParentPackageFile(file){
+    if(!file)throw new Error("ابتدا فایل پرونده را انتخاب کنید.");
+    if(file.size<=0)throw new Error("فایل انتخاب‌شده خالی است.");
+    if(file.size>50*1024*1024)throw new Error("حجم فایل بیش از حد مجاز است؛ از معلم بخواهید فایل را بررسی کند.");
+    var raw=await file.text(),wrapper;
+    try{wrapper=JSON.parse(raw);}catch(e){throw new Error("ساختار فایل JSON معتبر نیست.");}
+    if(!wrapper||wrapper.format!=="dastyar_parent_portal_file"||wrapper.version!==1)
+      throw new Error("این فایل، بسته معتبر پرونده الکترونیکی دستیار مدرسه نیست.");
+    var id=String(wrapper.package_id||"");
+    if(!id||id!==String(filePackageId||""))
+      throw new Error("شناسه فایل با شناسه نسخه موجود در لینک یکسان نیست؛ لینک و فایل را از یک پیام معلم انتخاب کنید.");
+    var candidate=wrapper.package;
+    if(!candidate||candidate.v!==2||String(candidate.package_id||"")!==id||!Array.isArray(candidate.records)||!candidate.records.length)
+      throw new Error("محتوای بسته ناقص یا ناسازگار است.");
+    var mode=String(candidate.login_mode||"");
+    if(["code_password","name_password","password_only"].indexOf(mode)<0)
+      throw new Error("روش ورود این بسته پشتیبانی نمی‌شود؛ از معلم بخواهید فایل جدید بسازد.");
+    var expiry=wrapper.expires_at||candidate.expires_at||null;
+    if(wrapper.expires_at&&candidate.expires_at&&String(wrapper.expires_at)!==String(candidate.expires_at))
+      throw new Error("اطلاعات اعتبار فایل با محتوای بسته یکسان نیست.");
+    if(!packageNotExpired(expiry))
+      throw new Error("اعتبار این فایل به پایان رسیده است؛ فایل جدید را از معلم دریافت کنید.");
+    var seen=Object.create(null);
+    candidate.records.forEach(function(rec){
+      if(!rec||String(rec.login_mode||"")!==mode||!/^[a-f0-9]{64}$/i.test(String(rec.login_hash||"")))
+        throw new Error("یکی از پرونده‌های داخل فایل ساختار معتبر ندارد.");
+      if(seen[rec.login_hash])throw new Error("شناسه ورود تکراری در فایل پیدا شد.");
+      seen[rec.login_hash]=true;
+      if(!rec.salt||!rec.iv||!rec.data)throw new Error("اطلاعات رمزگذاری یکی از پرونده‌ها ناقص است.");
+      var iv=b64uToBytes(rec.iv),salt=b64uToBytes(rec.salt),data=b64uToBytes(rec.data);
+      if(iv.length!==12||salt.length!==16||data.length<16)
+        throw new Error("ساختار رمزگذاری فایل معتبر نیست.");
+    });
+    var cachedWrapper={format:wrapper.format,version:wrapper.version,package_id:id,created_at:wrapper.created_at||candidate.created_at||null,expires_at:expiry,package:candidate};
+    await saveCachedFilePackage(cachedWrapper);
+    pkg=candidate;
+    fileMode=true;
+    showPackageReady();
+    $("pkg-meta").innerHTML+="<br><span class=\"badge\">فایل با موفقیت در حافظه همین گوشی ذخیره شد؛ دفعات بعد بدون مراجعه به Supabase باز می‌شود</span>";
+    return true;
   }
   async function doLogin(){
     clearErr();
@@ -192,11 +289,14 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     if(mode==="code_only"||mode==="name_only") password="";
     try{
       var secret=parentSecret(identity, password, mode);
-      var loginHash=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+identity);
+      var loginIdentity=mode==="password_only"?password:identity;
+      var loginProof=fileMode?secret:loginIdentity;
+      var loginHash=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+loginProof);
       var rec=null;
       (pkg.records||[]).forEach(function(r){ if(String(r.login_hash)===String(loginHash)) rec=r; });
-      if(!rec){
-        var alt=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+String($("identity").value||"").trim());
+      if(!rec&&!fileMode){
+        var altIdentity=mode==="password_only"?password:String($("identity").value||"").trim();
+        var alt=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+altIdentity);
         (pkg.records||[]).forEach(function(r){ if(String(r.login_hash)===String(alt)) rec=r; });
       }
       if(!rec){ showErr("شناسه یا رمز نادرست است"); return; }
@@ -333,10 +433,19 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     }
     $("v-body").innerHTML=assessmentHtml+html;
   }
-$("btn-login").onclick=function(e){ e.preventDefault(); doLogin(); };
+$("btn-load-file").onclick=async function(e){
+    e.preventDefault();
+    try{await importParentPackageFile(($("parent-package-file").files||[])[0]);}
+    catch(error){$("file-cache-status").textContent=error.message||String(error);showErr(error.message||"خواندن فایل ناموفق بود.");}
+  };
+  $("parent-package-file").onchange=function(){clearErr();$("file-cache-status").textContent=this.files&&this.files[0]?"فایل انتخاب شد؛ برای ذخیره روی گوشی دکمه زیر را بزنید.":"";};
+  $("btn-login").onclick=function(e){ e.preventDefault(); doLogin(); };
   $("password").onkeydown=function(e){ if(e.key==="Enter"){ e.preventDefault(); doLogin(); } };
   $("identity").onkeydown=function(e){ if(e.key==="Enter"){ e.preventDefault(); doLogin(); } };
   $("btn-out").onclick=function(){ location.reload(); };
+  try{
+    if(navigator.serviceWorker)navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(function(error){console.warn("Parent portal offline page cache registration failed",error);});
+  }catch(error){}
   loadPackage();
 })();
 </script>

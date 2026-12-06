@@ -64,8 +64,10 @@ async function dispatch(request, targetListeners = listeners) {
   const shellUrl = origin + "/dastyar-madrese/index.html";
   const rootUrl = origin + "/dastyar-madrese/";
   assert.ok(entries.has(shellUrl), "install should precache the canonical HTML shell");
+  const parentUrl = origin + "/dastyar-madrese/parents.html";
+  assert.ok(entries.has(parentUrl), "install should precache the distinct parent portal page");
   assert.ok(!entries.has(rootUrl), "install should not download the same HTML shell twice");
-  assert.equal(fetchCalls, 5, "install should fetch only the five distinct shell resources");
+  assert.equal(fetchCalls, 6, "install should fetch the six distinct shell resources");
 
   const beforeNavigation = fetchCalls;
   const navigation = await dispatch({
@@ -75,6 +77,15 @@ async function dispatch(request, targetListeners = listeners) {
   });
   assert.equal(await navigation.text(), "network:/dastyar-madrese/index.html");
   assert.equal(fetchCalls, beforeNavigation, "cached app launch must not download HTML again");
+
+  const beforeParent = fetchCalls;
+  const parentPage = await dispatch({
+    url: parentUrl,
+    method: "GET",
+    mode: "navigate"
+  });
+  assert.equal(await parentPage.text(), "network:/dastyar-madrese/parents.html");
+  assert.equal(fetchCalls, beforeParent, "parent portal navigation must serve its own cached HTML, not the app shell");
 
   const assetUrl = origin + "/dastyar-madrese/icon-192.png";
   const beforeAsset = fetchCalls;
@@ -89,6 +100,7 @@ async function dispatch(request, targetListeners = listeners) {
   assert.ok(entries.has(missingUrl), "successful network response should be cached");
 
   const offlineEntries = new Map();
+  offlineEntries.set(parentUrl, new Response("cached-parent-portal", { status: 200 }));
   const offlineCache = {
     async match(key) {
       const response = offlineEntries.get(normalize(key));
@@ -110,6 +122,12 @@ async function dispatch(request, targetListeners = listeners) {
     indexedDB: {}
   };
   vm.runInNewContext(source, failedContext, { filename: "sw-offline-test.js" });
+  const offlineParent = await dispatch({
+    url: parentUrl,
+    method: "GET",
+    mode: "navigate"
+  }, failedListeners);
+  assert.equal(await offlineParent.text(), "cached-parent-portal", "cached parent portal must remain available offline");
   const offlineResponse = await dispatch({
     url: rootUrl,
     method: "GET",
