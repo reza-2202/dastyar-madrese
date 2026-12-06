@@ -77,7 +77,7 @@ const SB_URL='https://ulaxykeiusmihfvuxnxy.supabase.co';
 const SB_KEY='sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0';
 const TABLES=[
  'sa_users','sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies',
- 'sa_activities','sa_evaluations','sa_documents','sa_discipline','sa_finance','sa_messages','sa_parent_portal_packages',
+ 'sa_activities','sa_evaluations','sa_documents','sa_discipline','sa_finance','sa_messages',
  'sa_weekly_schedules','sa_achievements','sa_student_guidance','sa_homework_tasks','sa_homework_feedback',
  'sa_class_homework','sa_class_homework_feedback','sa_teacher_parent_link_permission'
 ];
@@ -85,7 +85,7 @@ const RESTORE_ORDER=[
  'sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations',
  'sa_discipline','sa_finance','sa_documents','sa_messages','sa_weekly_schedules','sa_achievements',
  'sa_student_guidance','sa_homework_tasks','sa_homework_feedback','sa_class_homework','sa_class_homework_feedback',
- 'sa_teacher_parent_link_permission','profiles','teacher_entries'
+ 'sa_teacher_parent_link_permission'
 ];
 const SKIP_RESTORE=new Set(['sa_users','sa_parent_portal_packages']);
 const BUCKETS=['teacher-documents','student-photos','teacher-shared-inbox'];
@@ -207,7 +207,7 @@ async function createBackup(){
    school:'دبستان شهید فتح‌الله فلاح‌پور',created_by:{username:manager.username,full_name:manager.full_name,role:'admin'},
    coverage:{tables_requested:TABLES,tables_succeeded:Object.keys(tables),table_errors:errors,storage_buckets:BUCKETS,storage_errors:fileErrors,complete:errors.length===0&&fileErrors.length===0},
    counts,total_records:totalRows,file_counts:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,v.length])),
-   exclusions:['رمز کاربران و اطلاعات احراز هویت','توکن‌های ورود و اشتراک‌گذاری و توکن‌های عکس','سوابق عملیاتی همگام‌سازی','داده‌های خصوصی Supabase Auth'],
+   exclusions:['رمز کاربران و اطلاعات احراز هویت','توکن‌های ورود و اشتراک‌گذاری و توکن‌های عکس','بسته‌های والدین و پیوندهای دارای توکن محرمانه','پروفایل‌های Supabase Auth و teacher_entries خارج از مدل ورود فعلی','سوابق عملیاتی همگام‌سازی','داده‌های خصوصی Supabase Auth'],
    tables,files,local
   };
   const date=new Date().toISOString().replace(/[:.]/g,'-');
@@ -240,12 +240,25 @@ async function restoreBackup(){
  $('restoreBtn').disabled=true;const errors=[],done=[];
  try{
   const files=loadedBackup.files||{};
-  for(const bucket of BUCKETS){
-   for(const f of (files[bucket]||[])){
-    try{const blob=base64ToBlob(f.base64,f.mime_type);const r=await sb.storage.from(bucket).upload(f.path,blob,{upsert:true,contentType:f.mime_type});if(r.error)throw r.error;done.push(bucket+'/'+f.path);}
-    catch(e){errors.push('فایل '+bucket+'/'+f.path+': '+(e.message||e));}
-   }
+  for(const f of (files['teacher-documents']||[])){
+   try{const blob=base64ToBlob(f.base64,f.mime_type);const r=await sb.storage.from('teacher-documents').upload(f.path,blob,{upsert:true,contentType:f.mime_type});if(r.error)throw r.error;done.push('teacher-documents/'+f.path);}
+   catch(e){errors.push('فایل teacher-documents/'+f.path+': '+(e.message||e));}
   }
+  if((files['student-photos']||[]).length){
+   try{
+    const token=await getPhotoSessionToken();
+    for(const f of files['student-photos']){
+     const studentId=String(f.student_id||((String(f.path||'').split('/')[1])||''));
+     if(!studentId)throw Error('شناسه دانش‌آموز برای بازیابی عکس مشخص نیست');
+     const form=new FormData();form.append('token',token);form.append('student_id',studentId);form.append('file',base64ToBlob(f.base64,'image/jpeg'),'student-photo.jpg');
+     const res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY},body:form});
+     let data={};try{data=await res.json()}catch(e){}
+     if(!res.ok||!data.ok)throw Error(data.error||('بازیابی عکس '+studentId+' ناموفق بود'));
+     done.push('student-photos/'+studentId);
+    }
+   }catch(e){errors.push('عکس‌های دانش‌آموزان: '+(e.message||e));}
+  }
+  if((files['teacher-shared-inbox']||[]).length)errors.push('فایل‌های صندوق معلمان داخل پشتیبان حفظ شده‌اند، اما بازیابی مستقیم آن‌ها در این نسخه هنوز فعال نیست.');
   for(const table of RESTORE_ORDER){
    if(SKIP_RESTORE.has(table))continue;
    const rows=loadedBackup.tables[table];if(!Array.isArray(rows)||!rows.length)continue;
