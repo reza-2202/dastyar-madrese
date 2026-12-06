@@ -89,9 +89,7 @@ Deno.serve(async (req) => {
       : extension === "jpg" || extension === "jpeg" ? "image/jpeg"
       : extension === "png" ? "image/png"
       : extension === "webp" ? "image/webp" : "";
-    const mime = ALLOWED.has(String(metadata.mime_type || "").toLowerCase())
-      ? String(metadata.mime_type).toLowerCase()
-      : (ALLOWED.has(file.type) ? file.type : extensionMime);
+    const mime = ALLOWED.has(file.type) ? file.type : extensionMime;
     if (!ALLOWED.has(mime)) return reply({ error: "نوع فایل در فهرست مجاز نیست." }, 415);
 
     const classIds = Array.isArray(metadata.class_ids) ? metadata.class_ids.map(String).slice(0, 20) : [];
