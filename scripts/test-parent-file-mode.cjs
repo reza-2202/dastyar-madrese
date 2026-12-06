@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const index = fs.readFileSync('index.html', 'utf8');
 const parents = fs.readFileSync('parents.html', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261206062137_parent_portal_delivery_methods.sql', 'utf8');
-const privilegeMigration = fs.readFileSync('supabase/migrations/20261206110000_restrict_parent_portal_methods_rpc.sql', 'utf8');
+const privilegeMigration = fs.readFileSync('supabase/migrations/20261206070143_restrict_parent_portal_methods_rpc.sql', 'utf8');
 
 function section(source, start, end) {
   const a = source.indexOf(start);
