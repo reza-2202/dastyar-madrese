@@ -141,6 +141,52 @@ BEGIN
 END;
 $function$;
 
+-- Reject stale offline writes that still reference a class ID removed by rollover.
+-- This prevents an old teacher-device queue from silently repopulating the new year.
+CREATE OR REPLACE FUNCTION public.guard_sa_current_class_id()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  v_class_id text;
+BEGIN
+  v_class_id := NULLIF(to_jsonb(NEW) ->> 'class_id', '');
+  IF v_class_id IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM public.sa_classes AS c WHERE c.id = v_class_id) THEN
+    RAISE EXCEPTION 'STALE_CLASS_ID_AFTER_ACADEMIC_YEAR_ROLLOVER:%', v_class_id
+      USING ERRCODE = '23503';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.guard_sa_score_rollover_timestamp()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  v_rollover_at timestamptz;
+BEGIN
+  SELECT updated_at INTO v_rollover_at
+  FROM public.sa_academic_year_state
+  WHERE id = 1;
+
+  IF NEW.updated_at IS NULL THEN
+    NEW.updated_at := now();
+  END IF;
+
+  IF v_rollover_at IS NOT NULL AND NEW.updated_at < v_rollover_at THEN
+    RAISE EXCEPTION 'STALE_SCORE_RECORD_FROM_PREVIOUS_ACADEMIC_YEAR'
+      USING ERRCODE = '22023';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.sa_rollover_school_year(
   p_token text,
   p_current_year text,
@@ -337,7 +383,8 @@ BEGIN
     'new_classes', cardinality(v_new_class_ids),
     'attendance_records', jsonb_array_length(v_snapshot #> '{tables,sa_attendance}'),
     'assessment_records', jsonb_array_length(v_snapshot #> '{tables,sa_evaluations}'),
-    'document_records', jsonb_array_length(v_snapshot #> '{tables,sa_documents}')
+    'document_records', jsonb_array_length(v_snapshot #> '{tables,sa_documents}'),
+    'competencies_preserved', true
   );
 
   INSERT INTO public.sa_academic_year_archives(source_year, target_year, created_by, summary, snapshot)
@@ -403,7 +450,6 @@ BEGIN
     public.sa_homework_tasks,
     public.sa_attendance,
     public.sa_scores,
-    public.sa_competencies,
     public.sa_activities,
     public.sa_evaluations,
     public.sa_documents,
@@ -420,7 +466,6 @@ BEGIN
   FROM unnest(ARRAY[
     'sa_attendance',
     'sa_scores',
-    'sa_competencies',
     'sa_activities',
     'sa_evaluations',
     'sa_documents',
@@ -536,6 +581,38 @@ BEGIN
   RETURN v_snapshot;
 END;
 $function$;
+
+
+-- Apply the stale-class guard to every active-year table that stores class_id.
+DROP TRIGGER IF EXISTS sa_guard_sa_attendance_class_id ON public.sa_attendance;
+CREATE TRIGGER sa_guard_sa_attendance_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_attendance FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_activities_class_id ON public.sa_activities;
+CREATE TRIGGER sa_guard_sa_activities_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_activities FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_evaluations_class_id ON public.sa_evaluations;
+CREATE TRIGGER sa_guard_sa_evaluations_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_evaluations FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_documents_class_id ON public.sa_documents;
+CREATE TRIGGER sa_guard_sa_documents_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_documents FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_discipline_class_id ON public.sa_discipline;
+CREATE TRIGGER sa_guard_sa_discipline_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_discipline FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_finance_class_id ON public.sa_finance;
+CREATE TRIGGER sa_guard_sa_finance_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_finance FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_weekly_schedules_class_id ON public.sa_weekly_schedules;
+CREATE TRIGGER sa_guard_sa_weekly_schedules_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_weekly_schedules FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_achievements_class_id ON public.sa_achievements;
+CREATE TRIGGER sa_guard_sa_achievements_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_achievements FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_student_guidance_class_id ON public.sa_student_guidance;
+CREATE TRIGGER sa_guard_sa_student_guidance_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_student_guidance FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_homework_tasks_class_id ON public.sa_homework_tasks;
+CREATE TRIGGER sa_guard_sa_homework_tasks_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_homework_tasks FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_homework_feedback_class_id ON public.sa_homework_feedback;
+CREATE TRIGGER sa_guard_sa_homework_feedback_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_homework_feedback FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_class_homework_class_id ON public.sa_class_homework;
+CREATE TRIGGER sa_guard_sa_class_homework_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_class_homework FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+DROP TRIGGER IF EXISTS sa_guard_sa_class_homework_feedback_class_id ON public.sa_class_homework_feedback;
+CREATE TRIGGER sa_guard_sa_class_homework_feedback_class_id BEFORE INSERT OR UPDATE OF class_id ON public.sa_class_homework_feedback FOR EACH ROW EXECUTE FUNCTION public.guard_sa_current_class_id();
+
+DROP TRIGGER IF EXISTS sa_guard_scores_rollover_timestamp ON public.sa_scores;
+CREATE TRIGGER sa_guard_scores_rollover_timestamp BEFORE INSERT OR UPDATE ON public.sa_scores FOR EACH ROW EXECUTE FUNCTION public.guard_sa_score_rollover_timestamp();
 
 REVOKE ALL ON FUNCTION public.sa_rollover_school_year(text, text, text, jsonb, jsonb, text[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sa_get_academic_year_state(text) FROM PUBLIC;
