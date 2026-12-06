@@ -43,6 +43,15 @@ assert.ok(index.includes('parent-method-file'));
 assert.ok(index.includes('آروان یا جایگزین'));
 assert.ok(index.includes('بعداً'));
 
+const importer = section(parents, 'async function importParentPackageFile(file){', 'async function doLogin(){');
+assert.ok(importer.includes('wrapper.format!=="dastyar_parent_portal_file"'));
+assert.ok(importer.includes('String(filePackageId||"")'));
+assert.ok(importer.includes('await saveCachedFilePackage(cachedWrapper)'));
+assert.ok(importer.includes('packageNotExpired(expiry)'));
+assert.ok(importer.includes('b64uToBytes(rec.iv)'));
+assert.ok(!importer.includes('fetch('), 'file import must not fetch network data');
+assert.ok(!importer.includes('rpc('), 'file import must not call Supabase RPC');
+
 const loader = section(parents, 'async function loadPackage(){', 'async function doLogin(){');
 const fileBranch = section(loader, 'if(filePackageId){', 'var tries=[');
 assert.ok(fileBranch.includes('getCachedFilePackage'));
