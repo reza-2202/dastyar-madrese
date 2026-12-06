@@ -5,6 +5,8 @@ on:
     paths:
       - "index.html"
       - "sw.js"
+      - "school-management.html"
+      - "scripts/test-school-management.cjs"
       - "scripts/test-sw-cache-policy.cjs"
       - ".github/workflows/pwa-cache-policy.yml"
   push:
@@ -58,3 +60,5 @@ jobs:
         run: node --check sw.js
       - name: Test cache-first launch, assets, offline fallback and cache cleanup
         run: node scripts/test-sw-cache-policy.cjs
+      - name: Test manager backup and school-year workspace
+        run: node scripts/test-school-management.cjs
