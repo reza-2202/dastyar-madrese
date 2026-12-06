@@ -250,8 +250,8 @@ $('safetyAck').addEventListener('change',()=>{$('restoreBtn').disabled=!loadedBa
 async function restoreBackup(){
  if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به بازیابی است.');
  if(!loadedBackup||!$('safetyAck').checked)throw Error('فایل و تأیید پشتیبان ایمنی لازم است.');
- await getPhotoSessionToken();
  if(!confirm('بازیابی ادغامی آغاز شود؟ هیچ داده‌ای حذف نمی‌شود، اما رکوردهای هم‌شناسه ممکن است به‌روزرسانی شوند.'))return;
+ await getPhotoSessionToken();
  $('restoreBtn').disabled=true;const errors=[],done=[];
  try{
   const files=loadedBackup.files||{};
