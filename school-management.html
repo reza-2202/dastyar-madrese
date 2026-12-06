@@ -166,7 +166,7 @@ async function localPackage(){
   out.documentArchive=cleanSecrets(await readStore(archiveDb,'documents'));
  }catch(e){out.documentArchiveError=String(e.message||e);}finally{if(archiveDb)archiveDb.close();}
  const safeKeys=['dastyar_manual_offline','dastyar_server_restricted_v1','dastyar_pending_attendance_v1','dastyar_deleted_qa_ids_v1','dastyar_deleted_document_ids_v1','dastyar_pending_document_deletes_v1','dastyar_documents_meta_v1','dastyar_student_photos_v1','dastyar_teacher_notices_v1','dastyar_admin_urgent_v1'];
- safeKeys.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)out.localStorage[k]=cleanSecrets(JSON.parse(v));}catch(e){}});
+ safeKeys.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)out.localStorage[k]=cleanSecrets(JSON.parse(v));}catch(e){out.localStorage.read_warning=(out.localStorage.read_warning||[]).concat(k+': '+(e.message||e));}});
  return out;
 }
 async function listBucketFiles(bucket){
