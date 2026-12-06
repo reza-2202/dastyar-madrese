@@ -201,7 +201,7 @@ $('restoreFile').addEventListener('change',async function(){
   if(data.format!=='dastyar-school-full-backup'||!data.tables||typeof data.tables!=='object')throw Error('ساختار فایل پشتیبان معتبر نیست.');
   loadedBackup=data;
   const lines=['فایل معتبر است.','تاریخ تهیه: '+(data.created_at||'نامشخص'),'تعداد رکوردها: '+(data.total_records||0),'وضعیت پوشش: '+(data.coverage&&data.coverage.complete?'کامل در زمان تهیه':'دارای موارد ناقص یا نیازمند بررسی'),'جدول‌های موجود: '+Object.keys(data.tables).length,'فایل‌های ذخیره‌شده: '+Object.values(data.files||{}).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0),'توجه: بازیابی ادغامی است و هیچ رکوردی را حذف نمی‌کند.'];
-  status('restorePreview',lines.join('\n'));$('restoreBtn').disabled=false;
+  status('restorePreview',lines.join('\n'));$('restoreBtn').disabled=!$('safetyAck').checked;
  }catch(e){status('restorePreview','فایل قابل استفاده نیست: '+(e.message||e));$('restoreBtn').disabled=true;}
 });
 $('safetyAck').addEventListener('change',()=>{$('restoreBtn').disabled=!loadedBackup||!$('safetyAck').checked;});
@@ -248,7 +248,7 @@ function parseYearInstructions(text){
   if(m)map[names.indexOf(m[1])+1]=names.indexOf(m[2])+1;
  });
  if(!Object.keys(map).length)for(let g=1;g<=5;g++)map[g]=g+1;
- return {lines,gradeMap:map,graduates:lines.some(x=>x.includes('ششم')&&/فارغ|خارج|پایان/.test(x))?[6]:[6]};
+ return {lines,gradeMap:map,graduates:lines.some(x=>x.includes('ششم')&&/فارغ|خارج|پایان/.test(x))?[6]:[]};
 }
 async function previewYear(){
  const file=$('yearBackupFile').files&&$('yearBackupFile').files[0];
