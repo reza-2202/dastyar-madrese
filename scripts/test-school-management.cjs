@@ -4,10 +4,12 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('school-management.html', 'utf8');
+const restoreFunction = fs.readFileSync('supabase/functions/restore-shared-inbox/index.ts', 'utf8');
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
   .filter(m => !/\bsrc\s*=/i.test(m[1] || '') && (m[2] || '').trim());
 assert.equal(scripts.length, 1, 'manager workspace should have one inline application script');
 new vm.Script(scripts[0][2], { filename: 'school-management-inline.js' });
+new vm.Script(restoreFunction.replace(/^import .*;\s*/m, ''), { filename: 'restore-shared-inbox.js' });
 
 assert.ok(html.includes("format:'dastyar-school-full-backup'"), 'backup must use a versioned school backup format');
 assert.ok(html.includes("format:'dastyar-academic-year-plan'"), 'year rollover must export a separate plan');
@@ -25,6 +27,10 @@ assert.ok(html.includes('هیچ رکوردی از سرور حذف نمی‌شو�
 assert.ok(!/\.from\([^)]*\)\.delete\s*\(/.test(scripts[0][2]), 'restore must not issue table deletes');
 assert.ok(!/\.from\([^)]*\)\.delete\s*\(/.test(scripts[0][2]), 'workspace must not issue destructive table deletes');
 assert.ok(html.includes('downloadYearPlanBtn'), 'year transfer plan should be downloadable');
+assert.ok(html.includes('/functions/v1/restore-shared-inbox'), 'shared inbox restore must use the manager-only server endpoint');
+assert.ok(restoreFunction.includes('data.role !== "manager"'), 'shared inbox restore endpoint must authenticate the manager token');
+assert.ok(restoreFunction.includes('admin.storage.from(BUCKET).upload'), 'shared inbox restore must upload through the private storage service');
+assert.ok(restoreFunction.includes('admin.from("sa_shared_inbox_files").insert'), 'shared inbox restore must recreate file metadata');
 assert.ok(html.includes('مدیریت پشتیبان و سال تحصیلی مدرسه'), 'workspace page must have its own management title');
 assert.ok(!/storage\.from\([^)]*\)\.remove\s*\(/.test(scripts[0][2]), 'workspace must not delete Storage files');
 
