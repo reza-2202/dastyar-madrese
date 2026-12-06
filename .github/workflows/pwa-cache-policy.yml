@@ -66,11 +66,11 @@ jobs:
           const fs = require('node:fs');
           const vm = require('node:vm');
           const html = fs.readFileSync('index.html', 'utf8');
-          const blocks = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+          const blocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
           let checked = 0;
           for (const match of blocks) {
-            if (/\\bsrc\\s*=/i.test(match[1] || '') || !(match[2] || '').trim()) continue;
-            const type = ((match[1] || '').match(/\\btype\\s*=\\s*["']?([^"'\\s>]+)/i) || [])[1] || '';
+            if (/\bsrc\s*=/i.test(match[1] || '') || !(match[2] || '').trim()) continue;
+            const type = ((match[1] || '').match(/\btype\s*=\s*["']?([^"'\s>]+)/i) || [])[1] || '';
             if (type && !/(javascript|ecmascript|module)/i.test(type)) continue;
             new vm.Script(match[2], { filename: 'index-inline-' + (++checked) + '.js' });
           }
