@@ -72,6 +72,10 @@ vm.runInNewContext(source + '\nthis.applyDeltaPage = applyDeltaPage;', context);
   assert.ok(migration.includes('sa_rollover_school_year'), 'atomic year rollover RPC must exist');
   assert.ok(migration.includes('TRUNCATE TABLE'), 'bulk historical reset must avoid per-row delete events');
   assert.ok(migration.includes('v_old_row'), 'sync change capture must include the previous class scope on UPDATE');
+  assert.ok(migration.includes('guard_sa_current_class_id'), 'stale offline rows for deleted class IDs must be rejected');
+  assert.ok(migration.includes('guard_sa_score_rollover_timestamp'), 'stale score updates from the previous year must be rejected');
+  const truncateBlock = migration.slice(migration.indexOf('TRUNCATE TABLE'), migration.indexOf('v_scope_class_ids :=', migration.indexOf('TRUNCATE TABLE')));
+  assert.ok(!truncateBlock.includes('sa_competencies'), 'long-term competencies must be preserved across years');
 
   console.log('Incremental RESET and academic-year rollover tests passed.');
 })().catch(error => {
