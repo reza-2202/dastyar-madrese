@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v61-20261206-parent-portal-network-first';
+const CACHE = 'dastyar-shell-v62-20261206-targeted-student-photo-refresh';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
