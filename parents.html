@@ -237,6 +237,47 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     }
     showPackageReady();
   }
+  async function importParentPackageFile(file){
+    if(!file)throw new Error("ابتدا فایل پرونده را انتخاب کنید.");
+    if(file.size<=0)throw new Error("فایل انتخاب‌شده خالی است.");
+    if(file.size>50*1024*1024)throw new Error("حجم فایل بیش از حد مجاز است؛ از معلم بخواهید فایل را بررسی کند.");
+    var raw=await file.text(),wrapper;
+    try{wrapper=JSON.parse(raw);}catch(e){throw new Error("ساختار فایل JSON معتبر نیست.");}
+    if(!wrapper||wrapper.format!=="dastyar_parent_portal_file"||wrapper.version!==1)
+      throw new Error("این فایل، بسته معتبر پرونده الکترونیکی دستیار مدرسه نیست.");
+    var id=String(wrapper.package_id||"");
+    if(!id||id!==String(filePackageId||""))
+      throw new Error("شناسه فایل با شناسه نسخه موجود در لینک یکسان نیست؛ لینک و فایل را از یک پیام معلم انتخاب کنید.");
+    var candidate=wrapper.package;
+    if(!candidate||candidate.v!==2||String(candidate.package_id||"")!==id||!Array.isArray(candidate.records)||!candidate.records.length)
+      throw new Error("محتوای بسته ناقص یا ناسازگار است.");
+    var mode=String(candidate.login_mode||"");
+    if(["code_password","name_password","password_only"].indexOf(mode)<0)
+      throw new Error("روش ورود این بسته پشتیبانی نمی‌شود؛ از معلم بخواهید فایل جدید بسازد.");
+    var expiry=wrapper.expires_at||candidate.expires_at||null;
+    if(wrapper.expires_at&&candidate.expires_at&&String(wrapper.expires_at)!==String(candidate.expires_at))
+      throw new Error("اطلاعات اعتبار فایل با محتوای بسته یکسان نیست.");
+    if(!packageNotExpired(expiry))
+      throw new Error("اعتبار این فایل به پایان رسیده است؛ فایل جدید را از معلم دریافت کنید.");
+    var seen=Object.create(null);
+    candidate.records.forEach(function(rec){
+      if(!rec||String(rec.login_mode||"")!==mode||!/^[a-f0-9]{64}$/i.test(String(rec.login_hash||"")))
+        throw new Error("یکی از پرونده‌های داخل فایل ساختار معتبر ندارد.");
+      if(seen[rec.login_hash])throw new Error("شناسه ورود تکراری در فایل پیدا شد.");
+      seen[rec.login_hash]=true;
+      if(!rec.salt||!rec.iv||!rec.data)throw new Error("اطلاعات رمزگذاری یکی از پرونده‌ها ناقص است.");
+      var iv=b64uToBytes(rec.iv),salt=b64uToBytes(rec.salt),data=b64uToBytes(rec.data);
+      if(iv.length!==12||salt.length!==16||data.length<16)
+        throw new Error("ساختار رمزگذاری فایل معتبر نیست.");
+    });
+    var cachedWrapper={format:wrapper.format,version:wrapper.version,package_id:id,created_at:wrapper.created_at||candidate.created_at||null,expires_at:expiry,package:candidate};
+    await saveCachedFilePackage(cachedWrapper);
+    pkg=candidate;
+    fileMode=true;
+    showPackageReady();
+    $("file-cache-status").textContent="فایل معتبر است و با موفقیت در حافظه همین گوشی ذخیره شد؛ دفعات بعد از همین حافظه باز می‌شود و برای مشاهده به Supabase وصل نمی‌شود.";
+    return true;
+  }
   async function doLogin(){
     clearErr();
     if(!pkg){ showErr("بسته پرونده آماده نیست"); return; }
