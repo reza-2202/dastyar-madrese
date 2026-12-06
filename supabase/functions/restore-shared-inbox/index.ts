@@ -50,7 +50,11 @@ async function authenticateManager(token) {
   return data;
 }
 function safeName(value) {
-  const cleaned = String(value || "").replace(/[\\/\\\\\\x00-\\x1F\\x7F]/g, "_").replace(/[<>:\"|?*]/g, "_").trim();
+  const cleaned = String(value || "")
+    .split("/").join("_")
+    .split(String.fromCharCode(92)).join("_")
+    .replace(/[\x00-\x1F\x7F<>:"|?*]/g, "_")
+    .trim();
   return (cleaned || "shared-file").slice(-120);
 }
 
