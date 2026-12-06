@@ -11,7 +11,9 @@ const source = html.slice(start, end);
 
 async function run(role, tables, pageId) {
   const calls = [];
+  const offline = { saveSnapshot: async () => calls.push('snapshot') };
   const sandbox = {
+    DastyarOffline: offline,
     user: { role },
     cache: {},
     console,
@@ -20,7 +22,7 @@ async function run(role, tables, pageId) {
     window: {
       __dastyarFastNavigation: false,
       __dastyarLastScrollAt: 0,
-      DastyarOffline: { saveSnapshot: async () => calls.push('snapshot') }
+      DastyarOffline: offline
     },
     document: { querySelector: () => pageId ? { id: 'page-' + pageId } : null },
     persistLocalSchoolCache: () => calls.push('persist'),
