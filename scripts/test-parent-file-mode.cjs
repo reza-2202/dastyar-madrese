@@ -64,6 +64,7 @@ assert.ok(importer.includes('String(filePackageId||"")'));
 assert.ok(importer.includes('await saveCachedFilePackage(cachedWrapper)'));
 assert.ok(importer.includes('packageNotExpired(expiry)'));
 assert.ok(importer.includes('b64uToBytes(rec.iv)'));
+assert.ok(importer.includes('["code_only","name_only","code_name","code_password","name_password","password_only","code_name_password"]'), "file importer must accept every configured login mode");
 assert.ok(!importer.includes('fetch('), 'file import must not fetch network data');
 assert.ok(!importer.includes('rpc('), 'file import must not call Supabase RPC');
 
@@ -98,6 +99,15 @@ assert.ok(validCase.saved, 'valid file should be saved locally');
 assert.equal(validCase.sandbox.pkg.package_id, 'pkg-123');
 assert.equal(validCase.sandbox.fileMode, true);
 assert.ok(validCase.ready, 'valid file should unlock the login view');
+for (const mode of ['code_only','name_only','code_name','code_password','name_password','password_only','code_name_password']) {
+  const modeWrapper = JSON.parse(JSON.stringify(validWrapper));
+  modeWrapper.package.login_mode = mode;
+  modeWrapper.package.records[0].login_mode = mode;
+  const modeCase = await runImporterCase(modeWrapper, 'pkg-123', true);
+  await modeCase.invoke();
+  assert.ok(modeCase.saved, 'file importer should accept login mode: ' + mode);
+  assert.equal(modeCase.sandbox.pkg.login_mode, mode);
+}
 const mismatchCase = await runImporterCase(validWrapper, 'different-id', true);
 await assert.rejects(mismatchCase.invoke(), /شناسه فایل/);
 assert.equal(mismatchCase.saved, null, 'mismatched file must not be cached');
