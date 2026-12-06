@@ -15263,7 +15263,7 @@ async function loadTeacherParentLinkAllowed(force){
       localStorage.setItem('dastyar_teacher_parent_methods_v1',JSON.stringify(teacherParentPortalMethodsCache));
     }catch(e){}
     applyParentLinkPermissionUI();return teacherParentLinkPermissionCache;
-  }catch(e){console.warn('load teacher parent link permission',e);applyParentLinkPermissionUI();return teacherParentLinkPermissionCache===true;}
+  }catch(e){console.warn('load teacher parent link permission',e);teacherParentPortalMethodsCache=readTeacherParentPortalMethods();applyParentLinkPermissionUI();return teacherParentLinkPermissionCache===true;}
 }
 
 // Refresh only while a teacher is viewing the link controls; no background polling elsewhere.
