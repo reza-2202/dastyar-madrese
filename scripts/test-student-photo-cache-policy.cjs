@@ -17,12 +17,15 @@ assert(shouldReplace(student, { ...samePath, photo_path: 's1/photo-v2.jpg' }, fa
 assert(shouldReplace({ ...student, photo: '' }, samePath, false) === true, 'A missing cached photo URL must be hydrated.');
 assert(shouldReplace(student, samePath, true) === true, 'A failed image must be able to renew its signed URL.');
 assert(shouldReplace(student, samePath, 'changed') === false, 'A path-change refresh must not invalidate unchanged photo URLs.');
+assert(shouldReplace(student, samePath, false, true) === true, 'A targeted changed student must receive a fresh signed URL even after its cached photo_path was updated.');
 
 const photoUiStart = source.indexOf('function updateVisibleStudentPhotoNodes(){');
 const photoUiEnd = source.indexOf('function shouldReplaceStudentPhotoUrl', photoUiStart);
 const photoUi = source.slice(photoUiStart, photoUiEnd);
 assert(photoUi.split('ensureStudentPhotosFromServer(true)').length - 1 === 2, 'Image load failures must request a recovery refresh.');
 assert(photoUi.includes("if(img.getAttribute('src')!==src)img.setAttribute('src',src)"), 'Visible images should only receive a changed URL.');
-assert(source.includes("refreshStudentPhotosFromServer(false,'changed')"), 'Incremental photo-path changes must request a path-sensitive photo-list refresh.');
-assert(source.includes('refreshStudentPhotosFromServer(false,!!force)'), 'The shared photo refresh must preserve the existing forced-recovery path.');
+assert(source.includes('refreshStudentPhotosFromServer(false,false,changedPhotoIds)'), 'Incremental photo-path changes must request only the changed student photo IDs.');
+assert(source.includes("studentPhotoJson('list',targeted?{student_ids:targetIds}:{})"), 'Photo refresh must send targeted IDs to the Edge Function when available.');
+assert(!source.includes('!!forceRefresh,forceStudentId'), 'Photo refresh must not reference the previously undefined forceStudentId variable.');
+assert(source.includes('refreshStudentPhotosFromServer(false,!!force,targetId?[targetId]:null)'), 'Image failure recovery must refresh only the affected student.');
 console.log('Student photo cache policy tests passed (9 assertions).');
