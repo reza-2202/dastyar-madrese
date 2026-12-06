@@ -458,35 +458,147 @@ function parseYearInstructions(text){
  if(!Object.keys(map).length)for(let g=1;g<=5;g++)map[g]=g+1;
  return {lines,gradeMap:map,graduates:lines.some(x=>x.includes('ششم')&&/فارغ|خارج|پایان/.test(x))?[6]:[]};
 }
+const GRADE_WORDS=['اول','دوم','سوم','چهارم','پنجم','ششم'];
+function makeNewClassId(){return 'yr_'+crypto.randomUUID().replace(/-/g,'');}
+function sectionName(c,g){
+ const direct=String(c&&c.section||'').trim();if(direct)return direct;
+ const label=String(c&&c.label||'').trim(),word=GRADE_WORDS[(g||1)-1]||'';
+ return label.replace(word,'').trim();
+}
+function updateYearApplyButton(){
+ const p=yearPlan;
+ const ready=!!(p&&p.backup_complete&&p.backup_fresh&&p.summary&&p.summary.unmapped_students===0&&
+  p.current_academic_year&&p.new_academic_year&&p.current_academic_year!==p.new_academic_year&&
+  Array.isArray(p.new_classes)&&p.new_classes.length&&$('teacherSyncAck').checked&&!p.applied);
+ if(p)p.apply_ready=ready;
+ $('applyYearBtn').disabled=!ready;
+}
 async function previewYear(){
  const file=$('yearBackupFile').files&&$('yearBackupFile').files[0];
  if(!file)throw Error('ابتدا فایل پشتیبان مبنای انتقال را انتخاب کنید.');
  const data=JSON.parse(await fileText(file));
  if(data.format!=='dastyar-school-full-backup'||!data.tables)throw Error('فایل پشتیبان معتبر نیست.');
  const classes=data.tables.sa_classes||[],students=data.tables.sa_students||[];
+ if(!classes.length||!students.length)throw Error('فایل پشتیبان باید کلاس‌ها و دانش‌آموزان را داشته باشد.');
+ const currentYear=$('currentYear').value.trim(),newYear=$('newYear').value.trim();
  const parsed=parseYearInstructions($('yearInstructions').value);
- const rows=[];
+ const rows=[],newClasses=[],studentClassMap={},graduates=[];
+ const mappedOldClassIds=new Set();
  for(const c of classes){
   const g=gradeOf(c);if(!g)continue;
-  const next=parsed.gradeMap[g]||0;
-  const count=students.filter(s=>String(s.class_id)===String(c.id)).length;
-  rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:next,students:count,action:next?'انتقال به پایه '+next:(parsed.graduates.includes(g)?'فارغ‌التحصیلی و خروج از فهرست فعال':'بررسی دستی')});
+  const section=sectionName(c,g);
+  const classStudents=students.filter(st=>String(st.class_id)===String(c.id));
+  const count=classStudents.length;
+  if(g===1){
+   newClasses.push({id:makeNewClassId(),label:'اول'+(section?' '+section:''),grade:'اول',section,teacher_name:'',teacher_user:''});
+  }
+  const next=parsed.gradeMap[g]||(g===6&&!parsed.graduates.includes(6)?6:0);
+  if(g===6&&parsed.graduates.includes(6)){
+   classStudents.forEach(st=>graduates.push(String(st.id)));
+   rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:0,students:count,teacher_name:c.teacher_name||'',action:'فارغ‌التحصیلی و خروج از فهرست فعال'});
+   mappedOldClassIds.add(String(c.id));
+   continue;
+  }
+  if(!next){
+   rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:0,students:count,teacher_name:c.teacher_name||'',action:'نیازمند تعیین تکلیف'});
+   continue;
+  }
+  const id=makeNewClassId(),gradeWord=GRADE_WORDS[next-1];
+  newClasses.push({id,label:gradeWord+(section?' '+section:''),grade:gradeWord,section,teacher_name:String(c.teacher_name||''),teacher_user:String(c.teacher_user||'')});
+  classStudents.forEach(st=>{studentClassMap[String(st.id)]=id;});
+  mappedOldClassIds.add(String(c.id));
+  rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:next,students:count,teacher_name:c.teacher_name||'',action:'انتقال به پایه '+next});
  }
- const promoted=rows.filter(x=>x.next_grade).reduce((n,x)=>n+x.students,0);
- const graduated=parsed.graduates.includes(6)?rows.filter(x=>x.grade===6).reduce((n,x)=>n+x.students,0):0;
+ const mapped=Object.keys(studentClassMap).length,graduated=graduates.length;
+ const unmapped=Math.max(0,students.length-mapped-graduated);
+ const backupTime=Date.parse(data.created_at||''),age=Date.now()-backupTime;
+ const backupFresh=Number.isFinite(backupTime)&&age>=0&&age<=24*60*60*1000;
+ const backupComplete=!!(data.coverage&&data.coverage.complete===true);
  yearPlan={
-  format:'dastyar-academic-year-plan',version:1,created_at:new Date().toISOString(),
-  source_backup_created_at:data.created_at||null,new_academic_year:$('newYear').value.trim(),
-  instructions:$('yearInstructions').value,parsed,classes:rows,
-  summary:{classes:rows.length,students:students.length,promoted,graduated,new_first_grade_students_required:true,applied:false},
-  safety_note:'این فایل فقط طرح انتقال است و روی پایگاه داده اعمال نشده است.'
+  format:'dastyar-academic-year-plan',version:2,created_at:new Date().toISOString(),
+  source_backup_created_at:data.created_at||null,current_academic_year:currentYear,new_academic_year:newYear,
+  instructions:$('yearInstructions').value,parsed,classes:rows,new_classes:newClasses,
+  student_class_map:studentClassMap,graduated_student_ids:graduates,
+  backup_complete:backupComplete,backup_fresh:backupFresh,applied:false,apply_ready:false,
+  summary:{classes:rows.length,new_classes:newClasses.length,students:students.length,mapped_students:mapped,graduated_students:graduated,unmapped_students:unmapped}
  };
- const table='<table><thead><tr><th>کلاس فعلی</th><th>تعداد دانش‌آموز</th><th>پایه مقصد</th><th>عملیات</th></tr></thead><tbody>'+
-  rows.map(x=>'<tr><td>'+escapeHtml(x.class_name)+'</td><td>'+x.students+'</td><td>'+(x.next_grade||'—')+'</td><td>'+x.action+'</td></tr>').join('')+'</tbody></table>';
- status('yearStatus','پیش‌نمایش آماده شد.\nسال جدید: '+(yearPlan.new_academic_year||'تعیین نشده')+'\nکلاس‌های بررسی‌شده: '+rows.length+'\nدانش‌آموزان موجود: '+students.length+'\nدانش‌آموزان قابل انتقال: '+promoted+'\nپایه ششم (نیازمند تعیین تکلیف فارغ‌التحصیلی): '+graduated+'\n\n'+
-  'نکته فنی: در ساختار فعلی پایگاه داده ستون سال تحصیلی وجود ندارد؛ بنابراین اجرای انتقال بدون آرشیو جداگانه می‌تواند سوابق سال قبل را با سال جدید مخلوط کند. این نسخه عمداً فقط پیش‌نمایش می‌سازد و هیچ داده‌ای را تغییر نمی‌دهد.');
+ const table='<table><thead><tr><th>کلاس فعلی</th><th>تعداد دانش‌آموز</th><th>پایه مقصد</th><th>معلم فعلی</th><th>عملیات</th></tr></thead><tbody>'+
+  rows.map(x=>'<tr><td>'+escapeHtml(x.class_name)+'</td><td>'+x.students+'</td><td>'+(x.next_grade||'—')+'</td><td>'+escapeHtml(x.teacher_name)+'</td><td>'+escapeHtml(x.action)+'</td></tr>').join('')+'</tbody></table>';
+ let note='پیش‌نمایش آماده شد.\nسال جاری: '+(currentYear||'تعیین نشده')+'\nسال جدید: '+(newYear||'تعیین نشده')+
+  '\nکلاس‌های فعلی: '+rows.length+'\nکلاس‌های جدید: '+newClasses.length+'\nدانش‌آموزان موجود: '+students.length+
+  '\nقابل انتقال: '+mapped+'\nفارغ‌التحصیل: '+graduated+'\nبدون تعیین تکلیف: '+unmapped+
+  '\nپشتیبان کامل: '+(backupComplete?'بله':'خیر')+'\nتازگی پشتیبان (۲۴ ساعت): '+(backupFresh?'بله':'خیر');
+ if(!backupComplete)note+='\nهشدار: پوشش فایل پشتیبان کامل نیست؛ انتقال فعال نمی‌شود.';
+ if(!backupFresh)note+='\nهشدار: برای انتقال باید ابتدا پشتیبان تازه تهیه کنید.';
+ if(unmapped)note+='\nهشدار: بعضی دانش‌آموزان کلاس مقصد ندارند؛ دستورهای انتقال را کامل کنید.';
+ if(!currentYear||!newYear||currentYear===newYear)note+='\nسال جاری و سال جدید باید مشخص و متفاوت باشند.';
+ note+='\nمعلم کلاس‌های پایه‌های بالاتر با کلاس خود به پایه بعد منتقل می‌شود؛ کلاس‌های ورودی پایه اول بدون معلم ساخته می‌شوند.';
+ status('yearStatus',note);
  const holder=document.createElement('div');holder.innerHTML=table;$('yearStatus').appendChild(holder);
  $('downloadYearPlanBtn').disabled=false;
+ updateYearApplyButton();
+}
+async function applyYearPlan(){
+ if(!yearPlan||!yearPlan.apply_ready)throw Error('پیش‌نمایش کامل نیست یا تأیید همگام‌سازی معلمان ثبت نشده است.');
+ if(!confirm('تأیید نهایی: سال قبل ابتدا در آرشیو امن ذخیره می‌شود؛ سپس کلاس‌ها و ثبت‌های فعال برای سال جدید آماده می‌شوند. این عملیات فقط در صورت موفقیت کامل ثبت می‌شود. ادامه می‌دهید؟'))return;
+ $('applyYearBtn').disabled=true;
+ try{
+  await getPhotoSessionToken();
+  const result=await sb.rpc('sa_rollover_school_year',{
+   p_token:managerPhotoToken,
+   p_current_year:yearPlan.current_academic_year,
+   p_new_year:yearPlan.new_academic_year,
+   p_new_classes:yearPlan.new_classes,
+   p_student_class_map:yearPlan.student_class_map,
+   p_graduated_student_ids:yearPlan.graduated_student_ids
+  });
+  if(result.error)throw Error(result.error.message||'اجرای انتقال سال ناموفق بود');
+  if(!result.data||result.data.ok!==true)throw Error('پاسخ سرور برای انتقال سال معتبر نیست');
+  yearPlan.applied=true;yearPlan.apply_ready=false;yearPlan.archive_id=result.data.archive_id;
+  yearPlan.server_result=result.data;
+  downloadJson('dastyar-year-plan-applied-'+Date.now()+'.json',yearPlan);
+  status('yearStatus','انتقال سال تحصیلی با موفقیت انجام شد.\nسال قبلی: '+result.data.source_year+'\nسال جدید: '+result.data.target_year+
+   '\nشناسه آرشیو: '+result.data.archive_id+'\nدانش‌آموزان منتقل‌شده: '+result.data.summary.students_mapped+
+   '\nفارغ‌التحصیل: '+result.data.summary.students_graduated+
+   '\nکلاس‌های جدید: '+result.data.summary.new_classes+
+   '\nسوابق سال قبل در آرشیو سرور حفظ شدند. فایل‌های ذخیره‌شده در مخازن حذف نشده‌اند.');
+  $('applyYearBtn').disabled=true;
+  await loadArchives();
+ }catch(e){$('applyYearBtn').disabled=false;throw e;}
+}
+async function loadYearState(){
+ try{
+  await getPhotoSessionToken();
+  const r=await sb.rpc('sa_get_academic_year_state',{p_token:managerPhotoToken});
+  if(!r.error&&r.data&&!$('currentYear').value.trim())$('currentYear').value=String(r.data);
+ }catch(e){status('yearStatus','سال جاری هنوز در سامانه ثبت نشده یا سرویس آرشیو سال‌ها در دسترس نیست؛ آن را دستی وارد کنید.');}
+}
+async function loadArchives(){
+ if(!manager||manager.role!=='admin')throw Error('فقط مدیر می‌تواند آرشیوها را مشاهده کند.');
+ await getPhotoSessionToken();
+ const r=await sb.rpc('sa_list_academic_year_archives',{p_token:managerPhotoToken});
+ if(r.error)throw Error(r.error.message||'دریافت آرشیوها ناموفق بود');
+ const archives=Array.isArray(r.data)?r.data:[];
+ const holder=$('archivesList');holder.innerHTML='';
+ if(!archives.length){status('archivesStatus','هنوز آرشیو سال تحصیلی ثبت نشده است.');return;}
+ status('archivesStatus','تعداد آرشیوها: '+archives.length);
+ archives.forEach(a=>{
+  const card=document.createElement('div');card.className='card';
+  const heading=document.createElement('h2');heading.textContent=String(a.source_year)+' ← '+String(a.target_year);card.appendChild(heading);
+  const meta=document.createElement('p');meta.className='muted';meta.textContent='تاریخ: '+String(a.created_at||'')+' | ثبت‌کننده: '+String(a.created_by||'');card.appendChild(meta);
+  const summary=document.createElement('p');summary.textContent='دانش‌آموزان: '+String(a.summary&&a.summary.students||0)+' | منتقل‌شده: '+String(a.summary&&a.summary.students_mapped||0)+' | فارغ‌التحصیل: '+String(a.summary&&a.summary.students_graduated||0);card.appendChild(summary);
+  const btn=document.createElement('button');btn.textContent='دریافت فایل آرشیو';
+  btn.addEventListener('click',async()=>{
+   btn.disabled=true;
+   try{
+    const archive=await sb.rpc('sa_get_academic_year_archive',{p_token:managerPhotoToken,p_archive_id:a.id});
+    if(archive.error)throw Error(archive.error.message||'دریافت آرشیو ناموفق بود');
+    downloadJson('dastyar-academic-year-archive-'+String(a.source_year)+'-'+String(a.target_year)+'.json',archive.data);
+   }catch(e){status('archivesStatus','دریافت آرشیو ناموفق بود: '+(e.message||e));}
+   finally{btn.disabled=false;}
+  });
+  card.appendChild(btn);holder.appendChild(card);
+ });
 }
 function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('previewYearBtn').addEventListener('click',()=>previewYear().catch(e=>status('yearStatus','ساخت پیش‌نمایش ناموفق بود: '+(e.message||e))));
