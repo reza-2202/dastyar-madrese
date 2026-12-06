@@ -258,7 +258,7 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     if(!candidate||candidate.v!==2||String(candidate.package_id||"")!==id||!Array.isArray(candidate.records)||!candidate.records.length)
       throw new Error("محتوای بسته ناقص یا ناسازگار است.");
     var mode=String(candidate.login_mode||"");
-    if(["code_password","name_password","password_only"].indexOf(mode)<0)
+    if(["code_only","name_only","code_name","code_password","name_password","password_only","code_name_password"].indexOf(mode)<0)
       throw new Error("روش ورود این بسته پشتیبانی نمی‌شود؛ از معلم بخواهید فایل جدید بسازد.");
     var expiry=wrapper.expires_at||candidate.expires_at||null;
     if(wrapper.expires_at&&candidate.expires_at&&String(wrapper.expires_at)!==String(candidate.expires_at))
