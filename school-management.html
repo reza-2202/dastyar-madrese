@@ -248,7 +248,7 @@ async function createBackup(){
   const pkg={
    format:'dastyar-school-full-backup',format_version:1,created_at:new Date().toISOString(),academic_year:academicYear,
    school:'دبستان شهید فتح‌الله فلاح‌پور',created_by:{username:manager.username,full_name:manager.full_name,role:'admin'},
-   coverage:{tables_requested:TABLES,tables_succeeded:Object.keys(tables),table_errors:errors,storage_buckets:BUCKETS,storage_errors:fileErrors,local_complete:localComplete,complete:errors.length===0&&fileErrors.length===0&&localComplete},
+   coverage:{scope:'سرور مدرسه + حافظه همین گوشی مدیر',other_teacher_offline_queues:'not_accessible_from_manager_device',tables_requested:TABLES,tables_succeeded:Object.keys(tables),table_errors:errors,storage_buckets:BUCKETS,storage_errors:fileErrors,local_complete:localComplete,complete:errors.length===0&&fileErrors.length===0&&localComplete},
    counts,total_records:totalRows,file_counts:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,v.length])),
    exclusions:['رمز کاربران و اطلاعات احراز هویت','توکن‌های ورود و اشتراک‌گذاری و توکن‌های عکس','بسته‌های والدین و پیوندهای دارای توکن محرمانه','پروفایل‌های Supabase Auth و teacher_entries خارج از مدل ورود فعلی','سوابق عملیاتی همگام‌سازی','داده‌های خصوصی Supabase Auth'],
    tables,files,local
@@ -257,7 +257,7 @@ async function createBackup(){
   downloadJson('dastyar-school-backup-'+date+'.json',pkg);
   loadedBackup=pkg;
   const summary='پشتیبان ساخته و دانلود شد.\nرکوردهای خوانده‌شده: '+totalRows+'\nفایل‌های قابل‌دسترسی: '+fileCount+'\n'+
-   (pkg.coverage.complete?'پوشش جداول و مخازن موفق بود.':'هشدار: خروجی کامل نیست؛ خطاهای دسترسی وجود دارد.')+
+   (pkg.coverage.complete?'پوشش جداول و مخازن سرور و حافظه همین گوشی موفق بود.':'هشدار: خروجی کامل نیست؛ خطاهای دسترسی وجود دارد.')+\n   'صف‌های آفلاین گوشی‌های دیگر معلمان از این دستگاه قابل دریافت نیستند.'+
    (errors.length?'\nخطای جدول‌ها:\n- '+errors.join('\n- '):'')+
    (fileErrors.length?'\nخطای فایل‌ها:\n- '+fileErrors.join('\n- '):'')+
    '\nرمزها و توکن‌ها در فایل ذخیره نشده‌اند.';
