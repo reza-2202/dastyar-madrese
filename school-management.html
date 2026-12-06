@@ -225,6 +225,7 @@ async function createBackup(){
  if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به تهیه پشتیبان است.');
  if(!navigator.onLine)throw Error('برای پشتیبان کامل، اتصال اینترنت لازم است. در حالت آفلاین فقط نسخه محلی موجود است و نباید آن را کامل تلقی کرد.');
  await getPhotoSessionToken();
+ let academicYear=null;try{const yr=await sb.rpc('sa_get_academic_year_state',{p_token:managerPhotoToken});if(!yr.error)academicYear=yr.data||null;}catch(e){}
  $('backupBtn').disabled=true;status('backupStatus','در حال دریافت اطلاعات سرور؛ این عملیات فقط به درخواست شما انجام شده است…');
  const tables={},errors=[],counts={};
  try{
@@ -245,7 +246,7 @@ async function createBackup(){
   const fileCount=Object.values(files).reduce((a,b)=>a+b.length,0);
   const localComplete=!(local.localStorage&&local.localStorage.read_warning)&&!local.sharedInboxPendingError&&!local.documentArchiveError;
   const pkg={
-   format:'dastyar-school-full-backup',format_version:1,created_at:new Date().toISOString(),
+   format:'dastyar-school-full-backup',format_version:1,created_at:new Date().toISOString(),academic_year:academicYear,
    school:'دبستان شهید فتح‌الله فلاح‌پور',created_by:{username:manager.username,full_name:manager.full_name,role:'admin'},
    coverage:{tables_requested:TABLES,tables_succeeded:Object.keys(tables),table_errors:errors,storage_buckets:BUCKETS,storage_errors:fileErrors,local_complete:localComplete,complete:errors.length===0&&fileErrors.length===0&&localComplete},
    counts,total_records:totalRows,file_counts:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,v.length])),
@@ -480,7 +481,7 @@ async function previewYear(){
  if(data.format!=='dastyar-school-full-backup'||!data.tables)throw Error('فایل پشتیبان معتبر نیست.');
  const classes=data.tables.sa_classes||[],students=data.tables.sa_students||[];
  if(!classes.length||!students.length)throw Error('فایل پشتیبان باید کلاس‌ها و دانش‌آموزان را داشته باشد.');
- const currentYear=$('currentYear').value.trim(),newYear=$('newYear').value.trim();
+ if(!$('currentYear').value.trim()&&data.academic_year)$('currentYear').value=String(data.academic_year);\n const currentYear=$('currentYear').value.trim(),newYear=$('newYear').value.trim();
  const parsed=parseYearInstructions($('yearInstructions').value);
  const rows=[],newClasses=[],studentClassMap={},graduates=[];
  const mappedOldClassIds=new Set();
