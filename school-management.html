@@ -273,7 +273,21 @@ async function restoreBackup(){
     }
    }catch(e){errors.push('عکس‌های دانش‌آموزان: '+(e.message||e));}
   }
-  if((files['teacher-shared-inbox']||[]).length)errors.push('فایل‌های صندوق معلمان داخل پشتیبان حفظ شده‌اند، اما بازیابی مستقیم آن‌ها در این نسخه هنوز فعال نیست.');
+  if((files['teacher-shared-inbox']||[]).length){
+   try{
+    let managerToken='';try{managerToken=localStorage.getItem('dastyar_shared_inbox_manager_token_v1')||''}catch(e){}
+    if(!managerToken)throw Error('کد امن مدیریت صندوق فایل در این گوشی موجود نیست.');
+    for(const f of files['teacher-shared-inbox']){
+     const meta=f.record||{};
+     const form=new FormData();form.append('action','restore');form.append('token',managerToken);
+     form.append('metadata',JSON.stringify(meta));form.append('file',base64ToBlob(f.base64,f.mime_type),f.name||meta.file_name||'shared-file');
+     const res=await fetch(SB_URL+'/functions/v1/restore-shared-inbox',{method:'POST',headers:{'apikey':SB_KEY},body:form});
+     let data={};try{data=await res.json()}catch(e){}
+     if(!res.ok||!data.ok)throw Error(data.error||('بازیابی فایل صندوق '+(f.name||'')+' ناموفق بود'));
+     done.push('teacher-shared-inbox/'+(f.name||meta.file_name||'فایل'));
+    }
+   }catch(e){errors.push('فایل‌های صندوق معلمان: '+(e.message||e));}
+  }
   for(const table of RESTORE_ORDER){
    if(SKIP_RESTORE.has(table))continue;
    const rows=loadedBackup.tables[table];if(!Array.isArray(rows)||!rows.length)continue;
