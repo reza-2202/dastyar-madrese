@@ -59,7 +59,12 @@ assert.ok(share.includes("text:'لینک صفحه ورود والدین: '+item.
 assert.ok(share.includes('window.downloadParentPortalFile()'), 'unsupported share sheet must retain file download fallback');
 assert.ok(index.includes('بعداً'));
 
-assert.ok(serviceWorker.includes("dastyar-shell-v62-20261206-targeted-student-photo-refresh"));
+assert.ok(serviceWorker.includes("dastyar-shell-v63-20261206-assessment-detail-report"));
+const assessmentDetail = section(index, 'function openAssessmentStudentDetail', '// گزارش مستقل ماهانه هر دانش‌آموز');
+assert.ok(assessmentDetail.includes('monthlyStudentAssessmentHtml(student,rows,month,cl,\'\',analysis)'), 'overview action must render the selected student report');
+assert.ok(assessmentDetail.includes('renderMonthlyStudentGuidance(student,month)'), 'overview report must include the existing teacher guidance');
+assert.ok(assessmentDetail.includes('scrollIntoView'), 'overview action must bring the report into view');
+assert.ok(assessmentDetail.includes('catch(error)'), 'report action must provide visible error handling');
 const parentNavigation = section(serviceWorker, "if (event.request.mode === 'navigate') {", "// Same-origin static assets are also cache-first");
 assert.ok(parentNavigation.includes("var isParentPortal = requestUrl.pathname === BASE + 'parents.html';"));
 assert.ok(parentNavigation.includes("fetch(event.request, { cache: 'no-store' })"), 'parent portal must fetch the latest deployed HTML before using its offline cache');
