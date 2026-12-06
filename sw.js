@@ -1,8 +1,9 @@
-const CACHE = 'dastyar-shell-v66-20261206-overview-detail-report';
+const CACHE = 'dastyar-shell-v67-20261206-school-backup-year';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
   BASE + 'parents.html',
+  BASE + 'school-management.html',
   BASE + 'manifest.webmanifest',
   BASE + 'icon-192.png',
   BASE + 'icon-512.png',
