@@ -19163,7 +19163,7 @@ async function refreshDeltaUi(result){
  }
  if(s.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements()}catch(e){}}
  if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function'){try{refreshSharedInboxPanels()}catch(e){}}
- if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{var changedPhotoIds=Array.isArray(s.sa_student_photo_paths)?Array.from(new Set(s.sa_student_photo_paths.map(String))):[];if(changedPhotoIds.length)await refreshStudentPhotosFromServer(false,false,changedPhotoIds);else await refreshStudentPhotosFromServer(false,true);}catch(e){}}
+ if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{var changedPhotoIds=Array.isArray(s.sa_student_photo_paths)?Array.from(new Set(s.sa_student_photo_paths.map(String))):[];if(changedPhotoIds.length){for(var photoOffset=0;photoOffset<changedPhotoIds.length;photoOffset+=500)await refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500));}else await refreshStudentPhotosFromServer(false,true);}catch(e){}}
 }
 async function fetchAuthorizedDeltaPage(after){
  var token=await ensureStudentPhotoSession();
