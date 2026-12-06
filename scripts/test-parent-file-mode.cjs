@@ -30,7 +30,7 @@ assert.doesNotMatch(builder, /reloadAll\s*\(|sb\.rpc\s*\(|\bfetch\s*\(/, 'file p
 assert.match(index, /set_teacher_parent_portal_methods/);
 assert.match(index, /parent-method-supabase/);
 assert.match(index, /parent-method-file/);
-assert.match(index, /storage.*بعداً|بعداً.*storage/);
+assert.match(index, /آروان یا جایگزین/);\nassert.match(index, /بعداً/);
 
 const loader = section(parents, 'async function loadPackage(){', 'async function doLogin(){');
 const fileBranch = section(loader, 'if(filePackageId){', 'var tries=[');
