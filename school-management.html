@@ -213,10 +213,11 @@ async function createBackup(){
   const local=await localPackage();
   const totalRows=Object.values(counts).reduce((a,b)=>a+b,0);
   const fileCount=Object.values(files).reduce((a,b)=>a+b.length,0);
+  const localComplete=!(local.localStorage&&local.localStorage.read_warning)&&!local.sharedInboxPendingError;
   const pkg={
    format:'dastyar-school-full-backup',format_version:1,created_at:new Date().toISOString(),
    school:'دبستان شهید فتح‌الله فلاح‌پور',created_by:{username:manager.username,full_name:manager.full_name,role:'admin'},
-   coverage:{tables_requested:TABLES,tables_succeeded:Object.keys(tables),table_errors:errors,storage_buckets:BUCKETS,storage_errors:fileErrors,complete:errors.length===0&&fileErrors.length===0},
+   coverage:{tables_requested:TABLES,tables_succeeded:Object.keys(tables),table_errors:errors,storage_buckets:BUCKETS,storage_errors:fileErrors,local_complete:localComplete,complete:errors.length===0&&fileErrors.length===0&&localComplete},
    counts,total_records:totalRows,file_counts:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,v.length])),
    exclusions:['رمز کاربران و اطلاعات احراز هویت','توکن‌های ورود و اشتراک‌گذاری و توکن‌های عکس','بسته‌های والدین و پیوندهای دارای توکن محرمانه','پروفایل‌های Supabase Auth و teacher_entries خارج از مدل ورود فعلی','سوابق عملیاتی همگام‌سازی','داده‌های خصوصی Supabase Auth'],
    tables,files,local
@@ -239,7 +240,7 @@ $('restoreFile').addEventListener('change',async function(){
   const data=JSON.parse(await fileText(file));
   if(data.format!=='dastyar-school-full-backup'||!data.tables||typeof data.tables!=='object')throw Error('ساختار فایل پشتیبان معتبر نیست.');
   loadedBackup=data;
-  const lines=['فایل معتبر است.','تاریخ تهیه: '+(data.created_at||'نامشخص'),'تعداد رکوردها: '+(data.total_records||0),'وضعیت پوشش: '+(data.coverage&&data.coverage.complete?'کامل در زمان تهیه':'دارای موارد ناقص یا نیازمند بررسی'),'جدول‌های موجود: '+Object.keys(data.tables).length,'فایل‌های ذخیره‌شده: '+Object.values(data.files||{}).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0),'توجه: بازیابی ادغامی است و هیچ رکوردی را حذف نمی‌کند.'];
+  const lines=['فایل معتبر است.','تاریخ تهیه: '+(data.created_at||'نامشخص'),'تعداد رکوردها: '+(data.total_records||0),'وضعیت پوشش: '+(data.coverage&&data.coverage.complete?'کامل در زمان تهیه':'دارای موارد ناقص یا نیازمند بررسی'),'جدول‌های موجود: '+Object.keys(data.tables).length,'فایل‌های ذخیره‌شده: '+Object.values(data.files||{}).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0),'توجه: بازیابی ادغامی است و هیچ رکوردی را حذف نمی‌کند. صف‌های آفلاین داخل فایل نگهداری می‌شوند؛ بازیابی خودکار صف‌ها در این مرحله فعال نیست.'];
   status('restorePreview',lines.join('\n'));$('restoreBtn').disabled=!$('safetyAck').checked;
  }catch(e){status('restorePreview','فایل قابل استفاده نیست: '+(e.message||e));$('restoreBtn').disabled=true;}
 });
@@ -282,7 +283,7 @@ async function restoreBackup(){
   }
   status('restoreStatus','بازیابی ادغامی پایان یافت.\nموفق: '+done.length+' بخش\n'+done.join('\n')+
    (errors.length?'\n\nموارد ناموفق (قابل بررسی و تلاش مجدد):\n- '+errors.join('\n- '):'\nخطایی گزارش نشد.')+
-   '\n\nرمز کاربران و توکن‌های محرمانه بازیابی نشده‌اند. برای حساب‌های موجود، رمز فعلی حفظ می‌شود.');
+   '\n\nرمز کاربران و توکن‌های محرمانه بازیابی نشده‌اند. برای حساب‌های موجود، رمز فعلی حفظ می‌شود. صف‌های آفلاین و صندوق محلی داخل فایل پشتیبان باقی می‌مانند و هنوز به صف فعال گوشی بازگردانده نمی‌شوند.');
  }finally{$('restoreBtn').disabled=!loadedBackup||!$('safetyAck').checked;}
 }
 $('restoreBtn').addEventListener('click',()=>restoreBackup().catch(e=>status('restoreStatus','بازیابی متوقف شد: '+(e.message||e))));
