@@ -6,6 +6,7 @@ on:
       - "index.html"
       - "parents.html"
       - "scripts/test-parent-file-mode.cjs"
+      - "scripts/test-delta-assessment-recalc.cjs"
       - ".github/workflows/validate-index-syntax.yml"
       - "supabase/migrations/**"
       - "supabase/rollback/**"
@@ -91,6 +92,8 @@ jobs:
         run: node scripts/test-parent-file-mode.cjs
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
+      - name: Test delta assessment recalculation
+        run: node scripts/test-delta-assessment-recalc.cjs
       - name: Test queue recovery and attendance egress
         run: node scripts/test-queue-recovery-egress.cjs
       - name: Test homework egress class scoping
