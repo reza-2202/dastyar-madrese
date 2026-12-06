@@ -90,7 +90,7 @@ const RESTORE_ORDER=[
 const SKIP_RESTORE=new Set(['sa_users','sa_parent_portal_packages']);
 const BUCKETS=['teacher-documents','student-photos','teacher-shared-inbox'];
 const $=id=>document.getElementById(id);
-let sb=null,manager=null,managerPassword='',loadedBackup=null,yearPlan=null;
+let sb=null,manager=null,managerPassword='',managerPhotoToken='',loadedBackup=null,yearPlan=null;
 const status=(id,msg)=>{$(id).textContent=String(msg||'')};
 function cleanSecrets(value){
  if(Array.isArray(value))return value.map(cleanSecrets);
@@ -171,9 +171,10 @@ async function fetchEdgeJson(url,body){
  return data;
 }
 async function getPhotoSessionToken(){
+ if(managerPhotoToken)return managerPhotoToken;
  const r=await sb.rpc('issue_sa_student_photo_token',{p_username:String(manager.username||manager.full_name||''),p_password:managerPassword});
- if(r.error)throw Error(r.error.message||'دریافت دسترسی امن عکس‌ها ناموفق بود');
- const token=String(r.data||'');if(token.length<48)throw Error('نشست عکس معتبر دریافت نشد');return token;
+ if(r.error)throw Error(r.error.message||'دریافت دسترسی امن مدیر ناموفق بود');
+ const token=String(r.data||'');if(token.length<48)throw Error('نشست امن مدیر معتبر دریافت نشد');managerPhotoToken=token;return token;
 }
 async function downloadSignedFile(url,meta){
  const r=await fetch(url);if(!r.ok)throw Error('دریافت فایل ناموفق بود: '+r.status);
@@ -195,6 +196,7 @@ async function getSharedInboxFiles(){
 async function createBackup(){
  if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به تهیه پشتیبان است.');
  if(!navigator.onLine)throw Error('برای پشتیبان کامل، اتصال اینترنت لازم است. در حالت آفلاین فقط نسخه محلی موجود است و نباید آن را کامل تلقی کرد.');
+ await getPhotoSessionToken();
  $('backupBtn').disabled=true;status('backupStatus','در حال دریافت اطلاعات سرور؛ این عملیات فقط به درخواست شما انجام شده است…');
  const tables={},errors=[],counts={};
  try{
@@ -248,6 +250,7 @@ $('safetyAck').addEventListener('change',()=>{$('restoreBtn').disabled=!loadedBa
 async function restoreBackup(){
  if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به بازیابی است.');
  if(!loadedBackup||!$('safetyAck').checked)throw Error('فایل و تأیید پشتیبان ایمنی لازم است.');
+ await getPhotoSessionToken();
  if(!confirm('بازیابی ادغامی آغاز شود؟ هیچ داده‌ای حذف نمی‌شود، اما رکوردهای هم‌شناسه ممکن است به‌روزرسانی شوند.'))return;
  $('restoreBtn').disabled=true;const errors=[],done=[];
  try{
@@ -359,7 +362,7 @@ $('loginBtn').addEventListener('click',async()=>{
  }catch(e){status('loginStatus','ورود انجام نشد: '+(e.message||e));}
  finally{$('loginBtn').disabled=false;}
 });
-$('logoutBtn').addEventListener('click',()=>{manager=null;sb=null;loadedBackup=null;yearPlan=null;$('workspace').classList.add('hidden');$('loginCard').classList.remove('hidden');$('password').value='';managerPassword='';status('loginStatus','از بخش مدیریت خارج شدید.');});
+$('logoutBtn').addEventListener('click',()=>{manager=null;sb=null;loadedBackup=null;yearPlan=null;$('workspace').classList.add('hidden');$('loginCard').classList.remove('hidden');$('password').value='';managerPassword='';managerPhotoToken='';status('loginStatus','از بخش مدیریت خارج شدید.');});
 $('backupBtn').addEventListener('click',()=>createBackup().catch(e=>status('backupStatus','پشتیبان‌گیری انجام نشد: '+(e.message||e))));
 })();
 </script>
