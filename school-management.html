@@ -532,7 +532,7 @@ async function previewYear(){
  if(!backupFresh)note+='\nهشدار: برای انتقال باید ابتدا پشتیبان تازه تهیه کنید.';
  if(unmapped)note+='\nهشدار: بعضی دانش‌آموزان کلاس مقصد ندارند؛ دستورهای انتقال را کامل کنید.';
  if(!currentYear||!newYear||currentYear===newYear)note+='\nسال جاری و سال جدید باید مشخص و متفاوت باشند.';
- note+='\nمعلم کلاس‌های پایه‌های بالاتر با کلاس خود به پایه بعد منتقل می‌شود؛ کلاس‌های ورودی پایه اول بدون معلم ساخته می‌شوند.';
+ note+='\nمعلم کلاس‌های پایه‌های بالاتر با کلاس خود به پایه بعد منتقل می‌شود؛ کلاس‌های ورودی پایه اول بدون معلم ساخته می‌شوند.\nسوابق شایستگی‌های پایدار حفظ می‌شوند؛ ثبت‌های روزانه و سالانه آرشیو و از بخش فعال سال جدید جدا می‌شوند.';
  status('yearStatus',note);
  const holder=document.createElement('div');holder.innerHTML=table;$('yearStatus').appendChild(holder);
  $('downloadYearPlanBtn').disabled=false;
@@ -561,7 +561,7 @@ async function applyYearPlan(){
    '\nشناسه آرشیو: '+result.data.archive_id+'\nدانش‌آموزان منتقل‌شده: '+result.data.summary.students_mapped+
    '\nفارغ‌التحصیل: '+result.data.summary.students_graduated+
    '\nکلاس‌های جدید: '+result.data.summary.new_classes+
-   '\nسوابق سال قبل در آرشیو سرور حفظ شدند. فایل‌های ذخیره‌شده در مخازن حذف نشده‌اند.');
+   '\nسوابق سال قبل در آرشیو سرور حفظ شدند. فایل‌های ذخیره‌شده در مخازن حذف نشده‌اند. شایستگی‌های پایدار نیز حفظ شده‌اند.');
   $('applyYearBtn').disabled=true;
   await loadArchives();
  }catch(e){$('applyYearBtn').disabled=false;throw e;}
