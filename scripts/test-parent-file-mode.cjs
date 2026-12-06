@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 
 const index = fs.readFileSync('index.html', 'utf8');
 const parents = fs.readFileSync('parents.html', 'utf8');
@@ -51,6 +52,46 @@ assert.ok(importer.includes('packageNotExpired(expiry)'));
 assert.ok(importer.includes('b64uToBytes(rec.iv)'));
 assert.ok(!importer.includes('fetch('), 'file import must not fetch network data');
 assert.ok(!importer.includes('rpc('), 'file import must not call Supabase RPC');
+
+// Exercise the importer with a small browser-independent harness: valid package,
+// mismatched link ID, and expired package. This tests behavior, not only source text.
+async function runImporterCase(wrapper, linkId, isValidExpiry) {
+  let saved = null, ready = false, currentPackage = null, currentFileMode = false;
+  const sandbox = {
+    filePackageId: linkId,
+    pkg: null,
+    fileMode: false,
+    $: () => ({ innerHTML: '' }),
+    packageNotExpired: () => isValidExpiry,
+    b64uToBytes: (value) => new Uint8Array(value === 'iv' ? 12 : value === 'salt' ? 16 : 20),
+    saveCachedFilePackage: async (value) => { saved = value; return true; },
+    showPackageReady: () => { ready = true; },
+    setPackage: (value) => { currentPackage = value; },
+    setFileMode: (value) => { currentFileMode = value; }
+  };
+  vm.runInNewContext(importer + '\nthis.run = importParentPackageFile;', sandbox);
+  const file = { size: 100, text: async () => JSON.stringify(wrapper) };
+  return { sandbox, invoke: () => sandbox.run(file), get saved(){return saved;}, get ready(){return ready;} };
+}
+const validWrapper = {
+  format: 'dastyar_parent_portal_file', version: 1, package_id: 'pkg-123',
+  expires_at: null,
+  package: { v: 2, package_id: 'pkg-123', login_mode: 'code_password', package_salt: 'salt',
+    records: [{ login_mode: 'code_password', login_hash: 'a'.repeat(64), salt: 'salt', iv: 'iv', data: 'data' }] }
+};
+const validCase = await runImporterCase(validWrapper, 'pkg-123', true);
+await validCase.invoke();
+assert.ok(validCase.saved, 'valid file should be saved locally');
+assert.equal(validCase.sandbox.pkg.package_id, 'pkg-123');
+assert.equal(validCase.sandbox.fileMode, true);
+assert.ok(validCase.ready, 'valid file should unlock the login view');
+const mismatchCase = await runImporterCase(validWrapper, 'different-id', true);
+await assert.rejects(mismatchCase.invoke(), /شناسه فایل/);
+assert.equal(mismatchCase.saved, null, 'mismatched file must not be cached');
+const expiredCase = await runImporterCase(validWrapper, 'pkg-123', false);
+await assert.rejects(expiredCase.invoke(), /اعتبار این فایل/);
+assert.equal(expiredCase.saved, null, 'expired file must not be cached');
+
 
 const loader = section(parents, 'async function loadPackage(){', 'async function doLogin(){');
 const fileBranch = section(loader, 'if(filePackageId){', 'var tries=[');
