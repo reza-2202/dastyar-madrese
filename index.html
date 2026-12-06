@@ -19055,8 +19055,14 @@ async function applyDeltaPage(events){
  });
  var work=Object.keys(grouped).map(async function(table){
   var cfg=TABLES[table],items=Object.keys(grouped[table]).map(function(id){return grouped[table][id]});
+  var hasReset=items.some(function(x){return x.op==='RESET'});
+  if(hasReset){
+   if(cfg){cache[cfg.key]=[];changed=true;items=items.filter(function(x){return x.op!=='RESET'});}
+   else{special[table]=true;changed=true;return}
+  }
   if(!cfg){special[table]=true;return}
-  var ids=items.filter(function(x){return x.op!=='DELETE'}).map(function(x){return x.id});
+  if(!items.length)return;
+  var ids=items.filter(function(x){return x.op!=='DELETE'&&x.op!=='RESET'}).map(function(x){return x.id});
   var found=[];
   for(var off=0;off<ids.length;off+=100){
    var batch=ids.slice(off,off+100);
@@ -19101,6 +19107,25 @@ async function refreshDeltaUi(result){
  }
  if(result.changed){
   var changedTables=result.tables||[];
+  if(changedTables.indexOf('sa_users')>=0&&user&&user.id){
+   try{
+    if(user.role==='admin'||user.role==='manager'){
+     var allUsersResult=await sb.from('sa_users').select('*');
+     if(allUsersResult&&!allUsersResult.error&&Array.isArray(allUsersResult.data)){
+      cache.users=allUsersResult.data;
+      var refreshedSelf=allUsersResult.data.find(function(x){return String(x.id)===String(user.id)});
+      if(refreshedSelf)Object.assign(user,refreshedSelf);
+     }
+    }else{
+     var selfUserResult=await sb.from('sa_users').select('*').eq('id',user.id).maybeSingle();
+     if(selfUserResult&&!selfUserResult.error&&selfUserResult.data){
+      Object.assign(user,selfUserResult.data);
+      cache.users=[user];
+     }
+    }
+    window.user=user;
+   }catch(userDeltaError){console.warn('به‌روزرسانی دسترسی کلاس‌های کاربر پس از تغییرات مدیر به تعویق افتاد.',userDeltaError)}
+  }
   if(user&&(user.role==='admin'||user.role==='manager')&&(changedTables.indexOf('sa_users')>=0||changedTables.indexOf('sa_classes')>=0)){
    try{if(typeof renderTeacherAdminList==='function')renderTeacherAdminList()}catch(e){}
    try{if(typeof fillTeacherSelect==='function')fillTeacherSelect()}catch(e){}
