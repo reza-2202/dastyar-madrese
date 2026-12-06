@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('index.html', 'utf8');
+const edgeSource = fs.readFileSync('supabase/functions/student-photos/index.ts', 'utf8');
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
 const helperStart = source.indexOf('function shouldReplaceStudentPhotoUrl(');
@@ -28,4 +29,7 @@ assert(source.includes('refreshStudentPhotosFromServer(false,false,changedPhotoI
 assert(source.includes("studentPhotoJson('list',targeted?{student_ids:targetIds}:{})"), 'Photo refresh must send targeted IDs to the Edge Function when available.');
 assert(!source.includes('!!forceRefresh,forceStudentId'), 'Photo refresh must not reference the previously undefined forceStudentId variable.');
 assert(source.includes('refreshStudentPhotosFromServer(false,!!force,targetId?[targetId]:null)'), 'Image failure recovery must refresh only the affected student.');
+assert(edgeSource.includes('body.student_ids'), 'Photo Edge Function must accept an optional list of changed student IDs.');
+assert(edgeSource.includes('query = query.in("id", requestedIds)'), 'Targeted photo list must filter by student IDs at the database request.');
+assert(edgeSource.includes('MAX_TARGETED_STUDENTS = 500'), 'Targeted photo requests must have a bounded ID list.');
 console.log('Student photo cache policy tests passed (9 assertions).');
