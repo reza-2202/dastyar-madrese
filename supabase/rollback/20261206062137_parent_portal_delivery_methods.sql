@@ -1,4 +1,4 @@
--- Rollback for 20261206010000_parent_portal_delivery_methods.sql.
+-- Rollback for 20261206062137_parent_portal_delivery_methods.sql.
 -- Restores the previous permission RPC contract and removes only the additive method setting.
 drop function if exists public.set_teacher_parent_portal_methods(text,text,text[]);
 
