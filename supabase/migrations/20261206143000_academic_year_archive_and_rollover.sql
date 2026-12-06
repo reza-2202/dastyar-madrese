@@ -193,6 +193,9 @@ CREATE OR REPLACE FUNCTION public.sa_rollover_school_year(
   p_new_year text,
   p_new_classes jsonb,
   p_student_class_map jsonb,
+  p_teacher_sync_confirmed boolean,
+  p_backup_created_at timestamptz,
+  p_backup_complete boolean,
   p_graduated_student_ids text[] DEFAULT ARRAY[]::text[]
 )
 RETURNS jsonb
@@ -240,6 +243,17 @@ BEGIN
      OR NULLIF(trim(p_new_year), '') IS NULL
      OR trim(p_current_year) = trim(p_new_year) THEN
     RAISE EXCEPTION 'CURRENT_AND_NEW_ACADEMIC_YEAR_REQUIRED' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_teacher_sync_confirmed IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'ALL_TEACHER_DEVICES_MUST_BE_SYNCED_BEFORE_ROLLOVER' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_backup_complete IS DISTINCT FROM TRUE
+     OR p_backup_created_at IS NULL
+     OR p_backup_created_at > now() + interval '5 minutes'
+     OR p_backup_created_at < now() - interval '24 hours' THEN
+    RAISE EXCEPTION 'A_COMPLETE_BACKUP_FROM_THE_LAST_24_HOURS_IS_REQUIRED' USING ERRCODE = '22023';
   END IF;
 
   IF jsonb_typeof(p_new_classes) <> 'array'
@@ -616,11 +630,11 @@ CREATE TRIGGER sa_guard_scores_rollover_timestamp BEFORE INSERT OR UPDATE ON pub
 
 REVOKE ALL ON FUNCTION public.guard_sa_current_class_id() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.guard_sa_score_rollover_timestamp() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.sa_rollover_school_year(text, text, text, jsonb, jsonb, text[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.sa_rollover_school_year(text, text, text, jsonb, jsonb, boolean, timestamptz, boolean, text[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sa_get_academic_year_state(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sa_list_academic_year_archives(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sa_get_academic_year_archive(text, uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.sa_rollover_school_year(text, text, text, jsonb, jsonb, text[]) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sa_rollover_school_year(text, text, text, jsonb, jsonb, boolean, timestamptz, boolean, text[]) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.sa_get_academic_year_state(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.sa_list_academic_year_archives(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.sa_get_academic_year_archive(text, uuid) TO anon, authenticated;
