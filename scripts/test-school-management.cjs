@@ -16,7 +16,9 @@ assert.ok(html.includes("format:'dastyar-academic-year-plan'"), 'year rollover m
 assert.ok(html.includes("role!=='admin'"), 'only manager role may run backup and restore');
 assert.ok(html.includes("if(!navigator.onLine)throw Error"), 'full server backup must refuse offline partial exports');
 assert.ok(html.includes('range(from,from+pageSize-1)'), 'server table reads must be paginated');
-assert.ok(html.includes("['responses','queue','sync_queue']"), 'local offline queues must be included');
+assert.ok(html.includes("['responses','queue','sync_queue','pending_documents']"), 'local offline queues and pending documents must be included');
+assert.ok(html.includes('dastyar_school_document_archive_v1'), 'durable local document archive must be included');
+assert.ok(html.includes('restoreLocalPackage'), 'local snapshot and offline queues must be restored');
 assert.ok(html.includes('storage_buckets:BUCKETS'), 'storage coverage must be recorded');
 assert.ok(html.includes("complete:errors.length===0&&fileErrors.length===0"), 'inaccessible data must mark the backup incomplete');
 assert.ok(html.includes('password|passwd|secret|token|authorization|apikey'), 'credentials and tokens must be stripped from exported data');
