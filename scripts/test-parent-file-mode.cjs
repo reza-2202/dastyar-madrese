@@ -37,6 +37,11 @@ assert.ok(builder.includes('localRows.competencies'));
 assert.ok(builder.includes('localRows.discipline'));
 assert.ok(builder.includes('localRows.homework_tasks'));
 assert.ok(builder.includes('localRows.homework_feedback'));
+assert.ok(builder.includes('localRows.student_guidance'), 'parent package must include the teacher guidance linked to student records');
+assert.ok(index.includes("student_guidance:(cache.student_guidance||[]).slice()"));
+assert.ok(index.includes("sa_student_guidance:'student_guidance'"));
+assert.ok(parents.includes('p.student_guidance'));
+assert.ok(parents.includes('راهکارها و تکالیف اختصاصی معلم'));
 assert.ok(!builder.includes('reloadAll('), 'file builder must not reload from server');
 assert.ok(!builder.includes('sb.rpc('), 'file builder must not call Supabase RPC');
 assert.ok(!builder.includes('fetch('), 'file builder must not fetch network data');
@@ -59,7 +64,7 @@ assert.ok(share.includes("text:'لینک صفحه ورود والدین: '+item.
 assert.ok(share.includes('window.downloadParentPortalFile()'), 'unsupported share sheet must retain file download fallback');
 assert.ok(index.includes('بعداً'));
 
-assert.ok(serviceWorker.includes("dastyar-shell-v63-20261206-assessment-detail-report"));
+assert.ok(serviceWorker.includes("dastyar-shell-v65-20261206-delta-assessment-egress"));
 const assessmentDetail = section(index, 'function openAssessmentStudentDetail', '// گزارش مستقل ماهانه هر دانش‌آموز');
 assert.ok(assessmentDetail.includes('monthlyStudentAssessmentHtml(student,rows,month,cl,\'\',analysis)'), 'overview action must render the selected student report');
 assert.ok(assessmentDetail.includes('renderMonthlyStudentGuidance(student,month)'), 'overview report must include the existing teacher guidance');

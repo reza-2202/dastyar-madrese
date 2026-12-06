@@ -4615,109 +4615,23 @@ var __dastyarDashboardRecordsRefreshAt=0;
 var __dastyarDashboardRecordsRefreshPromise=null;
 async function refreshDashboardEvaluationDisciplineCache(force){
   if(!user||!sb||!navigator.onLine||window.isOffline)return false;
-  if(__dastyarDashboardRecordsRefreshPromise){if(!force)return __dastyarDashboardRecordsRefreshPromise;await __dastyarDashboardRecordsRefreshPromise;return refreshDashboardEvaluationDisciplineCache(true);}
+  // داده‌های ارزشیابی و انضباط از مسیر تغییرات افزایشی می‌آیند؛ از دریافت دوباره کل جدول‌ها خودداری کن.
+  if(!window.__dastyarDeltaSyncReady||typeof window.__dastyarDeltaSyncNow!=='function')return false;
   if(!force&&Date.now()-__dastyarDashboardRecordsRefreshAt<300000)return false;
   __dastyarDashboardRecordsRefreshAt=Date.now();
-  __dastyarDashboardRecordsRefreshPromise=(async function(){
-    const results=await Promise.all([
-      sb.from('sa_evaluations').select('*').order('created_at',{ascending:false}),
-      sb.from('sa_discipline').select('*').order('created_at',{ascending:false})
-    ]);
-    if(!results[0]||results[0].error||!Array.isArray(results[0].data))throw new Error((results[0]&&results[0].error&&results[0].error.message)||'دریافت ارزشیابی‌ها ناموفق بود');
-    if(!results[1]||results[1].error||!Array.isArray(results[1].data))throw new Error((results[1]&&results[1].error&&results[1].error.message)||'دریافت سوابق انضباطی ناموفق بود');
-    var evaluations=results[0].data.slice();
-    var discipline=results[1].data.slice();
-    // حفظ فقط نوشته‌های تأییدنشده در صف آفلاین؛ حذف‌های سرور دوباره بازسازی نمی‌شوند.
-    try{
-      var pending=window.DastyarOffline&&typeof window.DastyarOffline.pending==='function'?await window.DastyarOffline.pending():[];
-      (pending||[]).forEach(function(item){
-        if(!item||!['POST','PATCH','UPSERT'].includes(item.method))return;
-        var target=item.table==='sa_evaluations'?evaluations:(item.table==='sa_discipline'?discipline:null);
-        if(!target)return;
-        var rows=Array.isArray(item.payload)?item.payload:(item.payload?[item.payload]:[]);
-        rows.forEach(function(row){
-          if(!row)return;
-          var ix=row.id==null?-1:target.findIndex(function(old){return String(old.id)===String(row.id);});
-          if(ix>=0)target[ix]=Object.assign({},target[ix],row);else target.push(row);
-        });
-      });
-    }catch(queueError){console.warn('dashboard evaluation/discipline pending overlay',queueError);}
-    var changed=JSON.stringify(cache.evaluations||[])!==JSON.stringify(evaluations)||
-      JSON.stringify(cache.discipline||[])!==JSON.stringify(discipline);
-    if(!changed)return false;
-    cache.evaluations=evaluations;
-    cache.discipline=discipline;
-    try{persistLocalSchoolCache();}catch(e){}
-    try{if(window.DastyarOffline&&window.DastyarOffline.saveSnapshot)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
-    return true;
-  })().then(function(ok){
-    if(ok){
-      try{refreshDash();}catch(e){}
-      try{var db=document.getElementById('discipline-dash-list');if(db&&db.style.display==='block')renderDisciplineDashList();}catch(e){}
-      try{var eb=document.getElementById('evaluation-class-list');if(eb&&eb.style.display==='block'){eb.style.display='none';toggleEvaluationClassList();}}catch(e){}
-    }
-    return ok;
-  }).catch(function(e){console.warn('dashboard evaluation/discipline refresh',e);return false;})
-    .finally(function(){__dastyarDashboardRecordsRefreshPromise=null;});
-  return __dastyarDashboardRecordsRefreshPromise;
+  try{return await window.__dastyarDeltaSyncNow();}catch(e){console.warn('همگام‌سازی افزایشی شمارنده‌های ارزشیابی و انضباط داشبورد ناموفق بود.',e);return false;}
 }
-
 // مدیر در زمان باز بودن برنامه، فقط سه جدول پرسش‌وپاسخ، ارزشیابی مرتبط و انضباط را تازه می‌کند.
 var __dastyarAdminQaAutoRefreshBusy=false;
 var __dastyarAdminQaAutoRefreshAt=0;
 async function refreshAdminQaAfterTeacherSync(force){
   if(__dastyarAdminQaAutoRefreshBusy||!user||(user.role!=='admin'&&user.role!=='manager')||!sb||!navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly()))return false;
   if(!force&&Date.now()-__dastyarAdminQaAutoRefreshAt<15000)return false;
+  // اعلان Realtime فقط علامت تغییر است؛ جزئیات را با RPC افزایشی و cursor امن بگیر.
+  if(!window.__dastyarDeltaSyncReady||typeof window.__dastyarDeltaSyncNow!=='function')return false;
   __dastyarAdminQaAutoRefreshBusy=true;__dastyarAdminQaAutoRefreshAt=Date.now();
-  try{
-    if(__dastyarDashboardRecordsRefreshPromise)await __dastyarDashboardRecordsRefreshPromise;
-    const results=await Promise.all([
-      sb.from('sa_activities').select('*').order('created_at',{ascending:false}),
-      sb.from('sa_evaluations').select('*').order('created_at',{ascending:false}),
-      sb.from('sa_discipline').select('*').order('created_at',{ascending:false})
-    ]);
-    const names=['پرسش‌وپاسخ','ارزشیابی','انضباط'];
-    results.forEach(function(r,i){if(!r||r.error||!Array.isArray(r.data))throw new Error(names[i]+' از سرور دریافت نشد: '+(r&&r.error&&r.error.message||'پاسخ نامعتبر'));});
-    function overlayPending(table,serverRows,pending){
-      var rows=serverRows.slice();
-      (pending||[]).filter(function(item){return item&&item.table===table;}).forEach(function(item){
-        var payload=Array.isArray(item.payload)?item.payload:(item.payload?[item.payload]:[]);
-        if(item.method==='POST'){
-          payload.forEach(function(row){
-            if(!row)return;
-            var at=rows.findIndex(function(old){return String(old.id)===String(row.id);});
-            if(at>=0)rows[at]=Object.assign({},rows[at],row);else rows.push(row);
-          });
-        }else if(item.method==='PATCH'){
-          rows.forEach(function(row){
-            if((item.filters||[]).every(function(f){return f.type!=='eq'||String(row&&row[f.col])===String(f.val);}))Object.assign(row,item.payload||{});
-          });
-        }else if(item.method==='DELETE'){
-          rows=rows.filter(function(row){return !(item.filters||[]).every(function(f){return f.type!=='eq'||String(row&&row[f.col])===String(f.val);});});
-        }
-      });
-      return rows;
-    }
-    var pending=window.DastyarOffline&&typeof window.DastyarOffline.pending==='function'?await window.DastyarOffline.pending():[];
-    var nextActivities=applyQaTombstones(overlayPending('sa_activities',results[0].data,pending));
-    var nextEvaluations=overlayPending('sa_evaluations',results[1].data,pending);
-    var nextDiscipline=overlayPending('sa_discipline',results[2].data,pending);
-    var changed=JSON.stringify(cache.activities||[])!==JSON.stringify(nextActivities)||
-      JSON.stringify(cache.evaluations||[])!==JSON.stringify(nextEvaluations)||
-      JSON.stringify(cache.discipline||[])!==JSON.stringify(nextDiscipline);
-    if(!changed)return true;
-    cache.activities=nextActivities;cache.evaluations=nextEvaluations;cache.discipline=nextDiscipline;
-    __dastyarDashboardRecordsRefreshAt=Date.now();
-    try{persistLocalSchoolCache();}catch(e){}
-    try{if(window.DastyarOffline&&window.DastyarOffline.saveSnapshot)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
-    if(typeof buildClosedMonthQaEvaluations==='function')await buildClosedMonthQaEvaluations();
-    if(typeof refreshDash==='function')refreshDash();
-    var activityPage=document.getElementById('page-activity');
-    if(activityPage&&activityPage.classList.contains('on')&&typeof loadActivities==='function')await loadActivities(true);
-    var disciplinePage=document.getElementById('page-discipline');
-    if(disciplinePage&&disciplinePage.classList.contains('on')&&typeof renderDisciplineList==='function')renderDisciplineList();
-    return true;
-  }catch(e){console.warn('تازه‌سازی خودکار پرسش‌وپاسخ و انضباط مدیر ناموفق بود؛ در نوبت بعد دوباره تلاش می‌شود.',e);return false;}
+  try{return await window.__dastyarDeltaSyncNow();}
+  catch(e){console.warn('همگام‌سازی افزایشی پرسش‌وپاسخ، ارزشیابی و انضباط مدیر ناموفق بود؛ تلاش بعدی انجام می‌شود.',e);return false;}
   finally{__dastyarAdminQaAutoRefreshBusy=false;}
 }
 // دریافت تغییرات این جدول‌ها توسط refreshDastyarActiveSection و فقط برای بخش فعال انجام می‌شود؛
@@ -15449,6 +15363,7 @@ async function collectParentPortalLocalRows(){
     evaluations:(cache.evaluations||[]).slice(),scores:(cache.scores||[]).slice(),
     competencies:(cache.competencies||[]).slice(),discipline:(cache.discipline||[]).slice(),
     finance:(cache.finance||[]).slice(),parent_contacts:(cache.parent_contacts||[]).slice(),
+    student_guidance:(cache.student_guidance||[]).slice(),
     homework_tasks:(window.__dastyarHomeworkPackageTasks||[]).slice(),
     homework_feedback:(window.__dastyarHomeworkPackageFeedback||[]).slice(),
     achievements:(window.__dastyarAchievementsRows||[]).slice()
@@ -15457,7 +15372,7 @@ async function collectParentPortalLocalRows(){
     sa_classes:'classes',sa_students:'students',sa_attendance:'attendance',
     sa_activities:'activities',sa_evaluations:'evaluations',sa_scores:'scores',
     sa_competencies:'competencies',sa_discipline:'discipline',sa_finance:'finance',
-    sa_parent_contacts:'parent_contacts',sa_homework_tasks:'homework_tasks',
+    sa_parent_contacts:'parent_contacts',sa_student_guidance:'student_guidance',sa_homework_tasks:'homework_tasks',
     sa_class_homework:'homework_tasks',sa_homework_feedback:'homework_feedback',
     sa_class_homework_feedback:'homework_feedback'
   };
@@ -15553,7 +15468,8 @@ window.generateParentPortalFile=async function(classId,studentId,options){
         homework_feedback:(localRows.homework_feedback||[]).filter(x=>String(x.student_id)===String(st.id)),
         parent_contacts:(localRows.parent_contacts||[]).filter(x=>String(x.student_id)===String(st.id)),
         achievements:(localRows.achievements||[]).filter(x=>String(x.student_id)===String(st.id)&&(x.status==='approved'||x.status==='rejected')),
-        finance:(localRows.finance||[]).filter(x=>String(x.student_id)===String(st.id))
+        finance:(localRows.finance||[]).filter(x=>String(x.student_id)===String(st.id)),
+        student_guidance:(localRows.student_guidance||[]).filter(x=>String(x.student_id)===String(st.id))
       };
       const salt=randomBytes(16),iv=randomBytes(12),key=await deriveParentKey(secret,salt);
       const plain=await compressBytes(new TextEncoder().encode(JSON.stringify(payload)));
@@ -19158,6 +19074,15 @@ async function refreshDeltaUi(result){
   try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache()}catch(e){}
   try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
   try{if(typeof refreshDash==='function')refreshDash()}catch(e){}
+  // اگر فعالیت آموزشی از دستگاه دیگری رسیده باشد، مشتقات ارزشیابی را از همان کش محلی بازسازی کن.
+  // توابع مشتق‌ساز فقط ردیف‌های واقعاً تغییرکرده را upsert/delete می‌کنند؛ هیچ reloadAll یا خواندن کامل جدول انجام نمی‌شود.
+  if(user&&(user.role==='admin'||user.role==='manager')&&changedTables.indexOf('sa_activities')>=0){
+   try{
+    if(typeof buildClosedMonthQaEvaluations==='function')await buildClosedMonthQaEvaluations();
+    if(typeof syncQaReportCardAverages==='function')await syncQaReportCardAverages();
+    if(typeof refreshDash==='function')refreshDash();
+   }catch(assessmentDeltaError){console.warn('بازسازی مشتقات ارزشیابی پس از دریافت فعالیت آموزشی ناموفق بود؛ داده‌های اصلی محلی محفوظ ماندند.',assessmentDeltaError)}
+  }
   try{
    if(pageId==='attendance'&&typeof loadAttendance==='function')await loadAttendance(true);
    else if(pageId==='activity'&&typeof loadActivities==='function')await loadActivities(true);

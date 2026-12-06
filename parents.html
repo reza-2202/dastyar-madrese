@@ -410,6 +410,11 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     }else{
       assessmentHtml+='<div class="section"><h3>روند پیشرفت تحصیلی</h3><div class="item">برای رسم نمودار، هنوز نمره یا ارزشیابی درسی تاریخ‌دار ثبت نشده است.</div></div>';
     }
+    assessmentHtml+=list("راهکارها و تکالیف اختصاصی معلم",dateSort(p.student_guidance),function(g){
+      var sources={monthly_assessment:"ارزشیابی ماهانه",daily_qa:"پرسش و پاسخ روزانه",discipline:"انضباط",exam:"آزمون"};
+      var source=sources[String(g.source_type||"")]||"راهنمایی آموزشی";
+      return '<div class="item"><b>'+esc(source)+'</b>'+(g.subject?' — '+esc(trSubject(g.subject)):'')+(g.month||g.date?' — '+faDigits(esc(g.month||g.date)):'')+(g.guidance?'<div style="white-space:pre-wrap;margin-top:4px"><b>راهکار معلم:</b> '+esc(g.guidance)+'</div>':'')+(g.homework?'<div style="white-space:pre-wrap"><b>تکلیف پیشنهادی:</b> '+esc(g.homework)+'</div>':'')+(g.duration?'<div>مدت/تکرار: '+esc(g.duration)+'</div>':'')+(g.created_by?'<small>معلم: '+esc(g.created_by)+'</small>':'')+'</div>';
+    });
     assessmentHtml+='</div>';
     html+=list("شایستگی‌ها",dateSort(p.competencies),function(a){return "<div class=\"item\">"+esc(a.name||a.title||"شایستگی")+" — "+esc(trLevel(a.level||a.result||a.score||""))+(a.notes?(" — "+esc(a.notes)):"")+"</div>";});
     html+=referralList("شایستگی‌ها",["competencies"]);
