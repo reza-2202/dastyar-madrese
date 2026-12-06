@@ -51,7 +51,7 @@ assert.ok(dispatcher.indexOf("if(deliveryMethod==='file')") < dispatcher.indexOf
 assert.ok(dispatcher.includes('await reloadAll()'), 'legacy Supabase path must remain unchanged');
 const share = section(index, 'window.shareParentPortalFile=async function', 'window.generateParentPortalLink=async function');
 assert.ok(share.includes('navigator.share({files:[item.file]'));
-assert.ok(share.includes('text:\'لینک صفحه ورود والدین: '+item.link'));
+assert.ok(share.includes("text:'لینک صفحه ورود والدین: '+item.link"));
 assert.ok(share.includes('window.downloadParentPortalFile()'), 'unsupported share sheet must retain file download fallback');
 assert.ok(index.includes('بعداً'));
 
