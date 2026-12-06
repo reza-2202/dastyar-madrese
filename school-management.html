@@ -349,6 +349,26 @@ async function restoreLocalPackage(local,errors,done){
    });
    done.push('صف فایل‌های ارسالی محلی');
   }
+  const restoreKeys=['dastyar_pending_attendance_v1','dastyar_deleted_qa_ids_v1','dastyar_deleted_document_ids_v1','dastyar_pending_document_deletes_v1','dastyar_documents_meta_v1','dastyar_student_photos_v1','dastyar_teacher_notices_v1','dastyar_admin_urgent_v1'];
+  restoreKeys.forEach(key=>{
+   if(!local.localStorage||!Object.prototype.hasOwnProperty.call(local.localStorage,key))return;
+   try{
+    const incoming=local.localStorage[key];let current=null;
+    try{const raw=localStorage.getItem(key);if(raw!==null)current=JSON.parse(raw);}catch(e){}
+    let merged=incoming;
+    if(Array.isArray(incoming)){
+     const list=Array.isArray(current)?current:[];
+     const map=new Map();
+     const sig=x=>x&&typeof x==='object'&&x.id!=null?'id:'+String(x.id):JSON.stringify(x);
+     list.forEach(x=>map.set(sig(x),x));incoming.forEach(x=>{if(!map.has(sig(x)))map.set(sig(x),x);});
+     merged=Array.from(map.values());
+    }else if(incoming&&typeof incoming==='object'){
+     merged=Object.assign({},incoming,current&&typeof current==='object'&&!Array.isArray(current)?current:{});
+    }else if(current!==null)merged=current;
+    localStorage.setItem(key,JSON.stringify(merged));
+   }catch(e){errors.push('بازیابی حافظه محلی '+key+': '+(e.message||e));}
+  });
+  done.push('تنظیمات و صف‌های محلی قابل‌بازیابی');
  }catch(e){errors.push('حافظه محلی و صف‌های آفلاین: '+(e.message||e));}
  finally{if(db)db.close();}
  if(Array.isArray(local.documentArchive)&&local.documentArchive.length){
