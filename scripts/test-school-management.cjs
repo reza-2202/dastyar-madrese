@@ -19,6 +19,7 @@ assert.ok(html.includes('range(from,from+pageSize-1)'), 'server table reads must
 assert.ok(html.includes("['responses','queue','sync_queue','pending_documents']"), 'local offline queues and pending documents must be included');
 assert.ok(html.includes('dastyar_school_document_archive_v1'), 'durable local document archive must be included');
 assert.ok(html.includes('restoreLocalPackage'), 'local snapshot and offline queues must be restored');
+assert.ok(html.includes('dastyar_pending_attendance_v1'), 'local pending attendance and tombstones should be preserved');
 assert.ok(html.includes('restoreUsersPreservingPasswords'), 'existing user profiles should be restored without touching passwords');
 assert.ok(html.includes("sb.from('sa_users').update(row).eq('id',id)"), 'user restore must update existing rows only, never create passwordless users');
 assert.ok(html.includes('storage_buckets:BUCKETS'), 'storage coverage must be recorded');
@@ -34,6 +35,8 @@ assert.ok(html.includes('downloadYearPlanBtn'), 'year transfer plan should be do
 assert.ok(html.includes('applyYearBtn'), 'year rollover apply control should exist');
 assert.ok(html.includes('teacherSyncAck'), 'year rollover must require teacher offline-sync acknowledgement');
 assert.ok(html.includes("sb.rpc('sa_rollover_school_year'"), 'year rollover must call the atomic archive-first RPC');
+assert.ok(html.includes('p_teacher_sync_confirmed'), 'rollover RPC must receive teacher-sync acknowledgement');
+assert.ok(html.includes('p_backup_complete'), 'rollover RPC must require a complete backup');
 assert.ok(html.includes("sb.rpc('sa_list_academic_year_archives'"), 'manager must be able to list prior-year archives');
 assert.ok(html.includes('/functions/v1/restore-shared-inbox'), 'shared inbox restore must use the manager-only server endpoint');
 assert.ok(restoreFunction.includes('data.role !== "manager"'), 'shared inbox restore endpoint must authenticate the manager token');
