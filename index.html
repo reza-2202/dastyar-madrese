@@ -7825,27 +7825,30 @@ function openAssessmentStudentDetail(studentId){
   var select=document.getElementById('ev-monthly-student');
   var report=document.getElementById('ev-monthly-student-report');
   var actions=document.getElementById('ev-monthly-student-actions');
-  if(!report){toast('بخش نمایش گزارش در این نسخه بارگذاری نشده است');return;}
-  var sid=String(student.id),month=(document.getElementById('ev-month')||{}).value||'';
-  if(select){
-   var hasOption=Array.prototype.some.call(select.options,function(option){return String(option.value)===sid;});
-   if(!hasOption){
-    var option=document.createElement('option');
-    option.value=sid;
-    option.textContent=String(student.first_name||'')+' '+String(student.last_name||'');
-    select.appendChild(option);
-   }
-   select.value=sid;
+  var reportCard=document.getElementById('monthly-student-assessment-card');
+  if(!report||!select){toast('بخش نمایش گزارش در این نسخه بارگذاری نشده است');return;}
+  var sid=String(student.id);
+  // از همان مسیر رندر گزارش مستقل استفاده کن تا گزینه دانش‌آموز و محتوای گزارش
+  // همیشه با کلاس انتخاب‌شده و فهرست محلی هم‌زمان باشند.
+  if(reportCard){reportCard.hidden=false;reportCard.style.display='block';}
+  renderMonthlyStudentAssessment();
+  var optionExists=Array.prototype.some.call(select.options,function(option){return String(option.value)===sid;});
+  if(!optionExists){
+   var option=document.createElement('option');
+   option.value=sid;
+   option.textContent=String(student.first_name||'')+' '+String(student.last_name||'');
+   select.appendChild(option);
   }
+  select.value=sid;
   var includePhoto=document.getElementById('ev-monthly-include-photo');
   if(includePhoto)includePhoto.checked=false;
-  var rows=monthlyAssessmentRowsForStudent(sid)||[];
-  var cl=(cache.classes||[]).find(function(c){return String(c.id)===String(student.class_id);});
-  var analysis=monthlyAssessmentBuildNarrative(sid,rows,month);
-  report.innerHTML=monthlyStudentAssessmentHtml(student,rows,month,cl,'',analysis)+renderMonthlyStudentGuidance(student,month);
+  renderMonthlyStudentAssessment();
+  if(!report.querySelector('.monthly-student-assessment-print')){
+   throw new Error('گزارش در بخش نمایش ماهانه ساخته نشد');
+  }
   if(actions)actions.style.display='flex';
   if(typeof report.scrollIntoView==='function')report.scrollIntoView({behavior:'smooth',block:'start'});
-  toast('گزارش تفصیلی '+String(student.first_name||'')+' '+String(student.last_name||'')+' نمایش داده شد');
+  toast('گزارش تفصیلی '+String(student.first_name||'')+' '+String(student.last_name||'')+' آماده نمایش است');
  }catch(error){
   console.error('باز کردن گزارش تفصیلی دانش‌آموز ناموفق بود',error);
   toast('نمایش گزارش انجام نشد؛ لطفاً یک‌بار بخش ارزشیابی را دوباره باز کنید');
