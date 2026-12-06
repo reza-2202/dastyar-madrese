@@ -29,6 +29,15 @@ REVOKE ALL ON TABLE public.sa_academic_year_state FROM anon, authenticated;
 COMMENT ON TABLE public.sa_academic_year_archives IS 'Manager-only JSONB archives created atomically before an academic-year rollover.';
 COMMENT ON TABLE public.sa_academic_year_state IS 'Single-row marker for the active school academic year.';
 
+-- A table-level RESET marker represents a bulk archive/truncate without
+-- generating one sync event for every historical row.
+ALTER TABLE public.sa_sync_changes
+  DROP CONSTRAINT IF EXISTS sa_sync_changes_operation_check;
+ALTER TABLE public.sa_sync_changes
+  ADD CONSTRAINT sa_sync_changes_operation_check
+  CHECK (operation = ANY (ARRAY['INSERT'::text, 'UPDATE'::text, 'DELETE'::text, 'RESET'::text]));
+
+
 -- Preserve both the old and new class scopes on UPDATE. This is essential
 -- when a student or teacher changes class during a year rollover.
 CREATE OR REPLACE FUNCTION public.capture_sa_sync_change()
