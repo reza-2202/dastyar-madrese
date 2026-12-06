@@ -25,6 +25,6 @@ assert.ok(!/\.from\([^)]*\)\.delete\s*\(/.test(scripts[0][2]), 'restore must not
 assert.ok(!/\.from\([^)]*\)\.delete\s*\(/.test(scripts[0][2]), 'workspace must not issue destructive table deletes');
 assert.ok(html.includes('downloadYearPlanBtn'), 'year transfer plan should be downloadable');
 assert.ok(html.includes('مدیریت پشتیبان و سال تحصیلی مدرسه'), 'workspace page must have its own management title');
-assert.ok(!/storage\\.from\\([^)]*\\)\\.remove\\s*\\(/.test(scripts[0][2]), 'workspace must not delete Storage files');
+assert.ok(!/storage\.from\([^)]*\)\.remove\s*\(/.test(scripts[0][2]), 'workspace must not delete Storage files');
 
 console.log('Manager backup workspace tests passed (syntax, manager gate, paginated export, secret stripping, non-destructive restore, year-plan preview).');
