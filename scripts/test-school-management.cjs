@@ -1,0 +1,29 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+
+const html = fs.readFileSync('school-management.html', 'utf8');
+const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
+  .filter(m => !/\\bsrc\\s*=/i.test(m[1] || '') && (m[2] || '').trim());
+assert.equal(scripts.length, 1, 'manager workspace should have one inline application script');
+new vm.Script(scripts[0][2], { filename: 'school-management-inline.js' });
+
+assert.ok(html.includes("format:'dastyar-school-full-backup'"), 'backup must use a versioned school backup format');
+assert.ok(html.includes("format:'dastyar-academic-year-plan'"), 'year rollover must export a separate plan');
+assert.ok(html.includes("role!=='admin'"), 'only manager role may run backup and restore');
+assert.ok(html.includes("if(!navigator.onLine)throw Error"), 'full server backup must refuse offline partial exports');
+assert.ok(html.includes('range(from,from+pageSize-1)'), 'server table reads must be paginated');
+assert.ok(html.includes("['responses','queue','sync_queue']"), 'local offline queues must be included');
+assert.ok(html.includes('storage_buckets:BUCKETS'), 'storage coverage must be recorded');
+assert.ok(html.includes("complete:errors.length===0&&fileErrors.length===0"), 'inaccessible data must mark the backup incomplete');
+assert.ok(html.includes('password|passwd|secret|token|authorization'), 'credentials and tokens must be stripped from exported data');
+assert.ok(html.includes("const SKIP_RESTORE=new Set(['sa_users','sa_parent_portal_packages','sa_shared_inbox_files'])"), 'credential-bearing and token-dependent tables must not be blindly restored');
+assert.ok(html.includes("format:'dastyar-academic-year-plan'") && html.includes('applied:false'), 'year plan must remain a preview artifact until archival is implemented');
+assert.ok(html.includes('هیچ رکوردی از سرور حذف نمی‌شود'), 'restore must be non-destructive merge');
+assert.ok(!/\\.from\\([^)]*\\)\\.delete\\s*\\(/.test(scripts[0][2]), 'restore must not issue table deletes');
+assert.ok(!/\\.from\\([^)]*\\)\\.delete\\s*\\(/.test(scripts[0][2]), 'workspace must not issue destructive table deletes');
+assert.ok(html.includes('downloadYearPlanBtn'), 'year transfer plan should be downloadable');
+assert.ok(html.includes('school-management.html'), 'workspace page must be a dedicated page');
+
+console.log('Manager backup workspace tests passed (syntax, manager gate, paginated export, secret stripping, non-destructive restore, year-plan preview).');
