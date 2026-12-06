@@ -15344,15 +15344,76 @@ window.saveTeacherParentPortalMethods=async function(){
   }catch(e){console.error('save parent portal methods',e);toast('ذخیره روش‌ها ناموفق بود: '+(e.message||e));return false;}
 };
 
+async function collectParentPortalLocalRows(){
+  var rows={
+    classes:(cache.classes||[]).slice(),students:(cache.students||[]).slice(),
+    attendance:(cache.attendance||[]).slice(),activities:(cache.activities||[]).slice(),
+    evaluations:(cache.evaluations||[]).slice(),scores:(cache.scores||[]).slice(),
+    competencies:(cache.competencies||[]).slice(),discipline:(cache.discipline||[]).slice(),
+    finance:(cache.finance||[]).slice(),parent_contacts:(cache.parent_contacts||[]).slice(),
+    homework_tasks:(window.__dastyarHomeworkPackageTasks||[]).slice(),
+    homework_feedback:(window.__dastyarHomeworkPackageFeedback||[]).slice(),
+    achievements:(window.__dastyarAchievementsRows||[]).slice()
+  };
+  var tableMap={
+    sa_classes:'classes',sa_students:'students',sa_attendance:'attendance',
+    sa_activities:'activities',sa_evaluations:'evaluations',sa_scores:'scores',
+    sa_competencies:'competencies',sa_discipline:'discipline',sa_finance:'finance',
+    sa_parent_contacts:'parent_contacts',sa_homework_tasks:'homework_tasks',
+    sa_class_homework:'homework_tasks',sa_homework_feedback:'homework_feedback',
+    sa_class_homework_feedback:'homework_feedback'
+  };
+  if(window.DastyarOffline&&typeof window.DastyarOffline.pending==='function'){
+    var pending=await window.DastyarOffline.pending();
+    (pending||[]).forEach(function(item){
+      var key=tableMap[String(item&&item.table||'')];
+      if(!key||!item)return;
+      var method=String(item.method||'').toUpperCase(),list=rows[key]||[],filters=Array.isArray(item.filters)?item.filters:[];
+      function matches(row){
+        if(!row)return false;
+        if(!filters.length)return false;
+        return filters.every(function(f){
+          if(!f||!f.col)return false;
+          var value=row[f.col];
+          if(f.type==='eq')return String(value)===String(f.val);
+          if(f.type==='in')return (Array.isArray(f.val)?f.val:[]).map(String).includes(String(value));
+          return false;
+        });
+      }
+      var payload=Array.isArray(item.payload)?item.payload:(item.payload&&typeof item.payload==='object'?[item.payload]:[]);
+      if(method==='POST'){
+        payload.forEach(function(row){
+          if(!row||typeof row!=='object')return;
+          var id=row.id==null?'':String(row.id),ix=id?list.findIndex(function(x){return x&&String(x.id)===id;}):-1;
+          if(ix>=0)list[ix]=Object.assign({},list[ix],row);
+          else list.push(Object.assign({},row));
+        });
+      }else if(method==='PATCH'){
+        var changed=false;
+        list=list.map(function(row){if(matches(row)){changed=true;return Object.assign({},row,item.payload||{});}return row;});
+        if(!changed&&item.payload&&item.payload.id!=null){
+          var ix=list.findIndex(function(row){return row&&String(row.id)===String(item.payload.id);});
+          if(ix>=0)list[ix]=Object.assign({},list[ix],item.payload);
+        }
+      }else if(method==='DELETE'){
+        list=list.filter(function(row){return !matches(row);});
+      }
+      rows[key]=list;
+    });
+  }
+  return rows;
+}
+
 window.generateParentPortalFile=async function(classId,studentId,options){
   var showStatus=options&&options.showStatus||function(){};
   var resultBox=document.getElementById(studentId?'parent-portal-dossier-result':'parent-portal-evaluation-result')||document.getElementById('parent-portal-evaluation-result');
   try{
     if(!window.crypto||!crypto.subtle)throw new Error('رمزنگاری امن مرورگر در دسترس نیست؛ از صفحه HTTPS استفاده کنید.');
     if(typeof mergeLocalSchoolCacheIntoMemory==='function'){try{mergeLocalSchoolCacheIntoMemory();}catch(e){console.warn('merge local snapshot before parent file',e);}}
-    const cls=(cache.classes||[]).find(c=>String(c.id)===String(classId));
+    const localRows=await collectParentPortalLocalRows();
+    const cls=(localRows.classes||[]).find(c=>String(c.id)===String(classId));
     if(!cls)throw new Error('کلاس در اطلاعات محلی این گوشی پیدا نشد.');
-    const students=(cache.students||[]).filter(s=>String(s.class_id)===String(classId)&&(!studentId||String(s.id)===String(studentId)));
+    const students=(localRows.students||[]).filter(s=>String(s.class_id)===String(classId)&&(!studentId||String(s.id)===String(studentId)));
     if(!students.length)throw new Error('دانش‌آموزی در اطلاعات محلی این کلاس پیدا نشد.');
     if(user&&user.role==='teacher'&&!(user.class_ids||[]).map(String).includes(String(classId)))throw new Error('فقط برای کلاس خودتان می‌توانید پرونده بسازید.');
     if(typeof saveParentSettings==='function')saveParentSettings();
@@ -15376,20 +15437,20 @@ window.generateParentPortalFile=async function(classId,studentId,options){
       const payload={
         student:safeParentStudent(st),
         updated_at:new Date().toISOString(),
-        attendance:(cache.attendance||[]).filter(x=>String(x.student_id)===String(st.id)),
-        activities:(cache.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type!=='exam'&&x.type!=='absence_followup'&&x.type!=='school_followup_referral'&&x.subject!=='پیگیری غیبت مدیر'),
-        school_followups:(cache.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type==='school_followup_referral'),
-        exams:(cache.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type==='exam'),
-        absence_followups:(cache.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&(x.type==='absence_followup'||x.subject==='پیگیری غیبت مدیر')),
-        evaluations:(cache.evaluations||[]).filter(x=>String(x.student_id)===String(st.id)),
-        scores:(cache.scores||[]).filter(x=>String(x.student_id)===String(st.id)),
-        competencies:(cache.competencies||[]).filter(x=>String(x.student_id)===String(st.id)),
-        discipline:(cache.discipline||[]).filter(x=>String(x.student_id)===String(st.id)),
-        homework_tasks:(window.__dastyarHomeworkPackageTasks||[]).filter(x=>String(x.student_id)===String(st.id)),
-        homework_feedback:(window.__dastyarHomeworkPackageFeedback||[]).filter(x=>String(x.student_id)===String(st.id)),
-        parent_contacts:(cache.parent_contacts||[]).filter(x=>String(x.student_id)===String(st.id)),
-        achievements:(window.__dastyarAchievementsRows||[]).filter(x=>String(x.student_id)===String(st.id)&&(x.status==='approved'||x.status==='rejected')),
-        finance:(cache.finance||[]).filter(x=>String(x.student_id)===String(st.id))
+        attendance:(localRows.attendance||[]).filter(x=>String(x.student_id)===String(st.id)),
+        activities:(localRows.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type!=='exam'&&x.type!=='absence_followup'&&x.type!=='school_followup_referral'&&x.subject!=='پیگیری غیبت مدیر'),
+        school_followups:(localRows.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type==='school_followup_referral'),
+        exams:(localRows.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type==='exam'),
+        absence_followups:(localRows.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&(x.type==='absence_followup'||x.subject==='پیگیری غیبت مدیر')),
+        evaluations:(localRows.evaluations||[]).filter(x=>String(x.student_id)===String(st.id)),
+        scores:(localRows.scores||[]).filter(x=>String(x.student_id)===String(st.id)),
+        competencies:(localRows.competencies||[]).filter(x=>String(x.student_id)===String(st.id)),
+        discipline:(localRows.discipline||[]).filter(x=>String(x.student_id)===String(st.id)),
+        homework_tasks:(localRows.homework_tasks||[]).filter(x=>String(x.student_id)===String(st.id)||(!x.student_id&&String(x.class_id)===String(st.class_id))),
+        homework_feedback:(localRows.homework_feedback||[]).filter(x=>String(x.student_id)===String(st.id)),
+        parent_contacts:(localRows.parent_contacts||[]).filter(x=>String(x.student_id)===String(st.id)),
+        achievements:(localRows.achievements||[]).filter(x=>String(x.student_id)===String(st.id)&&(x.status==='approved'||x.status==='rejected')),
+        finance:(localRows.finance||[]).filter(x=>String(x.student_id)===String(st.id))
       };
       const salt=randomBytes(16),iv=randomBytes(12),key=await deriveParentKey(secret,salt);
       const plain=await compressBytes(new TextEncoder().encode(JSON.stringify(payload)));
