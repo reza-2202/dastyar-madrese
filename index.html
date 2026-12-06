@@ -1993,6 +1993,15 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
  <div class="ct">📊 نمای کلی ارزشیابی و پیشرفت کلاس</div>
  <p class="meta" style="line-height:1.8">خلاصه‌ای از شواهد ثبت‌شده و همگام‌شده همین ماه؛ این آمار از اطلاعات موجود برنامه ساخته می‌شود و جایگزین قضاوت و تأیید معلم نیست.</p>
  <div id="assessment-overview-content" aria-live="polite"><div class="empty">پس از بارگذاری اطلاعات کلاس، خلاصه ارزشیابی نمایش داده می‌شود.</div></div>
+ <div id="assessment-overview-student-detail-card" class="card" style="display:none;margin-top:12px;border:1px solid #93c5fd;background:#fff">
+  <div class="ct">📑 گزارش تفصیلی دانش‌آموز انتخاب‌شده</div>
+  <div id="assessment-overview-student-detail" aria-live="polite"></div>
+  <div id="assessment-overview-student-detail-actions" class="no-print" style="display:none;gap:7px;flex-wrap:wrap;margin-top:10px">
+   <button type="button" class="btn btn-p btn-sm" onclick="printAssessmentOverviewStudentDetail()">🖨️ چاپ گزارش تفصیلی</button>
+   <button type="button" class="btn btn-s btn-sm" onclick="exportAssessmentOverviewStudentDetailWord()">⬇️ دریافت Word</button>
+   <label class="btn btn-o btn-sm" style="display:inline-flex;align-items:center;gap:5px"><input id="assessment-overview-include-photo" type="checkbox" onchange="refreshAssessmentOverviewStudentDetail()" style="width:16px;height:16px;margin:0"> نمایش عکس دانش‌آموز</label>
+  </div>
+ </div>
 </div>
 <div class="card no-print">
 <div class="ct">📝 ارزشیابی ماهانه</div>
@@ -7822,27 +7831,21 @@ function openAssessmentStudentDetail(studentId){
    }
    classSelect.value=String(student.class_id);
   }
-  var select=document.getElementById('ev-monthly-student');
-  var report=document.getElementById('ev-monthly-student-report');
-  var actions=document.getElementById('ev-monthly-student-actions');
-  if(!report){toast('بخش نمایش گزارش در این نسخه بارگذاری نشده است');return;}
+  var report=document.getElementById('assessment-overview-student-detail');
+  var reportCard=document.getElementById('assessment-overview-student-detail-card');
+  var actions=document.getElementById('assessment-overview-student-detail-actions');
+  if(!report||!reportCard){toast('بخش گزارش تفصیلی نمای کلی در این نسخه بارگذاری نشده است');return;}
   var sid=String(student.id),month=(document.getElementById('ev-month')||{}).value||'';
-  if(select){
-   var hasOption=Array.prototype.some.call(select.options,function(option){return String(option.value)===sid;});
-   if(!hasOption){
-    var option=document.createElement('option');
-    option.value=sid;
-    option.textContent=String(student.first_name||'')+' '+String(student.last_name||'');
-    select.appendChild(option);
-   }
-   select.value=sid;
-  }
-  var includePhoto=document.getElementById('ev-monthly-include-photo');
+  var includePhoto=document.getElementById('assessment-overview-include-photo');
   if(includePhoto)includePhoto.checked=false;
   var rows=monthlyAssessmentRowsForStudent(sid)||[];
   var cl=(cache.classes||[]).find(function(c){return String(c.id)===String(student.class_id);});
   var analysis=monthlyAssessmentBuildNarrative(sid,rows,month);
   report.innerHTML=monthlyStudentAssessmentHtml(student,rows,month,cl,'',analysis)+renderMonthlyStudentGuidance(student,month);
+  report.dataset.studentId=sid;
+  report.dataset.studentName=String(student.first_name||'')+' '+String(student.last_name||'');
+  report.dataset.month=month;
+  reportCard.style.display='block';
   if(actions)actions.style.display='flex';
   if(typeof report.scrollIntoView==='function')report.scrollIntoView({behavior:'smooth',block:'start'});
   toast('گزارش تفصیلی '+String(student.first_name||'')+' '+String(student.last_name||'')+' نمایش داده شد');
@@ -7850,6 +7853,40 @@ function openAssessmentStudentDetail(studentId){
   console.error('باز کردن گزارش تفصیلی دانش‌آموز ناموفق بود',error);
   toast('نمایش گزارش انجام نشد؛ لطفاً یک‌بار بخش ارزشیابی را دوباره باز کنید');
  }
+}
+function refreshAssessmentOverviewStudentDetail(){
+ var report=document.getElementById('assessment-overview-student-detail');
+ if(!report||!report.dataset.studentId)return;
+ var student=(cache.students||[]).find(function(st){return String(st.id)===String(report.dataset.studentId);});
+ if(!student)return;
+ var month=report.dataset.month||'',sid=String(student.id);
+ var rows=monthlyAssessmentRowsForStudent(sid)||[];
+ var cl=(cache.classes||[]).find(function(c){return String(c.id)===String(student.class_id);});
+ var photoCheck=document.getElementById('assessment-overview-include-photo');
+ var photo=photoCheck&&photoCheck.checked?monthlyAssessmentPhotoForStudent(sid):'';
+ var analysis=monthlyAssessmentBuildNarrative(sid,rows,month);
+ report.innerHTML=monthlyStudentAssessmentHtml(student,rows,month,cl,photo,analysis)+renderMonthlyStudentGuidance(student,month);
+}
+function printAssessmentOverviewStudentDetail(){
+ var report=document.getElementById('assessment-overview-student-detail');
+ if(!report||!report.querySelector('.monthly-student-assessment-print')){toast('ابتدا گزارش تفصیلی را از نمای کلی باز کنید');return;}
+ var win=window.open('','_blank');if(!win){toast('اجازه باز شدن پنجره چاپ را بدهید');return;}
+ var html='<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش تفصیلی ارزشیابی</title><style>'+
+ '@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;color:#111;font-size:9pt}'+
+ 'table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 3mm}th,td{border:1px solid #334155;padding:2mm;text-align:right;vertical-align:top;overflow-wrap:anywhere}th{background:#e8eef5}'+
+ '.monthly-student-assessment-print{width:100%;border:1px solid #334155;padding:3mm}.monthly-assessment-summary{border:1px solid #64748b;padding:2mm;margin:2mm 0}'+
+ '.monthly-assessment-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm}.monthly-assessment-metrics>div{border:1px solid #9aa8b8;padding:2mm;text-align:center}'+
+ '.monthly-assessment-heading{text-align:center;border-bottom:1px solid #334155;padding-bottom:3mm;margin-bottom:3mm}.monthly-assessment-photo{max-width:28mm;max-height:28mm;object-fit:cover}'+
+ '@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}'+
+ '</style></head><body>'+report.innerHTML+'</body></html>';
+ win.document.open();win.document.write(html);win.document.close();win.onload=function(){win.focus();win.print();};
+}
+function exportAssessmentOverviewStudentDetailWord(){
+ var report=document.getElementById('assessment-overview-student-detail');
+ if(!report||!report.querySelector('.monthly-student-assessment-print')){toast('ابتدا گزارش تفصیلی را از نمای کلی باز کنید');return;}
+ if(typeof window.downloadWordHtml!=='function'){toast('ابزار ساخت فایل Word در دسترس نیست');return;}
+ var name=(report.dataset.studentName||'دانش‌آموز').replace(/[\\/:*?"<>|]/g,'-');
+ window.downloadWordHtml('گزارش-تفصیلی-'+name+'-'+(report.dataset.month||''),report.innerHTML,false);
 }
 
 // گزارش مستقل ماهانه هر دانش‌آموز؛ همه درس‌های کلاس با ارزشیابی دستی و سوابق همگام‌شده مرتبط
