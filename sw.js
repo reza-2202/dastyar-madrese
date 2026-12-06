@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v64-20261206-delta-assessment-recalc';
+const CACHE = 'dastyar-shell-v65-20261206-delta-assessment-egress';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
