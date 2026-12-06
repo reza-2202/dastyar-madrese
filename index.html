@@ -15449,6 +15449,7 @@ async function collectParentPortalLocalRows(){
     evaluations:(cache.evaluations||[]).slice(),scores:(cache.scores||[]).slice(),
     competencies:(cache.competencies||[]).slice(),discipline:(cache.discipline||[]).slice(),
     finance:(cache.finance||[]).slice(),parent_contacts:(cache.parent_contacts||[]).slice(),
+    student_guidance:(cache.student_guidance||[]).slice(),
     homework_tasks:(window.__dastyarHomeworkPackageTasks||[]).slice(),
     homework_feedback:(window.__dastyarHomeworkPackageFeedback||[]).slice(),
     achievements:(window.__dastyarAchievementsRows||[]).slice()
@@ -15457,7 +15458,7 @@ async function collectParentPortalLocalRows(){
     sa_classes:'classes',sa_students:'students',sa_attendance:'attendance',
     sa_activities:'activities',sa_evaluations:'evaluations',sa_scores:'scores',
     sa_competencies:'competencies',sa_discipline:'discipline',sa_finance:'finance',
-    sa_parent_contacts:'parent_contacts',sa_homework_tasks:'homework_tasks',
+    sa_parent_contacts:'parent_contacts',sa_student_guidance:'student_guidance',sa_homework_tasks:'homework_tasks',
     sa_class_homework:'homework_tasks',sa_homework_feedback:'homework_feedback',
     sa_class_homework_feedback:'homework_feedback'
   };
@@ -15553,7 +15554,8 @@ window.generateParentPortalFile=async function(classId,studentId,options){
         homework_feedback:(localRows.homework_feedback||[]).filter(x=>String(x.student_id)===String(st.id)),
         parent_contacts:(localRows.parent_contacts||[]).filter(x=>String(x.student_id)===String(st.id)),
         achievements:(localRows.achievements||[]).filter(x=>String(x.student_id)===String(st.id)&&(x.status==='approved'||x.status==='rejected')),
-        finance:(localRows.finance||[]).filter(x=>String(x.student_id)===String(st.id))
+        finance:(localRows.finance||[]).filter(x=>String(x.student_id)===String(st.id)),
+        student_guidance:(localRows.student_guidance||[]).filter(x=>String(x.student_id)===String(st.id))
       };
       const salt=randomBytes(16),iv=randomBytes(12),key=await deriveParentKey(secret,salt);
       const plain=await compressBytes(new TextEncoder().encode(JSON.stringify(payload)));
