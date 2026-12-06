@@ -19158,6 +19158,15 @@ async function refreshDeltaUi(result){
   try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache()}catch(e){}
   try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
   try{if(typeof refreshDash==='function')refreshDash()}catch(e){}
+  // اگر فعالیت آموزشی از دستگاه دیگری رسیده باشد، مشتقات ارزشیابی را از همان کش محلی بازسازی کن.
+  // توابع مشتق‌ساز فقط ردیف‌های واقعاً تغییرکرده را upsert/delete می‌کنند؛ هیچ reloadAll یا خواندن کامل جدول انجام نمی‌شود.
+  if(user&&(user.role==='admin'||user.role==='manager')&&changedTables.indexOf('sa_activities')>=0){
+   try{
+    if(typeof buildClosedMonthQaEvaluations==='function')await buildClosedMonthQaEvaluations();
+    if(typeof syncQaReportCardAverages==='function')await syncQaReportCardAverages();
+    if(typeof refreshDash==='function')refreshDash();
+   }catch(assessmentDeltaError){console.warn('بازسازی مشتقات ارزشیابی پس از دریافت فعالیت آموزشی ناموفق بود؛ داده‌های اصلی محلی محفوظ ماندند.',assessmentDeltaError)}
+  }
   try{
    if(pageId==='attendance'&&typeof loadAttendance==='function')await loadAttendance(true);
    else if(pageId==='activity'&&typeof loadActivities==='function')await loadActivities(true);
