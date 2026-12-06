@@ -552,6 +552,9 @@ async function applyYearPlan(){
    p_new_year:yearPlan.new_academic_year,
    p_new_classes:yearPlan.new_classes,
    p_student_class_map:yearPlan.student_class_map,
+   p_teacher_sync_confirmed:$('teacherSyncAck').checked,
+   p_backup_created_at:yearPlan.source_backup_created_at,
+   p_backup_complete:yearPlan.backup_complete,
    p_graduated_student_ids:yearPlan.graduated_student_ids
   });
   if(result.error)throw Error(result.error.message||'اجرای انتقال سال ناموفق بود');
