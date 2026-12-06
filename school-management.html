@@ -127,6 +127,16 @@ async function localPackage(){
  try{const raw=localStorage.getItem('dastyar_school_snapshot_v1');if(raw)out.snapshot=cleanSecrets(JSON.parse(raw));}catch(e){}
  let db=null;
  try{db=await openLocalDb();for(const n of ['responses','queue','sync_queue'])out.stores[n]=cleanSecrets(await readStore(db,n));}catch(e){out.localStorage.read_warning=String(e.message||e);}finally{if(db)db.close();}
+ let inboxDb=null;
+ try{
+  inboxDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_shared_inbox_pending',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('items'))req.result.createObjectStore('items',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  const pending=await readStore(inboxDb,'items');
+  out.sharedInboxPending=await Promise.all(pending.map(async item=>{
+   const copy=cleanSecrets(item||{});
+   if(item&&item.file instanceof Blob){copy.file_data_base64=await bytesToBase64(item.file);copy.file_type=item.file.type||'application/octet-stream';copy.file_size=item.file.size||0;delete copy.file;}
+   return copy;
+  }));
+ }catch(e){out.sharedInboxPendingError=String(e.message||e);}finally{if(inboxDb)inboxDb.close();}
  const safeKeys=['dastyar_manual_offline','dastyar_server_restricted_v1','dastyar_pending_attendance_v1','dastyar_deleted_qa_ids_v1','dastyar_deleted_document_ids_v1','dastyar_pending_document_deletes_v1','dastyar_documents_meta_v1','dastyar_student_photos_v1','dastyar_teacher_notices_v1','dastyar_admin_urgent_v1'];
  safeKeys.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)out.localStorage[k]=cleanSecrets(JSON.parse(v));}catch(e){}});
  return out;
