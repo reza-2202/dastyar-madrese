@@ -17,8 +17,8 @@ assert.ok(html.includes('range(from,from+pageSize-1)'), 'server table reads must
 assert.ok(html.includes("['responses','queue','sync_queue']"), 'local offline queues must be included');
 assert.ok(html.includes('storage_buckets:BUCKETS'), 'storage coverage must be recorded');
 assert.ok(html.includes("complete:errors.length===0&&fileErrors.length===0"), 'inaccessible data must mark the backup incomplete');
-assert.ok(html.includes('password|passwd|secret|token|authorization'), 'credentials and tokens must be stripped from exported data');
-assert.ok(html.includes("const SKIP_RESTORE=new Set(['sa_users','sa_parent_portal_packages','sa_shared_inbox_files'])"), 'credential-bearing and token-dependent tables must not be blindly restored');
+assert.ok(html.includes('password|passwd|secret|token|authorization|signed.?url'), 'credentials and tokens must be stripped from exported data');
+assert.ok(html.includes("const SKIP_RESTORE=new Set(['sa_users','sa_parent_portal_packages'])"), 'credential-bearing and token-dependent tables must not be blindly restored');
 assert.ok(html.includes("format:'dastyar-academic-year-plan'") && html.includes('applied:false'), 'year plan must remain a preview artifact until archival is implemented');
 assert.ok(html.includes('هیچ رکوردی از سرور حذف نمی‌شود'), 'restore must be non-destructive merge');
 assert.ok(!/\.from\([^)]*\)\.delete\s*\(/.test(scripts[0][2]), 'restore must not issue table deletes');
