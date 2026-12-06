@@ -97,7 +97,7 @@ function cleanSecrets(value){
  if(!value||typeof value!=='object')return value;
  const out={};
  Object.keys(value).forEach(k=>{
-  if(/password|passwd|secret|token|authorization|apikey|api_key|private.?key|access.?key|token_hash|refresh.?token/i.test(k))return;
+  if(/password|passwd|secret|token|authorization|apikey|api_key|private.?key|access.?key|token_hash|refresh.?token|signed.?url/i.test(k))return;
   out[k]=cleanSecrets(value[k]);
  });
  return out;
@@ -179,7 +179,8 @@ async function getSharedInboxFiles(){
  let token='';try{token=localStorage.getItem('dastyar_shared_inbox_manager_token_v1')||''}catch(e){}
  if(!token)throw Error('کد امن مدیریت صندوق فایل در این گوشی تنظیم نشده است؛ فایل‌های صندوق در این پشتیبان قرار نگرفتند.');
  const data=await fetchEdgeJson(SB_URL+'/functions/v1/teacher-shared-inbox',{action:'list',token});
- return await Promise.all((data.files||[]).map(f=>downloadSignedFile(f.signed_url,{path:f.storage_path,name:f.file_name,mime_type:f.mime_type,record:cleanSecrets(f)})));
+ if((data.files||[]).length>=150)throw Error('تعداد فایل‌های صندوق به سقف ۱۵۰ مورد این سرویس رسیده است؛ خروجی کامل بودن را تأیید نمی‌کند.');
+ return await Promise.all((data.files||[]).map(f=>{const meta=Object.assign({},f);delete meta.signed_url;return downloadSignedFile(f.signed_url,{path:f.storage_path,name:f.file_name,mime_type:f.mime_type,record:cleanSecrets(meta)});}));
 }
 async function createBackup(){
  if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به تهیه پشتیبان است.');
