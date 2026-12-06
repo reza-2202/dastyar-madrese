@@ -67,7 +67,9 @@ async function dispatch(request, targetListeners = listeners) {
   const parentUrl = origin + "/dastyar-madrese/parents.html";
   assert.ok(entries.has(parentUrl), "install should precache the distinct parent portal page");
   assert.ok(!entries.has(rootUrl), "install should not download the same HTML shell twice");
-  assert.equal(fetchCalls, 6, "install should fetch the six distinct shell resources");
+  assert.equal(fetchCalls, 7, "install should fetch the seven distinct shell resources");
+  const managerToolsUrl = origin + "/dastyar-madrese/school-management.html";
+  assert.ok(entries.has(managerToolsUrl), "install should precache the manager backup and school-year workspace");
 
   const beforeNavigation = fetchCalls;
   const navigation = await dispatch({
