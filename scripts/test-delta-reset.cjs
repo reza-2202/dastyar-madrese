@@ -28,13 +28,13 @@ const context = {
     }
   },
   removeCacheRow(key, pk, id) {
-    const before = (this.cache[key] || []).length;
-    this.cache[key] = (this.cache[key] || []).filter(row => String(row[pk]) !== String(id));
-    return this.cache[key].length !== before;
+    const before = (context.cache[key] || []).length;
+    context.cache[key] = (context.cache[key] || []).filter(row => String(row[pk]) !== String(id));
+    return context.cache[key].length !== before;
   },
   removeStudentDependents() {},
   upsertCacheRow(key, pk, row) {
-    const rows = this.cache[key] || (this.cache[key] = []);
+    const rows = context.cache[key] || (context.cache[key] = []);
     const index = rows.findIndex(item => String(item[pk]) === String(row[pk]));
     if (index >= 0) rows[index] = row; else rows.push(row);
   }
