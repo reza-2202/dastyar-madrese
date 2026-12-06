@@ -61,13 +61,13 @@ jobs:
           try {
             for (const file of files) {
               const html = fs.readFileSync(file, 'utf8');
-              const blocks = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+              const blocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
               for (const match of blocks) {
                 const attrs = match[1] || '';
                 const source = match[2] || '';
-                if (/\\bsrc\\s*=/i.test(attrs) || !source.trim()) continue;
+                if (/\bsrc\s*=/i.test(attrs) || !source.trim()) continue;
 
-                const typeMatch = attrs.match(/\\btype\\s*=\\s*["']?([^"'\\s>]+)/i);
+                const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
                 const type = typeMatch ? typeMatch[1].toLowerCase() : '';
                 if (type && !/(javascript|ecmascript|module)/i.test(type)) continue;
 
@@ -76,7 +76,7 @@ jobs:
                 fs.writeFileSync(filename, source, 'utf8');
                 const result = spawnSync(process.execPath, ['--check', filename], { encoding: 'utf8' });
                 if (result.status !== 0) {
-                  process.stderr.write(result.stderr || result.stdout || 'JavaScript syntax check failed\\n');
+                  process.stderr.write(result.stderr || result.stdout || 'JavaScript syntax check failed\n');
                   throw new Error(file + ' inline script ' + checked + ' has a syntax error.');
                 }
               }
