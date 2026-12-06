@@ -90,7 +90,8 @@ BEGIN
     -- Include the previous class scope on UPDATE so teachers who still hold
     -- an older class-scoped sync token also receive the move.
     IF v_old_row IS NOT NULL THEN
-      IF jsonb_typeof(v_old_row -> 'class_ids') = 'array' THEN
+      IF v_old_row -> 'class_ids' IS DISTINCT FROM v_row -> 'class_ids'
+         AND jsonb_typeof(v_old_row -> 'class_ids') = 'array' THEN
         SELECT COALESCE(array_agg(DISTINCT value), ARRAY[]::text[])
           INTO v_scope_class_ids
         FROM (
@@ -101,12 +102,15 @@ BEGIN
         WHERE NULLIF(value, '') IS NOT NULL;
       END IF;
 
-      v_class_id := NULLIF(v_old_row ->> 'class_id', '');
-      IF v_class_id IS NOT NULL THEN
-        v_scope_class_ids := array_append(v_scope_class_ids, v_class_id);
+      IF v_old_row ->> 'class_id' IS DISTINCT FROM v_row ->> 'class_id' THEN
+        v_class_id := NULLIF(v_old_row ->> 'class_id', '');
+        IF v_class_id IS NOT NULL THEN
+          v_scope_class_ids := array_append(v_scope_class_ids, v_class_id);
+        END IF;
       END IF;
 
-      IF TG_TABLE_NAME = 'sa_classes' THEN
+      IF TG_TABLE_NAME = 'sa_classes'
+         AND v_old_row ->> TG_ARGV[0] IS DISTINCT FROM v_row ->> TG_ARGV[0] THEN
         v_scope_class_ids := array_append(v_scope_class_ids, v_old_row ->> TG_ARGV[0]);
       END IF;
     END IF;
@@ -152,6 +156,9 @@ AS $function$
 DECLARE
   v_class_id text;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.sa_academic_year_state WHERE id = 1) THEN
+    RETURN NEW;
+  END IF;
   v_class_id := NULLIF(to_jsonb(NEW) ->> 'class_id', '');
   IF v_class_id IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM public.sa_classes AS c WHERE c.id = v_class_id) THEN
