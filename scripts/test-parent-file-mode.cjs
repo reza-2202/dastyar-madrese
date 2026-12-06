@@ -19,6 +19,8 @@ assert.ok(builder.includes('new Blob([JSON.stringify(wrapper)]'));
 assert.ok(builder.includes("format:'dastyar_parent_portal_file'"));
 assert.ok(builder.includes('crypto.subtle.encrypt'));
 assert.ok(builder.includes('package_id:packageId'));
+assert.ok(builder.includes("mode==='code_only'||mode==='name_only'"));
+
 assert.ok(builder.includes('await collectParentPortalLocalRows()'));
 assert.ok(builder.includes('localRows.attendance'));
 assert.ok(builder.includes('localRows.evaluations'));
