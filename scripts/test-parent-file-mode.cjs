@@ -55,8 +55,9 @@ assert.ok(!importer.includes('rpc('), 'file import must not call Supabase RPC');
 
 // Exercise the importer with a small browser-independent harness: valid package,
 // mismatched link ID, and expired package. This tests behavior, not only source text.
+(async function runImporterBehaviorTests(){
 async function runImporterCase(wrapper, linkId, isValidExpiry) {
-  let saved = null, ready = false, currentPackage = null, currentFileMode = false;
+  let saved = null, ready = false;
   const sandbox = {
     filePackageId: linkId,
     pkg: null,
@@ -66,8 +67,6 @@ async function runImporterCase(wrapper, linkId, isValidExpiry) {
     b64uToBytes: (value) => new Uint8Array(value === 'iv' ? 12 : value === 'salt' ? 16 : 20),
     saveCachedFilePackage: async (value) => { saved = value; return true; },
     showPackageReady: () => { ready = true; },
-    setPackage: (value) => { currentPackage = value; },
-    setFileMode: (value) => { currentFileMode = value; }
   };
   vm.runInNewContext(importer + '\nthis.run = importParentPackageFile;', sandbox);
   const file = { size: 100, text: async () => JSON.stringify(wrapper) };
@@ -111,4 +110,5 @@ assert.ok(migration.includes("allowed_methods text[] not null default array['sup
 assert.ok(migration.includes('set_teacher_parent_portal_methods'));
 assert.ok(migration.includes("'supabase','file','storage'"));
 
-console.log('Parent file delivery checks passed: local-only package build, queued local records, file-only parent load, IndexedDB cache, existing login compatibility, and manager-controlled method list.');
+console.log('Parent file delivery checks passed: local-only package build, validated import, mismatch/expiry rejection, IndexedDB cache, existing login compatibility, and manager-controlled method list.');
+})().catch(function(error){ console.error(error); process.exitCode = 1; });
