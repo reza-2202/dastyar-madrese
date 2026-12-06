@@ -290,10 +290,11 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     try{
       var secret=parentSecret(identity, password, mode);
       var loginIdentity=mode==="password_only"?password:identity;
-      var loginHash=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+loginIdentity);
+      var loginProof=fileMode?secret:loginIdentity;
+      var loginHash=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+loginProof);
       var rec=null;
       (pkg.records||[]).forEach(function(r){ if(String(r.login_hash)===String(loginHash)) rec=r; });
-      if(!rec){
+      if(!rec&&!fileMode){
         var altIdentity=mode==="password_only"?password:String($("identity").value||"").trim();
         var alt=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+altIdentity);
         (pkg.records||[]).forEach(function(r){ if(String(r.login_hash)===String(alt)) rec=r; });
