@@ -2024,8 +2024,24 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
     <span>فعال‌سازی صدور لینک پرونده اولیا برای معلمان</span>
   </label>
   <div id="parent-teacher-link-status" style="margin-top:10px;font-size:.82rem;font-weight:800"></div>
+  <div style="border-top:1px solid #93c5fd;margin-top:12px;padding-top:10px">
+   <div style="font-weight:800;color:#1e3a8a;margin-bottom:6px">روش‌های مجاز برای معلمان</div>
+   <label style="display:flex;align-items:center;gap:8px;font-size:.84rem"><input id="parent-method-supabase" type="checkbox"> روش فعلی: لینک کوتاه با Supabase</label>
+   <label style="display:flex;align-items:center;gap:8px;font-size:.84rem"><input id="parent-method-file" type="checkbox"> روش فایل رمزگذاری‌شده + لینک کوتاه (بدون انتقال پرونده به Supabase)</label>
+   <label style="display:flex;align-items:center;gap:8px;font-size:.84rem;opacity:.55"><input type="checkbox" disabled> ذخیره‌سازی مستقل (آروان یا جایگزین) — بعداً</label>
+   <button type="button" class="btn btn-o btn-sm" style="width:100%;margin-top:7px" onclick="saveTeacherParentPortalMethods()">ذخیره روش‌های مجاز معلمان</button>
+   <div id="parent-method-status" class="meta" style="margin-top:5px">روش فعلی به‌صورت پیش‌فرض حفظ می‌شود. برای روش فایل، معلم باید فایل رمزگذاری‌شده را همراه لینک در گروه شاد بفرستد.</div>
+  </div>
  </div>
  <div id="parent-teacher-link-blocked" class="no-print" style="display:none;margin:8px 0;padding:10px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:.82rem">ساخت لینک توسط معلم فعلاً غیرفعال است.</div>
+ <div id="parent-delivery-method-wrap" class="fg no-print" style="display:none;margin-top:10px">
+  <label for="parent-delivery-method">روش ساخت پرونده اولیا</label>
+  <select id="parent-delivery-method" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:9px">
+   <option value="supabase">روش فعلی — لینک کوتاه با Supabase</option>
+   <option value="file">فایل رمزگذاری‌شده + لینک کوتاه</option>
+  </select>
+  <div class="meta" id="parent-delivery-method-hint"></div>
+ </div>
  <button class="btn btn-p btn-sm" style="width:100%;margin-top:8px" id="parent-generate-link-btn" type="button" onclick="try{var v=(document.getElementById('ev-class')||{}).value||'';if(window.generateParentPortalLink){window.generateParentPortalLink(v);}else{alert('تابع ساخت لینک بارگذاری نشده. صفحه را یک‌بار کامل ببندید و دوباره باز کنید.');}}catch(e){alert('خطا: '+(e.message||e));}">ذخیره تنظیمات و ساخت لینک مشترک کلاس</button>
  <div id="parent-portal-evaluation-result" style="margin-top:10px"></div>
 </div>
@@ -15159,6 +15175,21 @@ window.isSchoolAdminUser=function(){
   }catch(e){ return false; }
 }
 var teacherParentLinkPermissionCache=null;
+var teacherParentPortalMethodsCache=['supabase'];
+function readTeacherParentPortalMethods(){
+  try{
+    var raw=JSON.parse(localStorage.getItem('dastyar_teacher_parent_methods_v1')||'null');
+    if(Array.isArray(raw))return raw.filter(function(x){return x==='supabase'||x==='file'||x==='storage';});
+  }catch(e){}
+  return ['supabase'];
+}
+function teacherParentPortalMethods(){
+  return Array.isArray(teacherParentPortalMethodsCache)?teacherParentPortalMethodsCache.slice():readTeacherParentPortalMethods();
+}
+window.getTeacherParentPortalMethods=teacherParentPortalMethods;
+window.isTeacherParentPortalMethodAllowed=function(method){
+  return teacherParentPortalMethods().indexOf(String(method))>=0;
+};
 window.isTeacherParentLinkAllowed=function(){
   // این تابع فقط وضعیت مجوز سراسری معلمان را برمی‌گرداند؛ مدیر برای ساخت لینک خودش جداگانه مجاز است.
   if(teacherParentLinkPermissionCache!==null)return teacherParentLinkPermissionCache===true;
@@ -15189,7 +15220,15 @@ window.applyParentLinkPermissionUI=function(){
   if(!btn){ try{ btn=document.querySelector('button[onclick*="generateParentPortalLink"]'); }catch(e){} }
   var chk=document.getElementById('parent-teacher-link-allowed');
   var st=document.getElementById('parent-teacher-link-status');
+  var methodAdmin=document.getElementById('parent-method-supabase');
+  var fileAdmin=document.getElementById('parent-method-file');
   if(adminBox) adminBox.style.display = isAdmin ? 'block' : 'none';
+  if(isAdmin){
+    var methods=teacherParentPortalMethods();
+    if(methodAdmin)methodAdmin.checked=methods.indexOf('supabase')>=0;
+    if(fileAdmin)fileAdmin.checked=methods.indexOf('file')>=0;
+  }
+  syncParentPortalMethodSelector(isAdmin);
   if(chk && isAdmin) chk.checked = !!teacherAllowed;
   if(st && isAdmin){
     st.textContent = teacherAllowed ? 'وضعیت فعلی: فعال — معلمان می‌توانند لینک بسازند' : 'وضعیت فعلی: غیرفعال — معلمان نمی‌توانند لینک بسازند';
@@ -15212,13 +15251,17 @@ window.applyParentLinkPermissionUI=function(){
 }
 async function loadTeacherParentLinkAllowed(force){
   try{
-    if(!user||!sb){applyParentLinkPermissionUI();return teacherParentLinkPermissionCache===true;}
+    if(!user||!sb){teacherParentPortalMethodsCache=readTeacherParentPortalMethods();applyParentLinkPermissionUI();return teacherParentLinkPermissionCache===true;}
     if(!force&&teacherParentLinkPermissionCache!==null){applyParentLinkPermissionUI();return teacherParentLinkPermissionCache;}
     var cred=parentSessionCredentials();
     var result=await sb.rpc('get_teacher_parent_link_permission',{p_username:cred.p_username,p_password:cred.p_password});
     if(result&&result.error)throw result.error;
     var data=result&&result.data||{};teacherParentLinkPermissionCache=data.enabled===true;
-    try{localStorage.setItem('dastyar_teacher_parent_link_allowed_v1',teacherParentLinkPermissionCache?'1':'0');}catch(e){}
+    teacherParentPortalMethodsCache=Array.isArray(data.allowed_methods)?data.allowed_methods.filter(function(x){return x==='supabase'||x==='file'||x==='storage';}):['supabase'];
+    try{
+      localStorage.setItem('dastyar_teacher_parent_link_allowed_v1',teacherParentLinkPermissionCache?'1':'0');
+      localStorage.setItem('dastyar_teacher_parent_methods_v1',JSON.stringify(teacherParentPortalMethodsCache));
+    }catch(e){}
     applyParentLinkPermissionUI();return teacherParentLinkPermissionCache;
   }catch(e){console.warn('load teacher parent link permission',e);applyParentLinkPermissionUI();return teacherParentLinkPermissionCache===true;}
 }
@@ -15254,6 +15297,146 @@ document.addEventListener('visibilitychange',function(){
   if(user&&user.role==='teacher'&&page&&page.classList.contains('on'))window.startTeacherParentLinkPermissionPolling();
 });
 
+function syncParentPortalMethodSelector(isAdmin){
+  var wrap=document.getElementById('parent-delivery-method-wrap');
+  var select=document.getElementById('parent-delivery-method');
+  var hint=document.getElementById('parent-delivery-method-hint');
+  var btn=document.getElementById('parent-generate-link-btn');
+  if(!wrap||!select)return;
+  var available=isAdmin?['supabase','file']:teacherParentPortalMethods().filter(function(x){return x==='supabase'||x==='file';});
+  var current=select.value||'supabase';
+  select.innerHTML='';
+  available.forEach(function(method){
+    var option=document.createElement('option');
+    option.value=method;
+    option.textContent=method==='file'?'فایل رمزگذاری‌شده + لینک کوتاه':'روش فعلی — لینک کوتاه با Supabase';
+    select.appendChild(option);
+  });
+  if(available.indexOf(current)<0)current=available[0]||'';
+  if(current)select.value=current;
+  wrap.style.display=available.length>1?'block':'none';
+  select.disabled=available.length===0;
+  if(hint)hint.textContent=select.value==='file'?'پرونده فقط از داده‌های محلی ساخته می‌شود؛ فایل را همراه همین لینک در گروه شاد ارسال کنید. والد فایل را یک‌بار انتخاب می‌کند.':'بسته طبق روش فعلی در Supabase منتشر می‌شود و مشاهده والدین به سرور وابسته است.';
+  if(btn&&available.length===0&&!isAdmin){btn.disabled=true;btn.title='مدیر هنوز روشی را برای معلمان فعال نکرده است';}
+  else if(btn&&(!isAdmin&&!window.isTeacherParentLinkAllowed())){btn.disabled=true;btn.title='صدور لینک توسط مدیر غیرفعال است';}
+  else if(btn){btn.disabled=false;btn.title='';}
+}
+window.saveTeacherParentPortalMethods=async function(){
+  try{
+    if(!isSchoolAdminUser()){toast('فقط مدیر می‌تواند روش‌های مجاز را تغییر دهد');return false;}
+    if(!sb||!navigator.onLine||window.isOffline){toast('برای ذخیره تنظیمات مشترک روش‌ها، اتصال سرور لازم است');return false;}
+    var methods=[];
+    if(document.getElementById('parent-method-supabase')?.checked)methods.push('supabase');
+    if(document.getElementById('parent-method-file')?.checked)methods.push('file');
+    var cred=parentSessionCredentials();
+    var result=await sb.rpc('set_teacher_parent_portal_methods',{p_username:cred.p_username,p_password:cred.p_password,p_methods:methods});
+    if(result&&result.error)throw result.error;
+    var data=result&&result.data;if(Array.isArray(data))data=data[0];
+    if(!data||!Array.isArray(data.allowed_methods))throw new Error('پاسخ ذخیره تنظیمات معتبر نیست');
+    teacherParentPortalMethodsCache=data.allowed_methods;
+    localStorage.setItem('dastyar_teacher_parent_methods_v1',JSON.stringify(teacherParentPortalMethodsCache));
+    applyParentLinkPermissionUI();
+    var status=document.getElementById('parent-method-status');
+    if(status)status.textContent='روش‌های مجاز معلمان ذخیره شد.';
+    toast('روش‌های مجاز معلمان ذخیره شد');
+    return true;
+  }catch(e){console.error('save parent portal methods',e);toast('ذخیره روش‌ها ناموفق بود: '+(e.message||e));return false;}
+};
+
+window.generateParentPortalFile=async function(classId,studentId,options){
+  var showStatus=options&&options.showStatus||function(){};
+  var resultBox=document.getElementById(studentId?'parent-portal-dossier-result':'parent-portal-evaluation-result')||document.getElementById('parent-portal-evaluation-result');
+  try{
+    if(!window.crypto||!crypto.subtle)throw new Error('رمزنگاری امن مرورگر در دسترس نیست؛ از صفحه HTTPS استفاده کنید.');
+    if(typeof mergeLocalSchoolCacheIntoMemory==='function'){try{mergeLocalSchoolCacheIntoMemory();}catch(e){console.warn('merge local snapshot before parent file',e);}}
+    const cls=(cache.classes||[]).find(c=>String(c.id)===String(classId));
+    if(!cls)throw new Error('کلاس در اطلاعات محلی این گوشی پیدا نشد.');
+    const students=(cache.students||[]).filter(s=>String(s.class_id)===String(classId)&&(!studentId||String(s.id)===String(studentId)));
+    if(!students.length)throw new Error('دانش‌آموزی در اطلاعات محلی این کلاس پیدا نشد.');
+    if(user&&user.role==='teacher'&&!(user.class_ids||[]).map(String).includes(String(classId)))throw new Error('فقط برای کلاس خودتان می‌توانید پرونده بسازید.');
+    if(typeof saveParentSettings==='function')saveParentSettings();
+    const enabled=(document.getElementById('parent-access-enabled')||{}).checked!==false;
+    if(!enabled)throw new Error('دسترسی اولیا برای این کلاس غیرفعال است.');
+    const mode=parentMode(),passwordMap=getPasswordMap();
+    const missing=students.filter(s=>!parentIdentity(s,mode)&&mode!=='password_only');
+    if(missing.length)throw new Error('برای '+missing.length+' دانش‌آموز اطلاعات ورود کامل نیست.');
+    const packageSalt=bytesToB64u(randomBytes(16)),packageId=bytesToB64u(randomBytes(18));
+    const records=[],credentialRows=[];
+    for(let i=0;i<students.length;i++){
+      const st=students[i];
+      if(i===0||(i+1)%10===0||i===students.length-1){
+        showStatus('ساخت فایل رمزگذاری‌شده: '+(i+1)+' از '+students.length+' پرونده...');
+        await new Promise(function(resolve){setTimeout(resolve,0);});
+      }
+      if(!passwordMap[String(st.id)])passwordMap[String(st.id)]=randomPassword();
+      const password=String(passwordMap[String(st.id)]);
+      const identity=mode==='password_only'?password:parentIdentity(st,mode);
+      const secret=parentSecret(identity,password,mode);
+      const payload={
+        student:safeParentStudent(st),
+        updated_at:new Date().toISOString(),
+        attendance:(cache.attendance||[]).filter(x=>String(x.student_id)===String(st.id)),
+        activities:(cache.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type!=='exam'&&x.type!=='absence_followup'&&x.type!=='school_followup_referral'&&x.subject!=='پیگیری غیبت مدیر'),
+        school_followups:(cache.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type==='school_followup_referral'),
+        exams:(cache.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&x.type==='exam'),
+        absence_followups:(cache.activities||[]).filter(x=>x&&String(x.student_id)===String(st.id)&&(x.type==='absence_followup'||x.subject==='پیگیری غیبت مدیر')),
+        evaluations:(cache.evaluations||[]).filter(x=>String(x.student_id)===String(st.id)),
+        scores:(cache.scores||[]).filter(x=>String(x.student_id)===String(st.id)),
+        competencies:(cache.competencies||[]).filter(x=>String(x.student_id)===String(st.id)),
+        discipline:(cache.discipline||[]).filter(x=>String(x.student_id)===String(st.id)),
+        homework_tasks:(window.__dastyarHomeworkPackageTasks||[]).filter(x=>String(x.student_id)===String(st.id)),
+        homework_feedback:(window.__dastyarHomeworkPackageFeedback||[]).filter(x=>String(x.student_id)===String(st.id)),
+        parent_contacts:(cache.parent_contacts||[]).filter(x=>String(x.student_id)===String(st.id)),
+        achievements:(window.__dastyarAchievementsRows||[]).filter(x=>String(x.student_id)===String(st.id)&&(x.status==='approved'||x.status==='rejected')),
+        finance:(cache.finance||[]).filter(x=>String(x.student_id)===String(st.id))
+      };
+      const salt=randomBytes(16),iv=randomBytes(12),key=await deriveParentKey(secret,salt);
+      const plain=await compressBytes(new TextEncoder().encode(JSON.stringify(payload)));
+      const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,plain);
+      records.push({login_hash:await shaHex(packageSalt+'|'+mode+'|'+identity),login_mode:mode,salt:bytesToB64u(salt),iv:bytesToB64u(iv),data:bytesToB64u(new Uint8Array(encrypted))});
+      credentialRows.push({name:(st.first_name||'')+' '+(st.last_name||''),class_name:cls.label,student_code:digits(st.code||st.national_id||st.nationality_id||''),password:password,login_mode:mode,login_identity:identity});
+    }
+    localStorage.setItem(PASSWORDS_KEY,JSON.stringify(passwordMap));
+    const createdAt=new Date().toISOString(),durationHours=parentDurationHours();
+    const expiresAt=durationHours>0?new Date(Date.now()+durationHours*3600000).toISOString():null;
+    const pkg={v:2,school:'دبستان شهید فتح‌الله فلاح‌پور',class_name:cls.label,created_at:createdAt,package_id:packageId,expires_at:expiresAt,package_salt:packageSalt,login_mode:mode,records:records};
+    const wrapper={format:'dastyar_parent_portal_file',version:1,package_id:packageId,created_at:createdAt,expires_at:expiresAt,package:pkg};
+    const blob=new Blob([JSON.stringify(wrapper)],{type:'application/json;charset=utf-8'});
+    const safeClass=String(cls.label||'کلاس').replace(/[\\/:*?"<>|]/g,'-').replace(/\\s+/g,'-');
+    const fileName='پرونده-اولیا-'+safeClass+'-'+createdAt.slice(0,10)+'.dastyar.json';
+    const file=typeof File==='function'?new File([blob],fileName,{type:'application/json'}):null;
+    const base=new URL(PARENT_PORTAL_RELATIVE,'https://reza-2202.github.io/dastyar-madrese/');
+    base.hash='f='+encodeURIComponent(packageId);
+    const link=base.href;
+    window.__dastyarParentFile={blob:blob,file:file,fileName:fileName,link:link,packageId:packageId};
+    window.__dastyarParentLink=link;
+    window.__dastyarParentCredentials=credentialRows;
+    if(resultBox){
+      resultBox.innerHTML='<div style="font-weight:800;color:#0f766e;margin-bottom:6px">فایل رمزگذاری‌شده پرونده اولیا — '+escParent(cls.label)+'</div><div style="font-size:.82rem;line-height:1.8;word-break:break-all">'+escParent(link)+'</div><div class="meta">'+records.length+' پرونده به‌صورت جداگانه با رمز هر دانش‌آموز رمزگذاری شد. فایل را همراه لینک در گروه شاد بفرستید. والد برای بار اول فایل را در همین صفحه انتخاب می‌کند؛ دفعات بعد از حافظه همان گوشی باز می‌شود.'+(expiresAt?'<br>اعتبار تا: '+escParent(new Date(expiresAt).toLocaleString('fa-IR')):'<br>بدون تاریخ انقضا')+'<br><b>توجه:</b> پس از ارسال فایل، امکان پس‌گرفتن نسخه‌ای که والد ذخیره کرده وجود ندارد.</div><button class="btn btn-p btn-sm" style="margin:6px 4px 0 0" onclick="downloadParentPortalFile()">دریافت فایل رمزگذاری‌شده</button><button class="btn btn-o btn-sm" style="margin:6px 4px 0 0" onclick="shareParentPortalFile()">ارسال فایل و لینک با اشتراک‌گذاری</button><button class="btn btn-o btn-sm" style="margin:6px 4px 0 0" onclick="copyParentPortalLink()">کپی لینک و متن رسمی</button><button class="btn btn-o btn-sm" style="margin:6px 4px 0 0" onclick="downloadParentCredentials()">دریافت رمزهای اختصاصی</button>';
+    }
+    toast('فایل پرونده به‌صورت محلی و بدون ارسال اطلاعات پرونده به Supabase ساخته شد.');
+    return link;
+  }catch(e){
+    console.error('Parent portal file export',e);
+    var msg='ساخت فایل پرونده ناموفق بود: '+(e&&e.message||e);
+    if(resultBox)resultBox.innerHTML='<div style="padding:10px;border-radius:10px;background:#fef2f2;color:#991b1b;font-size:.85rem;line-height:1.8">'+escParent(msg)+'</div>';
+    toast(msg);return '';
+  }
+};
+window.downloadParentPortalFile=function(){
+  var item=window.__dastyarParentFile;if(!item||!item.blob){toast('ابتدا فایل پرونده را بسازید');return false;}
+  var url=URL.createObjectURL(item.blob),a=document.createElement('a');a.href=url;a.download=item.fileName;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){try{URL.revokeObjectURL(url);}catch(e){}},30000);return true;
+};
+window.shareParentPortalFile=async function(){
+  var item=window.__dastyarParentFile;if(!item||!item.blob){toast('ابتدا فایل پرونده را بسازید');return false;}
+  if(item.file&&navigator.share&&(!navigator.canShare||navigator.canShare({files:[item.file]}))){
+    try{await navigator.share({files:[item.file],title:'پرونده الکترونیکی اولیا',text:'لینک صفحه ورود والدین: '+item.link});return true;}
+    catch(e){if(e&&e.name==='AbortError')return false;console.warn('native file share unavailable',e);}
+  }
+  window.downloadParentPortalFile();toast('فایل دریافت شد؛ آن را همراه لینک در گروه شاد ارسال کنید.');return false;
+};
+
 window.generateParentPortalLink=async function(classId,studentId){
  try{
   var resultBox=document.getElementById(studentId?'parent-portal-dossier-result':'parent-portal-evaluation-result')||document.getElementById('parent-portal-evaluation-result');
@@ -15279,6 +15462,14 @@ window.generateParentPortalLink=async function(classId,studentId){
   if(classId && typeof classId==='object') classId=null;
   if(!classId){ try{ classId=(document.getElementById('ev-class')||{}).value||''; }catch(e){} }
   if(!classId){showStatus('ابتدا کلاس را انتخاب کنید',true);return;}
+  var deliverySelect=document.getElementById('parent-delivery-method');
+  var deliveryMethod=deliverySelect&&deliverySelect.value||'supabase';
+  if(roleStr==='teacher'&&!isAdm&&!window.isTeacherParentPortalMethodAllowed(deliveryMethod)){
+    showStatus('این روش توسط مدیر برای معلمان فعال نشده است',true);return;
+  }
+  if(deliveryMethod==='file'){
+    return await window.generateParentPortalFile(classId,studentId,{showStatus:showStatus});
+  }
   if(sb&&navigator.onLine&&!window.isOffline){try{await reloadAll();}catch(e){console.warn(e);}}
   const cls=(cache.classes||[]).find(c=>String(c.id)===String(classId));
   if(!cls){showStatus('کلاس انتخاب‌شده پیدا نشد',true);return;}
@@ -15391,7 +15582,7 @@ window.generateParentPortalLink=async function(classId,studentId){
     var b=document.getElementById('parent-generate-link-btn');
     if(b){
       b.disabled=false;
-      b.textContent='ذخیره تنظیمات و ساخت لینک مشترک کلاس';
+      b.textContent=(document.getElementById('parent-delivery-method')||{}).value==='file'?'ساخت فایل رمزگذاری‌شده و لینک مشترک کلاس':'ذخیره تنظیمات و ساخت لینک مشترک کلاس';
       if(typeof applyParentLinkPermissionUI==='function') applyParentLinkPermissionUI();
     }
   }catch(e){}
