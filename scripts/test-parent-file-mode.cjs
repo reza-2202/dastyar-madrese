@@ -5,6 +5,7 @@ const vm = require('node:vm');
 
 const index = fs.readFileSync('index.html', 'utf8');
 const parents = fs.readFileSync('parents.html', 'utf8');
+const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261206062137_parent_portal_delivery_methods.sql', 'utf8');
 const privilegeMigration = fs.readFileSync('supabase/migrations/20261206070143_restrict_parent_portal_methods_rpc.sql', 'utf8');
 
@@ -57,6 +58,12 @@ assert.ok(share.includes('navigator.share({files:[item.file]'));
 assert.ok(share.includes("text:'لینک صفحه ورود والدین: '+item.link"));
 assert.ok(share.includes('window.downloadParentPortalFile()'), 'unsupported share sheet must retain file download fallback');
 assert.ok(index.includes('بعداً'));
+
+assert.ok(serviceWorker.includes("dastyar-shell-v61-20261206-parent-portal-network-first"));
+const parentNavigation = section(serviceWorker, "if (event.request.mode === 'navigate') {", "// Same-origin static assets are also cache-first");
+assert.ok(parentNavigation.includes("var isParentPortal = requestUrl.pathname === BASE + 'parents.html';"));
+assert.ok(parentNavigation.includes("fetch(event.request, { cache: 'no-store' })"), 'parent portal must fetch the latest deployed HTML before using its offline cache');
+assert.ok(parentNavigation.includes("var offlineParentPage = await cache.match(pageKey);"), 'parent portal must retain an offline cache fallback');
 
 const importer = section(parents, 'async function importParentPackageFile(file){', 'async function doLogin(){');
 assert.ok(importer.includes('wrapper.format!=="dastyar_parent_portal_file"'));
