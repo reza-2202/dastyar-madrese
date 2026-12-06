@@ -614,6 +614,8 @@ CREATE TRIGGER sa_guard_sa_class_homework_feedback_class_id BEFORE INSERT OR UPD
 DROP TRIGGER IF EXISTS sa_guard_scores_rollover_timestamp ON public.sa_scores;
 CREATE TRIGGER sa_guard_scores_rollover_timestamp BEFORE INSERT OR UPDATE ON public.sa_scores FOR EACH ROW EXECUTE FUNCTION public.guard_sa_score_rollover_timestamp();
 
+REVOKE ALL ON FUNCTION public.guard_sa_current_class_id() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.guard_sa_score_rollover_timestamp() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sa_rollover_school_year(text, text, text, jsonb, jsonb, text[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sa_get_academic_year_state(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sa_list_academic_year_archives(text) FROM PUBLIC;
