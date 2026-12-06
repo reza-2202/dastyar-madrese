@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v56-20261205-cache-first-egress1';
+const CACHE = 'dastyar-shell-v57-20261206-parent-file-method1';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
