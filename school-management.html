@@ -36,6 +36,7 @@ table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}th,td{
 <button class="active" data-tab="backup">پشتیبان کامل</button>
 <button data-tab="restore">بازیابی</button>
 <button data-tab="year">آماده‌سازی سال جدید</button>
+<button data-tab="archives">آرشیو سال‌ها</button>
 </div>
 <section id="tab-backup">
 <h2>تهیه پشتیبان از اطلاعات سرور و حافظه محلی</h2>
@@ -53,8 +54,10 @@ table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}th,td{
 <div class="status" id="restoreStatus">بازیابی تا زمان انتخاب فایل و تأیید پشتیبان ایمنی غیرفعال است.</div>
 </section>
 <section id="tab-year" class="hidden">
-<h2>ساخت طرح سال تحصیلی جدید</h2>
-<p class="muted">این بخش اطلاعات کلاس‌ها و دانش‌آموزان را از فایل پشتیبان می‌خواند و انتقال پایه‌ها را پیش‌نمایش می‌کند. فعلاً فقط دستورهای انتقال پایه تحلیل می‌شوند؛ تغییر معلم، ثبت دانش‌آموز جدید یا سایر اصلاحات متنی برای بررسی نگهداری می‌شوند. اجرای تغییرات روی سرور تا تکمیل سازوکار آرشیو و آزمون بازگشت‌پذیری قفل است.</p>
+<h2>ساخت سال تحصیلی جدید</h2>
+<p class="muted">ابتدا یک پشتیبان کامل و تازه بگیرید. برنامه سوابق سال گذشته را در آرشیو نگه می‌دارد، کلاس‌های تازه می‌سازد و دانش‌آموزان را با همان شناسه به پایه بعد منتقل می‌کند. دستورهای متنی فعلاً برای انتقال پایه‌ها و فارغ‌التحصیلی تحلیل می‌شوند؛ تغییر معلم یا استثناهای فردی باید در پیش‌نمایش بررسی شوند.</p>
+<div class="warning">نکته حیاتی: صف‌های آفلاین گوشی‌های معلمان از گوشی مدیر قابل خواندن نیستند. پیش از انتقال، همه معلمان باید آنلاین شوند و ثبت‌هایشان همگام شود؛ یا فایل‌های آفلاینشان وارد برنامه شود. در غیر این صورت ممکن است ثبت‌های سال قبل بعداً وارد سال جدید شوند.</div>
+<label for="currentYear">سال تحصیلی جاری</label><input id="currentYear" placeholder="مثلاً ۱۴۰۵–۱۴۰۶">
 <label for="newYear">سال تحصیلی جدید</label><input id="newYear" placeholder="مثلاً ۱۴۰۶–۱۴۰۷">
 <label for="yearInstructions">دستورهای مدیر (متنی)</label>
 <textarea id="yearInstructions">دانش‌آموزان کلاس اول به کلاس دوم منتقل شوند.
@@ -64,9 +67,18 @@ table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}th,td{
 دانش‌آموزان کلاس پنجم به کلاس ششم منتقل شوند.
 دانش‌آموزان کلاس ششم فارغ‌التحصیل شوند.
 سوابق سال گذشته حفظ و برای سال جدید ثبت‌های روزانه از ابتدا آغاز شوند.</textarea>
-<label for="yearBackupFile">فایل پشتیبان مبنای انتقال</label><input id="yearBackupFile" type="file" accept=".json,application/json">
+<label for="yearBackupFile">فایل پشتیبان کامل و تازه مبنای انتقال (حداکثر ۲۴ ساعت قبل)</label><input id="yearBackupFile" type="file" accept=".json,application/json">
+<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="teacherSyncAck" type="checkbox" style="width:auto;margin-top:6px"> تأیید می‌کنم همه معلمان ثبت‌های آفلاین خود را همگام کرده‌اند یا فایل‌هایشان وارد برنامه شده است.</label>
 <div class="row"><button id="previewYearBtn">نمایش پیش‌نمایش انتقال</button><button class="secondary" id="downloadYearPlanBtn" disabled>دریافت فایل طرح سال جدید</button></div>
+<button id="applyYearBtn" class="danger" disabled>اعمال انتقال و شروع سال تحصیلی جدید</button>
 <div class="status" id="yearStatus">برای پیش‌نمایش، فایل پشتیبان را انتخاب کنید.</div>
+</section>
+<section id="tab-archives" class="hidden">
+<h2>آرشیو سال‌های تحصیلی</h2>
+<p class="muted">آرشیوهای ثبت‌شده در سرور را ببینید و نسخه JSON هر سال را برای نگهداری جداگانه دریافت کنید. آرشیو شامل اطلاعات پایگاه داده است؛ فایل‌های ذخیره‌شده در مخازن فایل مدرسه در همان پروژه باقی می‌مانند.</p>
+<button id="loadArchivesBtn">بارگذاری آرشیوها</button>
+<div class="status" id="archivesStatus">برای مشاهده آرشیوها دکمه را بزنید.</div>
+<div id="archivesList"></div>
 </section>
 </section>
 </main>
