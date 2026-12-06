@@ -269,15 +269,16 @@ async function restoreUsersPreservingPasswords(errors,done){
  const existing=await sb.from('sa_users').select('id').range(0,999);
  if(existing.error){errors.push('حساب‌های کاربران: '+existing.error.message);return;}
  const ids=new Set((existing.data||[]).map(x=>String(x.id)));
- const updates=saved.filter(x=>x&&x.id!=null&&ids.has(String(x.id))).map(x=>{
-  const row=Object.assign({},x);delete row.password;return row;
- });
+ const updates=saved.filter(x=>x&&x.id!=null&&ids.has(String(x.id)));
  const missing=saved.filter(x=>x&&x.id!=null&&!ids.has(String(x.id)));
- for(let i=0;i<updates.length;i+=50){
-  const r=await sb.from('sa_users').upsert(updates.slice(i,i+50),{onConflict:'id'});
-  if(r.error){errors.push('به‌روزرسانی مشخصات حساب‌ها: '+r.error.message);break;}
+ let updated=0;
+ for(const x of updates){
+  const row=Object.assign({},x),id=row.id;delete row.id;delete row.password;
+  const r=await sb.from('sa_users').update(row).eq('id',id);
+  if(r.error){errors.push('به‌روزرسانی حساب '+id+': '+r.error.message);continue;}
+  updated++;
  }
- done.push('مشخصات حساب‌های موجود: '+updates.length+' (رمزها حفظ شدند)');
+ done.push('مشخصات حساب‌های موجود: '+updated+' (رمزها حفظ شدند)');
  if(missing.length)errors.push('تعداد '+missing.length+' حساب جدید در سرور وجود نداشت؛ به دلیل نبود رمز در فایل، این حساب‌ها خودکار ساخته نشدند و باید مدیر آن‌ها را دوباره ایجاد کند.');
 }
 function mergeSnapshotRows(current,incoming){
