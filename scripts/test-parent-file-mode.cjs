@@ -23,7 +23,10 @@ assert.ok(builder.includes('crypto.subtle.encrypt'));
 assert.ok(builder.includes('package_id:packageId'));
 assert.ok(builder.includes("packageSalt+'|'+mode+'|'+secret"), 'file login index must be keyed by the student password');
 assert.ok(builder.includes('blob.size>50*1024*1024'), 'builder must enforce the same maximum size as the importer');
-assert.ok(builder.includes("mode==='code_only'||mode==='name_only'"));
+assert.ok(!builder.includes('برای روش فایل رمزگذاری‌شده، ورود باید همراه رمز اختصاصی باشد'), 'file mode must permit all configured login modes');
+assert.ok(index.includes('value="code_name"') && index.includes('value="code_name_password"'));
+assert.ok(index.includes("mode==='code_name'||mode==='code_name_password'"));
+assert.ok(builder.includes('identityOwners'), 'identity-only modes must reject duplicate student identities');
 
 assert.ok(builder.includes('await collectParentPortalLocalRows()'));
 assert.ok(builder.includes('localRows.attendance'));
@@ -116,6 +119,9 @@ assert.ok(parents.includes('navigator.serviceWorker.register("./sw.js"'));
 
 assert.ok(parents.includes('btn-load-file'));
 assert.ok(parents.includes('loginIdentity=mode==="password_only"?password:identity'));
+assert.ok(parents.includes('mode==="code_name"||mode==="code_name_password"'));
+assert.ok(parents.includes('identity-code') && parents.includes('identity-name'));
+assert.ok(parents.includes('mode==="code_name_password"'), 'combined identity plus password mode must require the password');
 assert.ok(parents.includes('var loginProof=fileMode?secret:loginIdentity;'), 'file login must verify with the password-bound proof');
 assert.ok(parents.includes('if(!rec&&!fileMode)'), 'legacy Supabase login fallback must remain isolated from file mode');
 
