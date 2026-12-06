@@ -196,7 +196,7 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
         if(cached&&cached.package){
           if(!packageNotExpired(cached.expires_at)){ $("pkg-meta").textContent="اعتبار نسخه ذخیره‌شده تمام شده است؛ فایل جدید را از معلم دریافت کنید.";return; }
           pkg=cached.package;showPackageReady();
-          $("file-cache-status").textContent="نسخه قبلی از حافظه همین گوشی بارگذاری شد؛ هیچ درخواستی به Supabase ارسال نشد.";
+          $("pkg-meta").innerHTML+="<br><span class=\"badge\">نسخه قبلی از حافظه همین گوشی بارگذاری شد؛ بدون مراجعه به Supabase</span>";
           return;
         }
       }catch(e){$("file-cache-status").textContent=e.message||String(e);}
@@ -275,7 +275,7 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     pkg=candidate;
     fileMode=true;
     showPackageReady();
-    $("file-cache-status").textContent="فایل معتبر است و با موفقیت در حافظه همین گوشی ذخیره شد؛ دفعات بعد از همین حافظه باز می‌شود و برای مشاهده به Supabase وصل نمی‌شود.";
+    $("pkg-meta").innerHTML+="<br><span class=\"badge\">فایل با موفقیت در حافظه همین گوشی ذخیره شد؛ دفعات بعد بدون مراجعه به Supabase باز می‌شود</span>";
     return true;
   }
   async function doLogin(){
