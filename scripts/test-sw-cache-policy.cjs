@@ -84,8 +84,9 @@ async function dispatch(request, targetListeners = listeners) {
     method: "GET",
     mode: "navigate"
   });
-  assert.equal(await parentPage.text(), "network:/dastyar-madrese/parents.html");
-  assert.equal(fetchCalls, beforeParent, "parent portal navigation must serve its own cached HTML, not the app shell");
+  assert.equal(await parentPage.text(), "network:" + parentUrl);
+  assert.equal(fetchCalls, beforeParent + 1, "parent portal navigation must check the latest deployed HTML before using its offline cache");
+  assert.ok(entries.has(parentUrl), "fresh parent portal HTML must replace the cached copy");
 
   const assetUrl = origin + "/dastyar-madrese/icon-192.png";
   const beforeAsset = fetchCalls;
