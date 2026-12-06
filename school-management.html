@@ -247,6 +247,72 @@ $('restoreFile').addEventListener('change',async function(){
  }catch(e){status('restorePreview','فایل قابل استفاده نیست: '+(e.message||e));$('restoreBtn').disabled=true;}
 });
 $('safetyAck').addEventListener('change',()=>{$('restoreBtn').disabled=!loadedBackup||!$('safetyAck').checked;});
+function mergeSnapshotRows(current,incoming){
+ if(!Array.isArray(incoming))return current;
+ const old=Array.isArray(current)?current:[];
+ const map=new Map();
+ old.forEach(row=>{if(row&&row.id!=null)map.set(String(row.id),Object.assign({},row));});
+ incoming.forEach(row=>{if(row&&row.id!=null){const key=String(row.id);map.set(key,Object.assign({},map.get(key)||{},row));}});
+ return Array.from(map.values());
+}
+async function restoreLocalPackage(local,errors,done){
+ if(!local||typeof local!=='object')return;
+ let db=null;
+ try{
+  db=await openLocalDb();
+  if(local.snapshot&&typeof local.snapshot==='object'){
+   const existing=await readStore(db,'responses');
+   const oldRow=existing.find(x=>x&&x.key==='__dastyar_full_snapshot__');
+   const current=oldRow&&oldRow.value&&typeof oldRow.value==='object'?oldRow.value:{};
+   const merged=Object.assign({},current,local.snapshot);
+   const fields=['users','classes','students','attendance','scores','competencies','activities','evaluations','documents','discipline','finance','messages','weekly_schedules','achievements','student_guidance','homework_tasks','homework_feedback','class_homework','class_homework_feedback'];
+   fields.forEach(k=>{if(Array.isArray(local.snapshot[k]))merged[k]=mergeSnapshotRows(current[k],local.snapshot[k]);});
+   if(Array.isArray(current.users)&&Array.isArray(local.snapshot.users)){
+    const currentUsers=new Map(current.users.filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));
+    merged.users=(merged.users||[]).map(u=>{const old=currentUsers.get(String(u.id));return old&&old.password!=null?Object.assign({},u,{password:old.password}):u;});
+   }
+   await new Promise((resolve,reject)=>{const tx=db.transaction('responses','readwrite');tx.objectStore('responses').put({key:'__dastyar_full_snapshot__',value:merged,updatedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('ذخیره snapshot محلی ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('ذخیره snapshot محلی لغو شد'));});
+   try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(merged));}catch(e){throw Error('ذخیره snapshot در حافظه گوشی انجام نشد: '+(e.message||e));}
+   done.push('snapshot محلی');
+  }
+  for(const name of ['queue','sync_queue']){
+   const incoming=Array.isArray(local.stores&&local.stores[name])?local.stores[name]:[];
+   if(!incoming.length||!db.objectStoreNames.contains(name))continue;
+   const existing=await readStore(db,name);
+   const signature=item=>JSON.stringify({table:item.table,method:item.method,filters:item.filters,payload:item.payload});
+   const seen=new Set(existing.map(signature));
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(name,'readwrite'),store=tx.objectStore(name);
+    incoming.forEach(item=>{
+     const sig=signature(item||{});if(seen.has(sig))return;seen.add(sig);
+     const row=Object.assign({},item);delete row.qid;row._queueStore=name;store.add(row);
+    });
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('بازیابی صف '+name+' ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('بازیابی صف '+name+' لغو شد'));
+   });
+   done.push(name+': '+incoming.length+' مورد بررسی شد');
+  }
+ }catch(e){errors.push('حافظه محلی و صف‌های آفلاین: '+(e.message||e));}
+ finally{if(db)db.close();}
+ if(Array.isArray(local.sharedInboxPending)&&local.sharedInboxPending.length){
+  let inboxDb=null;
+  try{
+   inboxDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_shared_inbox_pending',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('items'))req.result.createObjectStore('items',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+   const existing=await readStore(inboxDb,'items'),ids=new Set(existing.map(x=>String(x.id)));
+   await new Promise((resolve,reject)=>{
+    const tx=inboxDb.transaction('items','readwrite'),store=tx.objectStore('items');
+    local.sharedInboxPending.forEach(item=>{
+     if(!item||!item.id||ids.has(String(item.id))||!item.file_data_base64)return;
+     const row=Object.assign({},item);const blob=base64ToBlob(row.file_data_base64,row.file_type||'application/octet-stream');
+     row.file=new File([blob],row.name||row.file_name||'shared-file',{type:row.file_type||'application/octet-stream'});
+     delete row.file_data_base64;delete row.file_type;store.add(row);ids.add(String(row.id));
+    });
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('بازیابی فایل‌های ورودی محلی ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('بازیابی فایل‌های ورودی محلی لغو شد'));
+   });
+   done.push('فایل‌های اشتراک‌گذاری‌شده محلی');
+  }catch(e){errors.push('فایل‌های اشتراک‌گذاری‌شده محلی: '+(e.message||e));}
+  finally{if(inboxDb)inboxDb.close();}
+ }
+}
 async function restoreBackup(){
  if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به بازیابی است.');
  if(!loadedBackup||!$('safetyAck').checked)throw Error('فایل و تأیید پشتیبان ایمنی لازم است.');
@@ -298,9 +364,10 @@ async function restoreBackup(){
    }
    if(!errors.some(x=>x.startsWith('جدول '+table+':')))done.push(table+': '+rows.length+' رکورد');
   }
+  await restoreLocalPackage(loadedBackup.local||{},errors,done);
   status('restoreStatus','بازیابی ادغامی پایان یافت.\nموفق: '+done.length+' بخش\n'+done.join('\n')+
    (errors.length?'\n\nموارد ناموفق (قابل بررسی و تلاش مجدد):\n- '+errors.join('\n- '):'\nخطایی گزارش نشد.')+
-   '\n\nرمز کاربران و توکن‌های محرمانه بازیابی نشده‌اند. برای حساب‌های موجود، رمز فعلی حفظ می‌شود. صف‌های آفلاین و صندوق محلی داخل فایل پشتیبان باقی می‌مانند و هنوز به صف فعال گوشی بازگردانده نمی‌شوند.');
+   '\n\nرمز کاربران و توکن‌های محرمانه بازیابی نشده‌اند. برای حساب‌های موجود، رمز فعلی حفظ می‌شود. صف‌های آفلاین و فایل‌های ورودی محلی نیز در صورت امکان به حافظه همین گوشی بازگردانده شدند.');
  }finally{$('restoreBtn').disabled=!loadedBackup||!$('safetyAck').checked;}
 }
 $('restoreBtn').addEventListener('click',()=>restoreBackup().catch(e=>status('restoreStatus','بازیابی متوقف شد: '+(e.message||e))));
