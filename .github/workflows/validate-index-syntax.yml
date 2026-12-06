@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "parents.html"
+      - "scripts/test-parent-file-mode.cjs"
       - ".github/workflows/validate-index-syntax.yml"
       - "supabase/migrations/**"
       - "supabase/rollback/**"
@@ -52,36 +54,41 @@ jobs:
           const path = require('node:path');
           const { spawnSync } = require('node:child_process');
 
-          const html = fs.readFileSync('index.html', 'utf8');
-          const blocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+          const files = ['index.html', 'parents.html'];
           const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'dastyar-js-check-'));
           let checked = 0;
 
           try {
-            for (const match of blocks) {
-              const attrs = match[1] || '';
-              const source = match[2] || '';
-              if (/\bsrc\s*=/i.test(attrs) || !source.trim()) continue;
+            for (const file of files) {
+              const html = fs.readFileSync(file, 'utf8');
+              const blocks = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+              for (const match of blocks) {
+                const attrs = match[1] || '';
+                const source = match[2] || '';
+                if (/\\bsrc\\s*=/i.test(attrs) || !source.trim()) continue;
 
-              const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
-              const type = typeMatch ? typeMatch[1].toLowerCase() : '';
-              if (type && !/(javascript|ecmascript|module)/i.test(type)) continue;
+                const typeMatch = attrs.match(/\\btype\\s*=\\s*["']?([^"'\\s>]+)/i);
+                const type = typeMatch ? typeMatch[1].toLowerCase() : '';
+                if (type && !/(javascript|ecmascript|module)/i.test(type)) continue;
 
-              const isModule = type === 'module';
-              const filename = path.join(temp, 'inline-' + (++checked) + (isModule ? '.mjs' : '.js'));
-              fs.writeFileSync(filename, source, 'utf8');
-              const result = spawnSync(process.execPath, ['--check', filename], { encoding: 'utf8' });
-              if (result.status !== 0) {
-                process.stderr.write(result.stderr || result.stdout || 'JavaScript syntax check failed\n');
-                throw new Error('Inline script ' + checked + ' has a syntax error.');
+                const isModule = type === 'module';
+                const filename = path.join(temp, file.replace(/[^a-z0-9]/gi, '_') + '-' + (++checked) + (isModule ? '.mjs' : '.js'));
+                fs.writeFileSync(filename, source, 'utf8');
+                const result = spawnSync(process.execPath, ['--check', filename], { encoding: 'utf8' });
+                if (result.status !== 0) {
+                  process.stderr.write(result.stderr || result.stdout || 'JavaScript syntax check failed\\n');
+                  throw new Error(file + ' inline script ' + checked + ' has a syntax error.');
+                }
               }
             }
             if (!checked) throw new Error('No inline JavaScript blocks were found.');
-            console.log('Parsed ' + checked + ' inline JavaScript block(s) successfully.');
+            console.log('Parsed ' + checked + ' inline JavaScript block(s) across ' + files.join(', ') + ' successfully.');
           } finally {
             fs.rmSync(temp, { recursive: true, force: true });
           }
           NODE
+      - name: Test encrypted parent file delivery without Supabase
+        run: node scripts/test-parent-file-mode.cjs
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
       - name: Test queue recovery and attendance egress
