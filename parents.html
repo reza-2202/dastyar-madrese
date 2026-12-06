@@ -165,7 +165,7 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
   }
   function parentSecret(identity, password, mode){
     if(mode==="password_only") return password;
-    if(mode==="code_only" || mode==="name_only") return identity;
+    if(mode==="code_only" || mode==="name_only" || mode==="code_name") return identity;
     return identity+":"+password;
   }
   function normIdentity(raw, mode){
