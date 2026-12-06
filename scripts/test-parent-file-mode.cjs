@@ -59,7 +59,7 @@ assert.ok(share.includes("text:'لینک صفحه ورود والدین: '+item.
 assert.ok(share.includes('window.downloadParentPortalFile()'), 'unsupported share sheet must retain file download fallback');
 assert.ok(index.includes('بعداً'));
 
-assert.ok(serviceWorker.includes("dastyar-shell-v61-20261206-parent-portal-network-first"));
+assert.ok(serviceWorker.includes("dastyar-shell-v62-20261206-targeted-student-photo-refresh"));
 const parentNavigation = section(serviceWorker, "if (event.request.mode === 'navigate') {", "// Same-origin static assets are also cache-first");
 assert.ok(parentNavigation.includes("var isParentPortal = requestUrl.pathname === BASE + 'parents.html';"));
 assert.ok(parentNavigation.includes("fetch(event.request, { cache: 'no-store' })"), 'parent portal must fetch the latest deployed HTML before using its offline cache');
