@@ -50,6 +50,8 @@ assert.ok(!fileBranch.includes('fetch('), 'file link must not fetch network data
 assert.ok(parents.includes('indexedDB.open(FILE_DB_NAME,1)'));
 assert.ok(parents.includes('dastyar_parent_portal_file'));
 assert.ok(parents.includes('saveCachedFilePackage(wrapper)'));
+assert.ok(parents.includes('navigator.serviceWorker.register("./sw.js"'));
+
 assert.ok(parents.includes('btn-load-file'));
 assert.ok(parents.includes('loginIdentity=mode==="password_only"?password:identity'));
 
