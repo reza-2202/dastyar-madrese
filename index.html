@@ -15228,7 +15228,7 @@ window.applyParentLinkPermissionUI=function(){
     if(methodAdmin)methodAdmin.checked=methods.indexOf('supabase')>=0;
     if(fileAdmin)fileAdmin.checked=methods.indexOf('file')>=0;
   }
-  syncParentPortalMethodSelector(isAdmin);
+  var methodCount=syncParentPortalMethodSelector(isAdmin);
   if(chk && isAdmin) chk.checked = !!teacherAllowed;
   if(st && isAdmin){
     st.textContent = teacherAllowed ? 'وضعیت فعلی: فعال — معلمان می‌توانند لینک بسازند' : 'وضعیت فعلی: غیرفعال — معلمان نمی‌توانند لینک بسازند';
@@ -15243,9 +15243,9 @@ window.applyParentLinkPermissionUI=function(){
       btn.style.opacity = '1';
       btn.style.pointerEvents = 'auto';
     }else{
-      btn.disabled = !!teacherBlocked;
-      btn.style.opacity = teacherBlocked ? '0.55' : '1';
-      btn.style.pointerEvents = teacherBlocked ? 'none' : 'auto';
+      btn.disabled = !!teacherBlocked || methodCount===0;
+      btn.style.opacity = (teacherBlocked||methodCount===0) ? '0.55' : '1';
+      btn.style.pointerEvents = (teacherBlocked||methodCount===0) ? 'none' : 'auto';
     }
   }
 }
@@ -15320,6 +15320,7 @@ function syncParentPortalMethodSelector(isAdmin){
   if(btn&&available.length===0&&!isAdmin){btn.disabled=true;btn.title='مدیر هنوز روشی را برای معلمان فعال نکرده است';}
   else if(btn&&(!isAdmin&&!window.isTeacherParentLinkAllowed())){btn.disabled=true;btn.title='صدور لینک توسط مدیر غیرفعال است';}
   else if(btn){btn.disabled=false;btn.title='';}
+  return available.length;
 }
 window.saveTeacherParentPortalMethods=async function(){
   try{
