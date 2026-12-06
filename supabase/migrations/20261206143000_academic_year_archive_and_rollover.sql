@@ -163,6 +163,8 @@ DECLARE
   v_invalid_graduates integer := 0;
   v_duplicate_classes integer := 0;
 BEGIN
+  PERFORM pg_advisory_xact_lock(731927, 20261206);
+
   IF NULLIF(p_token, '') IS NULL THEN
     RAISE EXCEPTION 'SCHOOL_YEAR_MANAGER_TOKEN_REQUIRED' USING ERRCODE = '28000';
   END IF;
@@ -316,9 +318,11 @@ BEGIN
     )
   );
 
+  SELECT count(*) INTO v_mapped_students FROM jsonb_object_keys(p_student_class_map);
+
   v_summary := jsonb_build_object(
     'students', v_total_students,
-    'students_mapped', jsonb_object_length(p_student_class_map),
+    'students_mapped', v_mapped_students,
     'students_graduated', cardinality(v_graduates),
     'old_classes', cardinality(v_old_class_ids),
     'new_classes', cardinality(v_new_class_ids),
