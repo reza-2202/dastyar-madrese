@@ -76,10 +76,10 @@ table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}th,td{
 const SB_URL='https://ulaxykeiusmihfvuxnxy.supabase.co';
 const SB_KEY='sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0';
 const TABLES=[
- 'profiles','teacher_entries','sa_users','sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies',
+ 'sa_users','sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies',
  'sa_activities','sa_evaluations','sa_documents','sa_discipline','sa_finance','sa_messages','sa_parent_portal_packages',
  'sa_weekly_schedules','sa_achievements','sa_student_guidance','sa_homework_tasks','sa_homework_feedback',
- 'sa_class_homework','sa_class_homework_feedback','sa_teacher_parent_link_permission','sa_shared_inbox_files'
+ 'sa_class_homework','sa_class_homework_feedback','sa_teacher_parent_link_permission'
 ];
 const RESTORE_ORDER=[
  'sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations',
@@ -87,10 +87,10 @@ const RESTORE_ORDER=[
  'sa_student_guidance','sa_homework_tasks','sa_homework_feedback','sa_class_homework','sa_class_homework_feedback',
  'sa_teacher_parent_link_permission','profiles','teacher_entries'
 ];
-const SKIP_RESTORE=new Set(['sa_users','sa_parent_portal_packages','sa_shared_inbox_files']);
+const SKIP_RESTORE=new Set(['sa_users','sa_parent_portal_packages']);
 const BUCKETS=['teacher-documents','student-photos','teacher-shared-inbox'];
 const $=id=>document.getElementById(id);
-let sb=null,manager=null,loadedBackup=null,yearPlan=null;
+let sb=null,manager=null,managerPassword='',loadedBackup=null,yearPlan=null;
 const status=(id,msg)=>{$(id).textContent=String(msg||'')};
 function cleanSecrets(value){
  if(Array.isArray(value))return value.map(cleanSecrets);
@@ -154,6 +154,33 @@ async function listBucketFiles(bucket){
  await walk('');
  return result;
 }
+async function fetchEdgeJson(url,body){
+ const res=await fetch(url,{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let data={};try{data=await res.json()}catch(e){}
+ if(!res.ok||!data.ok)throw Error(data.error||('پاسخ سرویس فایل ناموفق بود: '+res.status));
+ return data;
+}
+async function getPhotoSessionToken(){
+ const r=await sb.rpc('issue_sa_student_photo_token',{p_username:String(manager.username||manager.full_name||''),p_password:managerPassword});
+ if(r.error)throw Error(r.error.message||'دریافت دسترسی امن عکس‌ها ناموفق بود');
+ const token=String(r.data||'');if(token.length<48)throw Error('نشست عکس معتبر دریافت نشد');return token;
+}
+async function downloadSignedFile(url,meta){
+ const r=await fetch(url);if(!r.ok)throw Error('دریافت فایل ناموفق بود: '+r.status);
+ const blob=await r.blob();return Object.assign({},meta,{size:blob.size,base64:await bytesToBase64(blob)});
+}
+async function getPrivatePhotoFiles(){
+ const token=await getPhotoSessionToken();
+ const data=await fetchEdgeJson(SB_URL+'/functions/v1/student-photos',{action:'list',token});
+ const photos=data.photos||[];
+ return await Promise.all(photos.map(p=>downloadSignedFile(p.signed_url,{path:p.photo_path,name:String(p.student_id)+'.jpg',student_id:String(p.student_id),mime_type:'image/jpeg'})));
+}
+async function getSharedInboxFiles(){
+ let token='';try{token=localStorage.getItem('dastyar_shared_inbox_manager_token_v1')||''}catch(e){}
+ if(!token)throw Error('کد امن مدیریت صندوق فایل در این گوشی تنظیم نشده است؛ فایل‌های صندوق در این پشتیبان قرار نگرفتند.');
+ const data=await fetchEdgeJson(SB_URL+'/functions/v1/teacher-shared-inbox',{action:'list',token});
+ return await Promise.all((data.files||[]).map(f=>downloadSignedFile(f.signed_url,{path:f.storage_path,name:f.file_name,mime_type:f.mime_type,record:cleanSecrets(f)})));
+}
 async function createBackup(){
  if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به تهیه پشتیبان است.');
  if(!navigator.onLine)throw Error('برای پشتیبان کامل، اتصال اینترنت لازم است. در حالت آفلاین فقط نسخه محلی موجود است و نباید آن را کامل تلقی کرد.');
@@ -166,11 +193,12 @@ async function createBackup(){
    catch(e){errors.push(String(e.message||e));}
   }
   const files={},fileErrors=[];
-  for(const bucket of BUCKETS){
-   status('backupStatus','در حال بررسی فایل‌های مخزن '+bucket+'…');
-   try{files[bucket]=await listBucketFiles(bucket);}
-   catch(e){fileErrors.push(String(e.message||e));files[bucket]=[];}
-  }
+  status('backupStatus','در حال دریافت فایل‌های عمومی اسناد مدرسه…');
+  try{files['teacher-documents']=await listBucketFiles('teacher-documents');}catch(e){fileErrors.push(String(e.message||e));files['teacher-documents']=[];}
+  status('backupStatus','در حال دریافت عکس‌های دانش‌آموزان با دسترسی امن مدیر…');
+  try{files['student-photos']=await getPrivatePhotoFiles();}catch(e){fileErrors.push(String(e.message||e));files['student-photos']=[];}
+  status('backupStatus','در حال دریافت فایل‌های صندوق معلمان با دسترسی مدیر…');
+  try{files['teacher-shared-inbox']=await getSharedInboxFiles();}catch(e){fileErrors.push(String(e.message||e));files['teacher-shared-inbox']=[];}
   const local=await localPackage();
   const totalRows=Object.values(counts).reduce((a,b)=>a+b,0);
   const fileCount=Object.values(files).reduce((a,b)=>a+b.length,0);
@@ -299,14 +327,14 @@ $('loginBtn').addEventListener('click',async()=>{
   if(r.error)throw Error(r.error.message);
   const u=(r.data||[])[0];
   if(!u||u.role!=='admin'||String(u.password||'')!==String(password))throw Error('اطلاعات ورود مدیر صحیح نیست.');
-  manager={id:u.id,username:u.username,full_name:u.full_name,role:u.role};
+  manager={id:u.id,username:u.username,full_name:u.full_name,role:u.role};managerPassword=password;
   $('loginCard').classList.add('hidden');$('workspace').classList.remove('hidden');
   $('managerLabel').textContent='مدیر: '+(u.full_name||u.username);
   status('loginStatus','ورود مدیر تأیید شد.');
  }catch(e){status('loginStatus','ورود انجام نشد: '+(e.message||e));}
  finally{$('loginBtn').disabled=false;}
 });
-$('logoutBtn').addEventListener('click',()=>{manager=null;sb=null;loadedBackup=null;yearPlan=null;$('workspace').classList.add('hidden');$('loginCard').classList.remove('hidden');$('password').value='';status('loginStatus','از بخش مدیریت خارج شدید.');});
+$('logoutBtn').addEventListener('click',()=>{manager=null;sb=null;loadedBackup=null;yearPlan=null;$('workspace').classList.add('hidden');$('loginCard').classList.remove('hidden');$('password').value='';managerPassword='';status('loginStatus','از بخش مدیریت خارج شدید.');});
 $('backupBtn').addEventListener('click',()=>createBackup().catch(e=>status('backupStatus','پشتیبان‌گیری انجام نشد: '+(e.message||e))));
 })();
 </script>
