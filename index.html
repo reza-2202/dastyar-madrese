@@ -4963,14 +4963,14 @@ function updateVisibleStudentPhotoNodes(){
    if(img){if(img.getAttribute('src')!==src)img.setAttribute('src',src);}
    else{
     var placeholder=summary.querySelector('[data-student-photo-placeholder]');
-    if(placeholder){var avatar=document.createElement('img');avatar.setAttribute('data-student-photo','1');avatar.setAttribute('loading','lazy');avatar.setAttribute('decoding','async');avatar.alt='';avatar.src=src;avatar.onerror=function(){this.onerror=null;if(typeof window.ensureStudentPhotosFromServer==='function')window.ensureStudentPhotosFromServer(true);};avatar.style.cssText='width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #93c5fd';placeholder.replaceWith(avatar);}
+    if(placeholder){var avatar=document.createElement('img');avatar.setAttribute('data-student-photo','1');avatar.setAttribute('loading','lazy');avatar.setAttribute('decoding','async');avatar.alt='';avatar.src=src;avatar.onerror=function(){this.onerror=null;if(typeof window.ensureStudentPhotosFromServer==='function')window.ensureStudentPhotosFromServer(true,id);};avatar.style.cssText='width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #93c5fd';placeholder.replaceWith(avatar);}
    }
   }
   var head=card.querySelector('.student-head .no-print');
   if(head){
    var detail=head.querySelector('img[data-student-photo]');
    if(detail){if(detail.getAttribute('src')!==src)detail.setAttribute('src',src);}
-   else{detail=document.createElement('img');detail.setAttribute('data-student-photo','1');detail.setAttribute('loading','lazy');detail.setAttribute('decoding','async');detail.alt='';detail.src=src;detail.onerror=function(){this.onerror=null;if(typeof window.ensureStudentPhotosFromServer==='function')window.ensureStudentPhotosFromServer(true);};detail.style.cssText='width:64px;height:64px;border-radius:12px;object-fit:cover;border:1px solid #cbd5e1';head.insertBefore(detail,head.firstChild);var removePhoto=document.createElement('button');removePhoto.type='button';removePhoto.className='btn btn-o btn-sm';removePhoto.style.color='#dc2626';removePhoto.textContent='حذف عکس';removePhoto.addEventListener('click',function(){if(typeof window.removeStudentPhoto==='function')window.removeStudentPhoto(id);});head.appendChild(removePhoto);}
+   else{detail=document.createElement('img');detail.setAttribute('data-student-photo','1');detail.setAttribute('loading','lazy');detail.setAttribute('decoding','async');detail.alt='';detail.src=src;detail.onerror=function(){this.onerror=null;if(typeof window.ensureStudentPhotosFromServer==='function')window.ensureStudentPhotosFromServer(true,id);};detail.style.cssText='width:64px;height:64px;border-radius:12px;object-fit:cover;border:1px solid #cbd5e1';head.insertBefore(detail,head.firstChild);var removePhoto=document.createElement('button');removePhoto.type='button';removePhoto.className='btn btn-o btn-sm';removePhoto.style.color='#dc2626';removePhoto.textContent='حذف عکس';removePhoto.addEventListener('click',function(){if(typeof window.removeStudentPhoto==='function')window.removeStudentPhoto(id);});head.appendChild(removePhoto);}
   }
  });
 }
@@ -4979,21 +4979,95 @@ function shouldReplaceStudentPhotoUrl(student,remote,forceRefresh,forceStudentId
  var currentUrl=String(student.photo||'');
  var currentPath=String(student.photo_path||'');
  var nextPath=String(remote.photo_path||'');
+ if(forceStudentId===true)return true;
  if(!currentUrl||currentPath!==nextPath)return true;
  return forceRefresh===true;
 }
-async function refreshStudentPhotosFromServer(migrateLocal,forceRefresh){if(!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())||!user||!sb)return false;var photoNow=Date.now(),photoAttempt=0,photoScope=String(user.role||'')+'|'+String(user.username||user.full_name||''),savedPhotoScope='';try{photoAttempt=Number(localStorage.getItem('dastyar_student_photo_list_attempt_at_v1')||0);savedPhotoScope=localStorage.getItem('dastyar_student_photo_list_scope_v1')||'';}catch(e){}if(savedPhotoScope===photoScope){var photoCooldown=(forceRefresh||migrateLocal)?60000:300000;if(photoNow-photoAttempt<photoCooldown)return false;}try{localStorage.setItem('dastyar_student_photo_list_attempt_at_v1',String(photoNow));localStorage.setItem('dastyar_student_photo_list_scope_v1',photoScope);}catch(e){}try{await ensureStudentPhotoSession();var result=await studentPhotoJson('list');var serverMap={};(result.photos||[]).forEach(function(p){serverMap[String(p.student_id)]=p;});var localMap=loadStudentPhotosMap(),allowed=new Set((typeof myStudents==='function'?myStudents():[]).map(function(s){return String(s.id);}));var migrated=0;if(migrateLocal){for(var id of Object.keys(localMap)){if(!allowed.has(String(id))||serverMap[String(id)]||!String(localMap[id]||'').startsWith('data:image/jpeg'))continue;try{var blob=await fetch(localMap[id]).then(function(r){return r.blob();});if(blob.type!=='image/jpeg'||!blob.size||blob.size>256*1024)continue;var uploaded=await studentPhotoUpload(id,blob);if(uploaded.signed_url)serverMap[String(id)]={student_id:String(id),signed_url:uploaded.signed_url,photo_path:uploaded.photo_path};migrated++;}catch(e){console.warn('انتقال عکس محلی دانش‌آموز '+id,e);}}} (cache.students||[]).forEach(function(st){if(!st)return;var remote=serverMap[String(st.id)];if(remote&&remote.signed_url){if(shouldReplaceStudentPhotoUrl(st,remote,!!forceRefresh,forceStudentId))st.photo=remote.signed_url;st.photo_path=remote.photo_path||'';}else if(!st.photo&&localMap[String(st.id)])st.photo=localMap[String(st.id)];});try{updateVisibleStudentPhotoNodes();}catch(photoDomError){console.warn('به‌روزرسانی تصویرهای قابل مشاهده انجام نشد:',photoDomError);}if(migrated&&typeof toast==='function')toast('تعداد '+migrated+' عکس قبلی به فضای امن سرور منتقل شد.');try{localStorage.setItem('dastyar_student_photo_list_cache_at_v1',String(Date.now()));localStorage.setItem('dastyar_student_photo_list_scope_v1',String(user.role||'')+'|'+String(user.username||user.full_name||''));}catch(e){}return true;}catch(e){console.warn('همگام‌سازی عکس دانش‌آموزان:',e);return false;}}
+async function refreshStudentPhotosFromServer(migrateLocal,forceRefresh,studentIds){
+ if(!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||
+    (window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())||!user||!sb)return false;
+ var targeted=Array.isArray(studentIds);
+ var targetIds=targeted?Array.from(new Set(studentIds.map(function(id){return String(id||'').trim();}).filter(Boolean))):[];
+ if(targeted&&!targetIds.length)return false;
+ var targetSet=targeted?new Set(targetIds):null;
+ var photoNow=Date.now(),photoAttempt=0;
+ var photoScope=String(user.role||'')+'|'+String(user.username||user.full_name||''),savedPhotoScope='';
+ try{
+  photoAttempt=Number(localStorage.getItem('dastyar_student_photo_list_attempt_at_v1')||0);
+  savedPhotoScope=localStorage.getItem('dastyar_student_photo_list_scope_v1')||'';
+ }catch(e){}
+ // A targeted delta refresh must never be blocked by the cooldown for a previous, unrelated photo.
+ if(!targeted&&savedPhotoScope===photoScope){
+  var photoCooldown=(forceRefresh||migrateLocal)?60000:300000;
+  if(photoNow-photoAttempt<photoCooldown)return false;
+ }
+ if(!targeted){
+  try{
+   localStorage.setItem('dastyar_student_photo_list_attempt_at_v1',String(photoNow));
+   localStorage.setItem('dastyar_student_photo_list_scope_v1',photoScope);
+  }catch(e){}
+ }
+ try{
+  await ensureStudentPhotoSession();
+  var result=await studentPhotoJson('list',targeted?{student_ids:targetIds}:{});
+  var serverMap={};
+  (result.photos||[]).forEach(function(p){serverMap[String(p.student_id)]=p;});
+  var localMap=loadStudentPhotosMap();
+  var allowed=new Set((typeof myStudents==='function'?myStudents():[]).map(function(s){return String(s.id);}));
+  var migrated=0;
+  if(migrateLocal&&!targeted){
+   for(var id of Object.keys(localMap)){
+    if(!allowed.has(String(id))||serverMap[String(id)]||!String(localMap[id]||'').startsWith('data:image/jpeg'))continue;
+    try{
+     var blob=await fetch(localMap[id]).then(function(r){return r.blob();});
+     if(blob.type!=='image/jpeg'||!blob.size||blob.size>256*1024)continue;
+     var uploaded=await studentPhotoUpload(id,blob);
+     if(uploaded.signed_url)serverMap[String(id)]={student_id:String(id),signed_url:uploaded.signed_url,photo_path:uploaded.photo_path};
+     migrated++;
+    }catch(e){console.warn('انتقال عکس محلی دانش‌آموز '+id,e);}
+   }
+  }
+  (cache.students||[]).forEach(function(st){
+   if(!st)return;
+   var sid=String(st.id);
+   if(targeted&&!targetSet.has(sid))return;
+   var remote=serverMap[sid];
+   if(remote&&remote.signed_url){
+    if(shouldReplaceStudentPhotoUrl(st,remote,forceRefresh===true,targeted&&targetSet.has(sid)))st.photo=remote.signed_url;
+    st.photo_path=remote.photo_path||'';
+   }else if(targeted){
+    // A targeted row with no returned photo means its photo was removed or is no longer available.
+    st.photo='';
+    if(!st.photo_path)st.photo_path='';
+    else if(localMap[sid])st.photo=localMap[sid];
+   }else if(!st.photo&&localMap[sid])st.photo=localMap[sid];
+  });
+  try{updateVisibleStudentPhotoNodes();}catch(photoDomError){console.warn('به‌روزرسانی تصویرهای قابل مشاهده انجام نشد:',photoDomError);}
+  if(migrated&&typeof toast==='function')toast('تعداد '+migrated+' عکس قبلی به فضای امن سرور منتقل شد.');
+  if(!targeted){
+   try{
+    localStorage.setItem('dastyar_student_photo_list_cache_at_v1',String(Date.now()));
+    localStorage.setItem('dastyar_student_photo_list_scope_v1',photoScope);
+   }catch(e){}
+  }
+  return true;
+ }catch(e){
+  console.warn('همگام‌سازی عکس دانش‌آموزان:',e);
+  return false;
+ }
+}
 var studentPhotoRefreshPromise=null;
 var studentPhotoLastRefreshAt=0;
-function ensureStudentPhotosFromServer(force){
+function ensureStudentPhotosFromServer(force,studentId){
  if(!navigator.onLine||!user||!sb)return Promise.resolve(false);
- var needs=(cache.students||[]).some(function(st){return st&&st.photo_path&&(!st.photo||force);});
+ var targetId=studentId==null?'':String(studentId);
+ var needs=(cache.students||[]).some(function(st){return st&&(!targetId||String(st.id)===targetId)&&st.photo_path&&(!st.photo||force);});
  if(!needs&&!force)return Promise.resolve(false);
  var now=Date.now();
  if(studentPhotoRefreshPromise)return studentPhotoRefreshPromise;
  if(now-studentPhotoLastRefreshAt<5000)return Promise.resolve(false);
  studentPhotoLastRefreshAt=now;
- studentPhotoRefreshPromise=refreshStudentPhotosFromServer(false,!!force).catch(function(e){console.warn('دریافت عکس دانش‌آموزان از سرور ناموفق بود:',e);return false;}).then(function(result){return result;}).finally(function(){studentPhotoRefreshPromise=null;});
+ studentPhotoRefreshPromise=refreshStudentPhotosFromServer(false,!!force,targetId?[targetId]:null).catch(function(e){console.warn('دریافت عکس دانش‌آموزان از سرور ناموفق بود:',e);return false;}).then(function(result){return result;}).finally(function(){studentPhotoRefreshPromise=null;});
  return studentPhotoRefreshPromise;
 }
 function studentAvatarHtml(s,size){size=size||36;var ph=(s&&s.photo)?String(s.photo):'';if(ph)return '<img src="'+ph.replace(/"/g,'')+'" alt="" loading="lazy" decoding="async" style="width:'+size+'px;height:'+size+'px;border-radius:50%;object-fit:cover;border:1px solid #cbd5e1;flex-shrink:0;vertical-align:middle"/>';return '<span style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:#e2e8f0;display:inline-flex;align-items:center;justify-content:center;font-size:'+Math.max(12,Math.round(size*.45))+'px;flex-shrink:0">👤</span>';}
@@ -19036,7 +19110,7 @@ async function applyDeltaPage(events){
    }
    if(table==='sa_students'){
     var oldStudent=(cache.students||[]).find(function(st){return st&&String(st.id)===String(item.id);});
-    if(row.photo_path&&(!oldStudent||String(oldStudent.photo_path||'')!==String(row.photo_path||'')))special.sa_student_photo_paths=true;
+    if(String(oldStudent&&oldStudent.photo_path||'')!==String(row.photo_path||'')){if(!Array.isArray(special.sa_student_photo_paths))special.sa_student_photo_paths=[];special.sa_student_photo_paths.push(String(item.id));}
    }
    upsertCacheRow(cfg.key,cfg.pk,row);changed=true;
   });
@@ -19089,7 +19163,7 @@ async function refreshDeltaUi(result){
  }
  if(s.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements()}catch(e){}}
  if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function'){try{refreshSharedInboxPanels()}catch(e){}}
- if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{await refreshStudentPhotosFromServer(false,'changed')}catch(e){}}
+ if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{var changedPhotoIds=Array.isArray(s.sa_student_photo_paths)?Array.from(new Set(s.sa_student_photo_paths.map(String))):[];if(changedPhotoIds.length)await refreshStudentPhotosFromServer(false,false,changedPhotoIds);else await refreshStudentPhotosFromServer(false,true);}catch(e){}}
 }
 async function fetchAuthorizedDeltaPage(after){
  var token=await ensureStudentPhotoSession();
@@ -19115,7 +19189,7 @@ async function syncDelta(){
    var events=response.data;
    if(!events.length)break;
    var applied=await applyDeltaPage(events);
-   Object.keys(applied.special||{}).forEach(function(k){allSpecial[k]=true});
+   Object.keys(applied.special||{}).forEach(function(k){if(k==='sa_student_photo_paths'&&Array.isArray(applied.special[k])){if(!Array.isArray(allSpecial[k]))allSpecial[k]=[];allSpecial[k].push.apply(allSpecial[k],applied.special[k]);}else allSpecial[k]=true;});
    (applied.tables||[]).forEach(function(k){allTables[k]=true});
    anyChanged=anyChanged||applied.changed;
    var maxSeq=events.reduce(function(m,e){return Math.max(m,Number(e.seq)||0)},cursor);
