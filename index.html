@@ -15456,7 +15456,7 @@ window.generateParentPortalFile=async function(classId,studentId,options){
       const salt=randomBytes(16),iv=randomBytes(12),key=await deriveParentKey(secret,salt);
       const plain=await compressBytes(new TextEncoder().encode(JSON.stringify(payload)));
       const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,plain);
-      records.push({login_hash:await shaHex(packageSalt+'|'+mode+'|'+identity),login_mode:mode,salt:bytesToB64u(salt),iv:bytesToB64u(iv),data:bytesToB64u(new Uint8Array(encrypted))});
+      records.push({login_hash:await shaHex(packageSalt+'|'+mode+'|'+secret),login_mode:mode,salt:bytesToB64u(salt),iv:bytesToB64u(iv),data:bytesToB64u(new Uint8Array(encrypted))});
       credentialRows.push({name:(st.first_name||'')+' '+(st.last_name||''),class_name:cls.label,student_code:digits(st.code||st.national_id||st.nationality_id||''),password:password,login_mode:mode,login_identity:identity});
     }
     localStorage.setItem(PASSWORDS_KEY,JSON.stringify(passwordMap));
@@ -15465,6 +15465,7 @@ window.generateParentPortalFile=async function(classId,studentId,options){
     const pkg={v:2,school:'دبستان شهید فتح‌الله فلاح‌پور',class_name:cls.label,created_at:createdAt,package_id:packageId,expires_at:expiresAt,package_salt:packageSalt,login_mode:mode,records:records};
     const wrapper={format:'dastyar_parent_portal_file',version:1,package_id:packageId,created_at:createdAt,expires_at:expiresAt,package:pkg};
     const blob=new Blob([JSON.stringify(wrapper)],{type:'application/json;charset=utf-8'});
+    if(blob.size>50*1024*1024)throw new Error('حجم فایل از سقف ۵۰ مگابایت بیشتر است؛ اطلاعات را در چند بسته کوچک‌تر صادر کنید.');
     const safeClass=String(cls.label||'کلاس').replace(/[\\/:*?"<>|]/g,'-').replace(/\\s+/g,'-');
     const fileName='پرونده-اولیا-'+safeClass+'-'+createdAt.slice(0,10)+'.dastyar.json';
     const file=typeof File==='function'?new File([blob],fileName,{type:'application/json'}):null;
