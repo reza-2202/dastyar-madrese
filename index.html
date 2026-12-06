@@ -2013,7 +2013,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="card no-print" id="parent-portal-evaluation-card" style="border:1px solid #bfdbfe;background:#f8fbff">
  <div class="ct">🔗 پرونده الکترونیکی اولیا</div>
  <p class="meta" style="line-height:1.8">برای تمام اولیای این کلاس فقط یک لینک کوتاه و مشترک ساخته می‌شود. هر ولی با روش ورود تعیین‌شده، فقط پرونده فرزند خود را از سرور دریافت می‌کند. مدیر یا معلم می‌تواند دسترسی را فعال، غیرفعال یا زمان‌دار کند. این پرونده به‌صورت بسته رمزگذاری‌شده منتشر می‌شود؛ پس از ثبت سوابق جدید، برای به‌روزرسانی اطلاعات داخل همان لینک، دکمه ساخت لینک را دوباره بزنید.</p>
- <div class="fg" style="margin-top:10px"><label for="parent-login-mode">روش ورود مجاز برای اولیا و دانش‌آموزان این کلاس</label><select id="parent-login-mode" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px"><option value="code_password">کد دانش‌آموزی + رمز اختصاصی (پیشنهادی)</option><option value="password_only">فقط رمز اختصاصی تولیدشده توسط برنامه</option><option value="code_only">فقط کد دانش‌آموزی</option><option value="name_password">نام و نام خانوادگی + رمز اختصاصی</option><option value="name_only">فقط نام و نام خانوادگی</option></select><small class="meta">روش انتخاب‌شده برای همه دانش‌آموزان این کلاس در بسته جدید اعمال می‌شود. روش‌های بدون رمز اختصاصی امنیت پایین‌تری دارند.</small></div>
+ <div class="fg" style="margin-top:10px"><label for="parent-login-mode">روش ورود مجاز برای اولیا و دانش‌آموزان این کلاس</label><select id="parent-login-mode" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px"><option value="code_password">کد دانش‌آموزی + رمز اختصاصی (پیشنهادی)</option><option value="code_name_password">کد دانش‌آموزی + نام و نام خانوادگی + رمز اختصاصی</option><option value="name_password">نام و نام خانوادگی + رمز اختصاصی</option><option value="password_only">فقط رمز اختصاصی تولیدشده توسط برنامه</option><option value="code_only">فقط کد دانش‌آموزی</option><option value="name_only">فقط نام و نام خانوادگی</option><option value="code_name">کد دانش‌آموزی + نام و نام خانوادگی</option></select><small class="meta">روش انتخاب‌شده برای همه دانش‌آموزان این کلاس در بسته جدید اعمال می‌شود. روش‌های بدون رمز اختصاصی امنیت پایین‌تری دارند و هر فردی که کد یا نام را بداند ممکن است بتواند پرونده را باز کند. برای هم‌نام‌ها از روش همراه رمز یا کد+نام استفاده کنید.</small></div>
  <div class="fg"><label for="parent-link-duration">مدت اعتبار لینک مشترک</label><select id="parent-link-duration" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px"><option value="24">۲۴ ساعت (یک روز)</option><option value="72">۳ روز</option><option value="168">۷ روز</option><option value="720">۳۰ روز</option><option value="0">بدون انقضا تا غیرفعال‌سازی دستی</option></select></div>
  <label style="display:flex;align-items:center;gap:8px;margin:10px 0;font-size:.82rem"><input id="parent-access-enabled" type="checkbox" checked> فعال بودن دسترسی اولیا برای این کلاس</label>
  <div id="parent-teacher-link-admin-only" class="no-print" style="margin:12px 0;padding:14px;border:2px solid #1d4ed8;border-radius:12px;background:#dbeafe">
@@ -15161,8 +15161,8 @@ function readParentSettings(){try{return JSON.parse(localStorage.getItem(PARENT_
 function applyParentSettings(){const sel=document.getElementById('ev-class'),mode=document.getElementById('parent-login-mode'),enabled=document.getElementById('parent-access-enabled'),duration=document.getElementById('parent-link-duration');if(!sel||!mode||!enabled)return;const cfg=readParentSettings()[String(sel.value)]||{};mode.value=cfg.mode||'code_password';enabled.checked=cfg.enabled!==false;if(duration)duration.value=String(cfg.duration_hours==null?24:cfg.duration_hours);}
 function saveParentSettings(){const sel=document.getElementById('ev-class'),mode=document.getElementById('parent-login-mode'),enabled=document.getElementById('parent-access-enabled'),duration=document.getElementById('parent-link-duration');if(!sel||!mode||!enabled||!sel.value)return;const all=readParentSettings();all[String(sel.value)]={mode:mode.value,enabled:!!enabled.checked,duration_hours:duration?Number(duration.value||24):24,updated_at:new Date().toISOString()};try{localStorage.setItem(PARENT_SETTINGS_KEY,JSON.stringify(all));}catch(e){}}
 function parentMode(){return (document.getElementById('parent-login-mode')||{}).value||'code_password';}
-function parentIdentity(st,mode){const code=digits(st.code||st.national_id||st.nationality_id||'');const name=String((st.first_name||'')+' '+(st.last_name||'')).trim().replace(/[\s\u200c]+/g,' ').toLowerCase();if(mode==='password_only')return '';if(mode==='code_only'||mode==='code_password')return code;if(mode==='name_only'||mode==='name_password')return name;return code;}
-function parentSecret(identity,password,mode){if(mode==='password_only')return password;if(mode==='code_only')return identity;if(mode==='name_only')return identity;return identity+':'+password;}
+function parentIdentity(st,mode){const code=digits(st.code||st.national_id||st.nationality_id||'');const name=String((st.first_name||'')+' '+(st.last_name||'')).trim().replace(/[\s\u200c]+/g,' ').toLowerCase();if(mode==='password_only')return '';if(mode==='code_name'||mode==='code_name_password')return code+'|'+name;if(mode==='code_only'||mode==='code_password')return code;if(mode==='name_only'||mode==='name_password')return name;return code;}
+function parentSecret(identity,password,mode){if(mode==='password_only')return password;if(mode==='code_only'||mode==='name_only'||mode==='code_name')return identity;return identity+':'+password;}
 function parentDurationHours(){const el=document.getElementById('parent-link-duration');const n=Number(el&&el.value||24);return Number.isFinite(n)&&n>=0?Math.min(8760,Math.floor(n)):24;}
 function parentSessionCredentials(){return {p_username:String(user&&(user.username||user.full_name)||''),p_password:String(window.__dastyarSessionPassword||'')};}
 
@@ -15420,11 +15420,10 @@ window.generateParentPortalFile=async function(classId,studentId,options){
     const enabled=(document.getElementById('parent-access-enabled')||{}).checked!==false;
     if(!enabled)throw new Error('دسترسی اولیا برای این کلاس غیرفعال است.');
     const mode=parentMode(),passwordMap=getPasswordMap();
-    if(mode==='code_only'||mode==='name_only')throw new Error('برای روش فایل رمزگذاری‌شده، ورود باید همراه رمز اختصاصی باشد؛ حالت ورود فقط با کد یا نام برای بسته‌ای که به همه اعضای کلاس ارسال می‌شود کافی نیست.');
-    const missing=students.filter(s=>!parentIdentity(s,mode)&&mode!=='password_only');
+    const missing=students.filter(s=>{if(mode==='password_only')return false;const identity=parentIdentity(s,mode);if(mode==='code_name'||mode==='code_name_password'){const parts=String(identity||'').split('|');return !parts[0]||!parts[1];}return !identity;});
     if(missing.length)throw new Error('برای '+missing.length+' دانش‌آموز اطلاعات ورود کامل نیست.');
     const packageSalt=bytesToB64u(randomBytes(16)),packageId=bytesToB64u(randomBytes(18));
-    const records=[],credentialRows=[];
+    const records=[],credentialRows=[],identityOwners=Object.create(null);
     for(let i=0;i<students.length;i++){
       const st=students[i];
       if(i===0||(i+1)%10===0||i===students.length-1){
@@ -15435,6 +15434,11 @@ window.generateParentPortalFile=async function(classId,studentId,options){
       const password=String(passwordMap[String(st.id)]);
       const identity=mode==='password_only'?password:parentIdentity(st,mode);
       const secret=parentSecret(identity,password,mode);
+      if(mode==='code_only'||mode==='name_only'||mode==='code_name'){
+        const identityKey=String(identity);
+        if(identityOwners[identityKey])throw new Error('روش ورود انتخاب‌شده برای دو دانش‌آموز یکسان است؛ برای دانش‌آموزان هم‌نام یا دارای کد تکراری، روش همراه رمز یا کد+نام را انتخاب کنید.');
+        identityOwners[identityKey]=String(st.id);
+      }
       const payload={
         student:safeParentStudent(st),
         updated_at:new Date().toISOString(),

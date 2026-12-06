@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v58-20261206-parent-page-cache1';
+const CACHE = 'dastyar-shell-v59-20261206-parent-login-modes';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
