@@ -4,4 +4,4 @@ revoke all on function public.get_teacher_parent_link_permission(text,text) from
 grant execute on function public.get_teacher_parent_link_permission(text,text) to anon, authenticated;
 
 grant execute on function public.set_teacher_parent_portal_methods(text,text,text[]) to public;
-grant execute on function public.set_teacher_parent_portal_methods(text,text[]) to anon, authenticated;
+grant execute on function public.set_teacher_parent_portal_methods(text,text,text[]) to anon, authenticated;
