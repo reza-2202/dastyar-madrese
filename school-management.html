@@ -263,6 +263,23 @@ $('restoreFile').addEventListener('change',async function(){
  }catch(e){status('restorePreview','فایل قابل استفاده نیست: '+(e.message||e));$('restoreBtn').disabled=true;}
 });
 $('safetyAck').addEventListener('change',()=>{$('restoreBtn').disabled=!loadedBackup||!$('safetyAck').checked;});
+async function restoreUsersPreservingPasswords(errors,done){
+ const saved=Array.isArray(loadedBackup&&loadedBackup.tables&&loadedBackup.tables.sa_users)?loadedBackup.tables.sa_users:[];
+ if(!saved.length)return;
+ const existing=await sb.from('sa_users').select('id').range(0,999);
+ if(existing.error){errors.push('حساب‌های کاربران: '+existing.error.message);return;}
+ const ids=new Set((existing.data||[]).map(x=>String(x.id)));
+ const updates=saved.filter(x=>x&&x.id!=null&&ids.has(String(x.id))).map(x=>{
+  const row=Object.assign({},x);delete row.password;return row;
+ });
+ const missing=saved.filter(x=>x&&x.id!=null&&!ids.has(String(x.id)));
+ for(let i=0;i<updates.length;i+=50){
+  const r=await sb.from('sa_users').upsert(updates.slice(i,i+50),{onConflict:'id'});
+  if(r.error){errors.push('به‌روزرسانی مشخصات حساب‌ها: '+r.error.message);break;}
+ }
+ done.push('مشخصات حساب‌های موجود: '+updates.length+' (رمزها حفظ شدند)');
+ if(missing.length)errors.push('تعداد '+missing.length+' حساب جدید در سرور وجود نداشت؛ به دلیل نبود رمز در فایل، این حساب‌ها خودکار ساخته نشدند و باید مدیر آن‌ها را دوباره ایجاد کند.');
+}
 function mergeSnapshotRows(current,incoming){
  if(!Array.isArray(incoming))return current;
  const old=Array.isArray(current)?current:[];
@@ -404,10 +421,11 @@ async function restoreBackup(){
    }
    if(!errors.some(x=>x.startsWith('جدول '+table+':')))done.push(table+': '+rows.length+' رکورد');
   }
+  await restoreUsersPreservingPasswords(errors,done);
   await restoreLocalPackage(loadedBackup.local||{},errors,done);
   status('restoreStatus','بازیابی ادغامی پایان یافت.\nموفق: '+done.length+' بخش\n'+done.join('\n')+
    (errors.length?'\n\nموارد ناموفق (قابل بررسی و تلاش مجدد):\n- '+errors.join('\n- '):'\nخطایی گزارش نشد.')+
-   '\n\nرمز کاربران و توکن‌های محرمانه بازیابی نشده‌اند. برای حساب‌های موجود، رمز فعلی حفظ می‌شود. صف‌های آفلاین و فایل‌های ورودی محلی نیز در صورت امکان به حافظه همین گوشی بازگردانده شدند.');
+   '\n\nرمز کاربران و توکن‌های محرمانه بازیابی نشده‌اند. مشخصات حساب‌های موجود به‌روزرسانی و رمز فعلی حفظ می‌شود؛ حساب‌های جدید بدون رمز ساخته نمی‌شوند. صف‌های آفلاین و فایل‌های ورودی محلی نیز در صورت امکان به حافظه همین گوشی بازگردانده شدند.');
  }finally{$('restoreBtn').disabled=!loadedBackup||!$('safetyAck').checked;}
 }
 $('restoreBtn').addEventListener('click',()=>restoreBackup().catch(e=>status('restoreStatus','بازیابی متوقف شد: '+(e.message||e))));
