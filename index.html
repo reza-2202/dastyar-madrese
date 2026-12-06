@@ -15420,7 +15420,7 @@ window.generateParentPortalFile=async function(classId,studentId,options){
     const enabled=(document.getElementById('parent-access-enabled')||{}).checked!==false;
     if(!enabled)throw new Error('دسترسی اولیا برای این کلاس غیرفعال است.');
     const mode=parentMode(),passwordMap=getPasswordMap();
-    const missing=students.filter(s=>!parentIdentity(s,mode)&&mode!=='password_only');
+    const missing=students.filter(s=>{if(mode==='password_only')return false;const identity=parentIdentity(s,mode);if(mode==='code_name'||mode==='code_name_password'){const parts=String(identity||'').split('|');return !parts[0]||!parts[1];}return !identity;});
     if(missing.length)throw new Error('برای '+missing.length+' دانش‌آموز اطلاعات ورود کامل نیست.');
     const packageSalt=bytesToB64u(randomBytes(16)),packageId=bytesToB64u(randomBytes(18));
     const records=[],credentialRows=[],identityOwners=Object.create(null);
