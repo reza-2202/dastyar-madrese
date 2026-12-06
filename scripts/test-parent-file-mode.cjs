@@ -36,6 +36,7 @@ assert.ok(builder.includes('localRows.homework_feedback'));
 assert.ok(!builder.includes('reloadAll('), 'file builder must not reload from server');
 assert.ok(!builder.includes('sb.rpc('), 'file builder must not call Supabase RPC');
 assert.ok(!builder.includes('fetch('), 'file builder must not fetch network data');
+assert.ok(!builder.includes("packageSalt+'|'+mode+'|'+identity"), 'file package must not expose an identity-only lookup hash');
 
 assert.ok(index.includes('DastyarOffline.pending()'));
 assert.ok(index.includes('sa_class_homework_feedback'));
@@ -45,6 +46,13 @@ assert.ok(index.includes('set_teacher_parent_portal_methods'));
 assert.ok(index.includes('parent-method-supabase'));
 assert.ok(index.includes('parent-method-file'));
 assert.ok(index.includes('آروان یا جایگزین'));
+const dispatcher = section(index, 'window.generateParentPortalLink=async function', 'window.refreshParentPortalPackageAfterFollowup=async function');
+assert.ok(dispatcher.indexOf("if(deliveryMethod==='file')") < dispatcher.indexOf('publish_parent_portal_package'), 'file method must branch before the legacy Supabase publish path');
+assert.ok(dispatcher.includes('await reloadAll()'), 'legacy Supabase path must remain unchanged');
+const share = section(index, 'window.shareParentPortalFile=async function', 'window.generateParentPortalLink=async function');
+assert.ok(share.includes('navigator.share({files:[item.file]'));
+assert.ok(share.includes('text:\'لینک صفحه ورود والدین: '+item.link'));
+assert.ok(share.includes('window.downloadParentPortalFile()'), 'unsupported share sheet must retain file download fallback');
 assert.ok(index.includes('بعداً'));
 
 const importer = section(parents, 'async function importParentPackageFile(file){', 'async function doLogin(){');
