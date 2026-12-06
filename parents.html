@@ -67,8 +67,8 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     <div id="login-fields" style="display:none">
       <label id="id-label">شناسه ورود</label>
       <input id="identity" autocomplete="username"/>
-      <label>رمز اختصاصی</label>
-      <input id="password" type="password" autocomplete="current-password" dir="ltr"/>
+      <div id="combined-identity-fields" style="display:none"><label for="identity-code">کد دانش‌آموزی</label><input id="identity-code" inputmode="numeric" autocomplete="off"/><label for="identity-name">نام و نام خانوادگی</label><input id="identity-name" autocomplete="name"/></div>
+      <div id="password-field"><label>رمز اختصاصی</label><input id="password" type="password" autocomplete="current-password" dir="ltr"/></div>
       <button type="button" id="btn-login">ورود به پرونده</button>
       <div class="err" id="err"></div>
       <p class="meta" style="margin-top:12px">رمز را فقط از معلم یا مدرسه دریافت کنید.</p>
@@ -120,8 +120,13 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     var mode=pkg.login_mode||"code_password";
     $("pkg-meta").innerHTML="مدرسه: <b>"+(pkg.school||"—")+"</b><br>کلاس: <b>"+(pkg.class_name||"—")+"</b><br>روش ورود: <span class=\"badge\">"+mode+"</span>"+(fileMode?"<br><span class=\"badge\">نسخه ذخیره‌شده روی همین گوشی — بدون دریافت از سرور</span>":"");
     var idLabel="شناسه ورود";
+    var combined=mode==="code_name"||mode==="code_name_password";
     if(mode==="code_only"||mode==="code_password")idLabel="کد دانش‌آموزی / کد ملی";
     if(mode==="name_only"||mode==="name_password")idLabel="نام و نام خانوادگی دانش‌آموز";
+    if(combined){$("identity").style.display="none";$("id-label").style.display="none";$("combined-identity-fields").style.display="block";}
+    else{$("identity").style.display="block";$("id-label").style.display="block";$("combined-identity-fields").style.display="none";}
+    var needsPassword=mode==="password_only"||mode==="code_password"||mode==="name_password"||mode==="code_name_password";
+    $("password-field").style.display=needsPassword?"block":"none";
     if(mode==="password_only"){$("identity").style.display="none";$("id-label").style.display="none";}
     $("id-label").textContent=idLabel;
     $("login-fields").style.display="block";
@@ -169,6 +174,7 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     if(mode==="name_only"||mode==="name_password") return s.replace(/[\s\u200c]+/g," ").toLowerCase();
     return s;
   }
+  function normName(raw){return String(raw||"").trim().replace(/[\s\u200c]+/g," ").toLowerCase();}
   async function rpc(name, args){
     var res=await fetch(SB_URL.replace(/\/$/,"")+"/rest/v1/rpc/"+name, {
       method:"POST",
@@ -282,11 +288,12 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     clearErr();
     if(!pkg){ showErr("بسته پرونده آماده نیست"); return; }
     var mode=pkg.login_mode||"code_password";
-    var identity=normIdentity($("identity").value, mode);
+    var combined=mode==="code_name"||mode==="code_name_password";
+    var identity=combined?(digits($("identity-code").value)+"|"+normName($("identity-name").value)):normIdentity($("identity").value, mode);
     var password=String($("password").value||"");
-    if(mode!=="password_only" && !identity){ showErr("شناسه ورود را وارد کنید"); return; }
-    if((mode==="password_only"||mode==="code_password"||mode==="name_password") && !password){ showErr("رمز اختصاصی را وارد کنید"); return; }
-    if(mode==="code_only"||mode==="name_only") password="";
+    if(mode!=="password_only" && (!identity||identity==="|"||(combined&&(!identity.split("|")[0]||!identity.split("|")[1])))){ showErr("اطلاعات شناسایی دانش‌آموز را کامل وارد کنید"); return; }
+    if((mode==="password_only"||mode==="code_password"||mode==="name_password"||mode==="code_name_password") && !password){ showErr("رمز اختصاصی را وارد کنید"); return; }
+    if(mode==="code_only"||mode==="name_only"||mode==="code_name") password="";
     try{
       var secret=parentSecret(identity, password, mode);
       var loginIdentity=mode==="password_only"?password:identity;
