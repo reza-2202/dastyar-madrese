@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 const index = fs.readFileSync('index.html', 'utf8');
 const parents = fs.readFileSync('parents.html', 'utf8');
-const migration = fs.readFileSync('supabase/migrations/20261206010000_parent_portal_delivery_methods.sql', 'utf8');
+const migration = fs.readFileSync('supabase/migrations/20261206062137_parent_portal_delivery_methods.sql', 'utf8');
 
 function section(source, start, end) {
   const a = source.indexOf(start);
