@@ -54,7 +54,7 @@ table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}th,td{
 </section>
 <section id="tab-year" class="hidden">
 <h2>ساخت طرح سال تحصیلی جدید</h2>
-<p class="muted">این بخش اطلاعات کلاس‌ها و دانش‌آموزان را از فایل پشتیبان می‌خواند و انتقال پایه‌ها را پیش‌نمایش می‌کند. در این نسخه فقط طرح و فایل دستور انتقال ساخته می‌شود؛ اجرای تغییرات روی سرور تا تکمیل سازوکار آرشیو و آزمون بازگشت‌پذیری قفل است.</p>
+<p class="muted">این بخش اطلاعات کلاس‌ها و دانش‌آموزان را از فایل پشتیبان می‌خواند و انتقال پایه‌ها را پیش‌نمایش می‌کند. فعلاً فقط دستورهای انتقال پایه تحلیل می‌شوند؛ تغییر معلم، ثبت دانش‌آموز جدید یا سایر اصلاحات متنی برای بررسی نگهداری می‌شوند. اجرای تغییرات روی سرور تا تکمیل سازوکار آرشیو و آزمون بازگشت‌پذیری قفل است.</p>
 <label for="newYear">سال تحصیلی جدید</label><input id="newYear" placeholder="مثلاً ۱۴۰۶–۱۴۰۷">
 <label for="yearInstructions">دستورهای مدیر (متنی)</label>
 <textarea id="yearInstructions">دانش‌آموزان کلاس اول به کلاس دوم منتقل شوند.
@@ -318,10 +318,10 @@ async function previewYear(){
   const g=gradeOf(c);if(!g)continue;
   const next=parsed.gradeMap[g]||0;
   const count=students.filter(s=>String(s.class_id)===String(c.id)).length;
-  rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:next,students:count,action:next?'انتقال به پایه '+next:'بررسی دستی'});
+  rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:next,students:count,action:next?'انتقال به پایه '+next:(parsed.graduates.includes(g)?'فارغ‌التحصیلی و خروج از فهرست فعال':'بررسی دستی')});
  }
  const promoted=rows.filter(x=>x.next_grade).reduce((n,x)=>n+x.students,0);
- const graduated=rows.filter(x=>x.grade===6).reduce((n,x)=>n+x.students,0);
+ const graduated=parsed.graduates.includes(6)?rows.filter(x=>x.grade===6).reduce((n,x)=>n+x.students,0):0;
  yearPlan={
   format:'dastyar-academic-year-plan',version:1,created_at:new Date().toISOString(),
   source_backup_created_at:data.created_at||null,new_academic_year:$('newYear').value.trim(),
