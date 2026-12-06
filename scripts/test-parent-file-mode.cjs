@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const index = fs.readFileSync('index.html', 'utf8');
 const parents = fs.readFileSync('parents.html', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261206062137_parent_portal_delivery_methods.sql', 'utf8');
+const privilegeMigration = fs.readFileSync('supabase/migrations/20261206110000_restrict_parent_portal_methods_rpc.sql', 'utf8');
 
 function section(source, start, end) {
   const a = source.indexOf(start);
@@ -113,6 +114,8 @@ assert.ok(parents.includes('if(!rec&&!fileMode)'), 'legacy Supabase login fallba
 assert.ok(migration.includes("allowed_methods text[] not null default array['supabase']"));
 assert.ok(migration.includes('set_teacher_parent_portal_methods'));
 assert.ok(migration.includes("'supabase','file','storage'"));
+assert.ok(privilegeMigration.includes('revoke all on function public.set_teacher_parent_portal_methods(text,text,text[]) from public;'));
+assert.ok(privilegeMigration.includes('grant execute on function public.set_teacher_parent_portal_methods(text,text,text[]) to anon, authenticated;'));
 
 console.log('Parent file delivery checks passed: local-only package build, validated import, mismatch/expiry rejection, IndexedDB cache, existing login compatibility, and manager-controlled method list.');
 })().catch(function(error){ console.error(error); process.exitCode = 1; });
