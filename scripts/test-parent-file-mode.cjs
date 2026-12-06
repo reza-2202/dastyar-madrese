@@ -20,6 +20,8 @@ assert.ok(builder.includes('new Blob([JSON.stringify(wrapper)]'));
 assert.ok(builder.includes("format:'dastyar_parent_portal_file'"));
 assert.ok(builder.includes('crypto.subtle.encrypt'));
 assert.ok(builder.includes('package_id:packageId'));
+assert.ok(builder.includes("packageSalt+'|'+mode+'|'+secret"), 'file login index must be keyed by the student password');
+assert.ok(builder.includes('blob.size>50*1024*1024'), 'builder must enforce the same maximum size as the importer');
 assert.ok(builder.includes("mode==='code_only'||mode==='name_only'"));
 
 assert.ok(builder.includes('await collectParentPortalLocalRows()'));
@@ -105,6 +107,8 @@ assert.ok(parents.includes('navigator.serviceWorker.register("./sw.js"'));
 
 assert.ok(parents.includes('btn-load-file'));
 assert.ok(parents.includes('loginIdentity=mode==="password_only"?password:identity'));
+assert.ok(parents.includes('var loginProof=fileMode?secret:loginIdentity;'), 'file login must verify with the password-bound proof');
+assert.ok(parents.includes('if(!rec&&!fileMode)'), 'legacy Supabase login fallback must remain isolated from file mode');
 
 assert.ok(migration.includes("allowed_methods text[] not null default array['supabase']"));
 assert.ok(migration.includes('set_teacher_parent_portal_methods'));
