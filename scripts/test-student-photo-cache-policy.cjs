@@ -25,7 +25,7 @@ const photoUiEnd = source.indexOf('function shouldReplaceStudentPhotoUrl', photo
 const photoUi = source.slice(photoUiStart, photoUiEnd);
 assert(photoUi.split('ensureStudentPhotosFromServer(true,id)').length - 1 === 2, 'Image load failures must request a recovery refresh.');
 assert(photoUi.includes("if(img.getAttribute('src')!==src)img.setAttribute('src',src)"), 'Visible images should only receive a changed URL.');
-assert(source.includes('refreshStudentPhotosFromServer(false,false,changedPhotoIds)'), 'Incremental photo-path changes must request only the changed student photo IDs.');
+assert(source.includes('refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500))'), 'Incremental photo-path changes must request only the changed student photo IDs.');
 assert(source.includes("studentPhotoJson('list',targeted?{student_ids:targetIds}:{})"), 'Photo refresh must send targeted IDs to the Edge Function when available.');
 assert(!source.includes('!!forceRefresh,forceStudentId'), 'Photo refresh must not reference the previously undefined forceStudentId variable.');
 assert(source.includes('refreshStudentPhotosFromServer(false,!!force,targetId?[targetId]:null)'), 'Image failure recovery must refresh only the affected student.');
