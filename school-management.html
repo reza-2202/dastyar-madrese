@@ -481,7 +481,8 @@ async function previewYear(){
  if(data.format!=='dastyar-school-full-backup'||!data.tables)throw Error('فایل پشتیبان معتبر نیست.');
  const classes=data.tables.sa_classes||[],students=data.tables.sa_students||[];
  if(!classes.length||!students.length)throw Error('فایل پشتیبان باید کلاس‌ها و دانش‌آموزان را داشته باشد.');
- if(!$('currentYear').value.trim()&&data.academic_year)$('currentYear').value=String(data.academic_year);\n const currentYear=$('currentYear').value.trim(),newYear=$('newYear').value.trim();
+ if(!$('currentYear').value.trim()&&data.academic_year)$('currentYear').value=String(data.academic_year);
+ const currentYear=$('currentYear').value.trim(),newYear=$('newYear').value.trim();
  const parsed=parseYearInstructions($('yearInstructions').value);
  const rows=[],newClasses=[],studentClassMap={},graduates=[];
  const mappedOldClassIds=new Set();
