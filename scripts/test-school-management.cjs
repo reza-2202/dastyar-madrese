@@ -31,6 +31,10 @@ assert.ok(html.includes('هیچ رکوردی از سرور حذف نمی‌شو�
 assert.ok(!/\.from\([^)]*\)\.delete\s*\(/.test(scripts[0][2]), 'restore must not issue table deletes');
 assert.ok(!/\.from\([^)]*\)\.delete\s*\(/.test(scripts[0][2]), 'workspace must not issue destructive table deletes');
 assert.ok(html.includes('downloadYearPlanBtn'), 'year transfer plan should be downloadable');
+assert.ok(html.includes('applyYearBtn'), 'year rollover apply control should exist');
+assert.ok(html.includes('teacherSyncAck'), 'year rollover must require teacher offline-sync acknowledgement');
+assert.ok(html.includes("sb.rpc('sa_rollover_school_year'"), 'year rollover must call the atomic archive-first RPC');
+assert.ok(html.includes("sb.rpc('sa_list_academic_year_archives'"), 'manager must be able to list prior-year archives');
 assert.ok(html.includes('/functions/v1/restore-shared-inbox'), 'shared inbox restore must use the manager-only server endpoint');
 assert.ok(restoreFunction.includes('data.role !== "manager"'), 'shared inbox restore endpoint must authenticate the manager token');
 assert.ok(restoreFunction.includes('admin.storage.from(BUCKET).upload'), 'shared inbox restore must upload through the private storage service');
