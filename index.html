@@ -15316,7 +15316,7 @@ function syncParentPortalMethodSelector(isAdmin){
   if(current)select.value=current;
   wrap.style.display=available.length>1?'block':'none';
   select.disabled=available.length===0;
-  if(hint)hint.textContent=select.value==='file'?'پرونده فقط از داده‌های محلی ساخته می‌شود؛ فایل را همراه همین لینک در گروه شاد ارسال کنید. والد فایل را یک‌بار انتخاب می‌کند. برای این روش، ورود باید با رمز اختصاصی دانش‌آموز همراه باشد.':'بسته طبق روش فعلی در Supabase منتشر می‌شود و مشاهده والدین به سرور وابسته است.';
+  if(hint)hint.textContent=!available.length?'مدیر هنوز هیچ روشی را برای معلمان فعال نکرده است.':(select.value==='file'?'پرونده فقط از داده‌های محلی ساخته می‌شود؛ فایل را همراه همین لینک در گروه شاد ارسال کنید. والد فایل را یک‌بار انتخاب می‌کند. برای این روش، ورود باید با رمز اختصاصی دانش‌آموز همراه باشد.':'بسته طبق روش فعلی در Supabase منتشر می‌شود و مشاهده والدین به سرور وابسته است.');
   if(btn&&available.length===0&&!isAdmin){btn.disabled=true;btn.title='مدیر هنوز روشی را برای معلمان فعال نکرده است';}
   else if(btn&&(!isAdmin&&!window.isTeacherParentLinkAllowed())){btn.disabled=true;btn.title='صدور لینک توسط مدیر غیرفعال است';}
   else if(btn){btn.disabled=false;btn.title='';}
