@@ -248,11 +248,13 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     if(mode==="code_only"||mode==="name_only") password="";
     try{
       var secret=parentSecret(identity, password, mode);
-      var loginHash=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+identity);
+      var loginIdentity=mode==="password_only"?password:identity;
+      var loginHash=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+loginIdentity);
       var rec=null;
       (pkg.records||[]).forEach(function(r){ if(String(r.login_hash)===String(loginHash)) rec=r; });
       if(!rec){
-        var alt=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+String($("identity").value||"").trim());
+        var altIdentity=mode==="password_only"?password:String($("identity").value||"").trim();
+        var alt=await shaHex(String(pkg.package_salt||"")+"|"+mode+"|"+altIdentity);
         (pkg.records||[]).forEach(function(r){ if(String(r.login_hash)===String(alt)) rec=r; });
       }
       if(!rec){ showErr("شناسه یا رمز نادرست است"); return; }
