@@ -31,6 +31,16 @@ assert(migration.includes('AFTER INSERT ON public.sa_sync_changes'), 'Only commi
 assert(migration.includes('GREATEST(public.sa_sync_pulse.seq, EXCLUDED.seq)'), 'Out-of-order pulse updates must never move the cursor backwards');
 assert(migration.includes('ALTER PUBLICATION supabase_realtime ADD TABLE public.sa_sync_pulse'), 'Supabase Realtime publication must include the pulse table');
 assert(!migration.includes('GRANT SELECT ON TABLE public.sa_sync_changes'), 'Change-log identifiers and class scopes must not be exposed through table grants');
+const dashboardDelta = section(html, 'async function refreshDashboardEvaluationDisciplineCache(force){', '// مدیر در زمان باز بودن برنامه');
+assert.ok(dashboardDelta.includes('window.__dastyarDeltaSyncNow()'), 'dashboard evaluation/discipline refresh must use incremental sync');
+assert.ok(!dashboardDelta.includes("sb.from('sa_evaluations').select('*')"), 'dashboard must not reread all evaluation rows');
+assert.ok(!dashboardDelta.includes("sb.from('sa_discipline').select('*')"), 'dashboard must not reread all discipline rows');
+const managerQaDelta = section(html, 'async function refreshAdminQaAfterTeacherSync(force){', '// دریافت تغییرات این جدول‌ها');
+assert.ok(managerQaDelta.includes('window.__dastyarDeltaSyncNow()'), 'manager Realtime QA refresh must use incremental sync');
+assert.ok(!managerQaDelta.includes("sb.from('sa_activities').select('*')"), 'manager Realtime must not reread all activity rows');
+assert.ok(!managerQaDelta.includes("sb.from('sa_evaluations').select('*')"), 'manager Realtime must not reread all evaluation rows');
+assert.ok(!managerQaDelta.includes("sb.from('sa_discipline').select('*')"), 'manager Realtime must not reread all discipline rows');
+
 
 async function main() {
   assert(process.env.PG_URL, 'PG_URL is required for the isolated PostgreSQL migration test');
