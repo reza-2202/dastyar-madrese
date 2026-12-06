@@ -117,7 +117,18 @@ async function readTable(table){
  return all;
 }
 function openLocalDb(){
- return new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_offline_db');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('حافظه محلی باز نشد'));});
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('dastyar_offline_db',3);
+  req.onupgradeneeded=()=>{
+   const db=req.result;
+   if(!db.objectStoreNames.contains('queue'))db.createObjectStore('queue',{keyPath:'qid',autoIncrement:true});
+   if(!db.objectStoreNames.contains('sync_queue'))db.createObjectStore('sync_queue',{keyPath:'qid',autoIncrement:true});
+   if(!db.objectStoreNames.contains('responses'))db.createObjectStore('responses',{keyPath:'key'});
+   if(!db.objectStoreNames.contains('pending_documents'))db.createObjectStore('pending_documents',{keyPath:'id'});
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||Error('حافظه محلی باز نشد'));
+ });
 }
 function readStore(db,name){
  return new Promise((resolve,reject)=>{if(!db.objectStoreNames.contains(name)){resolve([]);return;}const req=db.transaction(name,'readonly').objectStore(name).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
@@ -284,7 +295,7 @@ async function restoreLocalPackage(local,errors,done){
    const incoming=Array.isArray(local.stores&&local.stores[name])?local.stores[name]:[];
    if(!incoming.length||!db.objectStoreNames.contains(name))continue;
    const existing=await readStore(db,name);
-   const signature=item=>JSON.stringify({table:item.table,method:item.method,filters:item.filters,payload:item.payload});
+   const signature=item=>{item=item||{};return JSON.stringify({table:item.table,method:item.method,filters:item.filters,payload:item.payload});};
    const seen=new Set(existing.map(signature));
    await new Promise((resolve,reject)=>{
     const tx=db.transaction(name,'readwrite'),store=tx.objectStore(name);
