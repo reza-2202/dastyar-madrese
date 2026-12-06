@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#155e75">
+<title>مدیریت پشتیبان و سال تحصیلی مدرسه</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172033;font-family:Tahoma,Arial,sans-serif;line-height:1.9}
+main{max-width:900px;margin:20px auto;padding:14px}.card{background:#fff;border:1px solid #dbe3ee;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 6px 24px #1720330b}
+h1{font-size:1.25rem;margin:0 0 8px}h2{font-size:1.05rem;margin:0 0 8px}.muted{color:#64748b;font-size:.88rem}.warning{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:12px;padding:12px;font-size:.85rem}
+label{display:block;font-weight:700;font-size:.86rem;margin:8px 0 4px}input,textarea{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:11px;font:inherit;background:#fff}textarea{min-height:145px;resize:vertical}
+button{border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer;background:#0e7490;color:white}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#e2e8f0;color:#1e293b}.danger{background:#b91c1c}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:170px}.status{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-top:12px;font-size:.84rem;min-height:42px}
+.hidden{display:none!important}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button{background:#e2e8f0;color:#334155}.tabs button.active{background:#0e7490;color:white}.pill{display:inline-block;background:#e0f2fe;color:#075985;border-radius:30px;padding:2px 9px;font-size:.75rem}
+table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}th,td{border:1px solid #e2e8f0;padding:7px;text-align:right}th{background:#f1f5f9}.good{color:#166534}.bad{color:#b91c1c}
+</style>
+</head>
+<body>
+<main>
+<section class="card">
+<h1>📦 مدیریت پشتیبان و سال تحصیلی مدرسه</h1>
+<p class="muted">ویژه مدیر مدرسه — عملیات سرور فقط با درخواست دستی مدیر اجرا می‌شود.</p>
+<div class="warning">فایل پشتیبان حاوی اطلاعات محرمانه دانش‌آموزان است. آن را در فضای امن نگهداری کنید. رمزها، توکن‌های دسترسی و کلیدهای محرمانه عمداً در فایل قرار نمی‌گیرند. این ابزار بدون تأیید شما هیچ داده‌ای را حذف نمی‌کند.</div>
+</section>
+<section class="card" id="loginCard">
+<h2>ورود مدیر</h2>
+<p class="muted">برای دسترسی به پشتیبان کامل، نام کاربری و رمز مدیر را وارد کنید. ورود معلم پذیرفته نمی‌شود.</p>
+<div class="row"><div><label for="username">نام کاربری مدیر</label><input id="username" autocomplete="username"></div><div><label for="password">رمز عبور مدیر</label><input id="password" type="password" autocomplete="current-password"></div></div>
+<button id="loginBtn">تأیید هویت مدیر</button>
+<div class="status" id="loginStatus">برای شروع، ورود مدیر لازم است.</div>
+</section>
+<section class="card hidden" id="workspace">
+<div class="row" style="align-items:center"><div><h2 id="managerLabel">پنل مدیریت</h2><span class="pill">دسترسی مدیر تأیید شد</span></div><div style="text-align:left"><button class="secondary" id="logoutBtn">خروج از این بخش</button></div></div>
+<div class="tabs">
+<button class="active" data-tab="backup">پشتیبان کامل</button>
+<button data-tab="restore">بازیابی</button>
+<button data-tab="year">آماده‌سازی سال جدید</button>
+<button data-tab="archives">آرشیو سال‌ها</button>
+</div>
+<section id="tab-backup">
+<h2>تهیه پشتیبان از اطلاعات سرور و حافظه محلی</h2>
+<p class="muted">این عملیات فقط با زدن دکمه اجرا می‌شود. داده‌ها صفحه‌بندی می‌شوند تا محدودیت تعداد رکورد باعث ناقص‌شدن خروجی نشود.</p>
+<button id="backupBtn">⬇️ بررسی و دریافت پشتیبان مدرسه</button>
+<div class="status" id="backupStatus">هنوز درخواستی اجرا نشده است.</div>
+</section>
+<section id="tab-restore" class="hidden">
+<h2>بازیابی اطلاعات از فایل</h2>
+<p class="muted">بازیابی فعلی از نوع «ادغام ایمن» است: رکوردهای موجود با شناسه یکسان به‌روزرسانی و رکوردهای موجود در فایل اضافه می‌شوند؛ هیچ رکوردی از سرور حذف نمی‌شود.</p>
+<label for="restoreFile">انتخاب فایل پشتیبان JSON</label><input id="restoreFile" type="file" accept=".json,application/json">
+<div class="status" id="restorePreview">فایلی انتخاب نشده است.</div>
+<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="safetyAck" type="checkbox" style="width:auto;margin-top:6px"> تأیید می‌کنم پیش از بازیابی، یک پشتیبان جدید از وضعیت فعلی مدرسه تهیه و در محل امن ذخیره کرده‌ام.</label>
+<button id="restoreBtn" disabled>♻️ شروع بازیابی ادغامی</button>
+<div class="status" id="restoreStatus">بازیابی تا زمان انتخاب فایل و تأیید پشتیبان ایمنی غیرفعال است.</div>
+</section>
+<section id="tab-year" class="hidden">
+<h2>ساخت سال تحصیلی جدید</h2>
+<p class="muted">ابتدا یک پشتیبان کامل و تازه بگیرید. برنامه سوابق سال گذشته را در آرشیو نگه می‌دارد، کلاس‌های تازه می‌سازد و دانش‌آموزان را با همان شناسه به پایه بعد منتقل می‌کند. دستورهای متنی فعلاً برای انتقال پایه‌ها و فارغ‌التحصیلی تحلیل می‌شوند؛ تغییر معلم یا استثناهای فردی باید در پیش‌نمایش بررسی شوند.</p>
+<div class="warning">نکته حیاتی: صف‌های آفلاین گوشی‌های معلمان از گوشی مدیر قابل خواندن نیستند. پیش از انتقال، همه معلمان باید آنلاین شوند و ثبت‌هایشان همگام شود؛ یا فایل‌های آفلاینشان وارد برنامه شود. در غیر این صورت ممکن است ثبت‌های سال قبل بعداً وارد سال جدید شوند.</div>
+<label for="currentYear">سال تحصیلی جاری</label><input id="currentYear" placeholder="مثلاً ۱۴۰۵–۱۴۰۶">
+<label for="newYear">سال تحصیلی جدید</label><input id="newYear" placeholder="مثلاً ۱۴۰۶–۱۴۰۷">
+<label for="yearInstructions">دستورهای مدیر (متنی)</label>
+<textarea id="yearInstructions">دانش‌آموزان کلاس اول به کلاس دوم منتقل شوند.
+دانش‌آموزان کلاس دوم به کلاس سوم منتقل شوند.
+دانش‌آموزان کلاس سوم به کلاس چهارم منتقل شوند.
+دانش‌آموزان کلاس چهارم به کلاس پنجم منتقل شوند.
+دانش‌آموزان کلاس پنجم به کلاس ششم منتقل شوند.
+دانش‌آموزان کلاس ششم فارغ‌التحصیل شوند.
+سوابق سال گذشته حفظ و برای سال جدید ثبت‌های روزانه از ابتدا آغاز شوند.</textarea>
+<label for="yearBackupFile">فایل پشتیبان کامل و تازه مبنای انتقال (حداکثر ۲۴ ساعت قبل)</label><input id="yearBackupFile" type="file" accept=".json,application/json">
+<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="teacherSyncAck" type="checkbox" style="width:auto;margin-top:6px"> تأیید می‌کنم همه معلمان ثبت‌های آفلاین خود را همگام کرده‌اند یا فایل‌هایشان وارد برنامه شده است.</label>
+<div class="row"><button id="previewYearBtn">نمایش پیش‌نمایش انتقال</button><button class="secondary" id="downloadYearPlanBtn" disabled>دریافت فایل طرح سال جدید</button></div>
+<button id="applyYearBtn" class="danger" disabled>اعمال انتقال و شروع سال تحصیلی جدید</button>
+<div class="status" id="yearStatus">برای پیش‌نمایش، فایل پشتیبان را انتخاب کنید.</div>
+</section>
+<section id="tab-archives" class="hidden">
+<h2>آرشیو سال‌های تحصیلی</h2>
+<p class="muted">آرشیوهای ثبت‌شده در سرور را ببینید و نسخه JSON هر سال را برای نگهداری جداگانه دریافت کنید. آرشیو شامل اطلاعات پایگاه داده است؛ فایل‌های ذخیره‌شده در مخازن فایل مدرسه در همان پروژه باقی می‌مانند.</p>
+<button id="loadArchivesBtn">بارگذاری آرشیوها</button>
+<div class="status" id="archivesStatus">برای مشاهده آرشیوها دکمه را بزنید.</div>
+<div id="archivesList"></div>
+</section>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+const SB_URL='https://ulaxykeiusmihfvuxnxy.supabase.co';
+const SB_KEY='sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0';
+const TABLES=[
+ 'sa_users','sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies',
+ 'sa_activities','sa_evaluations','sa_documents','sa_discipline','sa_finance','sa_messages',
+ 'sa_weekly_schedules','sa_achievements','sa_student_guidance','sa_homework_tasks','sa_homework_feedback',
+ 'sa_class_homework','sa_class_homework_feedback','sa_teacher_parent_link_permission'
+];
+const RESTORE_ORDER=[
+ 'sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations',
+ 'sa_discipline','sa_finance','sa_documents','sa_messages','sa_weekly_schedules','sa_achievements',
+ 'sa_student_guidance','sa_homework_tasks','sa_homework_feedback','sa_class_homework','sa_class_homework_feedback',
+ 'sa_teacher_parent_link_permission'
+];
+const SKIP_RESTORE=new Set(['sa_users','sa_parent_portal_packages']);
+const BUCKETS=['teacher-documents','student-photos','teacher-shared-inbox'];
+const $=id=>document.getElementById(id);
+let sb=null,manager=null,managerPassword='',managerPhotoToken='',loadedBackup=null,yearPlan=null;
+const status=(id,msg)=>{$(id).textContent=String(msg||'')};
+function cleanSecrets(value){
+ if(Array.isArray(value))return value.map(cleanSecrets);
+ if(!value||typeof value!=='object')return value;
+ const out={};
+ Object.keys(value).forEach(k=>{
+  if(/password|passwd|secret|token|authorization|apikey|api_key|private.?key|access.?key|token_hash|refresh.?token|signed.?url/i.test(k))return;
+  out[k]=cleanSecrets(value[k]);
+ });
+ return out;
+}
+function bytesToBase64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(reader.error||Error('خواندن فایل ناموفق بود'));reader.readAsDataURL(blob);});}
+function base64ToBlob(b64,type){const raw=atob(b64),arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);return new Blob([arr],{type:type||'application/octet-stream'});}
+function downloadJson(name,obj){const blob=new Blob([JSON.stringify(obj)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+async function readTable(table){
+ const all=[];let from=0,pageSize=500;
+ while(true){
+  const res=await sb.from(table).select('*').range(from,from+pageSize-1);
+  if(res.error)throw Error(table+': '+res.error.message);
+  const rows=Array.isArray(res.data)?res.data:[];
+  all.push(...rows);if(rows.length<pageSize)break;from+=pageSize;
+  if(from>100000)throw Error('تعداد رکوردهای '+table+' از حد ایمنی عبور کرد.');
+ }
+ return all;
+}
+function openLocalDb(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('dastyar_offline_db',3);
+  req.onupgradeneeded=()=>{
+   const db=req.result;
+   if(!db.objectStoreNames.contains('queue'))db.createObjectStore('queue',{keyPath:'qid',autoIncrement:true});
+   if(!db.objectStoreNames.contains('sync_queue'))db.createObjectStore('sync_queue',{keyPath:'qid',autoIncrement:true});
+   if(!db.objectStoreNames.contains('responses'))db.createObjectStore('responses',{keyPath:'key'});
+   if(!db.objectStoreNames.contains('pending_documents'))db.createObjectStore('pending_documents',{keyPath:'id'});
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||Error('حافظه محلی باز نشد'));
+ });
+}
+function readStore(db,name){
+ return new Promise((resolve,reject)=>{if(!db.objectStoreNames.contains(name)){resolve([]);return;}const req=db.transaction(name,'readonly').objectStore(name).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
+}
+async function localPackage(){
+ const out={snapshot:null,stores:{},localStorage:{}};
+ try{const raw=localStorage.getItem('dastyar_school_snapshot_v1');if(raw)out.snapshot=cleanSecrets(JSON.parse(raw));}catch(e){}
+ let db=null;
+ try{db=await openLocalDb();for(const n of ['responses','queue','sync_queue','pending_documents'])out.stores[n]=cleanSecrets(await readStore(db,n));}catch(e){out.localStorage.read_warning=String(e.message||e);}finally{if(db)db.close();}
+ let inboxDb=null;
+ try{
+  inboxDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_shared_inbox_pending',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('items'))req.result.createObjectStore('items',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  const pending=await readStore(inboxDb,'items');
+  out.sharedInboxPending=await Promise.all(pending.map(async item=>{
+   const copy=cleanSecrets(item||{});
+   if(item&&item.file instanceof Blob){copy.file_data_base64=await bytesToBase64(item.file);copy.file_type=item.file.type||'application/octet-stream';copy.file_size=item.file.size||0;delete copy.file;}
+   return copy;
+  }));
+ }catch(e){out.sharedInboxPendingError=String(e.message||e);}finally{if(inboxDb)inboxDb.close();}
+ let archiveDb=null;
+ try{
+  archiveDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_school_document_archive_v1',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('documents'))req.result.createObjectStore('documents',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  out.documentArchive=cleanSecrets(await readStore(archiveDb,'documents'));
+ }catch(e){out.documentArchiveError=String(e.message||e);}finally{if(archiveDb)archiveDb.close();}
+ const safeKeys=['dastyar_manual_offline','dastyar_server_restricted_v1','dastyar_pending_attendance_v1','dastyar_deleted_qa_ids_v1','dastyar_deleted_document_ids_v1','dastyar_pending_document_deletes_v1','dastyar_documents_meta_v1','dastyar_student_photos_v1','dastyar_teacher_notices_v1','dastyar_admin_urgent_v1'];
+ safeKeys.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)out.localStorage[k]=cleanSecrets(JSON.parse(v));}catch(e){out.localStorage.read_warning=(out.localStorage.read_warning||[]).concat(k+': '+(e.message||e));}});
+ return out;
+}
+async function listBucketFiles(bucket){
+ const result=[],seen=new Set();
+ async function walk(prefix){
+  let offset=0;
+  while(true){
+   const res=await sb.storage.from(bucket).list(prefix,{limit:100,offset});
+   if(res.error)throw Error(bucket+': '+res.error.message);
+   const entries=res.data||[];if(!entries.length)break;
+   for(const item of entries){
+    if(item.name==='.'||item.name==='..')continue;
+    const path=prefix?prefix+'/'+item.name:item.name;
+    if(item.id===null){await walk(path);continue;}
+    if(seen.has(path))continue;seen.add(path);
+    const file=await sb.storage.from(bucket).download(path);
+    if(file.error)throw Error(bucket+'/'+path+': '+file.error.message);
+    result.push({path,name:item.name,mime_type:item.metadata&&item.metadata.mimetype||'application/octet-stream',size:item.metadata&&item.metadata.size||file.data.size,base64:await bytesToBase64(file.data)});
+   }
+   if(entries.length<100)break;offset+=100;
+  }
+ }
+ await walk('');
+ return result;
+}
+async function fetchEdgeJson(url,body){
+ const res=await fetch(url,{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let data={};try{data=await res.json()}catch(e){}
+ if(!res.ok||!data.ok)throw Error(data.error||('پاسخ سرویس فایل ناموفق بود: '+res.status));
+ return data;
+}
+async function getPhotoSessionToken(){
+ if(managerPhotoToken)return managerPhotoToken;
+ const r=await sb.rpc('issue_sa_student_photo_token',{p_username:String(manager.username||manager.full_name||''),p_password:managerPassword});
+ if(r.error)throw Error(r.error.message||'دریافت دسترسی امن مدیر ناموفق بود');
+ const token=String(r.data||'');if(token.length<48)throw Error('نشست امن مدیر معتبر دریافت نشد');managerPhotoToken=token;return token;
+}
+async function downloadSignedFile(url,meta){
+ const r=await fetch(url);if(!r.ok)throw Error('دریافت فایل ناموفق بود: '+r.status);
+ const blob=await r.blob();return Object.assign({},meta,{size:blob.size,base64:await bytesToBase64(blob)});
+}
+async function getPrivatePhotoFiles(){
+ const token=await getPhotoSessionToken();
+ const data=await fetchEdgeJson(SB_URL+'/functions/v1/student-photos',{action:'list',token});
+ const photos=data.photos||[];
+ return await Promise.all(photos.map(p=>downloadSignedFile(p.signed_url,{path:p.photo_path,name:String(p.student_id)+'.jpg',student_id:String(p.student_id),mime_type:'image/jpeg'})));
+}
+async function getSharedInboxFiles(){
+ let token='';try{token=localStorage.getItem('dastyar_shared_inbox_manager_token_v1')||''}catch(e){}
+ if(!token)throw Error('کد امن مدیریت صندوق فایل در این گوشی تنظیم نشده است؛ فایل‌های صندوق در این پشتیبان قرار نگرفتند.');
+ const data=await fetchEdgeJson(SB_URL+'/functions/v1/teacher-shared-inbox',{action:'list',token});
+ if((data.files||[]).length>=150)throw Error('تعداد فایل‌های صندوق به سقف ۱۵۰ مورد این سرویس رسیده است؛ خروجی کامل بودن را تأیید نمی‌کند.');
+ return await Promise.all((data.files||[]).map(f=>{const meta=Object.assign({},f);delete meta.signed_url;return downloadSignedFile(f.signed_url,{path:f.storage_path,name:f.file_name,mime_type:f.mime_type,record:cleanSecrets(meta)});}));
+}
+async function createBackup(){
+ if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به تهیه پشتیبان است.');
+ if(!navigator.onLine)throw Error('برای پشتیبان کامل، اتصال اینترنت لازم است. در حالت آفلاین فقط نسخه محلی موجود است و نباید آن را کامل تلقی کرد.');
+ await getPhotoSessionToken();
+ let academicYear=null;try{const yr=await sb.rpc('sa_get_academic_year_state',{p_token:managerPhotoToken});if(!yr.error)academicYear=yr.data||null;}catch(e){}
+ $('backupBtn').disabled=true;status('backupStatus','در حال دریافت اطلاعات سرور؛ این عملیات فقط به درخواست شما انجام شده است…');
+ const tables={},errors=[],counts={};
+ try{
+  for(let i=0;i<TABLES.length;i++){
+   const name=TABLES[i];status('backupStatus','در حال دریافت جدول '+name+' ('+(i+1)+' از '+TABLES.length+')…');
+   try{const rows=await readTable(name);tables[name]=cleanSecrets(rows);counts[name]=rows.length;}
+   catch(e){errors.push(String(e.message||e));}
+  }
+  const files={},fileErrors=[];
+  status('backupStatus','در حال دریافت فایل‌های عمومی اسناد مدرسه…');
+  try{files['teacher-documents']=await listBucketFiles('teacher-documents');}catch(e){fileErrors.push(String(e.message||e));files['teacher-documents']=[];}
+  status('backupStatus','در حال دریافت عکس‌های دانش‌آموزان با دسترسی امن مدیر…');
+  try{files['student-photos']=await getPrivatePhotoFiles();}catch(e){fileErrors.push(String(e.message||e));files['student-photos']=[];}
+  status('backupStatus','در حال دریافت فایل‌های صندوق معلمان با دسترسی مدیر…');
+  try{files['teacher-shared-inbox']=await getSharedInboxFiles();}catch(e){fileErrors.push(String(e.message||e));files['teacher-shared-inbox']=[];}
+  const local=await localPackage();
+  const totalRows=Object.values(counts).reduce((a,b)=>a+b,0);
+  const fileCount=Object.values(files).reduce((a,b)=>a+b.length,0);
+  const localComplete=!(local.localStorage&&local.localStorage.read_warning)&&!local.sharedInboxPendingError&&!local.documentArchiveError;
+  const pkg={
+   format:'dastyar-school-full-backup',format_version:1,created_at:new Date().toISOString(),academic_year:academicYear,
+   school:'دبستان شهید فتح‌الله فلاح‌پور',created_by:{username:manager.username,full_name:manager.full_name,role:'admin'},
+   coverage:{scope:'سرور مدرسه + حافظه همین گوشی مدیر',other_teacher_offline_queues:'not_accessible_from_manager_device',tables_requested:TABLES,tables_succeeded:Object.keys(tables),table_errors:errors,storage_buckets:BUCKETS,storage_errors:fileErrors,local_complete:localComplete,complete:errors.length===0&&fileErrors.length===0&&localComplete},
+   counts,total_records:totalRows,file_counts:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,v.length])),
+   exclusions:['رمز کاربران و اطلاعات احراز هویت','توکن‌های ورود و اشتراک‌گذاری و توکن‌های عکس','بسته‌های والدین و پیوندهای دارای توکن محرمانه','پروفایل‌های Supabase Auth و teacher_entries خارج از مدل ورود فعلی','سوابق عملیاتی همگام‌سازی','داده‌های خصوصی Supabase Auth'],
+   tables,files,local
+  };
+  const date=new Date().toISOString().replace(/[:.]/g,'-');
+  downloadJson('dastyar-school-backup-'+date+'.json',pkg);
+  loadedBackup=pkg;
+  const summary='پشتیبان ساخته و دانلود شد.\nرکوردهای خوانده‌شده: '+totalRows+'\nفایل‌های قابل‌دسترسی: '+fileCount+'\n'+
+   (pkg.coverage.complete?'پوشش جداول و مخازن سرور و حافظه همین گوشی موفق بود.':'هشدار: خروجی کامل نیست؛ خطاهای دسترسی وجود دارد.')+
+   'صف‌های آفلاین گوشی‌های دیگر معلمان از این دستگاه قابل دریافت نیستند.'+
+   (errors.length?'\nخطای جدول‌ها:\n- '+errors.join('\n- '):'')+
+   (fileErrors.length?'\nخطای فایل‌ها:\n- '+fileErrors.join('\n- '):'')+
+   '\nرمزها و توکن‌ها در فایل ذخیره نشده‌اند.';
+  status('backupStatus',summary);
+ }finally{$('backupBtn').disabled=false;}
+}
+function fileText(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=()=>reject(r.error);r.readAsText(file);});}
+$('restoreFile').addEventListener('change',async function(){
+ loadedBackup=null;const file=this.files&&this.files[0];if(!file){status('restorePreview','فایلی انتخاب نشده است.');$('restoreBtn').disabled=true;return;}
+ try{
+  const data=JSON.parse(await fileText(file));
+  if(data.format!=='dastyar-school-full-backup'||!data.tables||typeof data.tables!=='object')throw Error('ساختار فایل پشتیبان معتبر نیست.');
+  loadedBackup=data;
+  const lines=['فایل معتبر است.','تاریخ تهیه: '+(data.created_at||'نامشخص'),'تعداد رکوردها: '+(data.total_records||0),'وضعیت پوشش: '+(data.coverage&&data.coverage.complete?'کامل در زمان تهیه':'دارای موارد ناقص یا نیازمند بررسی'),'جدول‌های موجود: '+Object.keys(data.tables).length,'فایل‌های ذخیره‌شده: '+Object.values(data.files||{}).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0),'توجه: بازیابی ادغامی است و هیچ رکوردی را حذف نمی‌کند. صف‌های آفلاین، اسناد در انتظار ارسال و آرشیو محلی روی همین گوشی نیز بازیابی می‌شوند. صف‌های ذخیره‌نشده در گوشی سایر معلمان باید جداگانه همگام یا وارد شوند.'];
+  status('restorePreview',lines.join('\n'));$('restoreBtn').disabled=!$('safetyAck').checked;
+ }catch(e){status('restorePreview','فایل قابل استفاده نیست: '+(e.message||e));$('restoreBtn').disabled=true;}
+});
+$('safetyAck').addEventListener('change',()=>{$('restoreBtn').disabled=!loadedBackup||!$('safetyAck').checked;});
+async function restoreUsersPreservingPasswords(errors,done){
+ const saved=Array.isArray(loadedBackup&&loadedBackup.tables&&loadedBackup.tables.sa_users)?loadedBackup.tables.sa_users:[];
+ if(!saved.length)return;
+ const existing=await sb.from('sa_users').select('id').range(0,999);
+ if(existing.error){errors.push('حساب‌های کاربران: '+existing.error.message);return;}
+ const ids=new Set((existing.data||[]).map(x=>String(x.id)));
+ const updates=saved.filter(x=>x&&x.id!=null&&ids.has(String(x.id)));
+ const missing=saved.filter(x=>x&&x.id!=null&&!ids.has(String(x.id)));
+ let updated=0;
+ for(const x of updates){
+  const row=Object.assign({},x),id=row.id;delete row.id;delete row.password;
+  const r=await sb.from('sa_users').update(row).eq('id',id);
+  if(r.error){errors.push('به‌روزرسانی حساب '+id+': '+r.error.message);continue;}
+  updated++;
+ }
+ done.push('مشخصات حساب‌های موجود: '+updated+' (رمزها حفظ شدند)');
+ if(missing.length)errors.push('تعداد '+missing.length+' حساب جدید در سرور وجود نداشت؛ به دلیل نبود رمز در فایل، این حساب‌ها خودکار ساخته نشدند و باید مدیر آن‌ها را دوباره ایجاد کند.');
+}
+function mergeSnapshotRows(current,incoming){
+ if(!Array.isArray(incoming))return current;
+ const old=Array.isArray(current)?current:[];
+ const map=new Map();
+ old.forEach(row=>{if(row&&row.id!=null)map.set(String(row.id),Object.assign({},row));});
+ incoming.forEach(row=>{if(row&&row.id!=null){const key=String(row.id);map.set(key,Object.assign({},map.get(key)||{},row));}});
+ return Array.from(map.values());
+}
+async function restoreLocalPackage(local,errors,done){
+ if(!local||typeof local!=='object')return;
+ let db=null;
+ try{
+  db=await openLocalDb();
+  if(local.snapshot&&typeof local.snapshot==='object'){
+   const existing=await readStore(db,'responses');
+   const oldRow=existing.find(x=>x&&x.key==='__dastyar_full_snapshot__');
+   const current=oldRow&&oldRow.value&&typeof oldRow.value==='object'?oldRow.value:{};
+   const merged=Object.assign({},current,local.snapshot);
+   const fields=['users','classes','students','attendance','scores','competencies','activities','evaluations','documents','discipline','finance','messages','weekly_schedules','achievements','student_guidance','homework_tasks','homework_feedback','class_homework','class_homework_feedback'];
+   fields.forEach(k=>{if(Array.isArray(local.snapshot[k]))merged[k]=mergeSnapshotRows(current[k],local.snapshot[k]);});
+   if(Array.isArray(current.users)&&Array.isArray(local.snapshot.users)){
+    const currentUsers=new Map(current.users.filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));
+    merged.users=(merged.users||[]).map(u=>{const old=currentUsers.get(String(u.id));return old&&old.password!=null?Object.assign({},u,{password:old.password}):u;});
+   }
+   await new Promise((resolve,reject)=>{const tx=db.transaction('responses','readwrite');tx.objectStore('responses').put({key:'__dastyar_full_snapshot__',value:merged,updatedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('ذخیره snapshot محلی ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('ذخیره snapshot محلی لغو شد'));});
+   try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(merged));}catch(e){throw Error('ذخیره snapshot در حافظه گوشی انجام نشد: '+(e.message||e));}
+   done.push('snapshot محلی');
+  }
+  for(const name of ['queue','sync_queue']){
+   const incoming=Array.isArray(local.stores&&local.stores[name])?local.stores[name]:[];
+   if(!incoming.length||!db.objectStoreNames.contains(name))continue;
+   const existing=await readStore(db,name);
+   const signature=item=>{item=item||{};return JSON.stringify({table:item.table,method:item.method,filters:item.filters,payload:item.payload});};
+   const seen=new Set(existing.map(signature));
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(name,'readwrite'),store=tx.objectStore(name);
+    incoming.forEach(item=>{
+     const sig=signature(item||{});if(seen.has(sig))return;seen.add(sig);
+     const row=Object.assign({},item);delete row.qid;row._queueStore=name;store.add(row);
+    });
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('بازیابی صف '+name+' ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('بازیابی صف '+name+' لغو شد'));
+   });
+   done.push(name+': '+incoming.length+' مورد بررسی شد');
+  }
+  const pendingDocs=Array.isArray(local.stores&&local.stores.pending_documents)?local.stores.pending_documents:[];
+  if(pendingDocs.length&&db.objectStoreNames.contains('pending_documents')){
+   const existing=await readStore(db,'pending_documents'),ids=new Set(existing.map(x=>String(x.id)));
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('pending_documents','readwrite'),store=tx.objectStore('pending_documents');
+    pendingDocs.forEach(row=>{if(row&&row.id!=null&&!ids.has(String(row.id))){store.add(row);ids.add(String(row.id));}});
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('بازیابی صف فایل‌های ارسالی ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('بازیابی صف فایل‌های ارسالی لغو شد'));
+   });
+   done.push('صف فایل‌های ارسالی محلی');
+  }
+  const restoreKeys=['dastyar_pending_attendance_v1','dastyar_deleted_qa_ids_v1','dastyar_deleted_document_ids_v1','dastyar_pending_document_deletes_v1','dastyar_documents_meta_v1','dastyar_student_photos_v1','dastyar_teacher_notices_v1','dastyar_admin_urgent_v1'];
+  restoreKeys.forEach(key=>{
+   if(!local.localStorage||!Object.prototype.hasOwnProperty.call(local.localStorage,key))return;
+   try{
+    const incoming=local.localStorage[key];let current=null;
+    try{const raw=localStorage.getItem(key);if(raw!==null)current=JSON.parse(raw);}catch(e){}
+    let merged=incoming;
+    if(Array.isArray(incoming)){
+     const list=Array.isArray(current)?current:[];
+     const map=new Map();
+     const sig=x=>x&&typeof x==='object'&&x.id!=null?'id:'+String(x.id):JSON.stringify(x);
+     list.forEach(x=>map.set(sig(x),x));incoming.forEach(x=>{if(!map.has(sig(x)))map.set(sig(x),x);});
+     merged=Array.from(map.values());
+    }else if(incoming&&typeof incoming==='object'){
+     merged=Object.assign({},incoming,current&&typeof current==='object'&&!Array.isArray(current)?current:{});
+    }else if(current!==null)merged=current;
+    localStorage.setItem(key,JSON.stringify(merged));
+   }catch(e){errors.push('بازیابی حافظه محلی '+key+': '+(e.message||e));}
+  });
+  done.push('تنظیمات و صف‌های محلی قابل‌بازیابی');
+ }catch(e){errors.push('حافظه محلی و صف‌های آفلاین: '+(e.message||e));}
+ finally{if(db)db.close();}
+ if(Array.isArray(local.documentArchive)&&local.documentArchive.length){
+  let archiveDb=null;
+  try{
+   archiveDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_school_document_archive_v1',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('documents'))req.result.createObjectStore('documents',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+   const existing=await readStore(archiveDb,'documents'),ids=new Set(existing.map(x=>String(x.id)));
+   await new Promise((resolve,reject)=>{
+    const tx=archiveDb.transaction('documents','readwrite'),store=tx.objectStore('documents');
+    local.documentArchive.forEach(row=>{if(row&&row.id!=null&&!ids.has(String(row.id))){store.add(row);ids.add(String(row.id));}});
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('بازیابی آرشیو محلی اسناد ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('بازیابی آرشیو محلی اسناد لغو شد'));
+   });
+   done.push('آرشیو محلی اسناد و فایل‌ها');
+  }catch(e){errors.push('آرشیو محلی اسناد: '+(e.message||e));}
+  finally{if(archiveDb)archiveDb.close();}
+ }
+ if(Array.isArray(local.sharedInboxPending)&&local.sharedInboxPending.length){
+  let inboxDb=null;
+  try{
+   inboxDb=await new Promise((resolve,reject)=>{const req=indexedDB.open('dastyar_shared_inbox_pending',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('items'))req.result.createObjectStore('items',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+   const existing=await readStore(inboxDb,'items'),ids=new Set(existing.map(x=>String(x.id)));
+   await new Promise((resolve,reject)=>{
+    const tx=inboxDb.transaction('items','readwrite'),store=tx.objectStore('items');
+    local.sharedInboxPending.forEach(item=>{
+     if(!item||!item.id||ids.has(String(item.id))||!item.file_data_base64)return;
+     const row=Object.assign({},item);const blob=base64ToBlob(row.file_data_base64,row.file_type||'application/octet-stream');
+     row.file=new File([blob],row.name||row.file_name||'shared-file',{type:row.file_type||'application/octet-stream'});
+     delete row.file_data_base64;delete row.file_type;store.add(row);ids.add(String(row.id));
+    });
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('بازیابی فایل‌های ورودی محلی ناموفق بود'));tx.onabort=()=>reject(tx.error||Error('بازیابی فایل‌های ورودی محلی لغو شد'));
+   });
+   done.push('فایل‌های اشتراک‌گذاری‌شده محلی');
+  }catch(e){errors.push('فایل‌های اشتراک‌گذاری‌شده محلی: '+(e.message||e));}
+  finally{if(inboxDb)inboxDb.close();}
+ }
+}
+async function restoreBackup(){
+ if(!manager||manager.role!=='admin')throw Error('فقط مدیر مجاز به بازیابی است.');
+ if(!loadedBackup||!$('safetyAck').checked)throw Error('فایل و تأیید پشتیبان ایمنی لازم است.');
+ if(!confirm('بازیابی ادغامی آغاز شود؟ هیچ داده‌ای حذف نمی‌شود، اما رکوردهای هم‌شناسه ممکن است به‌روزرسانی شوند.'))return;
+ await getPhotoSessionToken();
+ $('restoreBtn').disabled=true;const errors=[],done=[];
+ try{
+  const files=loadedBackup.files||{};
+  for(const f of (files['teacher-documents']||[])){
+   try{const blob=base64ToBlob(f.base64,f.mime_type);const r=await sb.storage.from('teacher-documents').upload(f.path,blob,{upsert:true,contentType:f.mime_type});if(r.error)throw r.error;done.push('teacher-documents/'+f.path);}
+   catch(e){errors.push('فایل teacher-documents/'+f.path+': '+(e.message||e));}
+  }
+  if((files['student-photos']||[]).length){
+   try{
+    const token=await getPhotoSessionToken();
+    for(const f of files['student-photos']){
+     const studentId=String(f.student_id||((String(f.path||'').split('/')[1])||''));
+     if(!studentId)throw Error('شناسه دانش‌آموز برای بازیابی عکس مشخص نیست');
+     const form=new FormData();form.append('token',token);form.append('student_id',studentId);form.append('file',base64ToBlob(f.base64,'image/jpeg'),'student-photo.jpg');
+     const res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY},body:form});
+     let data={};try{data=await res.json()}catch(e){}
+     if(!res.ok||!data.ok)throw Error(data.error||('بازیابی عکس '+studentId+' ناموفق بود'));
+     done.push('student-photos/'+studentId);
+    }
+   }catch(e){errors.push('عکس‌های دانش‌آموزان: '+(e.message||e));}
+  }
+  if((files['teacher-shared-inbox']||[]).length){
+   try{
+    let managerToken='';try{managerToken=localStorage.getItem('dastyar_shared_inbox_manager_token_v1')||''}catch(e){}
+    if(!managerToken)throw Error('کد امن مدیریت صندوق فایل در این گوشی موجود نیست.');
+    for(const f of files['teacher-shared-inbox']){
+     const meta=f.record||{};
+     const form=new FormData();form.append('action','restore');form.append('token',managerToken);
+     form.append('metadata',JSON.stringify(meta));form.append('file',base64ToBlob(f.base64,f.mime_type),f.name||meta.file_name||'shared-file');
+     const res=await fetch(SB_URL+'/functions/v1/restore-shared-inbox',{method:'POST',headers:{'apikey':SB_KEY},body:form});
+     let data={};try{data=await res.json()}catch(e){}
+     if(!res.ok||!data.ok)throw Error(data.error||('بازیابی فایل صندوق '+(f.name||'')+' ناموفق بود'));
+     done.push('teacher-shared-inbox/'+(f.name||meta.file_name||'فایل'));
+    }
+   }catch(e){errors.push('فایل‌های صندوق معلمان: '+(e.message||e));}
+  }
+  for(const table of RESTORE_ORDER){
+   if(SKIP_RESTORE.has(table))continue;
+   const rows=loadedBackup.tables[table];if(!Array.isArray(rows)||!rows.length)continue;
+   for(let i=0;i<rows.length;i+=50){
+    const batch=rows.slice(i,i+50).map(cleanSecrets);
+    const r=await sb.from(table).upsert(batch,{onConflict:table==='sa_teacher_parent_link_permission'?'id':'id'});
+    if(r.error){errors.push('جدول '+table+': '+r.error.message);break;}
+   }
+   if(!errors.some(x=>x.startsWith('جدول '+table+':')))done.push(table+': '+rows.length+' رکورد');
+  }
+  await restoreUsersPreservingPasswords(errors,done);
+  await restoreLocalPackage(loadedBackup.local||{},errors,done);
+  status('restoreStatus','بازیابی ادغامی پایان یافت.\nموفق: '+done.length+' بخش\n'+done.join('\n')+
+   (errors.length?'\n\nموارد ناموفق (قابل بررسی و تلاش مجدد):\n- '+errors.join('\n- '):'\nخطایی گزارش نشد.')+
+   '\n\nرمز کاربران و توکن‌های محرمانه بازیابی نشده‌اند. مشخصات حساب‌های موجود به‌روزرسانی و رمز فعلی حفظ می‌شود؛ حساب‌های جدید بدون رمز ساخته نمی‌شوند. صف‌های آفلاین و فایل‌های ورودی محلی نیز در صورت امکان به حافظه همین گوشی بازگردانده شدند.');
+ }finally{$('restoreBtn').disabled=!loadedBackup||!$('safetyAck').checked;}
+}
+$('restoreBtn').addEventListener('click',()=>restoreBackup().catch(e=>status('restoreStatus','بازیابی متوقف شد: '+(e.message||e))));
+function gradeOf(c){
+ const text=String((c&&c.grade)|| (c&&c.label)||'');
+ const names=['اول','دوم','سوم','چهارم','پنجم','ششم'];
+ for(let i=0;i<names.length;i++)if(text.includes(names[i]))return i+1;
+ const m=text.match(/[1-6]/);return m?Number(m[0]):0;
+}
+function parseYearInstructions(text){
+ const lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),map={};
+ const names=['اول','دوم','سوم','چهارم','پنجم','ششم'];
+ lines.forEach(line=>{
+  const m=line.match(/کلاس\s*(اول|دوم|سوم|چهارم|پنجم|ششم)\s*به\s*کلاس?\s*(اول|دوم|سوم|چهارم|پنجم|ششم)/);
+  if(m)map[names.indexOf(m[1])+1]=names.indexOf(m[2])+1;
+ });
+ if(!Object.keys(map).length)for(let g=1;g<=5;g++)map[g]=g+1;
+ return {lines,gradeMap:map,graduates:lines.some(x=>x.includes('ششم')&&/فارغ|خارج|پایان/.test(x))?[6]:[]};
+}
+const GRADE_WORDS=['اول','دوم','سوم','چهارم','پنجم','ششم'];
+function makeNewClassId(){return 'yr_'+crypto.randomUUID().replace(/-/g,'');}
+function sectionName(c,g){
+ const direct=String(c&&c.section||'').trim();if(direct)return direct;
+ const label=String(c&&c.label||'').trim(),word=GRADE_WORDS[(g||1)-1]||'';
+ return label.replace(word,'').trim();
+}
+function updateYearApplyButton(){
+ const p=yearPlan;
+ const ready=!!(p&&p.backup_complete&&p.backup_fresh&&p.summary&&p.summary.unmapped_students===0&&
+  p.current_academic_year&&p.new_academic_year&&p.current_academic_year!==p.new_academic_year&&
+  Array.isArray(p.new_classes)&&p.new_classes.length&&$('teacherSyncAck').checked&&!p.applied);
+ if(p)p.apply_ready=ready;
+ $('applyYearBtn').disabled=!ready;
+}
+async function previewYear(){
+ const file=$('yearBackupFile').files&&$('yearBackupFile').files[0];
+ if(!file)throw Error('ابتدا فایل پشتیبان مبنای انتقال را انتخاب کنید.');
+ const data=JSON.parse(await fileText(file));
+ if(data.format!=='dastyar-school-full-backup'||!data.tables)throw Error('فایل پشتیبان معتبر نیست.');
+ const classes=data.tables.sa_classes||[],students=data.tables.sa_students||[];
+ if(!classes.length||!students.length)throw Error('فایل پشتیبان باید کلاس‌ها و دانش‌آموزان را داشته باشد.');
+ if(!$('currentYear').value.trim()&&data.academic_year)$('currentYear').value=String(data.academic_year);
+ const currentYear=$('currentYear').value.trim(),newYear=$('newYear').value.trim();
+ const parsed=parseYearInstructions($('yearInstructions').value);
+ const rows=[],newClasses=[],studentClassMap={},graduates=[];
+ const mappedOldClassIds=new Set();
+ for(const c of classes){
+  const g=gradeOf(c);if(!g)continue;
+  const section=sectionName(c,g);
+  const classStudents=students.filter(st=>String(st.class_id)===String(c.id));
+  const count=classStudents.length;
+  if(g===1){
+   newClasses.push({id:makeNewClassId(),label:'اول'+(section?' '+section:''),grade:'اول',section,teacher_name:'',teacher_user:''});
+  }
+  const next=parsed.gradeMap[g]||(g===6&&!parsed.graduates.includes(6)?6:0);
+  if(g===6&&parsed.graduates.includes(6)){
+   classStudents.forEach(st=>graduates.push(String(st.id)));
+   rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:0,students:count,teacher_name:c.teacher_name||'',action:'فارغ‌التحصیلی و خروج از فهرست فعال'});
+   mappedOldClassIds.add(String(c.id));
+   continue;
+  }
+  if(!next){
+   rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:0,students:count,teacher_name:c.teacher_name||'',action:'نیازمند تعیین تکلیف'});
+   continue;
+  }
+  const id=makeNewClassId(),gradeWord=GRADE_WORDS[next-1];
+  newClasses.push({id,label:gradeWord+(section?' '+section:''),grade:gradeWord,section,teacher_name:String(c.teacher_name||''),teacher_user:String(c.teacher_user||'')});
+  classStudents.forEach(st=>{studentClassMap[String(st.id)]=id;});
+  mappedOldClassIds.add(String(c.id));
+  rows.push({class_id:c.id,class_name:c.label||c.grade,grade:g,next_grade:next,students:count,teacher_name:c.teacher_name||'',action:'انتقال به پایه '+next});
+ }
+ const mapped=Object.keys(studentClassMap).length,graduated=graduates.length;
+ const unmapped=Math.max(0,students.length-mapped-graduated);
+ const backupTime=Date.parse(data.created_at||''),age=Date.now()-backupTime;
+ const backupFresh=Number.isFinite(backupTime)&&age>=0&&age<=24*60*60*1000;
+ const backupComplete=!!(data.coverage&&data.coverage.complete===true);
+ yearPlan={
+  format:'dastyar-academic-year-plan',version:2,created_at:new Date().toISOString(),
+  source_backup_created_at:data.created_at||null,current_academic_year:currentYear,new_academic_year:newYear,
+  instructions:$('yearInstructions').value,parsed,classes:rows,new_classes:newClasses,
+  student_class_map:studentClassMap,graduated_student_ids:graduates,
+  backup_complete:backupComplete,backup_fresh:backupFresh,applied:false,apply_ready:false,
+  summary:{classes:rows.length,new_classes:newClasses.length,students:students.length,mapped_students:mapped,graduated_students:graduated,unmapped_students:unmapped}
+ };
+ const table='<table><thead><tr><th>کلاس فعلی</th><th>تعداد دانش‌آموز</th><th>پایه مقصد</th><th>معلم فعلی</th><th>عملیات</th></tr></thead><tbody>'+
+  rows.map(x=>'<tr><td>'+escapeHtml(x.class_name)+'</td><td>'+x.students+'</td><td>'+(x.next_grade||'—')+'</td><td>'+escapeHtml(x.teacher_name)+'</td><td>'+escapeHtml(x.action)+'</td></tr>').join('')+'</tbody></table>';
+ let note='پیش‌نمایش آماده شد.\nسال جاری: '+(currentYear||'تعیین نشده')+'\nسال جدید: '+(newYear||'تعیین نشده')+
+  '\nکلاس‌های فعلی: '+rows.length+'\nکلاس‌های جدید: '+newClasses.length+'\nدانش‌آموزان موجود: '+students.length+
+  '\nقابل انتقال: '+mapped+'\nفارغ‌التحصیل: '+graduated+'\nبدون تعیین تکلیف: '+unmapped+
+  '\nپشتیبان کامل: '+(backupComplete?'بله':'خیر')+'\nتازگی پشتیبان (۲۴ ساعت): '+(backupFresh?'بله':'خیر');
+ if(!backupComplete)note+='\nهشدار: پوشش فایل پشتیبان کامل نیست؛ انتقال فعال نمی‌شود.';
+ if(!backupFresh)note+='\nهشدار: برای انتقال باید ابتدا پشتیبان تازه تهیه کنید.';
+ if(unmapped)note+='\nهشدار: بعضی دانش‌آموزان کلاس مقصد ندارند؛ دستورهای انتقال را کامل کنید.';
+ if(!currentYear||!newYear||currentYear===newYear)note+='\nسال جاری و سال جدید باید مشخص و متفاوت باشند.';
+ note+='\nمعلم کلاس‌های پایه‌های بالاتر با کلاس خود به پایه بعد منتقل می‌شود؛ کلاس‌های ورودی پایه اول بدون معلم ساخته می‌شوند.\nسوابق شایستگی‌های پایدار حفظ می‌شوند؛ ثبت‌های روزانه و سالانه آرشیو و از بخش فعال سال جدید جدا می‌شوند.';
+ status('yearStatus',note);
+ const holder=document.createElement('div');holder.innerHTML=table;$('yearStatus').appendChild(holder);
+ $('downloadYearPlanBtn').disabled=false;
+ updateYearApplyButton();
+}
+async function applyYearPlan(){
+ if(!yearPlan||!yearPlan.apply_ready)throw Error('پیش‌نمایش کامل نیست یا تأیید همگام‌سازی معلمان ثبت نشده است.');
+ if(!confirm('تأیید نهایی: سال قبل ابتدا در آرشیو امن ذخیره می‌شود؛ سپس کلاس‌ها و ثبت‌های فعال برای سال جدید آماده می‌شوند. این عملیات فقط در صورت موفقیت کامل ثبت می‌شود. ادامه می‌دهید؟'))return;
+ $('applyYearBtn').disabled=true;
+ try{
+  await getPhotoSessionToken();
+  const result=await sb.rpc('sa_rollover_school_year',{
+   p_token:managerPhotoToken,
+   p_current_year:yearPlan.current_academic_year,
+   p_new_year:yearPlan.new_academic_year,
+   p_new_classes:yearPlan.new_classes,
+   p_student_class_map:yearPlan.student_class_map,
+   p_teacher_sync_confirmed:$('teacherSyncAck').checked,
+   p_backup_created_at:yearPlan.source_backup_created_at,
+   p_backup_complete:yearPlan.backup_complete,
+   p_graduated_student_ids:yearPlan.graduated_student_ids
+  });
+  if(result.error)throw Error(result.error.message||'اجرای انتقال سال ناموفق بود');
+  if(!result.data||result.data.ok!==true)throw Error('پاسخ سرور برای انتقال سال معتبر نیست');
+  yearPlan.applied=true;yearPlan.apply_ready=false;yearPlan.archive_id=result.data.archive_id;
+  yearPlan.server_result=result.data;
+  downloadJson('dastyar-year-plan-applied-'+Date.now()+'.json',yearPlan);
+  status('yearStatus','انتقال سال تحصیلی با موفقیت انجام شد.\nسال قبلی: '+result.data.source_year+'\nسال جدید: '+result.data.target_year+
+   '\nشناسه آرشیو: '+result.data.archive_id+'\nدانش‌آموزان منتقل‌شده: '+result.data.summary.students_mapped+
+   '\nفارغ‌التحصیل: '+result.data.summary.students_graduated+
+   '\nکلاس‌های جدید: '+result.data.summary.new_classes+
+   '\nسوابق سال قبل در آرشیو سرور حفظ شدند. فایل‌های ذخیره‌شده در مخازن حذف نشده‌اند. شایستگی‌های پایدار نیز حفظ شده‌اند.');
+  $('applyYearBtn').disabled=true;
+  await loadArchives();
+ }catch(e){$('applyYearBtn').disabled=false;throw e;}
+}
+async function loadYearState(){
+ try{
+  await getPhotoSessionToken();
+  const r=await sb.rpc('sa_get_academic_year_state',{p_token:managerPhotoToken});
+  if(!r.error&&r.data&&!$('currentYear').value.trim())$('currentYear').value=String(r.data);
+ }catch(e){status('yearStatus','سال جاری هنوز در سامانه ثبت نشده یا سرویس آرشیو سال‌ها در دسترس نیست؛ آن را دستی وارد کنید.');}
+}
+async function loadArchives(){
+ if(!manager||manager.role!=='admin')throw Error('فقط مدیر می‌تواند آرشیوها را مشاهده کند.');
+ await getPhotoSessionToken();
+ const r=await sb.rpc('sa_list_academic_year_archives',{p_token:managerPhotoToken});
+ if(r.error)throw Error(r.error.message||'دریافت آرشیوها ناموفق بود');
+ const archives=Array.isArray(r.data)?r.data:[];
+ const holder=$('archivesList');holder.innerHTML='';
+ if(!archives.length){status('archivesStatus','هنوز آرشیو سال تحصیلی ثبت نشده است.');return;}
+ status('archivesStatus','تعداد آرشیوها: '+archives.length);
+ archives.forEach(a=>{
+  const card=document.createElement('div');card.className='card';
+  const heading=document.createElement('h2');heading.textContent=String(a.source_year)+' ← '+String(a.target_year);card.appendChild(heading);
+  const meta=document.createElement('p');meta.className='muted';meta.textContent='تاریخ: '+String(a.created_at||'')+' | ثبت‌کننده: '+String(a.created_by||'');card.appendChild(meta);
+  const summary=document.createElement('p');summary.textContent='دانش‌آموزان: '+String(a.summary&&a.summary.students||0)+' | منتقل‌شده: '+String(a.summary&&a.summary.students_mapped||0)+' | فارغ‌التحصیل: '+String(a.summary&&a.summary.students_graduated||0);card.appendChild(summary);
+  const btn=document.createElement('button');btn.textContent='دریافت فایل آرشیو';
+  btn.addEventListener('click',async()=>{
+   btn.disabled=true;
+   try{
+    const archive=await sb.rpc('sa_get_academic_year_archive',{p_token:managerPhotoToken,p_archive_id:a.id});
+    if(archive.error)throw Error(archive.error.message||'دریافت آرشیو ناموفق بود');
+    downloadJson('dastyar-academic-year-archive-'+String(a.source_year)+'-'+String(a.target_year)+'.json',archive.data);
+   }catch(e){status('archivesStatus','دریافت آرشیو ناموفق بود: '+(e.message||e));}
+   finally{btn.disabled=false;}
+  });
+  card.appendChild(btn);holder.appendChild(card);
+ });
+}
+function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('previewYearBtn').addEventListener('click',()=>previewYear().catch(e=>status('yearStatus','ساخت پیش‌نمایش ناموفق بود: '+(e.message||e))));
+$('downloadYearPlanBtn').addEventListener('click',()=>{if(yearPlan)downloadJson('dastyar-academic-year-plan.json',yearPlan);});
+$('applyYearBtn').addEventListener('click',()=>applyYearPlan().catch(e=>status('yearStatus','اجرای انتقال انجام نشد: '+(e.message||e))));
+$('loadArchivesBtn').addEventListener('click',()=>loadArchives().catch(e=>status('archivesStatus','دریافت آرشیوها انجام نشد: '+(e.message||e))));
+$('teacherSyncAck').addEventListener('change',updateYearApplyButton);
+['currentYear','newYear','yearInstructions','yearBackupFile'].forEach(id=>$(id).addEventListener('change',()=>{
+ yearPlan=null;$('applyYearBtn').disabled=true;$('downloadYearPlanBtn').disabled=true;
+}));
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));
+ ['backup','restore','year','archives'].forEach(k=>$('tab-'+k).classList.toggle('hidden',k!==btn.dataset.tab));
+ if(btn.dataset.tab==='year')loadYearState().catch(e=>status('yearStatus','خواندن سال جاری ناموفق بود: '+(e.message||e)));
+ if(btn.dataset.tab==='archives')loadArchives().catch(e=>status('archivesStatus','دریافت آرشیوها انجام نشد: '+(e.message||e)));
+}));
+$('loginBtn').addEventListener('click',async()=>{
+ $('loginBtn').disabled=true;status('loginStatus','در حال بررسی حساب مدیر…');
+ try{
+  const username=$('username').value.trim(),password=$('password').value;
+  if(!username||!password)throw Error('نام کاربری و رمز عبور را وارد کنید.');
+  if(!navigator.onLine)throw Error('برای تأیید مدیر و پشتیبان کامل، اینترنت لازم است.');
+  if(!window.supabase||!window.supabase.createClient)throw Error('کتابخانه اتصال به سرور بارگذاری نشد.');
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  const r=await sb.from('sa_users').select('id,username,full_name,role,password').eq('username',username).limit(1);
+  if(r.error)throw Error(r.error.message);
+  const u=(r.data||[])[0];
+  if(!u||u.role!=='admin'||String(u.password||'')!==String(password))throw Error('اطلاعات ورود مدیر صحیح نیست.');
+  manager={id:u.id,username:u.username,full_name:u.full_name,role:u.role};managerPassword=password;
+  $('loginCard').classList.add('hidden');$('workspace').classList.remove('hidden');
+  $('managerLabel').textContent='مدیر: '+(u.full_name||u.username);
+  status('loginStatus','ورود مدیر تأیید شد.');
+ }catch(e){status('loginStatus','ورود انجام نشد: '+(e.message||e));}
+ finally{$('loginBtn').disabled=false;}
+});
+$('logoutBtn').addEventListener('click',()=>{manager=null;sb=null;loadedBackup=null;yearPlan=null;$('workspace').classList.add('hidden');$('loginCard').classList.remove('hidden');$('password').value='';managerPassword='';managerPhotoToken='';status('loginStatus','از بخش مدیریت خارج شدید.');});
+$('backupBtn').addEventListener('click',()=>createBackup().catch(e=>status('backupStatus','پشتیبان‌گیری انجام نشد: '+(e.message||e))));
+})();
+</script>
+</body></html>

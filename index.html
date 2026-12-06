@@ -1371,12 +1371,9 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div id="login-conn-status" style="font-size:.8rem;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#f1f5f9;color:#334155;text-align:center">در حال بررسی اتصال…</div>
 <button class="btn btn-p" onclick="doLogin()">ورود</button>
 <div style="margin-top:14px;padding:12px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;text-align:right">
- <div style="font-weight:800;color:#1e40af;font-size:.9rem">🛟 پشتیبان‌گیری اطلاعات همین گوشی</div>
- <div style="font-size:.78rem;line-height:1.8;color:#334155;margin:5px 0 9px">قبل از هر تغییر، از اطلاعات محلی، تنظیمات، حافظه برنامه و صف ثبت‌های آفلاین یک فایل پشتیبان بگیرید. این کار به سرور نیاز ندارد.</div>
- <button type="button" class="btn btn-p" style="width:100%;margin-bottom:7px" onclick="dastyarExportFullBackup()">⬇️ تهیه پشتیبان کامل (JSON)</button>
- <button type="button" class="btn" style="width:100%;background:#fff;border:1px solid #93c5fd;color:#1e40af" onclick="document.getElementById('dastyar-backup-file').click()">♻️ بازیابی از فایل پشتیبان</button>
- <input id="dastyar-backup-file" type="file" accept=".json,application/json" style="display:none" onchange="dastyarImportFullBackup(this)">
- <div id="dastyar-backup-status" role="status" style="font-size:.76rem;line-height:1.7;margin-top:8px;color:#334155">پشتیبان را در پوشه‌ای امن نگه دارید؛ فایل ممکن است شامل اطلاعات دانش‌آموزان و رمزهای ذخیره‌شده باشد.</div>
+ <div style="font-weight:800;color:#1e40af;font-size:.9rem">🛡️ پشتیبان کامل و مدیریت سال تحصیلی</div>
+ <div style="font-size:.78rem;line-height:1.8;color:#334155;margin:5px 0 9px">این بخش ویژه مدیر مدرسه است. برای تهیه پشتیبان از اطلاعات سرور، بازیابی یا آماده‌سازی سال تحصیلی جدید، ورود جداگانه مدیر لازم است.</div>
+ <a href="/dastyar-madrese/school-management.html" class="btn btn-p" style="display:block;text-align:center;text-decoration:none;width:100%">ورود مدیر به بخش پشتیبان و سال تحصیلی</a>
 </div>
 <div class="demo">مدیر: نام کاربری admin — رمز را خودتان تعیین کرده‌اید<br/>معلم: نام خودش + رمز تعیین‌شده توسط مدیر<br/><span style="color:#059669">● رمز مدیر در صفحه ورود نمایش داده نمی‌شود</span></div>
 </div>
@@ -12583,7 +12580,7 @@ function addHeaderToggle(){var hdr=document.querySelector('#app .hdr');if(!hdr||
 function addBackupButton(){var host=document.querySelector('#login-screen .login-card');if(!host||el('dastyar-backup-report-btn'))return;var block=document.createElement('div');block.style.cssText='margin-top:8px';block.innerHTML='<button type="button" id="dastyar-backup-report-btn" class="btn btn-s">📄 ایجاد نسخه پشتیبان دانش‌آموزان (PDF)</button><div id="dastyar-backup-report-status" style="font-size:.76rem;line-height:1.7;margin-top:5px;color:#475569"></div>';var original=el('dastyar-backup-status');if(original&&original.parentNode)original.parentNode.insertBefore(block,original.nextSibling);else host.appendChild(block);el('dastyar-backup-report-btn').addEventListener('click',createStudentBackup)}
 async function createStudentBackup(){var status=el('dastyar-backup-report-status'),db;try{status.textContent='در حال خواندن مستقیم اطلاعات IndexedDB…';db=await openDB();var responses=await readAll(db,RESP),q=await readAll(db,QUEUE),sq=await readAll(db,SYNC);var students=readStudentsFromResponses(responses);[q,sq].forEach(function(list){list.forEach(function(item){if(item.table!=='sa_students')return;var payload=Array.isArray(item.payload)?item.payload:(item.payload?[item.payload]:[]);payload.forEach(function(r){if(item.method==='DELETE')students=students.filter(function(s){return String(s.id)!==String((item.filters||[]).find(function(f){return f.col==='id'})||{}).val});else if(item.method==='PATCH')students=students.map(function(s){return String(s.id)===String(((item.filters||[]).find(function(f){return f.col==='id'})||{}).val)?Object.assign({},s,item.payload):s});else students.push(r)})})});students=mergeStudents(students);if(!students.length){status.textContent='در حافظه IndexedDB دانش‌آموزی پیدا نشد. یک‌بار با اینترنت برنامه را باز کنید تا اطلاعات در حافظه محلی ذخیره شود؛ داده‌های فعلی دست‌نخورده می‌مانند.';return}var keys=[];students.forEach(function(s){Object.keys(s).forEach(function(k){if(!keys.includes(k)&&k!=='id')keys.push(k)})});var labels={first_name:'نام',last_name:'نام خانوادگی',code:'کد ملی/دانش‌آموزی',national_id:'کد ملی',class_id:'شناسه کلاس',father_name:'نام پدر',mother_name:'نام مادر',father_job:'شغل پدر',mother_job:'شغل مادر',father_phone:'تلفن پدر',mother_phone:'تلفن مادر',father_education:'تحصیلات پدر',mother_education:'تحصیلات مادر',birth_date:'تاریخ تولد',nationality:'ملیت',religion:'مذهب',address:'نشانی',guardian_phone:'تلفن سرپرست',shad_phone:'تلفن شاد'};var titleMap=function(k){return labels[k]||k.replace(/_/g,' ')};var table='<table><thead><tr><th>ردیف</th>'+keys.map(function(k){return '<th>'+safe(titleMap(k))+'</th>'}).join('')+'</tr></thead><tbody>'+students.map(function(s,i){return '<tr><td>'+(i+1)+'</td>'+keys.map(function(k){var v=s[k];if(v&&typeof v==='object')v=JSON.stringify(v);return '<td>'+safe(v)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>';var html='<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>پشتیبان دانش‌آموزان</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#172033;font-size:9pt}h1{text-align:center;color:#075985;font-size:16pt;margin:0 0 5px}p{text-align:center;font-size:9pt;margin:4px 0 12px}table{width:100%;border-collapse:collapse;table-layout:auto}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #94a3b8;padding:5px 4px;text-align:center;overflow-wrap:anywhere;vertical-align:middle}th{background:#dbeafe;color:#0c4a6e}tbody tr:nth-child(odd){background:#eff6ff}tbody tr:nth-child(even){background:#fff}.foot{margin-top:12px;font-size:8pt;text-align:left}@media screen{body{padding:16px}button{font-family:Tahoma;padding:10px 16px;background:#0284c7;color:#fff;border:0;border-radius:8px;margin-bottom:12px}}@media print{.no-print{display:none}}</style></head><body><button class="no-print" onclick="window.print()">چاپ / ذخیره به PDF</button><h1>دبستان شهید فتح‌الله فلاح‌پور</h1><p>نسخه پشتیبان مشخصات دانش‌آموزان — تعداد: '+students.length+' نفر — تاریخ تهیه: '+safe(new Date().toLocaleString('fa-IR'))+'</p>'+table+'<div class="foot">مدیر مدرسه: سید حسین نورایی انور</div><script>window.onload=function(){setTimeout(function(){try{window.print()}catch(e){}},350)};<\/script></body></html>';var blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='پشتیبان-دانش‌آموزان-'+new Date().toISOString().slice(0,10)+'.html';document.body.appendChild(a);a.click();a.remove();var w=window.open(url,'_blank');if(!w){status.textContent='گزارش HTML ذخیره شد. فایل را باز کنید و گزینه چاپ / ذخیره به PDF را بزنید.'}else status.textContent='گزارش ساخته شد ('+students.length+' دانش‌آموز). پنجره چاپ باز می‌شود؛ مقصد چاپ را «ذخیره به‌صورت PDF» انتخاب کنید. فایل محلی HTML نیز دانلود شده است.';setTimeout(function(){URL.revokeObjectURL(url)},120000)}catch(e){status.textContent='تهیه نسخه پشتیبان ناموفق بود: '+(e.message||e)+'؛ اطلاعات فعلی پاک نشده است.'}finally{if(db)db.close()}}
 function ensureConnectionBox(){var login=el('login-screen');if(!login||el('login-conn-status'))return;var target=login.querySelector('.login-card');if(!target)return;var n=document.createElement('div');n.id='login-conn-status';n.style.cssText='font-size:.8rem;text-align:center;margin-top:8px;padding:8px;border-radius:9px';n.textContent='وضعیت اتصال هنوز بررسی نشده است.';var anchor=target.querySelector('.login-sub');if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(n,anchor.nextSibling);else target.appendChild(n)}
-function init(){ensureConnectionBox();addHeaderToggle();addBackupButton();if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly){var saved=localStorage.getItem('dastyar_manual_offline')==='1';window.DastyarOffline.setLocalOnly(saved||!navigator.onLine)}window.addEventListener('online',function(){setTimeout(function(){if(localStorage.getItem('dastyar_manual_offline')==='1'){if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);setConnectionBox(false,'اینترنت وصل است، اما حالت آفلاین دستی روشن مانده است. برای آنلاین شدن، کلید را روشن کنید.');}else{var input=el('dastyar-manual-online');if(input){input.checked=true;syncLabel();}setConnectionBox(true,'اینترنت وصل شد؛ برای تأیید اتصال به سرور، کلید آنلاین را یک بار خاموش و روشن کنید.');}},950)});window.addEventListener('offline',function(){var input=el('dastyar-manual-online');if(input){input.checked=false;syncLabel();}if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);setConnectionBox(false,'اینترنت دستگاه قطع است؛ حالت آفلاین فعال شد.');});}
+function init(){ensureConnectionBox();addHeaderToggle();/* full backup is now manager-authenticated in school-management.html */if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly){var saved=localStorage.getItem('dastyar_manual_offline')==='1';window.DastyarOffline.setLocalOnly(saved||!navigator.onLine)}window.addEventListener('online',function(){setTimeout(function(){if(localStorage.getItem('dastyar_manual_offline')==='1'){if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);setConnectionBox(false,'اینترنت وصل است، اما حالت آفلاین دستی روشن مانده است. برای آنلاین شدن، کلید را روشن کنید.');}else{var input=el('dastyar-manual-online');if(input){input.checked=true;syncLabel();}setConnectionBox(true,'اینترنت وصل شد؛ برای تأیید اتصال به سرور، کلید آنلاین را یک بار خاموش و روشن کنید.');}},950)});window.addEventListener('offline',function(){var input=el('dastyar-manual-online');if(input){input.checked=false;syncLabel();}if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);setConnectionBox(false,'اینترنت دستگاه قطع است؛ حالت آفلاین فعال شد.');});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();var headerToggleScheduled=false;var observer=new MutationObserver(function(){if(el('dastyar-connection-control')){observer.disconnect();return;}if(headerToggleScheduled)return;headerToggleScheduled=true;requestAnimationFrame(function(){headerToggleScheduled=false;if(el('app')&&!el('app').classList.contains('hidden'))addHeaderToggle();if(el('dastyar-connection-control'))observer.disconnect();});});if(!el('dastyar-connection-control'))observer.observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
@@ -19058,8 +19055,14 @@ async function applyDeltaPage(events){
  });
  var work=Object.keys(grouped).map(async function(table){
   var cfg=TABLES[table],items=Object.keys(grouped[table]).map(function(id){return grouped[table][id]});
+  var hasReset=items.some(function(x){return x.op==='RESET'});
+  if(hasReset){
+   if(cfg){cache[cfg.key]=[];changed=true;items=items.filter(function(x){return x.op!=='RESET'});}
+   else{special[table]=true;changed=true;return}
+  }
   if(!cfg){special[table]=true;return}
-  var ids=items.filter(function(x){return x.op!=='DELETE'}).map(function(x){return x.id});
+  if(!items.length)return;
+  var ids=items.filter(function(x){return x.op!=='DELETE'&&x.op!=='RESET'}).map(function(x){return x.id});
   var found=[];
   for(var off=0;off<ids.length;off+=100){
    var batch=ids.slice(off,off+100);
@@ -19104,6 +19107,25 @@ async function refreshDeltaUi(result){
  }
  if(result.changed){
   var changedTables=result.tables||[];
+  if(changedTables.indexOf('sa_users')>=0&&user&&user.id){
+   try{
+    if(user.role==='admin'||user.role==='manager'){
+     var allUsersResult=await sb.from('sa_users').select('*');
+     if(allUsersResult&&!allUsersResult.error&&Array.isArray(allUsersResult.data)){
+      cache.users=allUsersResult.data;
+      var refreshedSelf=allUsersResult.data.find(function(x){return String(x.id)===String(user.id)});
+      if(refreshedSelf)Object.assign(user,refreshedSelf);
+     }
+    }else{
+     var selfUserResult=await sb.from('sa_users').select('*').eq('id',user.id).maybeSingle();
+     if(selfUserResult&&!selfUserResult.error&&selfUserResult.data){
+      Object.assign(user,selfUserResult.data);
+      cache.users=[user];
+     }
+    }
+    window.user=user;
+   }catch(userDeltaError){console.warn('به‌روزرسانی دسترسی کلاس‌های کاربر پس از تغییرات مدیر به تعویق افتاد.',userDeltaError)}
+  }
   if(user&&(user.role==='admin'||user.role==='manager')&&(changedTables.indexOf('sa_users')>=0||changedTables.indexOf('sa_classes')>=0)){
    try{if(typeof renderTeacherAdminList==='function')renderTeacherAdminList()}catch(e){}
    try{if(typeof fillTeacherSelect==='function')fillTeacherSelect()}catch(e){}

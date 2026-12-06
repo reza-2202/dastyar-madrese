@@ -5,6 +5,8 @@ on:
     paths:
       - "index.html"
       - "parents.html"
+      - "school-management.html"
+      - "scripts/test-school-management.cjs"
       - "scripts/test-parent-file-mode.cjs"
       - "scripts/test-delta-assessment-recalc.cjs"
       - ".github/workflows/validate-index-syntax.yml"
@@ -88,7 +90,7 @@ jobs:
             fs.rmSync(temp, { recursive: true, force: true });
           }
           NODE
-      - name: Test encrypted parent file delivery without Supabase
+      - name: Test manager backup and school-year workspace\n        run: node scripts/test-school-management.cjs\n      - name: Test encrypted parent file delivery without Supabase
         run: node scripts/test-parent-file-mode.cjs
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
