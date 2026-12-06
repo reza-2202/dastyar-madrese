@@ -603,9 +603,17 @@ async function loadArchives(){
 function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('previewYearBtn').addEventListener('click',()=>previewYear().catch(e=>status('yearStatus','ساخت پیش‌نمایش ناموفق بود: '+(e.message||e))));
 $('downloadYearPlanBtn').addEventListener('click',()=>{if(yearPlan)downloadJson('dastyar-academic-year-plan.json',yearPlan);});
+$('applyYearBtn').addEventListener('click',()=>applyYearPlan().catch(e=>status('yearStatus','اجرای انتقال انجام نشد: '+(e.message||e))));
+$('loadArchivesBtn').addEventListener('click',()=>loadArchives().catch(e=>status('archivesStatus','دریافت آرشیوها انجام نشد: '+(e.message||e))));
+$('teacherSyncAck').addEventListener('change',updateYearApplyButton);
+['currentYear','newYear','yearInstructions','yearBackupFile'].forEach(id=>$(id).addEventListener('change',()=>{
+ yearPlan=null;$('applyYearBtn').disabled=true;$('downloadYearPlanBtn').disabled=true;
+}));
 document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));
- ['backup','restore','year'].forEach(k=>$('tab-'+k).classList.toggle('hidden',k!==btn.dataset.tab));
+ ['backup','restore','year','archives'].forEach(k=>$('tab-'+k).classList.toggle('hidden',k!==btn.dataset.tab));
+ if(btn.dataset.tab==='year')loadYearState().catch(e=>status('yearStatus','خواندن سال جاری ناموفق بود: '+(e.message||e)));
+ if(btn.dataset.tab==='archives')loadArchives().catch(e=>status('archivesStatus','دریافت آرشیوها انجام نشد: '+(e.message||e)));
 }));
 $('loginBtn').addEventListener('click',async()=>{
  $('loginBtn').disabled=true;status('loginStatus','در حال بررسی حساب مدیر…');
