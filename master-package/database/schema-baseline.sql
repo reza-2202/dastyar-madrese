@@ -519,156 +519,6 @@ CREATE INDEX sa_sync_changes_changed_at_idx ON public.sa_sync_changes USING btre
 
 CREATE INDEX teacher_entries_teacher_created_idx ON public.teacher_entries USING btree (teacher_id, created_at DESC);
 
-ALTER TABLE dastyar_private.sa_birthday_reminders ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_achievements ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_activities ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_attendance ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_class_homework ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_class_homework_feedback ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_classes ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_competencies ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_discipline ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_documents ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_evaluations ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_finance ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_homework_feedback ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_homework_tasks ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_messages ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_parent_portal_packages ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_scores ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_shared_inbox_bootstrap ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_shared_inbox_files ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_shared_inbox_tokens ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_student_guidance ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_student_photo_tokens ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_students ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_sync_changes ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_sync_pulse ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_teacher_parent_link_permission ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_users ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.sa_weekly_schedules ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE public.teacher_entries ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Allow delete messages" ON public.sa_messages AS permissive FOR DELETE TO anon, authenticated USING (true);
-
-CREATE POLICY "Public delete teacher documents" ON storage.objects AS permissive FOR DELETE TO public USING ((bucket_id = 'teacher-documents'::text));
-
-CREATE POLICY "Public read teacher documents" ON storage.objects AS permissive FOR SELECT TO public USING ((bucket_id = 'teacher-documents'::text));
-
-CREATE POLICY "Public update teacher documents" ON storage.objects AS permissive FOR UPDATE TO public USING ((bucket_id = 'teacher-documents'::text));
-
-CREATE POLICY "Public upload teacher documents" ON storage.objects AS permissive FOR INSERT TO public WITH CHECK ((bucket_id = 'teacher-documents'::text));
-
-CREATE POLICY "school discipline access" ON public.sa_discipline AS permissive FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-CREATE POLICY "school finance access" ON public.sa_finance AS permissive FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-CREATE POLICY entries_insert_own ON public.teacher_entries AS permissive FOR INSERT TO authenticated WITH CHECK ((teacher_id = auth.uid()));
-
-CREATE POLICY entries_manager_delete ON public.teacher_entries AS permissive FOR DELETE TO authenticated USING (is_manager());
-
-CREATE POLICY entries_manager_update ON public.teacher_entries AS permissive FOR UPDATE TO authenticated USING (is_manager()) WITH CHECK (is_manager());
-
-CREATE POLICY entries_read_own_or_manager ON public.teacher_entries AS permissive FOR SELECT TO authenticated USING (((teacher_id = auth.uid()) OR is_manager()));
-
-CREATE POLICY profiles_manager_delete ON public.profiles AS permissive FOR DELETE TO authenticated USING (is_manager());
-
-CREATE POLICY profiles_manager_insert ON public.profiles AS permissive FOR INSERT TO authenticated WITH CHECK (is_manager());
-
-CREATE POLICY profiles_manager_update ON public.profiles AS permissive FOR UPDATE TO authenticated USING (is_manager()) WITH CHECK (is_manager());
-
-CREATE POLICY profiles_read_self_or_manager ON public.profiles AS permissive FOR SELECT TO authenticated USING (((id = auth.uid()) OR is_manager()));
-
-CREATE POLICY sa_activities_all ON public.sa_activities AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_attendance_all ON public.sa_attendance AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_class_homework_feedback_insert ON public.sa_class_homework_feedback AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
-
-CREATE POLICY sa_class_homework_feedback_read ON public.sa_class_homework_feedback AS permissive FOR SELECT TO anon, authenticated USING (true);
-
-CREATE POLICY sa_class_homework_insert ON public.sa_class_homework AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
-
-CREATE POLICY sa_class_homework_read ON public.sa_class_homework AS permissive FOR SELECT TO anon, authenticated USING (true);
-
-CREATE POLICY sa_class_homework_update ON public.sa_class_homework AS permissive FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_classes_all ON public.sa_classes AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_competencies_all ON public.sa_competencies AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_documents_delete_app ON public.sa_documents AS permissive FOR DELETE TO anon, authenticated USING (true);
-
-CREATE POLICY sa_documents_insert_app ON public.sa_documents AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
-
-CREATE POLICY sa_documents_mark_deleted_app ON public.sa_documents AS permissive FOR UPDATE TO anon, authenticated USING (true) WITH CHECK ((("left"(file_name, 20) = '__DASTYAR_DELETED__:'::text) OR (print_status = 'ready_for_pickup'::text)));
-
-CREATE POLICY sa_documents_select_app ON public.sa_documents AS permissive FOR SELECT TO anon, authenticated USING (true);
-
-CREATE POLICY sa_evaluations_all ON public.sa_evaluations AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_homework_feedback_insert ON public.sa_homework_feedback AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
-
-CREATE POLICY sa_homework_feedback_read ON public.sa_homework_feedback AS permissive FOR SELECT TO anon, authenticated USING (true);
-
-CREATE POLICY sa_homework_tasks_insert ON public.sa_homework_tasks AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
-
-CREATE POLICY sa_homework_tasks_read ON public.sa_homework_tasks AS permissive FOR SELECT TO anon, authenticated USING (true);
-
-CREATE POLICY sa_homework_tasks_update ON public.sa_homework_tasks AS permissive FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_messages_insert_app ON public.sa_messages AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
-
-CREATE POLICY sa_messages_select_app ON public.sa_messages AS permissive FOR SELECT TO anon, authenticated USING (true);
-
-CREATE POLICY sa_scores_all ON public.sa_scores AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_student_guidance_app_access ON public.sa_student_guidance AS permissive FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_students_all ON public.sa_students AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_sync_pulse_read_signal ON public.sa_sync_pulse AS permissive FOR SELECT TO anon, authenticated USING ((id = 1));
-
-CREATE POLICY sa_users_all ON public.sa_users AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
-
-CREATE POLICY sa_weekly_schedules_app_all ON public.sa_weekly_schedules AS permissive FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-CREATE POLICY teacher_documents_delete_app ON storage.objects AS permissive FOR DELETE TO anon, authenticated USING ((bucket_id = 'teacher-documents'::text));
-
-CREATE POLICY teacher_documents_read_app ON storage.objects AS permissive FOR SELECT TO anon, authenticated USING ((bucket_id = 'teacher-documents'::text));
-
-CREATE POLICY teacher_documents_upload_app ON storage.objects AS permissive FOR INSERT TO anon, authenticated WITH CHECK ((bucket_id = 'teacher-documents'::text));
-
 CREATE OR REPLACE FUNCTION public.bump_sa_sync_pulse()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -1687,6 +1537,156 @@ end;
 $function$
 ;
 
+ALTER TABLE dastyar_private.sa_birthday_reminders ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_achievements ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_activities ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_attendance ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_class_homework ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_class_homework_feedback ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_classes ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_competencies ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_discipline ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_documents ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_evaluations ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_finance ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_homework_feedback ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_homework_tasks ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_messages ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_parent_portal_packages ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_scores ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_shared_inbox_bootstrap ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_shared_inbox_files ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_shared_inbox_tokens ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_student_guidance ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_student_photo_tokens ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_students ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_sync_changes ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_sync_pulse ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_teacher_parent_link_permission ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_users ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.sa_weekly_schedules ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.teacher_entries ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow delete messages" ON public.sa_messages AS permissive FOR DELETE TO anon, authenticated USING (true);
+
+CREATE POLICY "Public delete teacher documents" ON storage.objects AS permissive FOR DELETE TO public USING ((bucket_id = 'teacher-documents'::text));
+
+CREATE POLICY "Public read teacher documents" ON storage.objects AS permissive FOR SELECT TO public USING ((bucket_id = 'teacher-documents'::text));
+
+CREATE POLICY "Public update teacher documents" ON storage.objects AS permissive FOR UPDATE TO public USING ((bucket_id = 'teacher-documents'::text));
+
+CREATE POLICY "Public upload teacher documents" ON storage.objects AS permissive FOR INSERT TO public WITH CHECK ((bucket_id = 'teacher-documents'::text));
+
+CREATE POLICY "school discipline access" ON public.sa_discipline AS permissive FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY "school finance access" ON public.sa_finance AS permissive FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY entries_insert_own ON public.teacher_entries AS permissive FOR INSERT TO authenticated WITH CHECK ((teacher_id = auth.uid()));
+
+CREATE POLICY entries_manager_delete ON public.teacher_entries AS permissive FOR DELETE TO authenticated USING (is_manager());
+
+CREATE POLICY entries_manager_update ON public.teacher_entries AS permissive FOR UPDATE TO authenticated USING (is_manager()) WITH CHECK (is_manager());
+
+CREATE POLICY entries_read_own_or_manager ON public.teacher_entries AS permissive FOR SELECT TO authenticated USING (((teacher_id = auth.uid()) OR is_manager()));
+
+CREATE POLICY profiles_manager_delete ON public.profiles AS permissive FOR DELETE TO authenticated USING (is_manager());
+
+CREATE POLICY profiles_manager_insert ON public.profiles AS permissive FOR INSERT TO authenticated WITH CHECK (is_manager());
+
+CREATE POLICY profiles_manager_update ON public.profiles AS permissive FOR UPDATE TO authenticated USING (is_manager()) WITH CHECK (is_manager());
+
+CREATE POLICY profiles_read_self_or_manager ON public.profiles AS permissive FOR SELECT TO authenticated USING (((id = auth.uid()) OR is_manager()));
+
+CREATE POLICY sa_activities_all ON public.sa_activities AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_attendance_all ON public.sa_attendance AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_class_homework_feedback_insert ON public.sa_class_homework_feedback AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+CREATE POLICY sa_class_homework_feedback_read ON public.sa_class_homework_feedback AS permissive FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY sa_class_homework_insert ON public.sa_class_homework AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+CREATE POLICY sa_class_homework_read ON public.sa_class_homework AS permissive FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY sa_class_homework_update ON public.sa_class_homework AS permissive FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_classes_all ON public.sa_classes AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_competencies_all ON public.sa_competencies AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_documents_delete_app ON public.sa_documents AS permissive FOR DELETE TO anon, authenticated USING (true);
+
+CREATE POLICY sa_documents_insert_app ON public.sa_documents AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+CREATE POLICY sa_documents_mark_deleted_app ON public.sa_documents AS permissive FOR UPDATE TO anon, authenticated USING (true) WITH CHECK ((("left"(file_name, 20) = '__DASTYAR_DELETED__:'::text) OR (print_status = 'ready_for_pickup'::text)));
+
+CREATE POLICY sa_documents_select_app ON public.sa_documents AS permissive FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY sa_evaluations_all ON public.sa_evaluations AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_homework_feedback_insert ON public.sa_homework_feedback AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+CREATE POLICY sa_homework_feedback_read ON public.sa_homework_feedback AS permissive FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY sa_homework_tasks_insert ON public.sa_homework_tasks AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+CREATE POLICY sa_homework_tasks_read ON public.sa_homework_tasks AS permissive FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY sa_homework_tasks_update ON public.sa_homework_tasks AS permissive FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_messages_insert_app ON public.sa_messages AS permissive FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+CREATE POLICY sa_messages_select_app ON public.sa_messages AS permissive FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY sa_scores_all ON public.sa_scores AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_student_guidance_app_access ON public.sa_student_guidance AS permissive FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_students_all ON public.sa_students AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_sync_pulse_read_signal ON public.sa_sync_pulse AS permissive FOR SELECT TO anon, authenticated USING ((id = 1));
+
+CREATE POLICY sa_users_all ON public.sa_users AS permissive FOR ALL TO public USING (true) WITH CHECK (true);
+
+CREATE POLICY sa_weekly_schedules_app_all ON public.sa_weekly_schedules AS permissive FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY teacher_documents_delete_app ON storage.objects AS permissive FOR DELETE TO anon, authenticated USING ((bucket_id = 'teacher-documents'::text));
+
+CREATE POLICY teacher_documents_read_app ON storage.objects AS permissive FOR SELECT TO anon, authenticated USING ((bucket_id = 'teacher-documents'::text));
+
+CREATE POLICY teacher_documents_upload_app ON storage.objects AS permissive FOR INSERT TO anon, authenticated WITH CHECK ((bucket_id = 'teacher-documents'::text));
+
 CREATE TRIGGER dastyar_sync_capture AFTER INSERT OR DELETE OR UPDATE ON sa_achievements FOR EACH ROW EXECUTE FUNCTION capture_sa_sync_change('id');
 
 CREATE TRIGGER dastyar_sync_capture AFTER INSERT OR DELETE OR UPDATE ON sa_activities FOR EACH ROW EXECUTE FUNCTION capture_sa_sync_change('id');
@@ -1731,31 +1731,9 @@ CREATE TRIGGER dastyar_sync_capture AFTER INSERT OR DELETE OR UPDATE ON sa_users
 
 CREATE TRIGGER dastyar_sync_capture AFTER INSERT OR DELETE OR UPDATE ON sa_weekly_schedules FOR EACH ROW EXECUTE FUNCTION capture_sa_sync_change('id');
 
-CREATE TRIGGER enforce_bucket_name_length_trigger BEFORE INSERT OR UPDATE OF name ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.enforce_bucket_name_length();
-
-CREATE TRIGGER enforce_versioning_status_transition BEFORE UPDATE OF versioning_status ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.enforce_versioning_status_transition();
-
-CREATE TRIGGER protect_active_lifecycle_states BEFORE DELETE ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.protect_active_lifecycle_states();
-
-CREATE TRIGGER protect_bucket_control_insert BEFORE INSERT ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.protect_bucket_control_columns('service_role');
-
-CREATE TRIGGER protect_bucket_control_update BEFORE UPDATE OF lifecycle_configuration, lifecycle_configuration_generation ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.protect_bucket_control_columns();
-
-CREATE TRIGGER protect_bucket_control_update_role AFTER UPDATE OF lifecycle_configuration, lifecycle_configuration_generation ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.enforce_bucket_lifecycle_service_role('service_role');
-
-CREATE TRIGGER protect_buckets_delete BEFORE DELETE ON storage.buckets FOR EACH STATEMENT EXECUTE FUNCTION storage.protect_delete();
-
-CREATE TRIGGER protect_objects_delete BEFORE DELETE ON storage.objects FOR EACH STATEMENT EXECUTE FUNCTION storage.protect_delete();
-
 CREATE TRIGGER sa_student_guidance_homework_sync AFTER INSERT OR UPDATE ON sa_student_guidance FOR EACH ROW EXECUTE FUNCTION sa_sync_homework_task_from_guidance();
 
 CREATE TRIGGER trg_sa_sync_changes_pulse AFTER INSERT ON sa_sync_changes FOR EACH ROW EXECUTE FUNCTION bump_sa_sync_pulse();
-
-CREATE TRIGGER update_objects_updated_at BEFORE UPDATE ON storage.objects FOR EACH ROW EXECUTE FUNCTION storage.update_updated_at_column();
-
-CREATE TRIGGER wake_lifecycle_on_policy_write AFTER INSERT OR UPDATE OF lifecycle_configuration_generation ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.wake_lifecycle_state();
-
-CREATE TRIGGER wake_lifecycle_on_versioning_enable AFTER UPDATE OF versioning_status ON storage.buckets FOR EACH ROW WHEN (new.lifecycle_configuration IS NOT NULL) EXECUTE FUNCTION storage.wake_lifecycle_state();
 
 INSERT INTO storage.buckets (id,name,public,file_size_limit,allowed_mime_types) VALUES ('student-photos','student-photos','f',262144,'{image/jpeg}') ON CONFLICT (id) DO UPDATE SET name=excluded.name, public=excluded.public, file_size_limit=excluded.file_size_limit, allowed_mime_types=excluded.allowed_mime_types;
 
