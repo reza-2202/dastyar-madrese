@@ -19373,7 +19373,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  'use strict';
  var MAIN_DB='dastyar_offline_db';
  var KNOWN_DBS=['dastyar_offline_db','dastyar_school_document_archive_v1','dastyar_shared_inbox_pending'];
- var SECRET_KEY=/(password|passwd|secret|token|authorization|api.?key|private.?key|access.?key|credential)/i;
+ var SECRET_KEY=/(password|passwd|secret|token|authorization|api.?key|private.?key|access.?key|credential|remember_(?:admin|teacher))/i;
  var MAX_BYTES=100*1024*1024;
  function status(message,isError){var el=document.getElementById('dastyar-manager-backup-status');if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#166534';}}
  function admin(){var u=window.user; if(!u||u.role!=='admin'){status('این عملیات فقط در دسترس مدیر اصلی مدرسه است.',true);return false;}return true;}
