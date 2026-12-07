@@ -14,10 +14,10 @@ function sort(values) {
 
 test('tenant-isolation inventory accounts for every school table in the clean schema baseline', () => {
   const baselineTables = [...baseline.matchAll(
-    /^CREATE TABLE IF NOT EXISTS\\s+((?:public|dastyar_private)\\.[a-z_][a-z0-9_]*)/gim
+    /^CREATE TABLE IF NOT EXISTS\s+((?:public|dastyar_private)\.[a-z_][a-z0-9_]*)/gim
   )].map((match) => match[1]);
   const inventoryTables = [...inventory.matchAll(
-    /^\\|\\s*(public|dastyar_private)\\s*\\|\\s*([a-z_][a-z0-9_]*)\\s*\\|/gm
+    /^\|\s*(public|dastyar_private)\s*\|\s*([a-z_][a-z0-9_]*)\s*\|/gm
   )].map((match) => match[1] + '.' + match[2]);
 
   assert.equal(baselineTables.length, 30, 'baseline school-table count changed; review tenant inventory');
@@ -27,6 +27,6 @@ test('tenant-isolation inventory accounts for every school table in the clean sc
 });
 
 test('tenant isolation remains explicitly design-only until a reviewed migration exists', () => {
-  assert.match(inventory, /Status: design and inventory only\\. Not an executable migration\\./);
-  assert.match(inventory, /shared and hybrid profiles remain \\*\\*not production-ready\\*\\*/i);
+  assert.match(inventory, /Status: design and inventory only\. Not an executable migration\./);
+  assert.match(inventory, /shared and hybrid profiles remain \*\*not production-ready\*\*/i);
 });
