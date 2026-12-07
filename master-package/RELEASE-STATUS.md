@@ -203,7 +203,7 @@ Working-branch hardening:
 
 Latest verification:
 - GitHub Actions run **47916325280** completed successfully for commit `cf0a1efc1d0f34008433c63e13ace19c8fb696e1`.
-- Full regression suite: **39 passed, 0 failed**.
+- Full regression suite: **40 passed, 0 failed**.
 - Transfer snapshot workflow **47916325112** completed successfully; artifact **16103465498** was produced from the same commit (development snapshot only, not a production release).
 - Real-browser testing across two separately installed PWAs and clean-database installation remain outstanding release gates.
 
@@ -215,3 +215,13 @@ Latest verification:
 - Added regression coverage for both rejected paths.
 - GitHub Actions run **47916558679** completed successfully for commit `84783c3bccc7a322eafa1a4ff000608fac876c72`; all syntax checks and the complete regression suite passed.
 - This remains configuration hardening; it does not certify hosting, database, authentication, or tenant isolation.
+
+
+## Latest regression confirmation — 2026-12-08
+
+- GitHub Actions run **47916648830** passed on commit `aa6f3feaf7ebe7ef7d29e6a6296f69540495f235`.
+- Test totals: **40 passed, 0 failed**.
+- The matching transfer-bundle workflow **47916648945** produced artifact **16103676749**.
+- The downloaded ZIP was checked locally: 51 files; ZIP integrity passed; SHA-256 `a774832b2ff5bec4c489c159f2fcb6f3e2f4cacfec3077365b2843b598ab1adf`.
+- Static scan of the packaged main app, parent portal and generated-config placeholder found no school-one Supabase endpoint or secret-key marker.
+- The artifact remains a development/transfer snapshot, not an installable production release. The unresolved release gates earlier in this file still apply.
