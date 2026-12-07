@@ -442,9 +442,10 @@ ALTER TABLE public.sa_shared_inbox_files ADD CONSTRAINT sa_shared_inbox_files_st
 
 ALTER TABLE public.sa_shared_inbox_files ADD CONSTRAINT sa_shared_inbox_files_storage_path_key UNIQUE (storage_path);
 
+ALTER TABLE public.sa_shared_inbox_tokens ADD CONSTRAINT sa_shared_inbox_tokens_pkey PRIMARY KEY (id);
+
 ALTER TABLE public.sa_shared_inbox_files ADD CONSTRAINT sa_shared_inbox_files_token_id_fkey FOREIGN KEY (token_id) REFERENCES sa_shared_inbox_tokens(id);
 
-ALTER TABLE public.sa_shared_inbox_tokens ADD CONSTRAINT sa_shared_inbox_tokens_pkey PRIMARY KEY (id);
 
 ALTER TABLE public.sa_shared_inbox_tokens ADD CONSTRAINT sa_shared_inbox_tokens_role_check CHECK (role = ANY (ARRAY['manager'::text, 'teacher'::text]));
 
