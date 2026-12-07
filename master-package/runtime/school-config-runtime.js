@@ -140,6 +140,12 @@
     return { valid: errors.length === 0, errors: errors };
   }
 
+  function deepFreeze(value) {
+    if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+    Object.keys(value).forEach(function (key) { deepFreeze(value[key]); });
+    return Object.freeze(value);
+  }
+
   function getConfig() {
     var config = root.DASTYAR_SCHOOL_CONFIG;
     var result = validate(config);
@@ -148,7 +154,7 @@
       error.validationErrors = result.errors;
       throw error;
     }
-    return config;
+    return deepFreeze(config);
   }
 
 
