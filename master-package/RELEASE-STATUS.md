@@ -251,3 +251,14 @@ Latest verification:
 - Added regression tests in `tests/release-gates.test.mjs` to prevent this safety gate and the design-only status from being silently removed.
 - Changes are isolated to `master-package-work`; no edits were made to `main` or the live school-one Supabase project.
 - GitHub Actions verification for this exact change is pending and must be inspected before reporting a pass.
+
+
+## Fresh-school provisioning integration verification — 2026-12-08
+
+- Added `tests/provisioning-preflight.test.mjs`: a clean synthetic school workspace is provisioned from public environment variables, its PWA metadata is generated, and the complete read-only preflight must pass. A second test proves a service-role/secret key is rejected before `school-config.js` is written.
+- Corrected two brittle release-test assertions so they match the current roadmap wording and the expanded preflight count; no production application behavior was changed in this test-only increment.
+- GitHub Actions transfer workflow **47918175323** completed successfully on commit `e1d08f11920544cab09839916c2c15424c55fb61`.
+- The workflow ran the complete regression suite: **46 passed, 0 failed**; generated a synthetic dedicated-school configuration; and passed **29/29** fail-closed preflight checks.
+- Transfer artifact **16103152373** was downloaded and locally verified: 53 files, ZIP integrity passed, SHA-256 `b691f6ba08c8b403e063c35c98a76214e73f5c08a1c7dd155a93f86d1c04c72e`.
+- The separate lightweight checks workflow was cancelled; the successful transfer workflow independently ran the same complete regression command plus the synthetic provisioning/preflight gate.
+- **Release status is unchanged:** this is still a development/transfer snapshot. No disposable Supabase database installation, executable tenant isolation, secure first-admin flow, cross-tenant server tests, or browser E2E/restore drill has been certified. Do not deploy to a real school.
