@@ -27,8 +27,8 @@ test('main application bootstraps generated school config before application cod
 
 test('parent portal uses the same school backend config', () => {
   assertConfigBootstrap(parents, 'parent portal');
-  assert.match(parents, /var SB_URL=DASTYAR_CONFIG\.backend\.supabaseUrl;/);
   assert.match(parents, /DASTYAR_BACKEND_API\.rest\(DASTYAR_CONFIG/);
+  assert.doesNotMatch(parents, /ulaxykeiusmihfvuxnxy\.supabase\.co|SB_URL\s*=/i);
 });
 
 test('school-one Supabase project and key are not hard-coded in either page', () => {
