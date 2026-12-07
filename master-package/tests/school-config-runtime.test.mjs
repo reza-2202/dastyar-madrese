@@ -99,6 +99,27 @@ test('activate namespaces localStorage and sessionStorage without clearing anoth
   assert.equal(local.data.get('dastyar-other-school--keep'), 'yes');
 });
 
+test('a reloaded runtime cannot reuse an IndexedDB namespace for a different school', () => {
+  class FactoryMock {
+    open(name) { return { name }; }
+    deleteDatabase(name) { return { name }; }
+  }
+  const config = validConfig();
+  const context = vm.createContext({ URL, DASTYAR_SCHOOL_CONFIG: config, indexedDB: new FactoryMock() });
+  vm.runInContext(runtimeSource, context);
+  context.DASTYAR_SCHOOL_CONFIG_API.activate();
+
+  const otherSchool = validConfig();
+  otherSchool.school.id = 'school-demo-002';
+  otherSchool.storage.namespace = 'school-demo-002';
+  context.DASTYAR_SCHOOL_CONFIG = otherSchool;
+  vm.runInContext(runtimeSource, context);
+  assert.throws(
+    () => context.DASTYAR_SCHOOL_CONFIG_API.activate(),
+    /IndexedDB namespace is already bound to another school/
+  );
+});
+
 test('activate namespaces IndexedDB open/delete and filters database enumeration', async () => {
   const calls = [];
   class FactoryMock {
