@@ -233,3 +233,12 @@ Latest verification:
 - Added regression coverage for all nested configuration sections.
 - GitHub Actions run **47917090826** passed on commit `af731586ccb374370ce59507b55ac1d6a81908fd`: **41 passed, 0 failed**.
 - Matching transfer workflow **47917090849** produced development artifact **16101829953**.
+
+
+## Verification update — cross-school browser storage name rejection
+
+- The namespace helper now rejects an explicit localStorage, sessionStorage or IndexedDB name that is already prefixed for a different school. It no longer silently nests a foreign school's namespace inside the current school's namespace.
+- The scoped `clear()` operation continues to remove only keys belonging to the current school.
+- Added regression assertions for foreign-school Storage keys and IndexedDB database names.
+- GitHub Actions run **47917536798** passed on commit `e83e6da480591ec31497b45c5735051693c01283`: **41 passed, 0 failed**.
+- This is defense against accidental local cross-school access; backup-file tenant identity validation and server-side authorization remain separate mandatory controls.
