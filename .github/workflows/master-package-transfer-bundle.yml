@@ -113,6 +113,21 @@ jobs:
           This bundle intentionally excludes .git, backups, real school data, and secret files.
           EOF
 
+      - name: Scan assembled bundle for secrets and school-one production identifiers
+        run: |
+          set -euo pipefail
+          OUT="dist/master-school-transfer"
+          if grep -RInE 'sb_secret_[A-Za-z0-9_-]{20,}|-----BEGIN (RSA|EC|OPENSSH|PRIVATE) KEY-----' "$OUT" --exclude-dir=tests; then
+            echo "Potential private credential detected in transfer bundle."
+            exit 1
+          fi
+          if grep -nE 'ulaxykeiusmihfvuxnxy\.supabase\.co|sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0|reza-2202\.github\.io/dastyar-madrese|دبستان شهید فتح‌الله فلاح‌پور|سید حسین نورایی انور' \
+            "$OUT/index.html" "$OUT/parents.html" "$OUT/sw.js" "$OUT/manifest.webmanifest" "$OUT/version.json"; then
+            echo "School-one production identity or endpoint detected in shipped entrypoints."
+            exit 1
+          fi
+          test ! -e "$OUT/school-config.js"
+
           # Exclude the checksum manifest itself; otherwise it would contain a
           # self-referential, inherently invalid checksum.
           (
