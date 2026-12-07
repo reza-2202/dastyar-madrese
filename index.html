@@ -19772,12 +19772,12 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   if(!isAdmin()){status('این بخش فقط برای مدیر اصلی فعال است.',true);return;}
   var source=(document.getElementById('dastyar-rollover-source-year')||{}).value||SOURCE_YEAR_DEFAULT;
   var target=(document.getElementById('dastyar-rollover-target-year')||{}).value||TARGET_YEAR_DEFAULT;
-  var src=yearAscii(source),dst=yearAscii(target),box=document.getElementById('dastyar-rollover-class-list');
+  var src=yearAscii(source),dst=yearAscii(target),targetDisplay=String(target).trim().replace(/[–—-]/g,'–'),box=document.getElementById('dastyar-rollover-class-list');
   if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||src===dst){box.innerHTML='<div style="color:#b91c1c">سال مبدأ و مقصد را با قالب ۱۴۰۵–۱۴۰۶ وارد کنید و متفاوت باشند.</div>';return;}
   var rows=sourceClasses(source);
   if(!rows.length){box.innerHTML='<div style="color:#b91c1c">کلاسی برای سال مبدأ پیدا نشد. سال مبدأ را بررسی کنید؛ اگر کلاس‌ها برچسب سال ندارند، فقط در اولین انتقال سال قدیمی را انتخاب کنید.</div>';return;}
   box.innerHTML='<div style="font-size:.8rem;color:#475569;margin-bottom:6px">کلاس‌های مبدأ ('+rows.length+'). فقط کلاس‌هایی را انتخاب کنید که دانش‌آموزانشان باید منتقل شوند:</div>'+
-   rows.map(function(c){var g=classGrade(c),sec=classSection(c),next=GRADE_NEXT[g],targetLabel=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(sec?' '+sec:'')+' — سال تحصیلی '+dst.replace(/-/g,'–');var count=(cache.students||[]).filter(function(st){return String(st.class_id)===String(c.id);}).length;
+   rows.map(function(c){var g=classGrade(c),sec=classSection(c),next=GRADE_NEXT[g],targetLabel=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(sec?' '+sec:'')+' — سال تحصیلی '+targetDisplay;var count=(cache.students||[]).filter(function(st){return String(st.class_id)===String(c.id);}).length;
     return '<label style="display:flex;align-items:flex-start;gap:8px;padding:8px;border:1px solid #e2e8f0;border-radius:8px;margin:5px 0;background:#fff"><input type="checkbox" class="dastyar-rollover-source" value="'+esc(c.id)+'" style="margin-top:4px"><span style="font-size:.8rem;line-height:1.8"><b>'+esc(c.label||c.id)+'</b> ← '+esc(targetLabel)+'<br><span style="color:#64748b">'+count+' دانش‌آموز</span></span></label>';
    }).join('');
   status('کلاس‌ها نمایش داده شدند. انتخاب‌ها را با دقت انجام دهید؛ هیچ سابقه آموزشی منتقل نمی‌شود.',false);
@@ -19791,7 +19791,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   if(window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){status('همگام‌سازی اولیه یا محدودیت سرور فعال است؛ ابتدا اتصال پایدار شود.',true);return;}
   var source=(document.getElementById('dastyar-rollover-source-year')||{}).value||SOURCE_YEAR_DEFAULT;
   var target=(document.getElementById('dastyar-rollover-target-year')||{}).value||TARGET_YEAR_DEFAULT;
-  var src=yearAscii(source),dst=yearAscii(target);
+  var src=yearAscii(source),dst=yearAscii(target),targetDisplay=String(target).trim().replace(/[–—-]/g,'–');
   if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||!consecutiveYears(source,target)){status('سال مقصد باید دقیقاً سال بعد از سال مبدأ باشد؛ مانند ۱۴۰۵–۱۴۰۶ و ۱۴۰۶–۱۴۰۷.',true);return;}
   var selected=Array.from(document.querySelectorAll('.dastyar-rollover-source:checked')).map(function(x){return String(x.value);});
   if(!selected.length){status('حداقل یک کلاس مبدأ را انتخاب کنید.',true);return;}
@@ -19801,7 +19801,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   try{for(var i=0;i<sources.length;i++){
    var c=sources[i],grade=classGrade(c),next=GRADE_NEXT[grade],section=classSection(c);
    if(!next){status('پایه یکی از کلاس‌ها قابل تشخیص نیست: '+(c.label||c.id),true);return;}
-   var label=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(section?' '+section:'')+' — سال تحصیلی '+dst.replace(/-/g,'–');
+   var label=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(section?' '+section:'')+' — سال تحصیلی '+targetDisplay;
    if(allClasses().some(function(x){return norm(x.label)===norm(label);})||plans.some(function(existing){return norm(existing.target.label)===norm(label);})){status('کلاس مقصد از قبل وجود دارد: '+label+'؛ برای جلوگیری از انتقال تکراری، عملیات متوقف شد.',true);return;}
    var list=students.filter(function(st){return st&&String(st.class_id)===String(c.id);});
    var serverRows=await sb.from('sa_students').select('id').eq('class_id',c.id);
