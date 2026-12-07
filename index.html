@@ -8757,7 +8757,7 @@ function renderChartView(){
   const type=document.getElementById('ch-type').value;
   document.getElementById('ch-st-wrap').style.display=type==='student'?'block':'none';
   const classId=document.getElementById('ch-class').value;
-  const students=cache.students.filter(s=>s.class_id===classId);
+  const students=sortStudentsByLastName(cache.students.filter(s=>String(s.class_id)===String(classId)));
   const subs=subjectsFor(classId);
   const ctx=document.getElementById('progress-chart');
   if(!ctx) return;
