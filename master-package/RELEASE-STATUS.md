@@ -164,3 +164,7 @@ That earlier CI statement was superseded by the verification below: the workflow
 - The resulting ZIP was a development/transfer snapshot, not a production-ready release. The remaining release gates above are still binding.
 - The dedicated-school, central-shared and centrally-hosted/hybrid profiles are documented in `DEPLOYMENT-MODES-AND-PROVISIONING.md`. Only the initial configuration/provider boundary and architecture exist; actual provisioning and end-to-end operation of each profile are not certified.
 - Never point the receiving AI at the production school-one Supabase project or the live `main` branch. It must use only the separately invited new GitHub repository/account and new Supabase organization/project for disposable test deployments. If access to those new resources is not visible, stop and ask the owner to complete invitations; do not fall back to the old production resources.
+
+
+- The receiving-account instructions were expanded in `SECOND-CHATGPT-TRANSFER.md`: upload this allow-listed ZIP as a development snapshot, verify the second account's new GitHub/Supabase connections, create a separate master repository and disposable Supabase test project there, and never fall back to the old production school resources.
+- Latest handoff instructions commit: `763cd5ccfeffb455c55d0b5af98395a1c6e0f395`. The artifact must be rebuilt from this or a later commit before transfer so the ZIP contains the current receiving-account instructions.
