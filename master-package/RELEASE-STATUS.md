@@ -53,18 +53,16 @@
 
 این فایل یک گزارش وضعیت است، نه ادعای تکمیل محصول.
 
-## Current verification snapshot — 2026-12-07
+## Current verified state — 2026-12-08
 
-- A local isolated Node.js run of the school-configuration runtime suite passed **12/12** tests.
-- A local isolated Node.js run of the new backend-provider adapter suite passed **4/4** tests; it covers client construction, REST URL/header behavior, rejection of absolute/traversal paths, and unknown providers.
-- The school-config generator passed `node --check`; a synthetic dedicated-school configuration was generated and parsed successfully; a secret-key input was rejected.
-- An earlier full GitHub Actions run reported 24/25 tests passing. The one failure was a test assertion that expected whitespace around a minified JavaScript assignment; the assertion was corrected to allow optional whitespace.
-- A new GitHub Actions run for the latest handoff update is pending. Do not mark the complete regression suite as passed until that run finishes successfully.
-- The control-plane SQL has not been executed against PostgreSQL/Supabase; its static test is not a substitute for a fresh-project install and advisor review.
+The historical notes below record incremental engineering checkpoints. For the current state, use this section and the final verified snapshot at the end of the file; older test counts and artifact identifiers are historical, not current.
 
-- A separate read-only source audit pass on the current working branch passed **10/10** checks for script load order, adapter wiring in both pages, deployment-mode agreement, control-plane tenant-consistent references, and absence of the school-one production endpoint from the two HTML entry points.
-- GitHub Actions attempts seen during this session were cancelled before a completed full-suite result. The full repository regression suite is therefore still **not certified green**; use the workflow's manual `workflow_dispatch` after the branch has settled.
-
+- Latest code verification: GitHub Actions run `47919693919`, commit `deeede1274e7f35159c1fa83cdd83626cdc5102a`; **51/51 tests passed, 0 failed**.
+- Latest verified source package: GitHub Actions transfer run `47919693820`, artifact `16104618545`; 56 files; SHA-256 `5852001f61a7c587b3b452aee4d6c770b589365f1e8bf99ebf6df04e3b53e351`.
+- An additional documentation-only commit adds `QUICK-START-FA.md), a Persian safe-handoff guide. It does not change application runtime code.
+- The service-worker isolation tests now verify school-specific cache opening and deletion limited to stale caches belonging to the same school.
+- These results certify automated source/configuration checks only. They do not certify a fresh database installation, complete tenant isolation, production security, browser acceptance, restore drills, or any production deployment.
+- Shared and hybrid remain blocked by fail-closed preflight until executable server-enforced tenant isolation and cross-tenant negative tests are implemented.
 
 ## Incremental verification — backend REST path hardening
 
