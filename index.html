@@ -17,6 +17,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-title" content="دستیار مدرسه"/>
 <meta name="application-name" content="دستیار مدرسه و معلم"/>
+<script src="./school-config.js"></script>
+<script src="./master-package/runtime/school-config-runtime.js"></script>
 <script id="dastyar-pwa-early-install-capture">
 (function(){
   window.__dastyarEarlyInstallPrompt = null;
@@ -2388,10 +2390,11 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div id="print-area"></div>
 <div class="toast" id="toast"></div>
 <script>
-const SB_URL = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
-const SB_KEY = 'sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0';
+const DASTYAR_CONFIG = window.DASTYAR_SCHOOL_CONFIG_API.getConfig();
+const SB_URL = DASTYAR_CONFIG.backend.supabaseUrl;
+const SB_KEY = DASTYAR_CONFIG.backend.publishableKey;
 try{window.__DASTYAR_SUPABASE_URL=SB_URL;window.__DASTYAR_SUPABASE_ANON=SB_KEY;}catch(e){}
-const PRINCIPAL = 'سید حسین نورایی انور';
+const PRINCIPAL = DASTYAR_CONFIG.school.principalDisplayName || 'مدیر مدرسه';
 const BASE_SUBS = ['فارسی','ریاضی','علوم','قرآن','هدیه‌های آسمان','هنر','تربیت بدنی','اجتماعی'];
 const G6_EXTRA = ['تفکر و پژوهش','کار و فناوری'];
 const COMPS = ['رعایت نظم و انضباط','مسئولیت‌پذیری','مشارکت و همکاری','احترام به دیگران','رعایت بهداشت','علاقه به یادگیری'];
@@ -2440,7 +2443,7 @@ async function init(){
   if(login)login.classList.remove('hidden');
   try{
     const SB=(typeof supabase!=='undefined')?supabase:(typeof window.supabase!=='undefined'?window.supabase:null);
-    if(SB&&SB.createClient){ sb=SB.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{'x-client-info':'dastyar-madrese'}}}); window.sb=sb; }
+    if(SB&&SB.createClient){ sb=SB.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{'x-client-info':'dastyar-school-app'}}}); window.sb=sb; }
   }catch(e){console.warn('راه‌اندازی محلی انجام شد؛ اتصال سرور بعداً بررسی می‌شود.',e);}
   if(typeof fillTeacherSelect==='function')fillTeacherSelect();
   try{ jdateInitAll(); }catch(e){}

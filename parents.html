@@ -4,6 +4,8 @@
 <meta charset="utf-8"/>
 <meta name="dastyar-version" content="2026.10.28.54"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<script src="./school-config.js"></script>
+<script src="./master-package/runtime/school-config-runtime.js"></script>
 <title>پرونده اولیا — دستیار مدرسه</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet"/>
 <style>
@@ -85,8 +87,9 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
 </div>
 <script>
 (function(){
-  var SB_URL="https://ulaxykeiusmihfvuxnxy.supabase.co";
-  var SB_KEY="sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0";
+  var DASTYAR_CONFIG=window.DASTYAR_SCHOOL_CONFIG_API.getConfig();
+  var SB_URL=DASTYAR_CONFIG.backend.supabaseUrl;
+  var SB_KEY=DASTYAR_CONFIG.backend.publishableKey;
   var pkg=null, token="", filePackageId="", fileMode=false;
   var FILE_DB_NAME="dastyar_parent_portal_files_v1",FILE_STORE="packages";
   function $(id){return document.getElementById(id);}
