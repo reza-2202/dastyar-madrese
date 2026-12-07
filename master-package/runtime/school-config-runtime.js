@@ -61,18 +61,18 @@
       }
       requiredString(config.school, 'displayName', 'school', 2, 120);
       requiredString(config.school, 'academicYear', 'school', 9, 20);
-      if (typeof config.school.displayName === 'string' && /[<>\\u0000-\\u001f]/.test(config.school.displayName)) {
+      if (typeof config.school.displayName === 'string' && /[<>\u0000-\u001f]/.test(config.school.displayName)) {
         fail('school.displayName', 'must be plain text without markup or control characters');
       }
       var normalizedAcademicYear = typeof config.school.academicYear === 'string'
         ? config.school.academicYear.replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); }).replace(/[–—]/g, '-')
         : '';
-      var academicParts = normalizedAcademicYear.match(/^(\\d{4})-(\\d{4})$/);
+      var academicParts = normalizedAcademicYear.match(/^(\d{4})-(\d{4})$/);
       if (!academicParts || Number(academicParts[2]) !== Number(academicParts[1]) + 1) {
         fail('school.academicYear', 'must be two consecutive four-digit years, e.g. 1405-1406');
       }
       if (own(config.school, 'principalDisplayName')) requiredString(config.school, 'principalDisplayName', 'school', 0, 120);
-      if (typeof config.school.principalDisplayName === 'string' && /[<>\\u0000-\\u001f]/.test(config.school.principalDisplayName)) fail('school.principalDisplayName', 'must be plain text without markup or control characters');
+      if (typeof config.school.principalDisplayName === 'string' && /[<>\u0000-\u001f]/.test(config.school.principalDisplayName)) fail('school.principalDisplayName', 'must be plain text without markup or control characters');
     }
 
     if (isObject(config.deployment)) {
