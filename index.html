@@ -6469,7 +6469,7 @@ window.exportStudentDossierWord=exportStudentDossierWord;
 function fillFinanceStudents(){
  const cls=document.getElementById('fin-class')?.value || myClasses()[0]?.id;
  const sel=document.getElementById('fin-student'); if(!sel)return;
- const students=cache.students.filter(s=>s.class_id===cls);
+ const students=sortStudentsByLastName(cache.students.filter(s=>String(s.class_id)===String(cls)));
  sel.innerHTML=students.map(s=>'<option value="'+s.id+'">'+escHtml((s.first_name||'')+' '+(s.last_name||''))+'</option>').join('')||'<option value="">دانش‌آموزی نیست</option>';
 }
 async function loadFinance(skipServerReload){
@@ -7836,7 +7836,7 @@ function renderAssessmentOverview(){
   var d=null;try{d=parseJalali(a.date||a.created_at);}catch(e){}
   return !!(d&&d.jm===selectedMonth&&(!selectedYear||d.jy===selectedYear)&&['qa','question','exam'].indexOf(String(a.type||''))>=0);
  }).length;
- rows.sort(function(a,b){var an=String((a.student.first_name||'')+' '+(a.student.last_name||'')),bn=String((b.student.first_name||'')+' '+(b.student.last_name||''));return an.localeCompare(bn,'fa');});
+ rows.sort(function(a,b){var an=String(a.student.last_name||'').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک'),bn=String(b.student.last_name||'').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک');var c=an.localeCompare(bn,'fa',{sensitivity:'base'});if(c)return c;return String(a.student.first_name||'').localeCompare(String(b.student.first_name||''),'fa',{sensitivity:'base'});});
  var pct=students.length?Math.round(covered/students.length*100):0;
  var metric=function(label,value,sub){return '<div style="min-width:125px;flex:1;padding:10px;border:1px solid #e2e8f0;border-radius:10px;background:#fff"><div style="font-size:.72rem;color:#64748b">'+label+'</div><div style="font-size:1.15rem;font-weight:800;color:#1e3a8a;margin-top:4px">'+value+'</div><div style="font-size:.68rem;color:#64748b;margin-top:3px">'+sub+'</div></div>';};
  var html='<div style="display:flex;flex-wrap:wrap;gap:7px">'+
@@ -12465,6 +12465,7 @@ var downloadFileSequence=0;
   window.downloadStudentRosterWord=function(kind){
     var select=document.getElementById('sf-class'),classId=select?select.value:'',list=typeof myStudents==='function'?myStudents():[];
     if(classId)list=list.filter(function(st){return String(st.class_id)===String(classId);});
+    if(typeof sortStudentsByLastName==='function')list=sortStudentsByLastName(list);
     if(!list.length){if(typeof toast==='function')toast('برای کلاس انتخاب‌شده دانش‌آموزی پیدا نشد');return;}
     var cls=(typeof cache!=='undefined'&&cache.classes||[]).find(function(c){return String(c.id)===String(classId);});
     function val(v){return escapeWordHtml(v==null||v===''?'—':v);}
@@ -16596,7 +16597,7 @@ window.exportAttendanceExcel=function(){
   if(!classId){toast('ابتدا کلاس را انتخاب کنید');return;}
   if(user&&user.role==='teacher'&&typeof myClasses==='function'&&!myClasses().some(function(c){return String(c.id)===classId;})){toast('به اطلاعات این کلاس دسترسی ندارید');return;}
   var cls=(cache.classes||[]).find(function(c){return String(c.id)===classId;});
-  var students=(cache.students||[]).filter(function(st){return String(st.class_id)===classId;}).slice().sort(function(a,b){return String(a.last_name||'').localeCompare(String(b.last_name||''),'fa')||String(a.first_name||'').localeCompare(String(b.first_name||''),'fa');});
+  var students=sortStudentsByLastName((cache.students||[]).filter(function(st){return String(st.class_id)===classId;}));
   if(!students.length){toast('فهرست دانش‌آموزان این کلاس موجود نیست');return;}
   var map={};(cache.attendance||[]).filter(function(a){return a&&String(a.class_id)===classId&&String(a.date)===date;}).forEach(function(a){map[String(a.student_id)]=a;});
   var statusCounts={present:0,unexcused:0,excused:0,late:0,blank:0};
