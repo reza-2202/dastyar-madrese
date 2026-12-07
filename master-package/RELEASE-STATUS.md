@@ -382,3 +382,13 @@ This smoke test validates only the private platform control-plane schema on vani
 ### Important security and platform caveat
 
 The PostgreSQL baseline test uses minimal mock `auth` and `storage` schemas only to validate DDL ordering and schema compatibility. It does not certify Supabase Auth, Storage, Realtime, cron, Edge Functions, real grants, or tenant isolation. The baseline still contains legacy broad permissive policies and the custom `sa_users` password model identified in `SECURITY-REVIEW.md`; a successful schema install is not security approval and does not make the product deployable.
+
+
+## Foreign-key ordering regression guard — 2026-12-08
+
+- Added a static regression test that checks every foreign key between school-baseline tables has a matching primary/unique key declared earlier in the baseline. This protects the two dependency-order defects found by the disposable PostgreSQL install test.
+- Latest regression workflow on commit `77d4a0a3e665ccd7793b00b5ab5e2bbe55a5c632`: **55 passed, 0 failed**.
+- Latest transfer workflow **47922396751** completed successfully. It passed the control-plane PostgreSQL 16 smoke test, the 30-table school-baseline smoke test with minimal platform stubs, generated configuration/preflight, and the secret/production-identifier scan.
+- Artifact ID: `16104288891`; ZIP: `Dastyar-Master-Transfer-2026-12-08-r14.zip`; **57 files**; all 55 tests passed again after download; ZIP and internal checksum verification passed; SHA-256 `a5f14470e7ea0ebb4fba7f3d4ea108619596ab904e844bc8aae63c560e634a62`.
+
+This is still not a fresh Supabase project installation or a production security certification. The school schema smoke test uses minimal mock platform schemas; real Supabase Auth/Storage/Realtime/Edge Function behavior, security policy review, tenant isolation, browser E2E and disaster recovery remain open.
