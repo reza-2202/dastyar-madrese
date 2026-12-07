@@ -26,5 +26,5 @@ test('release roadmap requires disposable-database isolation verification', () =
   assert.match(roadmap, /cross-tenant denial tests/);
   assert.match(roadmap, /disposable Supabase project/);
   assert.match(roadmap, /shared/);
-  assert.match(roadmap, /hybrid central application with a dedicated school data plane/);
+  assert.match(roadmap, /hybrid centrally hosted application with a dedicated school backend\/data plane/);
 });
