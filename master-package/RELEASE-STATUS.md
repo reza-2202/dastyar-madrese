@@ -75,3 +75,16 @@
   - `5654f873dcd3280937f1b1cbb249a51e85b4b56a` — runtime hardening.
   - `797bea72985070a13aeb9ac04f13e40b2be40a7b` — regression tests.
 - This is a focused hardening change only. It does not complete the provider adapter for all legacy calls, tenant isolation, database installation, browser E2E, or release packaging.
+
+## Progress update — 2026-12-07 (provider boundary work)
+
+On the isolated `master-package-work` branch:
+- Expanded `runtime/backend-provider-runtime.js` so provider-specific transport now has separate REST, Storage and Edge Function entry points, while keeping the Supabase SDK client factory behind the same provider registry.
+- Added request-header preservation so an authenticated user session can override the default publishable-key bearer header.
+- Added path validation against absolute URLs, query/fragment injection, malformed encoding and encoded traversal segments.
+- Expanded `tests/backend-provider-runtime.test.mjs` to cover the three service surfaces, public client construction, caller authorization headers, invalid paths and custom adapter registration.
+- The latest edits are committed on the working branch. They have **not** been reported as passing in GitHub Actions yet; a workflow run must be located or triggered and its result inspected before claiming success.
+
+### Important remaining limitation
+
+This is a provider boundary building block, not yet a completed migration of every direct Supabase REST, Storage, Functions, Realtime and Auth call in the application. Do not describe backend portability as complete until all call sites are routed through the adapter and browser-level integration tests pass.
