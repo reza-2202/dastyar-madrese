@@ -262,3 +262,15 @@ Latest verification:
 - Transfer artifact **16103152373** was downloaded and locally verified: 53 files, ZIP integrity passed, SHA-256 `b691f6ba08c8b403e063c35c98a76214e73f5c08a1c7dd155a93f86d1c04c72e`.
 - The separate lightweight checks workflow was cancelled; the successful transfer workflow independently ran the same complete regression command plus the synthetic provisioning/preflight gate.
 - **Release status is unchanged:** this is still a development/transfer snapshot. No disposable Supabase database installation, executable tenant isolation, secure first-admin flow, cross-tenant server tests, or browser E2E/restore drill has been certified. Do not deploy to a real school.
+
+
+## Verified transfer snapshot — 2026-12-08
+
+- Latest regression workflow: **47918234533**, commit `e1f4ca499212531edd1bb2decf93cc64390e2f4b`; **46 passed, 0 failed**.
+- Latest transfer-bundle workflow: **47918234305**, same commit; package job completed successfully.
+- Artifact ID: `16104880065`; artifact name: `master-school-transfer-snapshot`.
+- Downloaded and locally checked ZIP: `Dastyar-Master-Transfer-2026-12-08-r2.zip`.
+- ZIP integrity check: passed; **53 files**; SHA-256: `ed1f166de219d0f17fdcf4519b5e7ff35880c23eddb78d934b3833c26bbd1ed9`.
+- A static scan of the ZIP found no school-one production Supabase endpoint/key and no school-one branding in `index.html` or `parents.html`. References to server-side environment variable names such as `SUPABASE_SERVICE_ROLE_KEY` are intentional in Edge Function source; no actual secret values are included.
+- The CI package job generated a synthetic dedicated-school configuration and ran the fail-closed preflight before packaging.
+- The ZIP remains a **development transfer snapshot, not a production-ready install**. A green JavaScript regression suite does not replace fresh-database installation, security review, browser E2E, or tenant-isolation verification.
