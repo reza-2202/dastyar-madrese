@@ -49,7 +49,7 @@
 
 ## Phase 4 — subscription control plane
 
-- [ ] Define tenant, plan, subscription, invoice/payment reference, entitlement and audit schemas.
+- [x] Define initial tenant, plan, subscription, entitlement, server registry, placement, backup/restore metadata and audit schemas in `database/control-plane-schema.sql` (schema only; not deployed).
 - [ ] Implement server-side entitlement signing and verification.
 - [ ] Define trial, active, grace, past_due, suspended, cancelled and expired transitions.
 - [ ] Define offline grace period and data-export behavior.
@@ -60,7 +60,7 @@
 
 ## Phase 5 — multi-server operations
 
-- [ ] Define server registry and tenant routing model.
+- [x] Define initial server registry and tenant placement metadata in the private control-plane schema; routing service and health orchestration remain to be implemented.
 - [ ] Keep application nodes stateless.
 - [ ] Define health checks, deployment waves, maintenance and drain behavior.
 - [ ] Add encrypted scheduled backups and retention policies.
