@@ -19494,7 +19494,8 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    var url=URL.createObjectURL(blob),a=document.createElement('a'),stamp=new Date().toISOString().replace(/[:.]/g,'-');
    a.href=url;a.download='پشتیبان-محلی-مدرسه-'+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);
    status('پشتیبان محلی ساخته شد. پایگاه‌های ذخیره‌شده: '+payload.databases.length+'؛ حجم: '+Math.round(blob.size/1024)+' کیلوبایت. رمزها و توکن‌ها برای امنیت در فایل قرار نگرفتند. این فایل جایگزین پشتیبان مرکزی سرور نیست.',false);
-  }catch(e){status('تهیه پشتیبان ناموفق بود: '+(e&&e.message||e),true);}
+   return true;
+  }catch(e){status('تهیه پشتیبان ناموفق بود: '+(e&&e.message||e),true);return false;}
   finally{if(button)button.disabled=false;}
  };
  async function ensureTargetDatabase(meta){
@@ -19658,7 +19659,8 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    status('در حال بررسی کامل‌بودن آرشیو مدرسه؛ در آماده‌سازی نخست، جدول‌ها صفحه‌بندی و در حافظهٔ محلی مدیر ذخیره می‌شوند…',false);
    var result=await prepare(),m=result.manifest;
    status('آرشیو مدرسه آماده است. در حال ساخت فایل فقط از حافظهٔ محلی…',false);
-   await originalExport();
+   var exportOk=await originalExport();
+   if(exportOk!==true)throw new Error('ساخت فایل خروجی ناموفق بود؛ پیام خطای مرحلهٔ تهیه فایل را بررسی کنید.');
    var total=Object.keys(m.counts||{}).reduce(function(sum,k){return sum+(Number(m.counts[k])||0);},0);
    var note=result.stale?' آرشیو قبلی به‌صورت آفلاین استفاده شد و ممکن است تغییرات پس از '+new Date(m.completedAt).toLocaleString('fa-IR')+' را نداشته باشد.':(result.refreshed?' آرشیو با دریافت صفحه‌بندی‌شدهٔ جدول‌ها تازه شد.':' از آرشیو محلی آماده‌شده استفاده شد؛ برای این خروجی دریافت مجدد جدول‌ها انجام نشد.');
    status('کنترل پوشش موفق: '+Object.keys(m.counts||{}).length+' جدول، '+total+' رکورد. فایل از حافظهٔ محلی ساخته شد.'+note+' فایل‌های باینری سرور که هنوز روی این دستگاه دانلود/آرشیو نشده‌اند در پشتیبان محلی نیستند.',false);
