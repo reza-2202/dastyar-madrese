@@ -191,3 +191,18 @@ Verification:
 - GitHub Actions workflow run **47915877084** completed successfully on commit `098f9287baeae4468e01f39ebf128b5cd3c2ac02`.
 - All syntax-check steps and the full `node --test master-package/tests/*.test.mjs` regression suite passed.
 - This remains browser-runtime unit coverage; real-browser multi-deployment testing is still a release gate.
+
+
+## Verification update — immutable IndexedDB namespace binding
+
+Working-branch hardening:
+- The IndexedDB namespace wrapper now records the immutable school namespace on the factory prototype.
+- If the runtime is evaluated again in the same JavaScript realm with a different school ID, activation fails closed instead of silently reusing the first school's IndexedDB wrapper.
+- The runtime now also refuses activation if the required IndexedDB `open()` API is missing.
+- Added a regression test that reloads the runtime with a second school identity and verifies that cross-school namespace reuse is rejected.
+
+Latest verification:
+- GitHub Actions run **47916325280** completed successfully for commit `cf0a1efc1d0f34008433c63e13ace19c8fb696e1`.
+- Full regression suite: **39 passed, 0 failed**.
+- Transfer snapshot workflow **47916325112** completed successfully; artifact **16103465498** was produced from the same commit (development snapshot only, not a production release).
+- Real-browser testing across two separately installed PWAs and clean-database installation remain outstanding release gates.
