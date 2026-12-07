@@ -69,13 +69,11 @@ jobs:
           This bundle intentionally excludes .git, backups, real school data, and secret files.
           EOF
           find "$OUT" -type f -print0 | sort -z | xargs -0 sha256sum > "$OUT/SHA256SUMS.txt"
-          cd dist
-          zip -qr master-school-transfer-snapshot.zip master-school-transfer
 
       - name: Upload transfer snapshot
         uses: actions/upload-artifact@v4
         with:
           name: master-school-transfer-snapshot
-          path: dist/master-school-transfer-snapshot.zip
+          path: dist/master-school-transfer/
           if-no-files-found: error
           retention-days: 14
