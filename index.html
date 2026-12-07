@@ -19626,14 +19626,16 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   TABLES.forEach(function(item){if(Array.isArray(snapshot[item[1]]))cache[item[1]]=snapshot[item[1]].slice();});
   return hasArrays();
  }
+ function readDirty(){try{var value=JSON.parse(localStorage.getItem('dastyar_manager_backup_dirty_tables_v1')||'[]');return Array.isArray(value)?value:[]}catch(e){return []}}
  async function prepare(){
   await restoreCachedArrays();
-  var prior=readManifest(),age=prior?Date.now()-Number(prior.completedAt||0):Infinity;
-  var fresh=prior&&prior.complete===true&&age>=0&&age<FRESH_MS&&hasArrays();
-  if(fresh)return {manifest:prior,refreshed:false};
+  var prior=readManifest(),age=prior?Date.now()-Number(prior.completedAt||0):Infinity,dirty=readDirty();
+  var archiveValid=prior&&prior.complete===true&&age>=0&&hasArrays()&&prior.counts&&Object.keys(prior.counts).length===TABLES.length;
+  var fullRefresh=!archiveValid||age>=FRESH_MS;
+  if(!fullRefresh&&!dirty.length)return {manifest:prior,refreshed:false};
   if(!navigator.onLine||window.isOffline||!window.sb){
-   if(prior&&prior.complete===true&&hasArrays())return {manifest:prior,refreshed:false,stale:true};
-   throw new Error('این دستگاه هنوز آرشیو کامل مدرسه را ندارد. برای آماده‌سازی اولیه، اتصال سرور باید برقرار باشد؛ اطلاعات محلی موجود دست‌نخورده باقی ماند.');
+   if(archiveValid&&!dirty.length)return {manifest:prior,refreshed:false,stale:true};
+   throw new Error(dirty.length?'تغییرات جدیدی از سرور دریافت شده اما هنوز در آرشیو محلی به‌روزرسانی نشده‌اند؛ برای پشتیبان کامل دوباره آنلاین شوید.':'این دستگاه هنوز آرشیو کامل مدرسه را ندارد. برای آماده‌سازی اولیه، اتصال سرور باید برقرار باشد؛ اطلاعات محلی موجود دست‌نخورده باقی ماند.');
   }
   if(window.__dastyarDeltaBaselinePending)throw new Error('همگام‌سازی اولیه هنوز در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید.');
   if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())throw new Error('به دلیل محدودیت یا خطای اخیر سرور، آماده‌سازی کامل متوقف شد؛ هیچ دادهٔ محلی حذف یا جایگزین نشد.');
@@ -19641,15 +19643,23 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    var deltaOk=await window.__dastyarDeltaSyncNow();
    if(deltaOk===false)throw new Error('همگام‌سازی تغییرات اخیر تأیید نشد؛ برای جلوگیری از پشتیبان ناقص، خروجی ساخته نشد.');
   }
-  var counts={},completed=[];
-  for(var i=0;i<TABLES.length;i++){var table=TABLES[i][0],key=TABLES[i][1];counts[table]=await fetchTable(table,key);completed.push(table);}
+  var counts=archiveValid?Object.assign({},prior.counts):{},completed=archiveValid?(prior.tables||TABLES.map(function(x){return x[0];})).slice():[];
+  var targets=fullRefresh?TABLES:TABLES.filter(function(item){return dirty.indexOf(item[0])>=0;});
+  var known=TABLES.map(function(item){return item[0];});
+  if(!fullRefresh&&dirty.some(function(name){return known.indexOf(name)<0;}))throw new Error('یک جدول تغییرکرده هنوز در فهرست آرشیو تعریف نشده است؛ پشتیبان کامل متوقف شد.');
+  for(var i=0;i<targets.length;i++){
+   var table=targets[i][0],key=targets[i][1];counts[table]=await fetchTable(table,key);
+   if(completed.indexOf(table)<0)completed.push(table);
+  }
+  if(completed.length!==TABLES.length)throw new Error('پوشش همهٔ جدول‌های مدرسه تأیید نشد؛ خروجی ساخته نشد.');
   try{if(typeof window.persistLocalSchoolCache==='function')window.persistLocalSchoolCache();}catch(e){}
   if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function'){
    await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
   }else throw new Error('ذخیرهٔ آرشیو کامل در پایگاه محلی تأیید نشد؛ فایل پشتیبان ساخته نشد.');
   var manifest={version:1,complete:true,completedAt:Date.now(),completedAtIso:new Date().toISOString(),tables:completed,counts:counts,source:'all-school-tables-paginated'};
   localStorage.setItem(MANIFEST_KEY,JSON.stringify(manifest));
-  return {manifest:manifest,refreshed:true};
+  localStorage.removeItem('dastyar_manager_backup_dirty_tables_v1');
+  return {manifest:manifest,refreshed:true,partialRefresh:!fullRefresh};
  }
  window.dastyarExportFullBackup=async function(){
   if(!isAdmin()){status('تهیهٔ پشتیبان فقط برای مدیر اصلی مجاز است.',true);return;}
@@ -19672,7 +19682,11 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  var realtimeQueue=window.queueDastyarDashboardRealtimeRefresh;
  if(typeof realtimeQueue==='function'&&!realtimeQueue.__dastyarBackupManifestHook){
   var wrappedRealtimeQueue=function(table,payload){
-   try{localStorage.removeItem(MANIFEST_KEY);}catch(e){}
+   try{
+    var dirty=readDirty();
+    if(table&&TABLES.some(function(item){return item[0]===String(table);})&&dirty.indexOf(String(table))<0)dirty.push(String(table));
+    localStorage.setItem('dastyar_manager_backup_dirty_tables_v1',JSON.stringify(dirty));
+   }catch(e){}
    return realtimeQueue.apply(this,arguments);
   };
   wrappedRealtimeQueue.__dastyarBackupManifestHook=true;
