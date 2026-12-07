@@ -19467,12 +19467,18 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    req.onblocked=function(){reject(new Error('پایگاه‌داده '+name+' مشغول است؛ برنامه را ببندید و دوباره تلاش کنید.'));};
   });
  }
- function clean(value){
+ function clean(value,parentKey){
   if(value===null||typeof value!=='object')return value;
   if(typeof Blob!=='undefined'&&value instanceof Blob)return value;
   if(value instanceof Date)return value;
-  if(Array.isArray(value))return value.map(clean);
-  var out={};Object.keys(value).forEach(function(k){if(!SECRET_KEY.test(k))out[k]=clean(value[k]);});return out;
+  if(Array.isArray(value))return value.map(function(item){return clean(item,parentKey);});
+  var out={};Object.keys(value).forEach(function(k){
+   // The app uses its public Supabase anon/publishable key in queued request headers.
+   // Preserve only these two static connection headers so restored offline writes can sync;
+   // manager/teacher passwords and actual session/secret tokens remain excluded.
+   if(parentKey==='headers'&&/^(authorization|apikey)$/i.test(k)){out[k]=value[k];return;}
+   if(!SECRET_KEY.test(k))out[k]=clean(value[k],k);
+  });return out;
  }
  function bytesToBase64(buffer){
   var bytes=new Uint8Array(buffer),step=0x8000,binary='';
@@ -19605,7 +19611,8 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   try{
    var decoded={};
    for(var i=0;i<names.length;i++){var n=names[i],records=meta.stores[n].records||[];decoded[n]=[];for(var j=0;j<records.length;j++)decoded[n].push({key:records[j].key,value:await decode(records[j].value)});}
-   await new Promise(function(resolve,reject){
+   if(!names.length){db.close();return;}
+  await new Promise(function(resolve,reject){
     var tx=db.transaction(names,'readwrite');
     names.forEach(function(n){
      var st=tx.objectStore(n);st.clear();
@@ -19635,7 +19642,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
     }
     for(var k=0;k<data.databases.length;k++)await restoreDatabase(data.databases[k]);
    }else{
-    var db=await openDB(MAIN_DB,3),source=data.indexedDB;
+    var db=await openDB(MAIN_DB),source=data.indexedDB;
     var names=Array.from(db.objectStoreNames).filter(function(n){return Array.isArray(source[n]);});
     Object.keys(source).forEach(function(n){if(db.objectStoreNames.contains(n)&&source[n]!==undefined&&!Array.isArray(source[n]))fail('ساختار مخزن '+n+' معتبر نیست.');});
     if(!names.length)fail('هیچ مخزن سازگار برای بازیابی در فایل قدیمی پیدا نشد.');
