@@ -18082,6 +18082,89 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
 })();
 </script>
 
+
+<script id="dastyar-manager-backup-completeness-v1">
+(function(){
+ 'use strict';
+ if(window.__dastyarManagerBackupCompletenessV1)return;
+ window.__dastyarManagerBackupCompletenessV1=true;
+ var MANIFEST_KEY='dastyar_manager_backup_manifest_v1',MAX_ROWS=100000,PAGE_SIZE=500,FRESH_MS=6*60*60*1000;
+ var TABLES=[
+  ['sa_users','users'],['sa_classes','classes'],['sa_students','students'],['sa_attendance','attendance'],
+  ['sa_scores','scores'],['sa_competencies','competencies'],['sa_activities','activities'],['sa_evaluations','evaluations'],
+  ['sa_discipline','discipline'],['sa_finance','finance'],['sa_student_guidance','student_guidance'],
+  ['sa_parent_contacts','parent_contacts'],['sa_documents','documents'],['sa_messages','messages'],
+  ['sa_weekly_schedules','weekly_schedules'],['sa_homework_tasks','homework_tasks'],['sa_homework_feedback','homework_feedback'],
+  ['sa_class_homework','class_homework'],['sa_class_homework_feedback','class_homework_feedback'],['sa_achievements','achievements']
+ ];
+ var originalExport=window.dastyarExportFullBackup;
+ function readManifest(){try{return JSON.parse(localStorage.getItem(MANIFEST_KEY)||'null')}catch(e){return null}}
+ function status(message,isError){var el=document.getElementById('dastyar-manager-backup-status');if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#166534';}}
+ function isAdmin(){return !!(window.user&&window.user.role==='admin')}
+ function hasArrays(){return TABLES.every(function(item){return Array.isArray(window.cache&&window.cache[item[1]]);});}
+ async function fetchTable(table,key){
+  var all=[],offset=0;
+  while(true){
+   var result=await window.sb.from(table).select('*').range(offset,offset+PAGE_SIZE-1);
+   if(!result||result.error||!Array.isArray(result.data))throw new Error('دریافت کامل جدول '+table+' ممکن نشد: '+(result&&result.error&&result.error.message||'پاسخ نامعتبر سرور'));
+   all=all.concat(result.data);
+   if(all.length>MAX_ROWS)throw new Error('تعداد رکوردهای '+table+' از حد ایمنی '+MAX_ROWS+' بیشتر است؛ خروجی کامل متوقف شد.');
+   if(result.data.length<PAGE_SIZE)break;
+   offset+=PAGE_SIZE;
+  }
+  if(table==='sa_documents'){
+   var previous=Array.isArray(window.cache.documents)?window.cache.documents:[];
+   var old=new Map(previous.filter(function(x){return x&&x.id;}).map(function(x){return [String(x.id),x];}));
+   all=all.filter(function(row){return row&&String(row.file_name||'').indexOf('__DASTYAR_DELETED__:')!==0;}).map(function(row){
+    var prior=old.get(String(row.id));if(prior&&prior.local_archive_data_url&&!row.local_archive_data_url)row.local_archive_data_url=prior.local_archive_data_url;return row;
+   });
+  }
+  window.cache[key]=all;
+  return all.length;
+ }
+ async function prepare(){
+  var prior=readManifest(),age=prior?Date.now()-Number(prior.completedAt||0):Infinity;
+  var fresh=prior&&prior.complete===true&&age>=0&&age<FRESH_MS&&hasArrays();
+  if(fresh)return {manifest:prior,refreshed:false};
+  if(!navigator.onLine||window.isOffline||!window.sb){
+   if(prior&&prior.complete===true&&hasArrays())return {manifest:prior,refreshed:false,stale:true};
+   throw new Error('این دستگاه هنوز آرشیو کامل مدرسه را ندارد. برای آماده‌سازی اولیه، اتصال سرور باید برقرار باشد؛ اطلاعات محلی موجود دست‌نخورده باقی ماند.');
+  }
+  if(window.__dastyarDeltaBaselinePending)throw new Error('همگام‌سازی اولیه هنوز در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید.');
+  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())throw new Error('به دلیل محدودیت یا خطای اخیر سرور، آماده‌سازی کامل متوقف شد؛ هیچ دادهٔ محلی حذف یا جایگزین نشد.');
+  if(typeof window.__dastyarDeltaSyncNow==='function'&&window.__dastyarDeltaSyncReady){
+   var deltaOk=await window.__dastyarDeltaSyncNow();
+   if(deltaOk===false)throw new Error('همگام‌سازی تغییرات اخیر تأیید نشد؛ برای جلوگیری از پشتیبان ناقص، خروجی ساخته نشد.');
+  }
+  var counts={},completed=[];
+  for(var i=0;i<TABLES.length;i++){var table=TABLES[i][0],key=TABLES[i][1];counts[table]=await fetchTable(table,key);completed.push(table);}
+  try{if(typeof window.persistLocalSchoolCache==='function')window.persistLocalSchoolCache();}catch(e){}
+  if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function'){
+   await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(window.cache)));
+  }else throw new Error('ذخیرهٔ آرشیو کامل در پایگاه محلی تأیید نشد؛ فایل پشتیبان ساخته نشد.');
+  var manifest={version:1,complete:true,completedAt:Date.now(),completedAtIso:new Date().toISOString(),tables:completed,counts:counts,source:'all-school-tables-paginated'};
+  localStorage.setItem(MANIFEST_KEY,JSON.stringify(manifest));
+  return {manifest:manifest,refreshed:true};
+ }
+ window.dastyarExportFullBackup=async function(){
+  if(!isAdmin()){status('تهیهٔ پشتیبان فقط برای مدیر اصلی مجاز است.',true);return;}
+  if(typeof originalExport!=='function'){status('تابع پشتیبان‌گیری اصلی در دسترس نیست؛ عملیات متوقف شد.',true);return;}
+  var btn=document.querySelector('#dastyar-manager-backup-card button');if(btn)btn.disabled=true;
+  try{
+   status('در حال بررسی کامل‌بودن آرشیو مدرسه؛ در آماده‌سازی نخست، جدول‌ها صفحه‌بندی و در حافظهٔ محلی مدیر ذخیره می‌شوند…',false);
+   var result=await prepare(),m=result.manifest;
+   status('آرشیو مدرسه آماده است. در حال ساخت فایل فقط از حافظهٔ محلی…',false);
+   await originalExport();
+   var total=Object.keys(m.counts||{}).reduce(function(sum,k){return sum+(Number(m.counts[k])||0);},0);
+   var note=result.stale?' آرشیو قبلی به‌صورت آفلاین استفاده شد و ممکن است تغییرات پس از '+new Date(m.completedAt).toLocaleString('fa-IR')+' را نداشته باشد.':(result.refreshed?' آرشیو با دریافت صفحه‌بندی‌شدهٔ جدول‌ها تازه شد.':' از آرشیو محلی آماده‌شده استفاده شد؛ برای این خروجی دریافت مجدد جدول‌ها انجام نشد.');
+   status('کنترل پوشش موفق: '+Object.keys(m.counts||{}).length+' جدول، '+total+' رکورد. فایل از حافظهٔ محلی ساخته شد.'+note+' فایل‌های باینری سرور که هنوز روی این دستگاه دانلود/آرشیو نشده‌اند در پشتیبان محلی نیستند.',false);
+  }catch(e){status('پشتیبان کامل ساخته نشد: '+(e&&e.message||e)+' اطلاعات محلی فعلی دست‌نخورده باقی مانده‌اند.',true);}
+  finally{if(btn)btn.disabled=false;}
+ };
+ window.__dastyarManagerBackupPrepare=prepare;
+})();
+</script>
+
 </body>
 </html>
 
