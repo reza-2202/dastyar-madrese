@@ -105,3 +105,9 @@ test('school academic year and next-year rollover defaults are configuration-dri
   assert.match(app, /SOURCE_YEAR_DEFAULT=window\.DASTYAR_ACADEMIC_YEAR/);
   assert.match(app, /TARGET_YEAR_DEFAULT=window\.DASTYAR_NEXT_ACADEMIC_YEAR/);
 });
+
+test('school academic year is normalized and the next year is calculated from config', () => {
+  assert.match(app, /academicLatin\.match\(\/\^\(\\d\{4\}\)-\(\\d\{4\}\)\$\//);
+  assert.match(app, /window\.DASTYAR_NEXT_ACADEMIC_YEAR=academicMatch/);
+  assert.doesNotMatch(app, /۱۴۰۵–۱۴۰۶|۱۴۰۶–۱۴۰۷/);
+});
