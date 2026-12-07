@@ -18935,9 +18935,6 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      if(window.__dastyarDeltaSyncReady&&typeof window.ensureStudentPhotosFromServer==='function'){
       setTimeout(function(){try{if(typeof hasPendingLocalStudentPhotoMigration==='function'&&hasPendingLocalStudentPhotoMigration())refreshStudentPhotosFromServer(true);else window.ensureStudentPhotosFromServer(false)}catch(e){}},250);
      }
-     if(window.__dastyarPurgeDeferred&&window.__dastyarDeltaSyncReady&&typeof window.purgeNonBaselineStudents==='function'){
-      try{await window.purgeNonBaselineStudents()}catch(e){}
-     }
     }
    })();
   }
@@ -18951,16 +18948,6 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   await syncDelta();
  }else if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
  return full;
-};
-var originalPurge=window.purgeNonBaselineStudents;
-if(typeof originalPurge==='function')window.purgeNonBaselineStudents=async function(){
- if(!user||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||
-    (!window.__dastyarDeltaSyncReady&&!(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true))){
-  window.__dastyarPurgeDeferred=true;
-  return;
- }
- window.__dastyarPurgeDeferred=false;
- return originalPurge.apply(this,arguments);
 };
 var originalLogin=window.doLogin;
 if(typeof originalLogin==='function')window.doLogin=async function(){

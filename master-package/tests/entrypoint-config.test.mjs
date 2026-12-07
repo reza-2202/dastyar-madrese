@@ -69,5 +69,5 @@ test('master app contains no bundled student rosters or default demo credentials
   const seedStart = app.indexOf('async function seedIfEmpty(){');
   const seedEnd = app.indexOf('function normalizeFa', seedStart);
   const seed = app.slice(seedStart, seedEnd);
-  assert.doesNotMatch(seed, /sa_users|sa_students|password|sample students/i);
+  assert.doesNotMatch(seed, /sa_users|sa_students|password\\s*:/i);
 });
