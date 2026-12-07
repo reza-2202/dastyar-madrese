@@ -17,6 +17,10 @@
   - `restore-shared-inbox` (live version 1)
   - `award-certificate` (live version 4)
 
+## Latest audit (2026-12-07)
+
+See `SOURCE-AUDIT-2026-12-07.md` and `architecture/CONFIG-AND-PROVIDER-CONTRACT.md`. The audit found school-specific roster data embedded in the inherited root `index.html` (12 roster constants, approximately 234 student rows), 35 fixed localStorage keys, several IndexedDB stores, school-specific Supabase/PWA settings, and historical repository artifacts. Therefore the repository root must not be zipped or distributed as-is. The configuration/provider document is a design contract only; it is not yet wired into the application.
+
 ## Not ready yet
 
 This is not yet a complete transferable application package. Before it can be used for another school, the following work remains:
