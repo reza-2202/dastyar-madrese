@@ -13227,10 +13227,9 @@ function defaultClassId(){
   return ($('bulk-default-class')&&$('bulk-default-class').value)||'';
 }
 function ensureFallbackClass(){
-  var id=defaultClassId();
-  if(id) return id;
-  var classes=allClasses();
-  return classes.length?classes[0].id:'';
+  // Never infer a student's class from list order. A class must be explicit
+  // in the row/text or selected deliberately as the bulk-import default.
+  return defaultClassId();
 }
 // Split messy paste into candidate person lines
 function explodeToLines(raw){
@@ -13293,7 +13292,7 @@ function parsePersonLine(line, currentClass){
   if(!line) return null;
   if(looksLikeClassOnly(line)) return {type:'class', classId:findClassId(line)||findClassId(normClassLabel(line))};
 
-  var classId=currentClass||defaultClassId()||ensureFallbackClass();
+  var classId=currentClass||defaultClassId();
   var fromLine=extractClassFromLine(line);
   var work=line;
   if(fromLine){
@@ -13343,7 +13342,6 @@ function parsePersonLine(line, currentClass){
     // last resort: whole line is the name
     first=work; last='';
   }
-  if(!classId) classId=ensureFallbackClass();
   if(!classId) return {type:'need_class'};
   if(!first) return null;
 
@@ -13363,7 +13361,7 @@ function parsePersonLine(line, currentClass){
 }
 function parseBulkText(raw){
   var lines=explodeToLines(raw);
-  var currentClass=defaultClassId()||ensureFallbackClass();
+  var currentClass=defaultClassId();
   var rows=[];
   var needClass=0;
   lines.forEach(function(line){
@@ -13377,13 +13375,13 @@ function parseBulkText(raw){
     if(p.type==='student' && p.row) rows.push(p.row);
   });
   // ultra-fallback: entire text as one student name if still empty
-  if(!rows.length && faNorm(raw) && (defaultClassId()||ensureFallbackClass())){
+  if(!rows.length && faNorm(raw) && defaultClassId()){
     var one=faNorm(raw).replace(/\s+/g,' ').slice(0,80);
     if(one){
       rows.push({
         first_name:one.split(' ')[0]||one,
         last_name:one.split(' ').slice(1).join(' ')||'',
-        class_id:defaultClassId()||ensureFallbackClass(),
+        class_id:defaultClassId(),
         code:'', father_name:'', birth_date:'', nationality:'', emergency_phone_1:''
       });
     }
@@ -13442,14 +13440,14 @@ window.parseAndRegisterBulkStudents=async function(){
     try{ window.user=u; }catch(e){}
     var raw=($('bulk-student-text')||{}).value||'';
     if(!faNorm(raw)){ if(st) st.textContent='متن خالی است. نام دانش‌آموزان را بنویسید یا پیست کنید.'; return; }
-    // if no class at all, still try fallback first class
+    // Do not infer a class from array order; explicit per-row classes remain valid.
     if(!defaultClassId() && !allClasses().length){
       if(st) st.textContent='هیچ کلاسی در برنامه نیست. ابتدا کلاس‌ها را از سرور بارگذاری کنید.';
       return;
     }
     var parsed=parseBulkText(raw);
     if(!parsed.rows.length){
-      if(st) st.textContent='استخراج نشد. کلاس پیش‌فرض را انتخاب کنید و هر نام را در یک خط بگذارید.\nخطوط: '+(parsed.lineCount||0)+' | نیاز به کلاس: '+(parsed.needClass||0);
+      if(st) st.textContent='هیچ ردیفی کلاس معتبر ندارد. کلاس را در متن هر ردیف مشخص کنید یا کلاس پیش‌فرض را خودتان انتخاب کنید.\nخطوط: '+(parsed.lineCount||0)+' | ردیف‌های بدون کلاس: '+(parsed.needClass||0);
       if(typeof toast==='function') toast('استخراج نشد — کلاس پیش‌فرض را انتخاب کنید');
       return;
     }
@@ -13502,8 +13500,7 @@ window.fillBulkClasses=function(){
   sel.innerHTML='<option value="">— انتخاب کلاس پیش‌فرض (اگر در متن کلاس نیست) —</option>'+
     classes.map(function(c){return '<option value="'+c.id+'">'+(c.label||c.id)+'</option>';}).join('');
   if(cur) sel.value=cur;
-  // auto-select first class if none
-  if(!sel.value && classes.length) sel.value=classes[0].id;
+  // Keep the default empty until the manager deliberately chooses a class.
 };
 function bootBulk(){ try{ fillBulkClasses(); }catch(e){} }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bootBulk); else bootBulk();
