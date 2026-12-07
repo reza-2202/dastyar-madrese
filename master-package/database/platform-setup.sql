@@ -2,11 +2,6 @@
 -- Apply only after database/schema-baseline.sql succeeds.
 -- This file contains configuration only; it does not copy school records.
 
-create extension if not exists pgcrypto with schema extensions;
-create extension if not exists "uuid-ossp" with schema extensions;
-create extension if not exists pg_stat_statements with schema extensions;
-create extension if not exists pg_cron with schema pg_catalog;
-
 -- Restore the small realtime signal surface used by the app.
 do $$
 declare r record;
