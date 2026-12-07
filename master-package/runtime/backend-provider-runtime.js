@@ -29,7 +29,7 @@
         throw new Error('Backend path traversal is not allowed');
       }
     }
-    return value;
+    return value + query;
   }
 
   function getAdapter(config) {
