@@ -64,3 +64,14 @@
 
 - A separate read-only source audit pass on the current working branch passed **10/10** checks for script load order, adapter wiring in both pages, deployment-mode agreement, control-plane tenant-consistent references, and absence of the school-one production endpoint from the two HTML entry points.
 - GitHub Actions attempts seen during this session were cancelled before a completed full-suite result. The full repository regression suite is therefore still **not certified green**; use the workflow's manual `workflow_dispatch` after the branch has settled.
+
+
+## Incremental verification — backend REST path hardening
+
+- Hardened `runtime/backend-provider-runtime.js` so REST paths reject encoded traversal segments, encoded slash/backslash separators, malformed percent-encoding, absolute URLs and literal backslashes before dispatch.
+- Added regression cases for `%2e%2e`, encoded slash traversal, malformed percent encoding and encoded backslash traversal.
+- Local isolated Node.js verification: **4/4 backend-provider runtime tests passed** after the change.
+- Working-branch commits:
+  - `5654f873dcd3280937f1b1cbb249a51e85b4b56a` — runtime hardening.
+  - `797bea72985070a13aeb9ac04f13e40b2be40a7b` — regression tests.
+- This is a focused hardening change only. It does not complete the provider adapter for all legacy calls, tenant isolation, database installation, browser E2E, or release packaging.
