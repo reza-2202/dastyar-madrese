@@ -8,7 +8,7 @@
   var TOP_KEYS = ['schemaVersion', 'school', 'deployment', 'backend', 'storage', 'pwa'];
   var SECTION_KEYS = {
     school: ['id', 'displayName', 'principalDisplayName', 'academicYear'],
-    deployment: ['origin', 'basePath'],
+    deployment: ['mode', 'origin', 'basePath'],
     backend: ['provider', 'supabaseUrl', 'publishableKey'],
     storage: ['namespace', 'preserveLegacyNames'],
     pwa: ['name', 'shortName', 'description', 'themeColor']
@@ -76,9 +76,12 @@
     }
 
     if (isObject(config.deployment)) {
-      ['origin', 'basePath'].forEach(function (k) {
+      ['mode', 'origin', 'basePath'].forEach(function (k) {
         if (!own(config.deployment, k)) fail('deployment', 'missing required property "' + k + '"');
       });
+      if (['dedicated', 'shared', 'hybrid'].indexOf(config.deployment.mode) === -1) {
+        fail('deployment.mode', 'must be dedicated, shared, or hybrid');
+      }
       try {
         var origin = new URL(config.deployment.origin);
         if (origin.protocol !== 'https:' || origin.origin !== config.deployment.origin || origin.pathname !== '/') {
