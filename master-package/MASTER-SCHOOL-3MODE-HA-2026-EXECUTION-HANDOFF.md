@@ -354,3 +354,12 @@ The working branch now also contains:
 These additions are source-controlled design/runtime assets only. The control-plane SQL has not been applied to any Supabase project. The school application data-plane schema is not yet multi-tenant safe. Do not enable shared/hybrid production traffic until the tenant-isolation migration, secure identity mapping, RLS, Storage, Realtime, RPC, Edge Function and offline queue tests are implemented and pass.
 
 Current release status and blockers are tracked in `master-package/RELEASE-STATUS.md`. A final ZIP must not be produced from the repository root or from an unrestricted GitHub archive. Build only from a reviewed allow-list after secret/data scans and fresh-project tests pass.
+
+
+### Backend provider boundary — current partial implementation
+
+- Runtime: `master-package/runtime/backend-provider-runtime.js`.
+- Tests: `master-package/tests/backend-provider-runtime.test.mjs`.
+- The main app now creates its Supabase client through `DASTYAR_BACKEND_API.createClient(...)`.
+- The parent portal now routes its RPC and table REST reads through `DASTYAR_BACKEND_API.rest(...)`.
+- This is a first adapter seam, not complete provider portability. Remaining direct Supabase REST, Storage and Edge Function calls in `index.html` must be inventoried and moved behind adapter methods before another provider can be substituted safely.
