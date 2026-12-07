@@ -353,3 +353,17 @@ No fresh Supabase install, executable data-plane tenant migration, secure first-
 ### Remaining provider-portability limits
 
 This is a transport bridge, not full backend portability. The configuration schema still enables only Supabase; Supabase Auth and unsupported endpoint families remain provider-specific; Request-object fetches are not routed; and the full application must still be exercised in browsers before this bridge can be considered behaviorally safe. Do not claim that a second database provider is production-ready.
+
+
+## Disposable PostgreSQL control-plane smoke test — 2026-12-08
+
+- Added a CI-only PostgreSQL 16 service to the transfer workflow. It is an ephemeral GitHub Actions container and is not connected to any school or production Supabase project.
+- The workflow applies `database/control-plane-schema.sql` twice to verify repeatable installation, then asserts that all **13 control-plane tables** exist and have RLS enabled.
+- It also verifies that `anon` and `authenticated` have no control-plane schema/table access, while the trusted `service_role` has the expected schema/table grants and BYPASSRLS property.
+- The corrected workflow run **47921039891** completed successfully on commit `9e4a307821b6b40e5e67439ee194bc48a39a8069`. The control-plane SQL install, idempotency, RLS and role-privilege checks all passed.
+- The same workflow reran the 54-test JavaScript suite, generated synthetic school configuration/PWA metadata, passed the release preflight and bundle scan, and uploaded artifact ID `16104603322`.
+- Downloaded ZIP: `Dastyar-Master-Transfer-2026-12-08-r12.zip`; **57 files**; ZIP integrity and every internal checksum passed; SHA-256 `d7fa107479b0b28b99562b6fad16afe9ded423d5bb9118f581b06d64eccba38d`.
+
+### Scope boundary
+
+This smoke test validates only the private platform control-plane schema on vanilla PostgreSQL 16. It does **not** install or validate the 30-table school data-plane baseline, Supabase Auth/Storage/Realtime/Edge Functions, school tenant isolation, browser workflows, or disaster recovery. Those release gates remain open.
