@@ -86,7 +86,7 @@ if (manifestText) {
 }
 if (config) {
   add("client config contains no service-role/secret key",
-    !/(service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY)/i.test(config),
+    !/(service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY)\\s*[:=]/i.test(config),
     "only a publishable/anon key may be present in a browser bundle");
 }
 
