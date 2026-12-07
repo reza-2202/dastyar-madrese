@@ -17680,7 +17680,7 @@ else{install();setTimeout(install,900)}
   }
   var allButton=allWrap.querySelector('button');
   /* «همه» فقط گروه‌های محتوایی را کنترل می‌کند؛ آمار مدرسه، همگام‌سازی، یادآوری و درباره مستقل می‌مانند. */
-  var allExcludedGroupIds=['dashboard-stats-toggle','group-performance','quick-sync-group','quick-reminders-group','quick-about-group'];
+  var allExcludedGroupIds=['dashboard-stats-toggle','group-performance','quick-sync-group','quick-reminders-group','quick-backup-group','quick-year-rollover-group','quick-about-group'];
   var quickGroups=Array.prototype.slice.call(home.querySelectorAll('details.home-tile-group')).filter(function(group){
    return allExcludedGroupIds.indexOf(String(group.id||''))<0&&!group.classList.contains('group-performance');
   });
