@@ -19704,6 +19704,15 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   wrappedRealtimeQueue.__dastyarBackupManifestHook=true;
   window.queueDastyarDashboardRealtimeRefresh=wrappedRealtimeQueue;
  }
+ if(!window.__dastyarManagerBackupOnlineHook&&typeof window.addEventListener==='function'){
+  window.__dastyarManagerBackupOnlineHook=true;
+  window.addEventListener('online',function(){
+   try{
+    var dirty=TABLES.filter(function(item){return item[2]!=='local';}).map(function(item){return item[0];});
+    localStorage.setItem('dastyar_manager_backup_dirty_tables_v1',JSON.stringify(dirty));
+   }catch(e){}
+  });
+ }
  window.__dastyarManagerBackupPrepare=prepare;
 })();
 </script>
