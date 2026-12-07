@@ -56,10 +56,15 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "mode",
         "origin",
         "basePath"
       ],
       "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["dedicated", "shared", "hybrid"]
+        },
         "origin": {
           "type": "string",
           "pattern": "^https://[^/]+$"
