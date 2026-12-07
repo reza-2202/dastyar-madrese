@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v68-20261207-emergency-backup';
+const CACHE = 'dastyar-shell-v69-20261207-student-search';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
