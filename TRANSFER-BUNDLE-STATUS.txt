@@ -1,0 +1,15 @@
+MASTER-SCHOOL-FULL-PRODUCT-2026
+DEVELOPMENT TRANSFER SNAPSHOT — NOT A FINAL PRODUCT
+
+This branch is a clean, allow-listed transfer snapshot of the current master-package-work work.
+It excludes backups, old alternate school HTML builds, school-specific runtime config, and secrets.
+
+IMPORTANT:
+- Not install-ready or production-ready.
+- The application refactor is incomplete.
+- SQL baselines have not yet been installed and validated on a disposable Supabase project.
+- Full tenant isolation, auth/security hardening, browser regression, offline sync, backup/restore,
+  parent portal, print/PWA, subscription lifecycle and DR drills remain release gates.
+- Never deploy to a real school or run SQL on the live school-one Supabase project.
+- Generate school-config.js only in the target environment.
+- Never put service-role keys or secrets in this package.
