@@ -1370,14 +1370,6 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 </div>
 <div id="login-conn-status" style="font-size:.8rem;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#f1f5f9;color:#334155;text-align:center">در حال بررسی اتصال…</div>
 <button class="btn btn-p" onclick="doLogin()">ورود</button>
-<div style="margin-top:14px;padding:12px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;text-align:right">
- <div style="font-weight:800;color:#1e40af;font-size:.9rem">🛟 پشتیبان‌گیری اطلاعات همین گوشی</div>
- <div style="font-size:.78rem;line-height:1.8;color:#334155;margin:5px 0 9px">قبل از هر تغییر، از اطلاعات محلی، تنظیمات، حافظه برنامه و صف ثبت‌های آفلاین یک فایل پشتیبان بگیرید. این کار به سرور نیاز ندارد.</div>
- <button type="button" class="btn btn-p" style="width:100%;margin-bottom:7px" onclick="dastyarExportFullBackup()">⬇️ تهیه پشتیبان کامل (JSON)</button>
- <button type="button" class="btn" style="width:100%;background:#fff;border:1px solid #93c5fd;color:#1e40af" onclick="document.getElementById('dastyar-backup-file').click()">♻️ بازیابی از فایل پشتیبان</button>
- <input id="dastyar-backup-file" type="file" accept=".json,application/json" style="display:none" onchange="dastyarImportFullBackup(this)">
- <div id="dastyar-backup-status" role="status" style="font-size:.76rem;line-height:1.7;margin-top:8px;color:#334155">پشتیبان را در پوشه‌ای امن نگه دارید؛ فایل ممکن است شامل اطلاعات دانش‌آموزان و رمزهای ذخیره‌شده باشد.</div>
-</div>
 <div class="demo">مدیر: نام کاربری admin — رمز را خودتان تعیین کرده‌اید<br/>معلم: نام خودش + رمز تعیین‌شده توسط مدیر<br/><span style="color:#059669">● رمز مدیر در صفحه ورود نمایش داده نمی‌شود</span></div>
 </div>
 <div class="creator">
@@ -1392,6 +1384,14 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <button onclick="doLogout()" style="background:rgba(255,255,255,.2);border:none;color:#fff;padding:6px 10px;border-radius:8px;font-family:inherit;font-size:.78rem">خروج</button>
 </header>
 <div class="page on" id="page-dashboard">
+<div class="card no-print" id="dastyar-manager-backup-card" style="display:none;border:1px solid #bfdbfe;background:#f8fbff">
+ <div class="ct">🛟 پشتیبان اطلاعات این دستگاه</div>
+ <p style="font-size:.82rem;line-height:1.9;color:#475569;margin:4px 0 10px">در آماده‌سازی نخست، آرشیو کامل مدرسه با اتصال سرور و دریافت صفحه‌بندی‌شده ذخیره می‌شود؛ خروجی‌های بعدی از حافظه محلی مدیر ساخته می‌شوند. صف همگام‌سازی نیز حفظ می‌شود.</p>
+ <button type="button" class="btn btn-p btn-sm" onclick="dastyarExportFullBackup()">⬇️ دریافت پشتیبان کامل اطلاعات محلی</button>
+ <button type="button" class="btn btn-o btn-sm" onclick="document.getElementById('dastyar-manager-restore-file').click()">♻️ بازیابی از فایل پشتیبان</button>
+ <input id="dastyar-manager-restore-file" type="file" accept=".json,application/json" style="display:none" onchange="dastyarImportFullBackup(this)">
+ <div id="dastyar-manager-backup-status" role="status" style="font-size:.78rem;line-height:1.8;margin-top:9px;color:#334155">فایل پشتیبان شامل اطلاعات حساس دانش‌آموزان و سوابق مدرسه است؛ رمزهای ورود و توکن‌های محرمانه حذف می‌شوند. فقط در محل امن نگهداری کنید.</div>
+</div>
 <div class="wel">
 <div class="wel-topline">
 <div class="wel-info">
@@ -3646,6 +3646,8 @@ async function setTeacherPassword(userId){
 function applyAdminInvitationAccess(){
   const isAdmin=!!(user&&user.role==='admin');
   const isManager=!!(user&&(user.role==='admin'||user.role==='manager'));
+  const backupCard=document.getElementById('dastyar-manager-backup-card');
+  if(backupCard)backupCard.style.display=isAdmin?'block':'none';
   ['invitation-tile','public-invite-panel','invite-maker'].forEach(id=>{
     const el=document.getElementById(id);
     if(el) el.style.display=isAdmin?(id==='invitation-tile'?'flex':'block'):'none';
@@ -18080,6 +18082,9 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
 })();
 </script>
 
+
+
+
 </body>
 </html>
 
@@ -19361,3 +19366,504 @@ if(!window.__dastyarDeltaRecoveryTimer&&typeof setInterval==='function'){
 console.info('[دستیار] همگام‌سازی افزایشی پایدار آماده است.');
 })();
 </script>
+
+
+<script id="dastyar-full-school-backup-v2">
+(function(){
+ 'use strict';
+ var MAIN_DB='dastyar_offline_db';
+ var KNOWN_DBS=['dastyar_offline_db','dastyar_school_document_archive_v1','dastyar_shared_inbox_pending'];
+ var SECRET_KEY=/(password|passwd|secret|token|authorization|api.?key|private.?key|access.?key|credential|remember_(?:admin|teacher))/i;
+ var MAX_BYTES=100*1024*1024;
+ function status(message,isError){var el=document.getElementById('dastyar-manager-backup-status');if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#166534';}}
+ function admin(){var u=window.user; if(!u||u.role!=='admin'){status('این عملیات فقط در دسترس مدیر اصلی مدرسه است.',true);return false;}return true;}
+ function fail(message){throw new Error(message);}
+ function openDB(name,version,upgrade){
+  return new Promise(function(resolve,reject){
+   var req=version?indexedDB.open(name,version):indexedDB.open(name);
+   req.onupgradeneeded=function(){if(typeof upgrade==='function')upgrade(req.result,req.transaction);};
+   req.onsuccess=function(){resolve(req.result);};
+   req.onerror=function(){reject(req.error||new Error('بازکردن پایگاه‌داده '+name+' ناموفق بود.'));};
+   req.onblocked=function(){reject(new Error('پایگاه‌داده '+name+' مشغول است؛ برنامه را ببندید و دوباره تلاش کنید.'));};
+  });
+ }
+ function clean(value,parentKey){
+  if(value===null||typeof value!=='object')return value;
+  if(typeof Blob!=='undefined'&&value instanceof Blob)return value;
+  if(value instanceof Date)return value;
+  if(Array.isArray(value))return value.map(function(item){return clean(item,parentKey);});
+  var out={};Object.keys(value).forEach(function(k){
+   // The app uses its public Supabase anon/publishable key in queued request headers.
+   // Preserve only these two static connection headers so restored offline writes can sync;
+   // manager/teacher passwords and actual session/secret tokens remain excluded.
+   if(parentKey==='headers'&&/^(authorization|apikey)$/i.test(k)){out[k]=value[k];return;}
+   if(!SECRET_KEY.test(k))out[k]=clean(value[k],k);
+  });return out;
+ }
+ function bytesToBase64(buffer){
+  var bytes=new Uint8Array(buffer),step=0x8000,binary='';
+  for(var i=0;i<bytes.length;i+=step)binary+=String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+step,bytes.length)));
+  return btoa(binary);
+ }
+ function base64ToBytes(text){var raw=atob(text),out=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;}
+ async function encode(value){
+  if(value===undefined)return {__dastyarBackupType:'Undefined'};
+  if(value===null||typeof value!=='object')return value;
+  if(value instanceof Date)return {__dastyarBackupType:'Date',value:value.toISOString()};
+  if(typeof Blob!=='undefined'&&value instanceof Blob){
+   var isFile=typeof File!=='undefined'&&value instanceof File;
+   return {__dastyarBackupType:isFile?'File':'Blob',mime:value.type||'',name:isFile?value.name:undefined,lastModified:isFile?value.lastModified:undefined,data:bytesToBase64(await value.arrayBuffer())};
+  }
+  if(value instanceof ArrayBuffer)return {__dastyarBackupType:'ArrayBuffer',data:bytesToBase64(value)};
+  if(ArrayBuffer.isView(value))return {__dastyarBackupType:'TypedArray',name:value.constructor.name,data:bytesToBase64(value.buffer.slice(value.byteOffset,value.byteOffset+value.byteLength))};
+  if(Array.isArray(value)){var arr=[];for(var i=0;i<value.length;i++)arr.push(await encode(value[i]));return arr;}
+  var out={};for(var k of Object.keys(value))out[k]=await encode(value[k]);return out;
+ }
+ async function decode(value){
+  if(value===null||typeof value!=='object')return value;
+  if(value.__dastyarBackupType==='Undefined')return undefined;
+  if(value.__dastyarBackupType==='Date')return new Date(value.value);
+  if(value.__dastyarBackupType==='Blob'||value.__dastyarBackupType==='File'){
+   var blob=new Blob([base64ToBytes(value.data)],{type:value.mime||''});
+   if(value.__dastyarBackupType==='File'&&typeof File!=='undefined')return new File([blob],value.name||'file',{type:value.mime||'',lastModified:value.lastModified||Date.now()});
+   return blob;
+  }
+  if(value.__dastyarBackupType==='ArrayBuffer')return base64ToBytes(value.data).buffer;
+  if(value.__dastyarBackupType==='TypedArray'){
+   var bytes=base64ToBytes(value.data),ctor=window[value.name];
+   if(typeof ctor==='function'&&ctor.BYTES_PER_ELEMENT)return new ctor(bytes.buffer);
+   return bytes;
+  }
+  if(Array.isArray(value)){var arr=[];for(var i=0;i<value.length;i++)arr.push(await decode(value[i]));return arr;}
+  var out={};for(var k of Object.keys(value))out[k]=await decode(value[k]);return out;
+ }
+ function storeSchema(store){
+  var indexes=[];for(var i=0;i<store.indexNames.length;i++){var ix=store.index(store.indexNames[i]);indexes.push({name:ix.name,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry});}
+  return {keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:indexes};
+ }
+ async function exportDatabase(name){
+  var db=await openDB(name),out={name:name,version:db.version,stores:{}};
+  try{
+   var names=Array.from(db.objectStoreNames);
+   if(!names.length)return out;
+   var tx=db.transaction(names,'readonly');
+   var pending=names.length;
+   await new Promise(function(resolve,reject){
+    names.forEach(function(n){
+     var st=tx.objectStore(n),schema=storeSchema(st),dataReq=st.getAll(),keysReq=st.keyPath===null?st.getAllKeys():null;
+     dataReq.onsuccess=async function(){
+      try{
+       var values=[];for(var j=0;j<(dataReq.result||[]).length;j++){
+        var row=clean(dataReq.result[j]);
+        values.push({value:await encode(row),key:keysReq?await new Promise(function(r,e){if(keysReq.readyState==='done')r(keysReq.result[j]);else{keysReq.onsuccess=function(){r(keysReq.result[j]);};keysReq.onerror=function(){e(keysReq.error);};}}):undefined});
+       }
+       out.stores[n]={schema:schema,records:values};
+       if(!--pending)resolve();
+      }catch(e){reject(e);}
+     };
+     dataReq.onerror=function(){reject(dataReq.error||new Error('خواندن مخزن '+n+' ناموفق بود.'));};
+     if(keysReq)keysReq.onerror=function(){reject(keysReq.error||new Error('خواندن کلیدهای '+n+' ناموفق بود.'));};
+    });
+    tx.onerror=function(){reject(tx.error||new Error('خواندن پایگاه‌داده '+name+' ناموفق بود.'));};
+   });
+   return out;
+  }finally{db.close();}
+ }
+ async function listExistingDatabases(){
+  if(typeof indexedDB.databases!=='function')return {names:[MAIN_DB],complete:false};
+  var list=await indexedDB.databases();
+  return {names:list.map(function(x){return x.name;}).filter(function(n){return KNOWN_DBS.indexOf(n)>=0;}),complete:true};
+ }
+ async function exportAll(){
+  var listed=await listExistingDatabases(),dbs=[];
+  if(listed.names.indexOf(MAIN_DB)<0)listed.names.unshift(MAIN_DB);
+  for(var i=0;i<listed.names.length;i++)dbs.push(await exportDatabase(listed.names[i]));
+  var local={};
+  for(var j=0;j<localStorage.length;j++){var key=localStorage.key(j);if(key&&key.indexOf('dastyar_')===0&&!SECRET_KEY.test(key)){var raw=localStorage.getItem(key);try{local[key]=clean(JSON.parse(raw));}catch(e){local[key]=raw;}}}
+  var snapshot=null;try{if(typeof cache!=='undefined'&&cache)snapshot=clean(JSON.parse(JSON.stringify(cache)));}catch(e){}
+  return {format:'dastyar-school-full-backup',schemaVersion:3,createdAt:new Date().toISOString(),source:{deviceLocalOnly:true,databaseEnumerationComplete:listed.complete,databases:dbs.map(function(d){return d.name;}),excludedSecrets:true},databases:dbs,localStorage:local,appSnapshot:snapshot,limitations:listed.complete?[]:['این مرورگر امکان فهرست‌کردن همه پایگاه‌های IndexedDB را ندارد؛ فقط پایگاه اصلی در فایل قرار گرفت.','اطلاعات ورود، رمزها و توکن‌ها عمداً صادر نمی‌شوند.']};
+ }
+ window.dastyarExportFullBackup=async function(){
+  if(!admin())return;
+  var button=document.querySelector('#dastyar-manager-backup-card button');
+  if(button)button.disabled=true;
+  status('در حال تهیه پشتیبان از حافظه‌های محلی برنامه؛ ممکن است فایل‌های پیوست نیز رمزگذاری متنی شوند…',false);
+  try{
+   var payload=await exportAll(),json=JSON.stringify(payload),blob=new Blob([json],{type:'application/json;charset=utf-8'});
+   if(blob.size>MAX_BYTES)fail('حجم پشتیبان بیش از حد مجاز ۱۰۰ مگابایت است. برای جلوگیری از فایل ناقص، خروجی ساخته نشد.');
+   var url=URL.createObjectURL(blob),a=document.createElement('a'),stamp=new Date().toISOString().replace(/[:.]/g,'-');
+   a.href=url;a.download='پشتیبان-محلی-مدرسه-'+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);
+   status('پشتیبان محلی ساخته شد. پایگاه‌های ذخیره‌شده: '+payload.databases.length+'؛ حجم: '+Math.round(blob.size/1024)+' کیلوبایت. رمزها و توکن‌ها برای امنیت در فایل قرار نگرفتند. این فایل جایگزین پشتیبان مرکزی سرور نیست.',false);
+   return true;
+  }catch(e){status('تهیه پشتیبان ناموفق بود: '+(e&&e.message||e),true);return false;}
+  finally{if(button)button.disabled=false;}
+ };
+ async function ensureTargetDatabase(meta){
+  var db,existingNames=null;
+  try{if(typeof indexedDB.databases==='function')existingNames=(await indexedDB.databases()).map(function(x){return x.name;});}catch(e){}
+  var existed=existingNames?existingNames.indexOf(meta.name)>=0:null;
+  function createSchema(d){Object.keys(meta.stores||{}).forEach(function(n){if(d.objectStoreNames.contains(n))return;var sc=meta.stores[n].schema||{},st=d.createObjectStore(n,{keyPath:sc.keyPath===undefined?null:sc.keyPath,autoIncrement:!!sc.autoIncrement});(sc.indexes||[]).forEach(function(ix){st.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry});});});}
+  if(existed===false){
+   await new Promise(function(resolve,reject){var req=indexedDB.open(meta.name,Math.max(1,Number(meta.version)||1));req.onupgradeneeded=function(){createSchema(req.result);};req.onsuccess=function(){req.result.close();resolve();};req.onerror=function(){reject(req.error||new Error('ساخت پایگاه‌داده مقصد ناموفق بود.'));};});
+   db=await openDB(meta.name);
+  }else{
+   db=await openDB(meta.name);
+   if(!db.objectStoreNames.length){
+    var emptyName=meta.name;db.close();
+    await new Promise(function(resolve,reject){var del=indexedDB.deleteDatabase(emptyName);del.onsuccess=resolve;del.onerror=function(){reject(del.error||new Error('آماده‌سازی پایگاه‌داده مقصد ناموفق بود.'));};del.onblocked=function(){reject(new Error('پایگاه‌داده مقصد در حال استفاده است.'));};});
+    await new Promise(function(resolve,reject){var req=indexedDB.open(meta.name,Math.max(1,Number(meta.version)||1));req.onupgradeneeded=function(){createSchema(req.result);};req.onsuccess=function(){req.result.close();resolve();};req.onerror=function(){reject(req.error||new Error('ساخت پایگاه‌داده مقصد ناموفق بود.'));};});
+    db=await openDB(meta.name);
+   }
+  }
+  var missing=Object.keys(meta.stores||{}).filter(function(n){return !db.objectStoreNames.contains(n);});
+  if(missing.length){
+   var next=db.version+1;db.close();
+   await new Promise(function(resolve,reject){
+    var req=indexedDB.open(meta.name,next);
+    req.onupgradeneeded=function(){var d=req.result;missing.forEach(function(n){var sc=meta.stores[n].schema||{},st=d.createObjectStore(n,{keyPath:sc.keyPath===undefined?null:sc.keyPath,autoIncrement:!!sc.autoIncrement});(sc.indexes||[]).forEach(function(ix){st.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry});});});};
+    req.onsuccess=function(){req.result.close();resolve();};req.onerror=function(){reject(req.error);};
+   });
+   db=await openDB(meta.name);
+  }
+  return db;
+ }
+ async function restoreDatabase(meta){
+  var db=await ensureTargetDatabase(meta),names=Object.keys(meta.stores||{}).filter(function(n){return db.objectStoreNames.contains(n);});
+  try{
+   var decoded={};
+   for(var i=0;i<names.length;i++){var n=names[i],records=meta.stores[n].records||[];decoded[n]=[];for(var j=0;j<records.length;j++)decoded[n].push({key:records[j].key,value:await decode(records[j].value)});}
+   if(!names.length){db.close();return;}
+  await new Promise(function(resolve,reject){
+    var tx=db.transaction(names,'readwrite');
+    names.forEach(function(n){
+     var st=tx.objectStore(n);st.clear();
+     decoded[n].forEach(function(row){if(st.keyPath===null)st.put(row.value,row.key);else st.put(row.value);});
+    });
+    tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error||new Error('بازیابی مخزن‌های '+meta.name+' ناموفق بود.'));};tx.onabort=function(){reject(tx.error||new Error('تراکنش بازیابی '+meta.name+' لغو شد.'));};
+   });
+  }finally{db.close();}
+ }
+ window.dastyarImportFullBackup=async function(input){
+  if(!admin())return;
+  var file=input&&input.files&&input.files[0];if(!file)return;
+  try{
+   if(file.size>MAX_BYTES)fail('حجم فایل بیش از حد مجاز ۱۰۰ مگابایت است.');
+   var data=JSON.parse(await file.text());
+   if(!data||data.format!=='dastyar-school-full-backup'||![1,2,3].includes(Number(data.schemaVersion)))fail('ساختار فایل پشتیبان معتبر یا پشتیبانی‌شده نیست.');
+   if(Number(data.schemaVersion)===3&&(!Array.isArray(data.databases)||!data.databases.length))fail('فهرست پایگاه‌های موجود در فایل پشتیبان ناقص است.');
+   if(Number(data.schemaVersion)<3&&(!data.indexedDB||typeof data.indexedDB!=='object'))fail('فایل پشتیبان قدیمی ساختار قابل‌بازیابی ندارد.');
+   if(!confirm('هشدار: بازیابی، مخازن محلی موجود در فایل را جایگزین می‌کند. ابتدا از اطلاعات فعلی همین دستگاه پشتیبان بگیرید. رمزها و توکن‌های ذخیره‌شده در فایل بازیابی نمی‌شوند. ادامه می‌دهید؟'))return;
+   if(!confirm('مطمئن هستید فایل انتخاب‌شده متعلق به همین مدرسه است؟'))return;
+   status('در حال اعتبارسنجی فایل و بازیابی اطلاعات محلی؛ صفحه را نبندید…',false);
+   if(Number(data.schemaVersion)===3){
+    for(var i=0;i<data.databases.length;i++){
+     var dbmeta=data.databases[i];
+     if(!dbmeta||KNOWN_DBS.indexOf(dbmeta.name)<0||!dbmeta.stores||typeof dbmeta.stores!=='object')fail('نام یا ساختار یکی از پایگاه‌های فایل معتبر نیست.');
+     for(var n of Object.keys(dbmeta.stores)){var sc=dbmeta.stores[n];if(!sc||!sc.schema||!Array.isArray(sc.records))fail('ساختار مخزن '+n+' معتبر نیست.');}
+    }
+    for(var k=0;k<data.databases.length;k++)await restoreDatabase(data.databases[k]);
+   }else{
+    var db=await openDB(MAIN_DB),source=data.indexedDB;
+    var names=Array.from(db.objectStoreNames).filter(function(n){return Array.isArray(source[n]);});
+    Object.keys(source).forEach(function(n){if(db.objectStoreNames.contains(n)&&source[n]!==undefined&&!Array.isArray(source[n]))fail('ساختار مخزن '+n+' معتبر نیست.');});
+    if(!names.length)fail('هیچ مخزن سازگار برای بازیابی در فایل قدیمی پیدا نشد.');
+    await new Promise(function(resolve,reject){var tx=db.transaction(names,'readwrite');names.forEach(function(n){var st=tx.objectStore(n);st.clear();source[n].forEach(function(row){st.put(clean(row));});});tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error||new Error('بازیابی پایگاه‌داده محلی ناموفق بود.'));};tx.onabort=function(){reject(tx.error||new Error('تراکنش بازیابی لغو شد.'));};});db.close();
+   }
+   var saved=data.localStorage||{};
+   Object.keys(saved).forEach(function(key){if(key.indexOf('dastyar_')===0&&!SECRET_KEY.test(key)){var value=saved[key];localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value));}});
+   status('بازیابی اطلاعات محلی انجام شد. برنامه در حال تازه‌سازی است…',false);
+   setTimeout(function(){location.reload();},1200);
+  }catch(e){status('بازیابی انجام نشد: '+(e&&e.message||e),true);}
+  finally{if(input)input.value='';}
+ };
+})();
+</script>
+
+<script id="dastyar-manager-backup-completeness-v1">
+(function(){
+ 'use strict';
+ if(window.__dastyarManagerBackupCompletenessV1)return;
+ window.__dastyarManagerBackupCompletenessV1=true;
+ var MANIFEST_KEY='dastyar_manager_backup_manifest_v1',MAX_ROWS=100000,PAGE_SIZE=500,FRESH_MS=6*60*60*1000;
+ var TABLES=[
+  ['sa_users','users','id'],['sa_classes','classes','id'],['sa_students','students','id'],['sa_attendance','attendance','id'],
+  ['sa_scores','scores','id'],['sa_competencies','competencies','id'],['sa_activities','activities','id'],['sa_evaluations','evaluations','id'],
+  ['sa_discipline','discipline','id'],['sa_finance','finance','id'],['sa_student_guidance','student_guidance','id'],
+  ['sa_parent_contacts','parent_contacts','local'],['sa_documents','documents','id'],['sa_messages','messages','id'],
+  ['sa_weekly_schedules','weekly_schedules','id'],['sa_homework_tasks','homework_tasks','id'],['sa_homework_feedback','homework_feedback','id'],
+  ['sa_class_homework','class_homework','id'],['sa_class_homework_feedback','class_homework_feedback','id'],['sa_achievements','achievements','id'],
+  ['sa_parent_portal_packages','parent_portal_packages','class_id'],['sa_teacher_parent_link_permission','teacher_parent_link_permission','id']
+ ];
+ var originalExport=window.dastyarExportFullBackup;
+ function readManifest(){try{return JSON.parse(localStorage.getItem(MANIFEST_KEY)||'null')}catch(e){return null}}
+ function status(message,isError){var el=document.getElementById('dastyar-manager-backup-status');if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#166534';}}
+ function isAdmin(){return !!(window.user&&window.user.role==='admin')}
+ function hasArrays(){return TABLES.every(function(item){return Array.isArray(cache&&cache[item[1]]);});}
+ async function fetchTable(table,key,sortKey){
+  if(sortKey==='local'){
+   if(!Array.isArray(cache[key]))cache[key]=[];
+   return cache[key].length;
+  }
+  var all=[],offset=0;
+  while(true){
+   var result=await window.sb.from(table).select('*').order(sortKey||'id',{ascending:true}).range(offset,offset+PAGE_SIZE-1);
+   if(!result||result.error||!Array.isArray(result.data))throw new Error('دریافت کامل جدول '+table+' ممکن نشد: '+(result&&result.error&&result.error.message||'پاسخ نامعتبر سرور'));
+   all=all.concat(result.data);
+   if(all.length>MAX_ROWS)throw new Error('تعداد رکوردهای '+table+' از حد ایمنی '+MAX_ROWS+' بیشتر است؛ خروجی کامل متوقف شد.');
+   if(result.data.length<PAGE_SIZE)break;
+   offset+=PAGE_SIZE;
+  }
+  if(table==='sa_documents'){
+   var previous=Array.isArray(cache.documents)?cache.documents:[];
+   var old=new Map(previous.filter(function(x){return x&&x.id;}).map(function(x){return [String(x.id),x];}));
+   all=all.filter(function(row){return row&&String(row.file_name||'').indexOf('__DASTYAR_DELETED__:')!==0;}).map(function(row){
+    var prior=old.get(String(row.id));if(prior&&prior.local_archive_data_url&&!row.local_archive_data_url)row.local_archive_data_url=prior.local_archive_data_url;return row;
+   });
+  }
+  cache[key]=all;
+  return all.length;
+ }
+ async function assertNoPendingAccountWrites(){
+  if(!window.DastyarOffline||typeof window.DastyarOffline.status!=='function')return;
+  var state=window.DastyarOffline.status(),pending=state&&state.pending?await state.pending:[];
+  var accountWrites=(pending||[]).filter(function(item){return item&&String(item.table||'')==='sa_users';});
+  if(accountWrites.length)throw new Error('در صف محلی '+accountWrites.length+' تغییر مربوط به حساب معلم/مدیر وجود دارد. چون رمزهای ورود عمداً در فایل پشتیبان ذخیره نمی‌شوند، ابتدا این تغییرات را با اتصال سرور همگام کنید و سپس پشتیبان بگیرید. صف و اطلاعات فعلی حذف نمی‌شوند.');
+ }
+ async function restoreCachedArrays(){
+  if(hasArrays())return true;
+  if(!window.DastyarOffline||typeof window.DastyarOffline.loadSnapshot!=='function')return false;
+  var snapshot=await window.DastyarOffline.loadSnapshot();
+  if(!snapshot||typeof snapshot!=='object')return false;
+  TABLES.forEach(function(item){if(Array.isArray(snapshot[item[1]]))cache[item[1]]=snapshot[item[1]].slice();});
+  return hasArrays();
+ }
+ function readDirty(){try{var value=JSON.parse(localStorage.getItem('dastyar_manager_backup_dirty_tables_v1')||'[]');return Array.isArray(value)?value:[]}catch(e){return []}}
+ async function prepare(){
+  await restoreCachedArrays();
+  await assertNoPendingAccountWrites();
+  var prior=readManifest(),age=prior?Date.now()-Number(prior.completedAt||0):Infinity,dirty=readDirty();
+  var archiveValid=prior&&prior.complete===true&&age>=0&&hasArrays()&&prior.counts&&Object.keys(prior.counts).length===TABLES.length;
+  var fullRefresh=!archiveValid||age>=FRESH_MS;
+  if(!fullRefresh&&!dirty.length)return {manifest:prior,refreshed:false};
+  if(!navigator.onLine||window.isOffline||!window.sb){
+   if(archiveValid&&!dirty.length)return {manifest:prior,refreshed:false,stale:true};
+   throw new Error(dirty.length?'تغییرات جدیدی از سرور دریافت شده اما هنوز در آرشیو محلی به‌روزرسانی نشده‌اند؛ برای پشتیبان کامل دوباره آنلاین شوید.':'این دستگاه هنوز آرشیو کامل مدرسه را ندارد. برای آماده‌سازی اولیه، اتصال سرور باید برقرار باشد؛ اطلاعات محلی موجود دست‌نخورده باقی ماند.');
+  }
+  if(window.__dastyarDeltaBaselinePending)throw new Error('همگام‌سازی اولیه هنوز در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید.');
+  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())throw new Error('به دلیل محدودیت یا خطای اخیر سرور، آماده‌سازی کامل متوقف شد؛ هیچ دادهٔ محلی حذف یا جایگزین نشد.');
+  if(typeof window.__dastyarDeltaSyncNow==='function'&&window.__dastyarDeltaSyncReady){
+   var deltaOk=await window.__dastyarDeltaSyncNow();
+   if(deltaOk===false)throw new Error('همگام‌سازی تغییرات اخیر تأیید نشد؛ برای جلوگیری از پشتیبان ناقص، خروجی ساخته نشد.');
+  }
+  var counts=archiveValid?Object.assign({},prior.counts):{},completed=archiveValid?(prior.tables||TABLES.map(function(x){return x[0];})).slice():[];
+  var targets=fullRefresh?TABLES:TABLES.filter(function(item){return dirty.indexOf(item[0])>=0;});
+  var known=TABLES.map(function(item){return item[0];});
+  if(!fullRefresh&&dirty.some(function(name){return known.indexOf(name)<0;}))throw new Error('یک جدول تغییرکرده هنوز در فهرست آرشیو تعریف نشده است؛ پشتیبان کامل متوقف شد.');
+  for(var i=0;i<targets.length;i++){
+   var table=targets[i][0],key=targets[i][1],sortKey=targets[i][2];counts[table]=await fetchTable(table,key,sortKey);
+   if(completed.indexOf(table)<0)completed.push(table);
+  }
+  if(completed.length!==TABLES.length)throw new Error('پوشش همهٔ جدول‌های مدرسه تأیید نشد؛ خروجی ساخته نشد.');
+  try{if(typeof window.persistLocalSchoolCache==='function')window.persistLocalSchoolCache();}catch(e){}
+  if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function'){
+   await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
+  }else throw new Error('ذخیرهٔ آرشیو کامل در پایگاه محلی تأیید نشد؛ فایل پشتیبان ساخته نشد.');
+  var manifest={version:1,complete:true,completedAt:Date.now(),completedAtIso:new Date().toISOString(),tables:completed,counts:counts,source:'all-school-tables-paginated'};
+  localStorage.setItem(MANIFEST_KEY,JSON.stringify(manifest));
+  localStorage.removeItem('dastyar_manager_backup_dirty_tables_v1');
+  return {manifest:manifest,refreshed:true,partialRefresh:!fullRefresh};
+ }
+ window.dastyarExportFullBackup=async function(){
+  if(!isAdmin()){status('تهیهٔ پشتیبان فقط برای مدیر اصلی مجاز است.',true);return;}
+  if(typeof originalExport!=='function'){status('تابع پشتیبان‌گیری اصلی در دسترس نیست؛ عملیات متوقف شد.',true);return;}
+  var btn=document.querySelector('#dastyar-manager-backup-card button');if(btn)btn.disabled=true;
+  try{
+   status('در حال بررسی کامل‌بودن آرشیو مدرسه؛ در آماده‌سازی نخست، جدول‌ها صفحه‌بندی و در حافظهٔ محلی مدیر ذخیره می‌شوند…',false);
+   var result=await prepare(),m=result.manifest;
+   status('آرشیو مدرسه آماده است. در حال ساخت فایل فقط از حافظهٔ محلی…',false);
+   var exportOk=await originalExport();
+   if(exportOk!==true)throw new Error('ساخت فایل خروجی ناموفق بود؛ پیام خطای مرحلهٔ تهیه فایل را بررسی کنید.');
+   var total=Object.keys(m.counts||{}).reduce(function(sum,k){return sum+(Number(m.counts[k])||0);},0);
+   var note=result.stale?' آرشیو قبلی به‌صورت آفلاین استفاده شد و ممکن است تغییرات پس از '+new Date(m.completedAt).toLocaleString('fa-IR')+' را نداشته باشد.':(result.refreshed?' آرشیو با دریافت صفحه‌بندی‌شدهٔ جدول‌ها تازه شد.':' از آرشیو محلی آماده‌شده استفاده شد؛ برای این خروجی دریافت مجدد جدول‌ها انجام نشد.');
+   status('کنترل پوشش موفق: '+Object.keys(m.counts||{}).length+' جدول، '+total+' رکورد. فایل از حافظهٔ محلی ساخته شد.'+note+' فایل‌های باینری سرور که هنوز روی این دستگاه دانلود/آرشیو نشده‌اند در پشتیبان محلی نیستند.',false);
+  }catch(e){status('پشتیبان کامل ساخته نشد: '+(e&&e.message||e)+' اطلاعات محلی فعلی دست‌نخورده باقی مانده‌اند.',true);}
+  finally{if(btn)btn.disabled=false;}
+ };
+ // Any incoming Realtime change invalidates the coverage timestamp. The next online
+ // backup refreshes all tables once; offline export is allowed only from a still-valid archive.
+ var realtimeQueue=window.queueDastyarDashboardRealtimeRefresh;
+ if(typeof realtimeQueue==='function'&&!realtimeQueue.__dastyarBackupManifestHook){
+  var wrappedRealtimeQueue=function(table,payload){
+   try{
+    var dirty=readDirty();
+    if(table&&TABLES.some(function(item){return item[0]===String(table);})&&dirty.indexOf(String(table))<0)dirty.push(String(table));
+    localStorage.setItem('dastyar_manager_backup_dirty_tables_v1',JSON.stringify(dirty));
+   }catch(e){}
+   return realtimeQueue.apply(this,arguments);
+  };
+  wrappedRealtimeQueue.__dastyarBackupManifestHook=true;
+  window.queueDastyarDashboardRealtimeRefresh=wrappedRealtimeQueue;
+ }
+ if(!window.__dastyarManagerBackupOnlineHook&&typeof window.addEventListener==='function'){
+  window.__dastyarManagerBackupOnlineHook=true;
+  window.addEventListener('online',function(){
+   try{
+    var dirty=TABLES.filter(function(item){return item[2]!=='local';}).map(function(item){return item[0];});
+    localStorage.setItem('dastyar_manager_backup_dirty_tables_v1',JSON.stringify(dirty));
+   }catch(e){}
+  });
+ }
+ window.__dastyarManagerBackupPrepare=prepare;
+})();
+</script>
+
+
+
+<script id="dastyar-academic-year-rollover-v1">
+(function(){
+ 'use strict';
+ if(window.__dastyarAcademicYearRolloverV1)return;
+ window.__dastyarAcademicYearRolloverV1=true;
+ var GRADE_NEXT={'اول':'دوم','دوم':'سوم','سوم':'چهارم','چهارم':'پنجم','پنجم':'ششم','ششم':'فارغ‌التحصیلان'};
+ var SOURCE_YEAR_DEFAULT='۱۴۰۵–۱۴۰۶',TARGET_YEAR_DEFAULT='۱۴۰۶–۱۴۰۷';
+ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+ function norm(v){return String(v||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').trim();}
+ function yearAscii(v){return String(v||'').replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));}).replace(/[–—]/g,'-').trim();}
+ function isAdmin(){return !!(user&&user.role==='admin');}
+ function status(msg,bad){var el=document.getElementById('dastyar-year-rollover-status');if(el){el.textContent=msg;el.style.color=bad?'#b91c1c':'#166534';}}
+ function allClasses(){return Array.isArray(cache&&cache.classes)?cache.classes:[];}
+ function classGrade(c){var g=norm(c&&c.grade);if(GRADE_NEXT[g])return g;var label=norm(c&&c.label);var first=label.split(/[\s—-]+/)[0];return GRADE_NEXT[first]?first:'';}
+ function classSection(c){var sec=norm(c&&c.section);if(sec)return sec;var label=norm(c&&c.label);var m=label.match(/^(?:اول|دوم|سوم|چهارم|پنجم|ششم)\s+([^—-]+)/);return m?m[1].trim():'';}
+ function classYear(c){var label=String(c&&c.label||'');var m=label.match(/سال\s*تحصیلی\s*([۰-۹0-9٠-٩]{4}\s*[–—-]\s*[۰-۹0-9٠-٩]{4})/);return m?yearAscii(m[1]):'';}
+ function yearLabel(c){return classYear(c);}
+ function consecutiveYears(source,target){var a=yearAscii(source).split('-').map(Number),b=yearAscii(target).split('-').map(Number);return a.length===2&&b.length===2&&a[0]>0&&a[1]===a[0]+1&&b[0]===a[0]+1&&b[1]===a[1]+1;}
+ function sourceClasses(year){
+  var rows=allClasses().filter(function(c){return c&&c.id!=null&&classGrade(c);});
+  var exact=rows.filter(function(c){return yearLabel(c)===yearAscii(year);});
+  if(exact.length)return exact;
+  // The untagged legacy classes represent the first configured school year only.
+  if(yearAscii(year)===yearAscii(SOURCE_YEAR_DEFAULT))return rows.filter(function(c){return !yearLabel(c);});
+  return [];
+ }
+ function makeId(){try{if(window.crypto&&crypto.randomUUID)return 'yr_'+crypto.randomUUID();}catch(e){}return 'yr_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,12);}
+ function insertCard(){
+  var dashboard=document.getElementById('page-dashboard'),backup=document.getElementById('dastyar-manager-backup-card');
+  if(!dashboard||document.getElementById('dastyar-year-rollover-card'))return;
+  var card=document.createElement('div');card.className='card no-print';card.id='dastyar-year-rollover-card';
+  card.style.cssText='border:1px solid #c7d2fe;background:#fbfcff;margin-top:12px';
+  card.innerHTML='<div class="ct">🎓 انتقال به سال تحصیلی جدید</div>'+
+   '<p style="font-size:.82rem;line-height:1.9;color:#475569;margin:4px 0 10px">فقط مشخصات دانش‌آموزان و عضویت آن‌ها در کلاس جدید منتقل می‌شود. هیچ آزمون، حضور و غیاب، ارزشیابی، کارنامه یا سابقه دیگری جابه‌جا یا حذف نخواهد شد. کلاس‌ها و سوابق سال قبل دست‌نخورده می‌مانند.</p>'+
+   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+
+    '<label style="font-size:.8rem">سال تحصیلی مبدأ<input id="dastyar-rollover-source-year" value="'+SOURCE_YEAR_DEFAULT+'" style="display:block;width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit"></label>'+
+    '<label style="font-size:.8rem">سال تحصیلی مقصد<input id="dastyar-rollover-target-year" value="'+TARGET_YEAR_DEFAULT+'" style="display:block;width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit"></label>'+
+   '</div>'+
+   '<button type="button" class="btn btn-o btn-sm" style="margin-top:9px" onclick="dastyarRenderRolloverClasses()">نمایش کلاس‌های سال مبدأ</button>'+
+   '<div id="dastyar-rollover-class-list" style="margin-top:10px"></div>'+
+   '<button type="button" class="btn btn-p" style="margin-top:10px" onclick="dastyarRunAcademicYearRollover()">بررسی و اجرای ارتقای دانش‌آموزان</button>'+
+   '<div id="dastyar-year-rollover-status" role="status" style="font-size:.78rem;line-height:1.8;margin-top:9px;color:#475569">ابتدا سال مبدأ و مقصد را بررسی و کلاس‌های موردنظر را انتخاب کنید. این عملیات فقط برای مدیر اصلی است.</div>';
+  if(backup&&backup.parentNode===dashboard)backup.insertAdjacentElement('afterend',card);else dashboard.insertBefore(card,dashboard.firstChild);
+ }
+ function access(){
+  var card=document.getElementById('dastyar-year-rollover-card');
+  if(isAdmin()){insertCard();card=document.getElementById('dastyar-year-rollover-card');if(card)card.style.display='block';}
+  else if(card)card.style.display='none';
+ }
+ window.dastyarRenderRolloverClasses=function(){
+  if(!isAdmin()){status('این بخش فقط برای مدیر اصلی فعال است.',true);return;}
+  var source=(document.getElementById('dastyar-rollover-source-year')||{}).value||SOURCE_YEAR_DEFAULT;
+  var target=(document.getElementById('dastyar-rollover-target-year')||{}).value||TARGET_YEAR_DEFAULT;
+  var src=yearAscii(source),dst=yearAscii(target),targetDisplay=String(target).trim().replace(/[–—-]/g,'–'),box=document.getElementById('dastyar-rollover-class-list');
+  if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||src===dst){box.innerHTML='<div style="color:#b91c1c">سال مبدأ و مقصد را با قالب ۱۴۰۵–۱۴۰۶ وارد کنید و متفاوت باشند.</div>';return;}
+  var rows=sourceClasses(source);
+  if(!rows.length){box.innerHTML='<div style="color:#b91c1c">کلاسی برای سال مبدأ پیدا نشد. سال مبدأ را بررسی کنید؛ اگر کلاس‌ها برچسب سال ندارند، فقط در اولین انتقال سال قدیمی را انتخاب کنید.</div>';return;}
+  box.innerHTML='<div style="font-size:.8rem;color:#475569;margin-bottom:6px">کلاس‌های مبدأ ('+rows.length+'). فقط کلاس‌هایی را انتخاب کنید که دانش‌آموزانشان باید منتقل شوند:</div>'+
+   rows.map(function(c){var g=classGrade(c),sec=classSection(c),next=GRADE_NEXT[g],targetLabel=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(sec?' '+sec:'')+' — سال تحصیلی '+targetDisplay;var count=(cache.students||[]).filter(function(st){return String(st.class_id)===String(c.id);}).length;
+    return '<label style="display:flex;align-items:flex-start;gap:8px;padding:8px;border:1px solid #e2e8f0;border-radius:8px;margin:5px 0;background:#fff"><input type="checkbox" class="dastyar-rollover-source" value="'+esc(c.id)+'" style="margin-top:4px"><span style="font-size:.8rem;line-height:1.8"><b>'+esc(c.label||c.id)+'</b> ← '+esc(targetLabel)+'<br><span style="color:#64748b">'+count+' دانش‌آموز</span></span></label>';
+   }).join('');
+  status('کلاس‌ها نمایش داده شدند. انتخاب‌ها را با دقت انجام دهید؛ هیچ سابقه آموزشی منتقل نمی‌شود.',false);
+ };
+ window.dastyarRunAcademicYearRollover=async function(){
+  if(!isAdmin()){status('این عملیات فقط در دسترس مدیر اصلی است.',true);return;}
+  if(!navigator.onLine||window.isOffline||!sb){status('برای انتقال امن کلاس‌ها اتصال سرور لازم است. اطلاعات محلی تغییر نکرد.',true);return;}
+  try{
+   if(localStorage.getItem('dastyar_manual_offline')==='1'||localStorage.getItem('dastyar_server_restricted_v1')==='1'){status('حالت آفلاین یا محدودیت سرور فعال است؛ عملیات متوقف شد و هیچ تغییری انجام نشد.',true);return;}
+  }catch(e){}
+  if(window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())){status('همگام‌سازی اولیه یا محدودیت سرور فعال است؛ ابتدا اتصال پایدار شود.',true);return;}
+  var source=(document.getElementById('dastyar-rollover-source-year')||{}).value||SOURCE_YEAR_DEFAULT;
+  var target=(document.getElementById('dastyar-rollover-target-year')||{}).value||TARGET_YEAR_DEFAULT;
+  var src=yearAscii(source),dst=yearAscii(target),targetDisplay=String(target).trim().replace(/[–—-]/g,'–');
+  if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||!consecutiveYears(source,target)){status('سال مقصد باید دقیقاً سال بعد از سال مبدأ باشد؛ مانند ۱۴۰۵–۱۴۰۶ و ۱۴۰۶–۱۴۰۷.',true);return;}
+  var selected=Array.from(document.querySelectorAll('.dastyar-rollover-source:checked')).map(function(x){return String(x.value);});
+  if(!selected.length){status('حداقل یک کلاس مبدأ را انتخاب کنید.',true);return;}
+  var sources=selected.map(function(id){return allClasses().find(function(c){return String(c.id)===id;});}).filter(Boolean);
+  if(sources.length!==selected.length){status('یکی از کلاس‌های انتخابی دیگر در حافظه موجود نیست؛ فهرست را تازه کنید.',true);return;}
+  var plans=[],students=Array.isArray(cache.students)?cache.students:[];
+  try{for(var i=0;i<sources.length;i++){
+   var c=sources[i],grade=classGrade(c),next=GRADE_NEXT[grade],section=classSection(c);
+   if(!next){status('پایه یکی از کلاس‌ها قابل تشخیص نیست: '+(c.label||c.id),true);return;}
+   var label=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(section?' '+section:'')+' — سال تحصیلی '+targetDisplay;
+   if(allClasses().some(function(x){return norm(x.label)===norm(label);})||plans.some(function(existing){return norm(existing.target.label)===norm(label);})){status('کلاس مقصد از قبل وجود دارد: '+label+'؛ برای جلوگیری از انتقال تکراری، عملیات متوقف شد.',true);return;}
+   var list=students.filter(function(st){return st&&String(st.class_id)===String(c.id);});
+   var serverRows=await sb.from('sa_students').select('id').eq('class_id',c.id);
+   if(serverRows&&serverRows.error)throw new Error('بررسی تعداد دانش‌آموزان کلاس '+(c.label||c.id)+' از سرور ناموفق بود: '+serverRows.error.message);
+   var serverCount=Array.isArray(serverRows&&serverRows.data)?serverRows.data.length:0;
+   if(serverCount!==list.length)throw new Error('تعداد دانش‌آموزان کلاس '+(c.label||c.id)+' در حافظه محلی ('+list.length+') با سرور ('+serverCount+') برابر نیست. ابتدا فهرست را با اتصال سالم تازه‌سازی کنید؛ هیچ تغییری انجام نشد.');
+   plans.push({source:c,target:{id:makeId(),label:label,grade:next,section:section,teacher_name:c.teacher_name||'',teacher_user:c.teacher_user||''},students:list});
+  }}catch(preflightError){status('بررسی پیش از انتقال ناموفق بود: '+(preflightError&&preflightError.message||preflightError)+'. هیچ تغییری انجام نشد.',true);return;}
+  var total=plans.reduce(function(n,p){return n+p.students.length;},0);
+  var summary=plans.map(function(p){return (p.source.label||p.source.id)+' ← '+p.target.label+' ('+p.students.length+' نفر)';}).join('\n');
+  if(!confirm('انتقال سال تحصیلی فقط مشخصات دانش‌آموزان را جابه‌جا می‌کند. سوابق آموزشی به همان کلاس قبلی متصل می‌مانند.\n\n'+summary+'\n\nمجموع: '+total+' دانش‌آموز\n\nآیا ادامه می‌دهید؟'))return;
+  var button=document.querySelector('#dastyar-year-rollover-card button.btn-p');if(button)button.disabled=true;
+  var created=false,studentChanges=[],teacherChanges=[];
+  try{
+   if(window.DastyarOffline&&typeof window.DastyarOffline.status==='function'){
+    var state=window.DastyarOffline.status(),pending=state&&state.pending?await state.pending:[];
+    var conflicts=(pending||[]).filter(function(x){return x&&['sa_students','sa_classes','sa_users'].includes(String(x.table||''));});
+    if(conflicts.length)throw new Error('در صف همگام‌سازی '+conflicts.length+' تغییر مرتبط با دانش‌آموزان یا کلاس‌ها وجود دارد. ابتدا این تغییرات را همگام کنید؛ هیچ تغییری در ارتقا انجام نشد.');
+   }
+   status('در حال ایجاد کلاس‌های سال جدید…',false);
+   var newRows=plans.map(function(p){return p.target;});
+   var classInsert=await sb.from('sa_classes').insert(newRows);
+   if(classInsert&&classInsert.error)throw new Error('ایجاد کلاس‌های جدید ناموفق بود: '+classInsert.error.message);
+   created=true;
+   for(var j=0;j<plans.length;j++){
+    var p=plans[j];if(!p.students.length)continue;
+    status('در حال انتقال مشخصات دانش‌آموزان: '+(j+1)+' از '+plans.length+' کلاس…',false);
+    var upd=await sb.from('sa_students').update({class_id:p.target.id}).eq('class_id',p.source.id);
+    if(upd&&upd.error)throw new Error('انتقال دانش‌آموزان کلاس '+(p.source.label||p.source.id)+' ناموفق شد: '+upd.error.message);
+    studentChanges.push({sourceId:p.source.id,targetId:p.target.id});
+   }
+   var affected={};
+   plans.forEach(function(p){var username=String(p.target.teacher_user||'');if(username)affected[username]=(affected[username]||[]).concat([p.target.id]);});
+   var teachers=(cache.users||[]).filter(function(u){return u&&u.role==='teacher'&&affected[String(u.username||'')];});
+   for(var k=0;k<teachers.length;k++){
+    var t=teachers[k],oldIds=Array.isArray(t.class_ids)?t.class_ids.slice():[],newIds=Array.from(new Set(oldIds.concat(affected[String(t.username)])));
+    var tu=await sb.from('sa_users').update({class_ids:newIds}).eq('id',t.id);
+    if(tu&&tu.error)throw new Error('به‌روزرسانی دسترسی معلم '+(t.full_name||t.username)+' ناموفق شد: '+tu.error.message);
+    teacherChanges.push({id:t.id,oldIds:oldIds,newIds:newIds});
+   }
+   plans.forEach(function(p){cache.classes.push(p.target);});
+   plans.forEach(function(p){(cache.students||[]).forEach(function(st){if(String(st.class_id)===String(p.source.id))st.class_id=p.target.id;});});
+   teacherChanges.forEach(function(ch){var u=(cache.users||[]).find(function(x){return String(x.id)===String(ch.id);});if(u)u.class_ids=ch.newIds;});
+   try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
+   try{if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function')await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
+   try{var dirty=JSON.parse(localStorage.getItem('dastyar_manager_backup_dirty_tables_v1')||'[]');if(!Array.isArray(dirty))dirty=[];['sa_classes','sa_students','sa_users'].forEach(function(n){if(!dirty.includes(n))dirty.push(n);});localStorage.setItem('dastyar_manager_backup_dirty_tables_v1',JSON.stringify(dirty));}catch(e){}
+   try{if(typeof renderStudents==='function')renderStudents();if(typeof refreshDash==='function')refreshDash();if(typeof renderTeacherAdminList==='function')renderTeacherAdminList();}catch(e){}
+   status('انتقال با موفقیت انجام شد: '+total+' دانش‌آموز به کلاس‌های سال جدید منتقل شدند. فقط class_id مشخصات دانش‌آموز تغییر کرد؛ همه سوابق آموزشی در کلاس‌های قبلی باقی ماندند. کلاس‌های قبلی حذف نشدند.',false);
+   if(typeof toast==='function')toast('ارتقای دانش‌آموزان با حفظ کامل سوابق قبلی انجام شد.');
+  }catch(error){
+   status('انتقال کامل نشد؛ در حال بازگردانی تغییرات انجام‌شده… '+(error&&error.message||error),true);
+   var rollbackErrors=[];
+   for(var r=studentChanges.length-1;r>=0;r--){var sc=studentChanges[r],rr=await sb.from('sa_students').update({class_id:sc.sourceId}).eq('class_id',sc.targetId);if(rr&&rr.error)rollbackErrors.push(rr.error.message);}
+   for(var q=teacherChanges.length-1;q>=0;q--){var tc=teacherChanges[q],tr=await sb.from('sa_users').update({class_ids:tc.oldIds}).eq('id',tc.id);if(tr&&tr.error)rollbackErrors.push(tr.error.message);}
+   if(created){var ids=plans.map(function(p){return p.target.id;});var del=await sb.from('sa_classes').delete().in('id',ids);if(del&&del.error)rollbackErrors.push(del.error.message);}
+   if(rollbackErrors.length)status('خطا در انتقال و بازگردانی: '+rollbackErrors.join(' | ')+'. وضعیت سرور نیازمند بررسی مدیر است؛ پیش از تلاش مجدد پشتیبان بگیرید.',true);
+   else status('انتقال انجام نشد و تغییرات اعمال‌شده بازگردانی شدند. اطلاعات دانش‌آموزان و سوابق آموزشی حفظ شد. علت: '+(error&&error.message||error),true);
+  }finally{if(button)button.disabled=false;}
+ };
+ var previous=window.applyAdminInvitationAccess;
+ if(typeof previous==='function'){window.applyAdminInvitationAccess=function(){var result=previous.apply(this,arguments);access();return result;};}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',access);else access();
+})();
+</script>
+

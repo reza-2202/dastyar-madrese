@@ -6,6 +6,7 @@ on:
       - "index.html"
       - "parents.html"
       - "scripts/test-parent-file-mode.cjs"
+      - "scripts/test-academic-year-rollover-policy.cjs"
       - "scripts/test-delta-assessment-recalc.cjs"
       - ".github/workflows/validate-index-syntax.yml"
       - "supabase/migrations/**"
@@ -90,6 +91,8 @@ jobs:
           NODE
       - name: Test encrypted parent file delivery without Supabase
         run: node scripts/test-parent-file-mode.cjs
+      - name: Test identity-only academic year rollover
+        run: node scripts/test-academic-year-rollover-policy.cjs
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
       - name: Test delta assessment recalculation
