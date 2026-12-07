@@ -19,6 +19,7 @@ const read = (file) => {
   return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : null;
 };
 const checks = [];
+let configuredDeploymentMode = null;
 const add = (name, pass, detail) => checks.push({ name, pass: !!pass, detail });
 const app = read("index.html");
 const parents = read("parents.html");
@@ -44,6 +45,7 @@ if (config) {
     vm.runInNewContext(runtimeSource, sandbox, { timeout: 1000, filename: "school-config-runtime.js" });
     const api = sandbox.DASTYAR_SCHOOL_CONFIG_API;
     const result = api.validate(sandbox.DASTYAR_SCHOOL_CONFIG);
+    configuredDeploymentMode = sandbox.DASTYAR_SCHOOL_CONFIG?.deployment?.mode || null;
     add("school config passes runtime validation", result.valid,
       result.valid ? "school identity, backend, storage namespace and PWA fields are valid" : result.errors.join("; "));
   } catch (error) {
@@ -115,6 +117,19 @@ if (manifestText) {
       `display=${String(manifest.display)}`);
   }
 }
+// Shared and hybrid deployment must fail closed until the real data-plane
+// tenant migration, trusted membership/authentication, and cross-tenant tests
+// have been implemented and executed against a disposable database.
+if (configuredDeploymentMode === "dedicated") {
+  add("deployment mode is currently eligible for dedicated-profile validation", true,
+    "dedicated mode still requires a clean isolated database install and browser acceptance tests");
+} else if (configuredDeploymentMode === "shared" || configuredDeploymentMode === "hybrid") {
+  add("shared/hybrid tenant isolation release gate", false,
+    "BLOCKED by design: the current package does not yet contain a reviewed executable tenant_id migration for all 30 school tables plus passing cross-tenant database, Storage, Realtime and Edge Function tests. Do not deploy this profile.");
+} else if (configuredDeploymentMode) {
+  add("deployment mode release gate", false, "unsupported deployment mode: " + configuredDeploymentMode);
+}
+
 if (config) {
   add("client config contains no service-role/secret key",
     !/(service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY)/i.test(config),
