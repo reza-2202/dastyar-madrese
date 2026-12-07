@@ -71,6 +71,9 @@ create table if not exists dastyar_control.subscriptions (
 );
 create index if not exists subscriptions_tenant_status_idx
   on dastyar_control.subscriptions(tenant_id, status, current_period_end);
+create unique index if not exists subscriptions_one_current_entitlement
+  on dastyar_control.subscriptions(tenant_id)
+  where status in ('trial', 'active', 'past_due', 'grace');
 create unique index if not exists subscriptions_provider_reference_unique
   on dastyar_control.subscriptions(provider_key, provider_subscription_ref)
   where provider_key is not null and provider_subscription_ref is not null;
@@ -122,6 +125,9 @@ create unique index if not exists tenant_one_active_standby_node
   where assignment_role = 'standby' and active_until is null;
 create index if not exists tenant_server_assignments_node_idx
   on dastyar_control.tenant_server_assignments(server_node_id, active_until);
+create unique index if not exists tenant_server_one_active_role_per_node
+  on dastyar_control.tenant_server_assignments(tenant_id, server_node_id)
+  where active_until is null;
 
 create table if not exists dastyar_control.backup_jobs (
   id uuid primary key default gen_random_uuid(),
@@ -177,6 +183,43 @@ create table if not exists dastyar_control.billing_events (
   processing_state text not null default 'pending'
     check (processing_state in ('pending', 'processed', 'ignored', 'failed')),
   unique (provider_key, provider_event_ref)
+);
+
+create table if not exists dastyar_control.billing_invoices (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references dastyar_control.tenants(id) on delete restrict,
+  subscription_id uuid references dastyar_control.subscriptions(id) on delete restrict,
+  provider_key text not null,
+  provider_invoice_ref text not null,
+  invoice_status text not null
+    check (invoice_status in ('draft', 'open', 'paid', 'void', 'uncollectible', 'refunded')),
+  amount_due_minor bigint not null check (amount_due_minor >= 0),
+  amount_paid_minor bigint not null default 0 check (amount_paid_minor >= 0),
+  currency char(3) not null,
+  period_start timestamptz,
+  period_end timestamptz,
+  issued_at timestamptz,
+  due_at timestamptz,
+  paid_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (provider_key, provider_invoice_ref),
+  check (period_end is null or period_start is null or period_end > period_start)
+);
+
+create table if not exists dastyar_control.subscription_status_history (
+  id bigint generated always as identity primary key,
+  tenant_id uuid not null references dastyar_control.tenants(id) on delete restrict,
+  subscription_id uuid not null references dastyar_control.subscriptions(id) on delete restrict,
+  from_status text,
+  to_status text not null
+    check (to_status in ('trial', 'active', 'past_due', 'grace', 'suspended', 'cancelled', 'expired')),
+  reason_code text,
+  event_source text not null
+    check (event_source in ('system', 'provider_webhook', 'admin_action', 'scheduled_job')),
+  actor_ref text,
+  occurred_at timestamptz not null default now(),
+  metadata jsonb not null default '{}'::jsonb
+    check (jsonb_typeof(metadata) = 'object')
 );
 
 create table if not exists dastyar_control.audit_events (
