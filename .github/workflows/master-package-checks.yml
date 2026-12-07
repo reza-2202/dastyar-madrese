@@ -14,4 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --check master-package/tools/generate-deployment-metadata.mjs\n      - run: node --check master-package/tools/master-preflight.mjs\n      - run: node --test master-package/tests/*.test.mjs
+      - run: node --check master-package/tools/generate-deployment-metadata.mjs
+      - run: node --check master-package/tools/master-preflight.mjs
+      - run: node --test master-package/tests/*.test.mjs
