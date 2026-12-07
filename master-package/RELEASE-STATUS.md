@@ -310,3 +310,17 @@ Latest verification:
 - Shared and hybrid modes: configuration generation succeeds, but preflight intentionally fails closed with the tenant-isolation blocker. This is the expected safe behavior until the executable tenant schema/policies and cross-tenant denial tests are implemented.
 - GitHub Actions run **47918736046** completed the regression test step successfully: **47/47 tests passed**.
 - Transfer packaging run **47918736121** passed the full regression suite and synthetic dedicated-school preflight before assembling the development snapshot.
+
+
+## Latest verified engineering increment — 2026-12-08
+
+- Added `tests/tenant-inventory.test.mjs` to compare every table declared in the school schema baseline against the tenant-isolation design inventory. The current snapshot matches exactly: **30 baseline tables, 30 inventory entries, no missing or extra table**.
+- Regression workflow **47919105945** passed on commit `2ab9009e8aec80040d255613f683d3232e43679f`: **49 passed, 0 failed**.
+- Transfer workflow **47919105974** passed on the same commit. It ran the complete test suite, generated synthetic school configuration and PWA metadata, passed release preflight, scanned the assembled bundle for likely private-key patterns and school-one production identifiers, verified the checksum manifest, and uploaded the artifact.
+- Artifact ID: `16104502686`; downloaded ZIP: `Dastyar-Master-Transfer-2026-12-08-r6.zip`.
+- Local verification: ZIP integrity passed; **55 files**; all internal SHA-256 entries verified; ZIP SHA-256 `afb0122e3abfb03e5a0492a4e4f707963ad5a44ee918c8892de24c96cd23d5f0`.
+- This inventory test proves only that the design checklist covers the current baseline. It does **not** implement tenant_id, RLS or server-side tenant authorization.
+
+### Production blockers remain
+
+No fresh Supabase install, executable data-plane tenant migration, secure first-admin/authentication replacement, cross-tenant database/Storage/Realtime/Edge Function tests, full legacy-call migration, browser E2E, restore drill, or fresh-account installation has been certified. Shared and hybrid remain blocked; dedicated mode is not production-ready until its clean database and browser acceptance gates pass. This artifact remains a development transfer snapshot only.
