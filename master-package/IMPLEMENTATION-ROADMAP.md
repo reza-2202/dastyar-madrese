@@ -89,3 +89,13 @@
 3. Inventory all school-specific literals and browser storage access sites.
 4. Implement a build-time configuration layer on the working branch only.
 5. Add automated checks that fail closed when school-one data or production credentials are detected.
+
+
+## Master data-neutralization checkpoint
+
+Completed on `master-package-work`:
+- bundled school-one class rosters are replaced with empty arrays;
+- the fixed teacher-name map is empty so teacher accounts come from each school's database/cache;
+- first-run seeding creates only an editable standard class skeleton, never sample students or default admin/teacher passwords;
+- the school-one fixed-roster purge hook is removed, while the separate local-first teacher reload guard is retained.
+A secure first-administrator provisioning path and authentication hardening remain release blockers; do not deploy the master package until those are completed and tested.

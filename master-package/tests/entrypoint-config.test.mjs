@@ -60,3 +60,14 @@ test('school config example is valid JavaScript and exposes config to window or 
   assert.equal(sandbox.DASTYAR_SCHOOL_CONFIG.schemaVersion, 1);
   assert.equal(sandbox.DASTYAR_SCHOOL_CONFIG.storage.namespace, sandbox.DASTYAR_SCHOOL_CONFIG.school.id);
 });
+
+test('master app contains no bundled student rosters or default demo credentials', () => {
+  const rosterNames = ['THIRD_A_STUDENTS','THIRD_B_STUDENTS','CLASS4B_STUDENTS','FIRST_A_STUDENTS','SECOND_B_STUDENTS','SECOND_A_STUDENTS','FIFTH_A_STUDENTS','FOURTH_A_STUDENTS','FOURTH_B_STUDENTS','FIFTH_B_STUDENTS','SIXTH_A_STUDENTS','SIXTH_B_STUDENTS'];
+  for (const name of rosterNames) assert.match(app, new RegExp('const ' + name + ' = \\[\\s*\\]'));
+  assert.doesNotMatch(app, /Admin@1404|password\s*:\s*['"]1234['"]/);
+  assert.doesNotMatch(app, /purgeNonBaselineStudents|dastyar-baseline-4b1-students-lock/);
+  const seedStart = app.indexOf('async function seedIfEmpty(){');
+  const seedEnd = app.indexOf('function normalizeFa', seedStart);
+  const seed = app.slice(seedStart, seedEnd);
+  assert.doesNotMatch(seed, /sa_users|sa_students|password|sample students/i);
+});

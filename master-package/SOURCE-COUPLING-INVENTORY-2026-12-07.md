@@ -71,3 +71,20 @@ The 35 localStorage keys/prefixes are listed in `STORAGE-PWA-INVENTORY-2026-12-0
 ## Important non-goal
 
 This phase is configuration and isolation work, not an excuse to rewrite all Supabase calls, alter request cadence, change authentication, or redesign educational workflows at once. Preserve current behavior first; then harden and optimize under tests.
+
+
+## Refactor progress update
+
+Completed on `master-package-work` after the baseline scan:
+- validated school config bootstraps before app code;
+- main app and parent portal read Supabase endpoint/key from the same config;
+- localStorage, sessionStorage and IndexedDB names are school-namespaced unless explicit legacy mode is enabled;
+- service worker imports the same school config, uses the configured base path, and only clears caches with the current school's cache prefix;
+- app/PWA/parent/version links no longer point to the school-one GitHub Pages path; PWA metadata has a school-config-driven generator;
+- automated Node tests run on pushes and PRs to this working branch.
+
+Still blocked:
+- neutralizing all school-specific UI labels and roster import controls;
+- secure first-admin provisioning/authentication;
+- full backend/schema tenant isolation and RLS verification;
+- runtime browser tests for offline sync, parent portal, backups and rollover.
