@@ -49,6 +49,7 @@ test('deployment metadata generator is present and derives URLs from school conf
   assert.match(generator, /config\.deployment\.basePath/);
   assert.match(generator, /config\.pwa\.name/);
   assert.match(generator, /config\.school\.id/);
+  assert.match(generator, /DASTYAR_SCHOOL_CONFIG_API\.validate/);
   assert.match(generator, /manifest\.webmanifest/);
   assert.match(generator, /version\.json/);
 });
@@ -121,5 +122,11 @@ test('parent portal branding is school-config driven', () => {
 test('main and parent pages do not retain school-one branding or deployment identifiers', () => {
   for (const text of ['دبستان شهید فتح‌الله فلاح‌پور','سید حسین نورایی انور','مدرسه شهید فتح الله فلاح‌پور','پژمان سامانی‌پور','reza-2202.github.io/dastyar-madrese','ulaxykeiusmihfvuxnxy.supabase.co']) {
     assert.doesNotMatch(app + parents, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+});
+
+test('main and parent pages do not retain school-one branding or deployment identifiers', () => {
+  for (const text of ['دبستان شهید فتح‌الله فلاح‌پور','سید حسین نورایی انور','مدرسه شهید فتح الله فلاح‌پور','پژمان سامانی‌پور','reza-2202.github.io/dastyar-madrese','ulaxykeiusmihfvuxnxy.supabase.co']) {
+    assert.equal((app + parents).includes(text), false, 'residual fixed value: ' + text);
   }
 });
