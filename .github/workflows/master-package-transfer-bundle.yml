@@ -16,7 +16,20 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dastyar_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dastyar_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout isolated working branch
         uses: actions/checkout@v4
@@ -51,6 +64,53 @@ jobs:
           node --check master-package/runtime/backend-provider-runtime.js
           node --check master-package/tools/master-preflight.mjs
           node --test master-package/tests/*.test.mjs
+
+      - name: Smoke-test private control-plane schema on disposable PostgreSQL 16
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql -h 127.0.0.1 -U postgres -d dastyar_ci -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          SQL
+          psql -h 127.0.0.1 -U postgres -d dastyar_ci -v ON_ERROR_STOP=1 -f master-package/database/control-plane-schema.sql
+          # A second apply verifies that the control-plane schema is safely repeatable.
+          psql -h 127.0.0.1 -U postgres -d dastyar_ci -v ON_ERROR_STOP=1 -f master-package/database/control-plane-schema.sql
+          TABLE_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select count(*) from pg_tables where schemaname = 'dastyar_control'")"
+          RLS_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'dastyar_control' and c.relkind = 'r' and c.relrowsecurity")"
+          test "$TABLE_COUNT" = "13"
+          test "$RLS_COUNT" = "13"
+          psql -h 127.0.0.1 -U postgres -d dastyar_ci -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            IF has_schema_privilege('anon', 'dastyar_control', 'USAGE') THEN
+              RAISE EXCEPTION 'anon unexpectedly has control-plane schema usage';
+            END IF;
+            IF has_schema_privilege('authenticated', 'dastyar_control', 'USAGE') THEN
+              RAISE EXCEPTION 'authenticated unexpectedly has control-plane schema usage';
+            END IF;
+            IF NOT has_schema_privilege('service_role', 'dastyar_control', 'USAGE') THEN
+              RAISE EXCEPTION 'service_role is missing control-plane schema usage';
+            END IF;
+            IF has_table_privilege('anon', 'dastyar_control.tenants', 'SELECT') THEN
+              RAISE EXCEPTION 'anon unexpectedly has control-plane table access';
+            END IF;
+            IF has_table_privilege('authenticated', 'dastyar_control.tenants', 'SELECT') THEN
+              RAISE EXCEPTION 'authenticated unexpectedly has control-plane table access';
+            END IF;
+            IF NOT has_table_privilege('service_role', 'dastyar_control.tenants', 'SELECT') THEN
+              RAISE EXCEPTION 'service_role is missing control-plane table access';
+            END IF;
+            IF NOT (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'service_role') THEN
+              RAISE EXCEPTION 'service_role must bypass RLS for trusted server-side control-plane operations';
+            END IF;
+          END
+          $;
+          SQL
 
       - name: Generate synthetic config and run fail-closed release preflight
         env:
