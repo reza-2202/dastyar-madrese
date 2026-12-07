@@ -1764,7 +1764,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="card no-print">
 <div class="ct">مدیریت دانش‌آموزان</div>
 <div class="fg"><label>کلاس</label><select id="sf-class" onchange="renderStudents()"><option value="">همه کلاس‌های من</option></select></div>
-<div class="fg" id="sf-admin-search-wrap" style="display:none"><label for="sf-admin-search">🔎 جستجوی دانش‌آموز (ویژه مدیر؛ همه مشخصات ثبت‌شده)</label><input id="sf-admin-search" type="search" oninput="renderStudents()" placeholder="نام، کد، نام والدین، تلفن، نشانی و سایر مشخصات..."/></div>
+
 <button class="btn btn-p btn-sm" id="student-roster-toggle" onclick="toggleStudentRoster()">👥 مشاهده فهرست دانش‌آموزان</button>
 <button class="btn btn-o btn-sm" onclick="showAddStudent()">＋ افزودن دانش‌آموز</button>
 <button class="btn btn-o btn-sm" onclick="printStudentList('full')">🖨️ چاپ مشخصات کامل</button> <button class="btn btn-o btn-sm" onclick="printStudentList('full')">📄 PDF مشخصات کامل</button> <button class="btn btn-o btn-sm" onclick="downloadStudentRosterWord('full')">📝 دریافت Word مشخصات</button> <button class="btn btn-o btn-sm" onclick="printStudentList('grades')">📝 چاپ برگه ثبت نمره</button> <button class="btn btn-o btn-sm" onclick="printStudentList('grades')">📄 PDF برگه نمره</button> <button class="btn btn-o btn-sm" onclick="downloadStudentRosterWord('grades')">📝 دریافت Word برگه نمره</button>
@@ -1803,6 +1803,10 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <button class="btn btn-p" onclick="printPublicInvitations()">چاپ برای انتخاب‌شده‌ها</button>
 <button class="btn btn-o" onclick="if(window.downloadPublicInvitationsWord)downloadPublicInvitationsWord()">خروجی Word</button>
 </div>
+</div>
+<div class="card no-print" id="sf-admin-search-wrap" style="display:none">
+<div class="ct">🔎 جستجوی دانش‌آموزان</div>
+<div class="fg"><label for="sf-admin-search">جستجو در همه مشخصات ثبت‌شده دانش‌آموزان</label><input id="sf-admin-search" type="search" oninput="renderStudents()" placeholder="نام، نام خانوادگی، کد، نام والدین، تلفن، نشانی و سایر مشخصات..."/></div>
 </div>
 <div class="no-print" id="add-st-form"></div>
 <div class="student-roster-hidden" id="slist"></div>
