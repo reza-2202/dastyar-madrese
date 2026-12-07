@@ -114,7 +114,11 @@ test('routes legacy direct REST, Storage and Function fetches through the provid
   assert.match(calls[1].url, /^https:\/\/school-demo\.supabase\.co\/storage\/v1\/object\/teacher-documents\/report\.pdf\?download=1$/);
   assert.match(calls[2].url, /^https:\/\/school-demo\.supabase\.co\/functions\/v1\/award-certificate\?mode=share$/);
   assert.equal(calls[3].url, 'https://cdn.example.org/library/chart.js');
-  assert.equal(calls[3].init.headers.has('apikey'), false, 'unrelated origins must bypass backend routing');
+  assert.equal(calls[0].init.headers.get('apikey'), config().backend.publishableKey,
+    'backend-origin requests must pass through the configured adapter');
+  assert.equal(Boolean(calls[3].init && calls[3].init.headers &&
+    new Headers(calls[3].init.headers).has('apikey')), false,
+    'unrelated origins must bypass backend routing');
 });
 
 test('backend fetch router refuses to be rebound to another school', () => {
