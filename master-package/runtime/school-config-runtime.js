@@ -164,7 +164,11 @@
   }
   function scopedName(name, prefix) {
     var value = String(name);
-    return value.indexOf(prefix) === 0 ? value : prefix + value;
+    if (value.indexOf(prefix) === 0) return value;
+    if (/^dastyar-[a-z0-9][a-z0-9-]{2,62}--/.test(value)) {
+      throw new Error('Cannot access browser storage already namespaced to another school');
+    }
+    return prefix + value;
   }
   function installIndexedDBNamespace(prefix) {
     if (!prefix || !root.indexedDB) return;
