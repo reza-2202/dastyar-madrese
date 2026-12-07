@@ -139,7 +139,7 @@ The four commits not yet represented by the working branch include the two produ
 
 The compare confirms that the working branch contains a substantial master-package change set, including school-neutralized `index.html`, config/runtime, SQL baselines, Edge Function copies, tests, and handoff documentation. This is not equivalent to a release-ready product: the open gates listed above remain mandatory.
 
-No push-triggered Actions run was returned for the latest recorded documentation commit at the time of this check. Therefore CI is **not verified**. Previous conversational claims of a local test count must not be treated as evidence unless the exact test command and output can be recovered or rerun.
+That earlier CI statement was superseded by the verification below: the workflow for commit `60e682b04dd3f06fc0adaa896c12596cdea7da43` subsequently completed successfully.
 
 **Deployment instruction for the receiving AI:** do not deploy this branch as a live school product yet. First finish the release gates, then create and test a clean artifact. If the owner wants the receiving AI to continue development, use this branch as a development handoff only, not as an installable release.
 
@@ -154,3 +154,13 @@ No push-triggered Actions run was returned for the latest recorded documentation
 - The Actions regression workflow for the final documentation-only commit `60e682b04dd3f06fc0adaa896c12596cdea7da43` was still running at the time of this update. Do not mark that exact head as green until it completes.
 
 **Still not a production release:** complete adapter migration, tenant/RLS isolation, secure first-admin provisioning, fresh Supabase install, cross-tenant negative tests, browser E2E, recovery drills and final installation validation remain open. The artifact is a development/transfer snapshot only.
+
+
+## Final handoff snapshot status — 2026-12-08
+
+- Latest checked source head before this status update: `60e682b04dd3f06fc0adaa896c12596cdea7da43`.
+- Regression workflow for that head: `47912843810`, completed successfully.
+- Transfer-bundle workflow for that head: `47912843653`, completed successfully.
+- The resulting ZIP was a development/transfer snapshot, not a production-ready release. The remaining release gates above are still binding.
+- The dedicated-school, central-shared and centrally-hosted/hybrid profiles are documented in `DEPLOYMENT-MODES-AND-PROVISIONING.md`. Only the initial configuration/provider boundary and architecture exist; actual provisioning and end-to-end operation of each profile are not certified.
+- Never point the receiving AI at the production school-one Supabase project or the live `main` branch. It must use only the separately invited new GitHub repository/account and new Supabase organization/project for disposable test deployments. If access to those new resources is not visible, stop and ask the owner to complete invitations; do not fall back to the old production resources.
