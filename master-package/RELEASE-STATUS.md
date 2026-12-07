@@ -203,7 +203,7 @@ Working-branch hardening:
 
 Latest verification:
 - GitHub Actions run **47916325280** completed successfully for commit `cf0a1efc1d0f34008433c63e13ace19c8fb696e1`.
-- Full regression suite: **40 passed, 0 failed**.
+- Full regression suite: **41 passed, 0 failed**.
 - Transfer snapshot workflow **47916325112** completed successfully; artifact **16103465498** was produced from the same commit (development snapshot only, not a production release).
 - Real-browser testing across two separately installed PWAs and clean-database installation remain outstanding release gates.
 
@@ -225,3 +225,11 @@ Latest verification:
 - The downloaded ZIP was checked locally: 51 files; ZIP integrity passed; SHA-256 `a774832b2ff5bec4c489c159f2fcb6f3e2f4cacfec3077365b2843b598ab1adf`.
 - Static scan of the packaged main app, parent portal and generated-config placeholder found no school-one Supabase endpoint or secret-key marker.
 - The artifact remains a development/transfer snapshot, not an installable production release. The unresolved release gates earlier in this file still apply.
+
+
+## Latest immutable-configuration verification — 2026-12-08
+
+- The validated school configuration is now deeply frozen at runtime, including nested school identity, deployment, backend, storage and PWA settings. This prevents accidental mutation of the immutable school ID or backend target after validation.
+- Added regression coverage for all nested configuration sections.
+- GitHub Actions run **47917090826** passed on commit `af731586ccb374370ce59507b55ac1d6a81908fd`: **41 passed, 0 failed**.
+- Matching transfer workflow **47917090849** produced development artifact **16101829953**.
