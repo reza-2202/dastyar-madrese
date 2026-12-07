@@ -1,0 +1,18 @@
+# Security review notes — master package preparation
+
+This review is based on read-only inspection of the current Supabase project. No security settings or data were changed.
+
+## Findings requiring review before commercial release
+
+1. Supabase security checks reported 18 SECURITY DEFINER functions executable by the `anon` role and 15 executable by `authenticated`. Some are intentional RPCs that accept application username/password parameters, but their grants and authorization logic must be reviewed function-by-function. Do not blanket-revoke or change SECURITY DEFINER to INVOKER without regression tests.
+2. The security advisor also reported 27 historical backup tables across `backup_20261126` and `private_backup_20261126_assessment` with RLS disabled. The advisor warns these tables may be exposed to API roles. They are not required in the master package and should be excluded from new school deployments. For the existing project, review API-exposed schemas and access separately; do not enable RLS blindly because that can break access or lock out legitimate workflows.
+3. Leaked-password protection for Supabase Auth is disabled. The current school app also uses its own `sa_users` login model; the authentication design must be reviewed before schools are sold access.
+4. The `student-photos` Edge Function contains a hard-coded CORS origin for the current GitHub Pages host. This must become a per-school configured origin before cloning to another school.
+5. Storage buckets include private student photos and teacher shared-inbox files, plus a public teacher-documents bucket. Their policies and access patterns must be verified in a fresh project.
+
+## Safe handling rules
+
+- Do not export production data, passwords, tokens, private keys, or Storage objects into the master package.
+- Never include `service_role` credentials in frontend files or ZIP downloads.
+- Validate the new schema in a disposable project before using it for a real school.
+- Preserve the current production project unchanged while the master package is being prepared.
