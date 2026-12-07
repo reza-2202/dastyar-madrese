@@ -159,8 +159,17 @@
     if (!prefix || !root.indexedDB) return;
     var factory = root.indexedDB;
     var proto = Object.getPrototypeOf(factory);
-    if (!proto || proto.__dastyarNamespaceInstalled) return;
+    if (!proto) return;
+    if (proto.__dastyarNamespaceInstalled) {
+      if (proto.__dastyarNamespacePrefix !== prefix) {
+        throw new Error('Dastyar IndexedDB namespace is already bound to another school');
+      }
+      return;
+    }
     var originalOpen = proto.open;
+    if (typeof originalOpen !== 'function') {
+      throw new Error('Browser IndexedDB API is incomplete; refusing unsafe namespace activation');
+    }
     var originalDelete = proto.deleteDatabase;
     var originalDatabases = proto.databases;
     if (typeof originalOpen === 'function') {
@@ -191,7 +200,10 @@
         });
       };
     }
-    Object.defineProperty(proto, '__dastyarNamespaceInstalled', { value: true, configurable: false });
+    Object.defineProperties(proto, {
+      __dastyarNamespaceInstalled: { value: true, configurable: false },
+      __dastyarNamespacePrefix: { value: prefix, configurable: false }
+    });
   }
   function getWebStorage(name) {
     try { return root[name]; } catch (_) { return null; }
