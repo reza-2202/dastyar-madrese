@@ -49,7 +49,7 @@ test('deployment metadata generator is present and derives URLs from school conf
   assert.match(generator, /config\.deployment\.basePath/);
   assert.match(generator, /config\.pwa\.name/);
   assert.match(generator, /config\.school\.id/);
-  assert.match(generator, /config\\.deployment\\.mode/);
+  assert.match(generator, /config\.deployment\.mode/);
   assert.match(generator, /DASTYAR_SCHOOL_CONFIG_API\.validate/);
   assert.match(generator, /manifest\.webmanifest/);
   assert.match(generator, /version\.json/);
