@@ -57,10 +57,11 @@
 
 The historical notes below record incremental engineering checkpoints. For the current state, use this section and the final verified snapshot at the end of the file; older test counts and artifact identifiers are historical, not current.
 
-- Latest code verification: GitHub Actions run `47920690528`, commit `c37e9e3d50ab9349d2e856c883175f304158ab84`; **54/54 tests passed, 0 failed**.
-- Latest verified source package: GitHub Actions transfer run `47920690598`, artifact `16103499217`; 56 files; SHA-256 `8f485609dd8faa01aafd1192e8f67684a8678224bead03c9f6462161aa0f4edc`.
+- Latest code verification: GitHub Actions run `47921039949`, commit `9e4a307821b6b40e5e67439ee194bc48a39a8069`; **54/54 tests passed, 0 failed**.
+- Latest verified source package: GitHub Actions transfer run `47921039891`, artifact `16104603322`; 56 files; SHA-256 `d7fa107479b0b28b99562b6fad16afe9ded423d5bb9118f581b06d64eccba38d`.
 - An additional documentation-only commit adds `QUICK-START-FA.md), a Persian safe-handoff guide. It does not change application runtime code.
 - The service-worker isolation tests now verify school-specific cache opening and deletion limited to stale caches belonging to the same school.
+- The transfer workflow also applied the private control-plane SQL twice to a disposable PostgreSQL 16 database, verified idempotent re-application, confirmed all 13 control-plane tables have RLS enabled, and checked that browser roles lack schema/table access while the trusted service role has the required access. This smoke test does **not** install or validate the separate school data-plane baseline or its tenant isolation.
 - These results certify automated source/configuration checks only. They do not certify a fresh database installation, complete tenant isolation, production security, browser acceptance, restore drills, or any production deployment.
 - Shared and hybrid remain blocked by fail-closed preflight until executable server-enforced tenant isolation and cross-tenant negative tests are implemented.
 
