@@ -52,3 +52,11 @@
 - ZIP نهایی، راهنمای نصب و دستورالعمل حساب دوم ChatGPT آماده باشند.
 
 این فایل یک گزارش وضعیت است، نه ادعای تکمیل محصول.
+
+## Current verification snapshot — 2026-12-07
+
+- A local isolated Node.js run of the school-configuration runtime suite passed **12/12** tests.
+- The school-config generator passed `node --check`; a synthetic dedicated-school configuration was generated and parsed successfully; a secret-key input was rejected.
+- An earlier full GitHub Actions run reported 24/25 tests passing. The one failure was a test assertion that expected whitespace around a minified JavaScript assignment; the assertion was corrected to allow optional whitespace.
+- A new GitHub Actions run for the latest handoff update is pending. Do not mark the complete regression suite as passed until that run finishes successfully.
+- The control-plane SQL has not been executed against PostgreSQL/Supabase; its static test is not a substitute for a fresh-project install and advisor review.
