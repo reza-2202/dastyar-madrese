@@ -98,3 +98,10 @@ test('main app school and principal branding comes only from generated config', 
   assert.match(app, /window\.DASTYAR_PRINCIPAL_NAME = window\.DASTYAR_CONFIG\.school\.principalDisplayName/);
   assert.match(app, /data-dastyar-school-name/);
 });
+
+test('school academic year and next-year rollover defaults are configuration-driven', () => {
+  assert.doesNotMatch(app, /۱۴۰۵–۱۴۰۶|۱۴۰۶–۱۴۰۷/);
+  assert.match(app, /window\.DASTYAR_ACADEMIC_YEAR =/);
+  assert.match(app, /SOURCE_YEAR_DEFAULT=window\.DASTYAR_ACADEMIC_YEAR/);
+  assert.match(app, /TARGET_YEAR_DEFAULT=window\.DASTYAR_NEXT_ACADEMIC_YEAR/);
+});

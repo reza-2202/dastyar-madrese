@@ -24,11 +24,18 @@ window.DASTYAR_CONFIG = window.DASTYAR_SCHOOL_CONFIG_API.activate();
 window.DASTYAR_APP_BASE_URL = new URL(window.DASTYAR_CONFIG.deployment.basePath, window.DASTYAR_CONFIG.deployment.origin).href;
 window.DASTYAR_SCHOOL_NAME = window.DASTYAR_CONFIG.school.displayName;
 window.DASTYAR_PRINCIPAL_NAME = window.DASTYAR_CONFIG.school.principalDisplayName || 'مدیر مدرسه';
+function latinDigits(value){return String(value||'').replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));});}
+function faDigits(value){return String(value||'').replace(/[0-9]/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[Number(d)];});}
+var academicLatin=latinDigits(window.DASTYAR_CONFIG.school.academicYear).replace(/[–—]/g,'-');
+var academicMatch=academicLatin.match(/^(\\d{4})-(\\d{4})$/);
+window.DASTYAR_ACADEMIC_YEAR=faDigits(academicMatch?academicMatch[1]+'–'+academicMatch[2]:academicLatin.replace(/-/g,'–'));
+window.DASTYAR_NEXT_ACADEMIC_YEAR=academicMatch?faDigits((Number(academicMatch[1])+1)+'–'+(Number(academicMatch[2])+1)):'';
 function applyDastyarBranding(){
   document.querySelectorAll('[data-dastyar-school-name]').forEach(function(el){el.textContent=window.DASTYAR_SCHOOL_NAME;});
   document.querySelectorAll('[data-dastyar-principal-name]').forEach(function(el){el.textContent=window.DASTYAR_PRINCIPAL_NAME;});
   document.querySelectorAll('[data-dastyar-school-name-input]').forEach(function(el){el.value=window.DASTYAR_SCHOOL_NAME;});
   document.querySelectorAll('[data-dastyar-principal-input]').forEach(function(el){el.value=window.DASTYAR_PRINCIPAL_NAME;});
+  document.querySelectorAll('[data-dastyar-academic-year-input]').forEach(function(el){el.value=window.DASTYAR_ACADEMIC_YEAR;});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyDastyarBranding);
 else applyDastyarBranding();
@@ -1100,7 +1107,7 @@ function printStudentList(kind='full'){
     .grade-table .num{width:7mm}.grade-table .student-name{width:17mm}.grade-table .student-surname{width:23mm}.grade-table .father{width:19mm}.grade-table .grade-col{width:9.8mm}
     footer{text-align:left;font-size:7pt;margin-top:2mm}
   `;
-  const markup='<main class="student-roster-print" dir="rtl"><h2>'+window.DASTYAR_SCHOOL_NAME+'</h2><h3>'+title+'</h3><div class="roster-meta">کلاس: '+esc(cls?cls.label:'همه کلاس‌ها')+'　 |　 تعداد: '+list.length+' نفر　 |　 سال تحصیلی: ۱۴۰۵–۱۴۰۶</div>'+table+'<footer>مدیر مدرسه: '+window.DASTYAR_PRINCIPAL_NAME+'</footer></main>';
+  const markup='<main class="student-roster-print" dir="rtl"><h2>'+window.DASTYAR_SCHOOL_NAME+'</h2><h3>'+title+'</h3><div class="roster-meta">کلاس: '+esc(cls?cls.label:'همه کلاس‌ها')+'　 |　 تعداد: '+list.length+' نفر　 |　 سال تحصیلی: '+window.DASTYAR_ACADEMIC_YEAR+'</div>'+table+'<footer>مدیر مدرسه: '+window.DASTYAR_PRINCIPAL_NAME+'</footer></main>';
   w.document.open();
   w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style></head><body>'+markup+'</body></html>');
   w.document.close();
@@ -8311,7 +8318,7 @@ function buildReport(sid){
   const compBlockPrint=crPrint?('<div class="st">شایستگی‌های عمومی</div><table class="rt"><thead><tr><th colspan="2">شایستگی</th><th>سطح</th></tr></thead><tbody>'+crPrint+'</tbody></table>'):'';
   const subjectBlock='<div class="st">دروس</div><table class="rt"><thead><tr><th>درس</th><th>نمره</th><th>ارزشیابی توصیفی</th></tr></thead><tbody>'+sr+'</tbody></table>';
   const compBlock='<div class="st">شایستگی‌های عمومی</div><table class="rt"><thead><tr><th colspan="2">شایستگی</th><th>سطح توصیفی</th></tr></thead><tbody>'+cr+'</tbody></table>';
-  return '<div class="rc">'+(s.photo?('<img class="rc-photo" decoding="async" src="'+String(s.photo).replace(/"/g,'')+'" alt=""/>'):'')+'<div class="rh"><h2>کارنامه تحصیلی</h2><p>${window.DASTYAR_SCHOOL_NAME} — ۱۴۰۵–۱۴۰۶</p></div><div class="ri ri-3row"><div><b>نام:</b> '+s.first_name+' '+s.last_name+'</div><div><b>کد:</b> '+(s.code||'')+'</div><div><b>کلاس:</b> '+(cl?cl.label:'')+'</div><div><b>پدر:</b> '+(s.father_name||'')+'</div><div><b>معلم:</b> '+tn+'</div><div><b>تاریخ:</b> '+today()+'</div></div><div class="rc-body">'+subjectBlock+examBlock+compBlockPrint+'</div><div class="rc-att">حضور '+fa(p)+' | موجه '+fa(e)+' | غیرموجه '+fa(u)+' | تأخیر '+fa(l)+'</div><div class="rs"><div><b>معلم:</b> '+tn+'</div><div><b>مدیر:</b> '+PRINCIPAL+'</div></div></div>';
+  return '<div class="rc">'+(s.photo?('<img class="rc-photo" decoding="async" src="'+String(s.photo).replace(/"/g,'')+'" alt=""/>'):'')+'<div class="rh"><h2>کارنامه تحصیلی</h2><p>${window.DASTYAR_SCHOOL_NAME} — ${window.DASTYAR_ACADEMIC_YEAR}</p></div><div class="ri ri-3row"><div><b>نام:</b> '+s.first_name+' '+s.last_name+'</div><div><b>کد:</b> '+(s.code||'')+'</div><div><b>کلاس:</b> '+(cl?cl.label:'')+'</div><div><b>پدر:</b> '+(s.father_name||'')+'</div><div><b>معلم:</b> '+tn+'</div><div><b>تاریخ:</b> '+today()+'</div></div><div class="rc-body">'+subjectBlock+examBlock+compBlockPrint+'</div><div class="rc-att">حضور '+fa(p)+' | موجه '+fa(e)+' | غیرموجه '+fa(u)+' | تأخیر '+fa(l)+'</div><div class="rs"><div><b>معلم:</b> '+tn+'</div><div><b>مدیر:</b> '+PRINCIPAL+'</div></div></div>';
 }
 function printOne(id){printSet.clear();printSet.add(id);printReports();}
 function printReports(){
@@ -11306,7 +11313,7 @@ if(!window.__dastyarWeeklySyncListeners){
  });
 }
 function clearWeekly(){if(!confirm('خانه‌های برنامه خالی شوند؟'))return;document.querySelectorAll('#weekly-editor input').forEach(i=>i.value='')}
-function weeklyPrintMarkup(rec){const cl=myClasses().find(c=>c.id===rec.class_id);let h='<section class="print-schedule"><h2>برنامه هفتگی — ${window.DASTYAR_SCHOOL_NAME}</h2><div>کلاس: '+escHtml(cl?.label||'')+'　 |　 معلم: '+escHtml(rec.owner_name||'')+'　 |　 سال تحصیلی ۱۴۰۵–۱۴۰۶</div><table class="week-grid"><thead><tr><th>روز</th>'+[1,2,3,4,5].map(n=>'<th>زنگ '+fa(n)+'</th>').join('')+'</tr></thead><tbody>';SCHOOL_DAYS.forEach(day=>{h+='<tr><td class="day">'+day+'</td>';for(let p=1;p<=5;p++)h+='<td><span class="print-subject">'+escHtml(rec.slots?.[day+'_'+p]||'')+'</span></td>';h+='</tr>'});return h+'</tbody></table><div style="text-align:left;font-size:8pt;margin-top:5px">امضای معلم: ....................　 امضای مدیر: '+PRINCIPAL+'</div></section>'}
+function weeklyPrintMarkup(rec){const cl=myClasses().find(c=>c.id===rec.class_id);let h='<section class="print-schedule"><h2>برنامه هفتگی — ${window.DASTYAR_SCHOOL_NAME}</h2><div>کلاس: '+escHtml(cl?.label||'')+'　 |　 معلم: '+escHtml(rec.owner_name||'')+'　 |　 سال تحصیلی '+window.DASTYAR_ACADEMIC_YEAR+'</div><table class="week-grid"><thead><tr><th>روز</th>'+[1,2,3,4,5].map(n=>'<th>زنگ '+fa(n)+'</th>').join('')+'</tr></thead><tbody>';SCHOOL_DAYS.forEach(day=>{h+='<tr><td class="day">'+day+'</td>';for(let p=1;p<=5;p++)h+='<td><span class="print-subject">'+escHtml(rec.slots?.[day+'_'+p]||'')+'</span></td>';h+='</tr>'});return h+'</tbody></table><div style="text-align:left;font-size:8pt;margin-top:5px">امضای معلم: ....................　 امضای مدیر: '+PRINCIPAL+'</div></section>'}
 function printWeekly(){const cls=document.getElementById('wk-class')?.value;const rec=selectedWeekly();if(!cls){toast('ابتدا کلاس را انتخاب کنید');return}const live={class_id:cls,owner:currentOwner(),owner_name:user?.full_name||user?.username||'',slots:{}};document.querySelectorAll('#weekly-editor input[data-day]').forEach(i=>live.slots[i.dataset.day+'_'+i.dataset.period]=i.value.trim());const area=document.getElementById('print-area');area.innerHTML='<div class="schedule-a4">'+weeklyPrintMarkup(live)+weeklyPrintMarkup(live)+'<div class="cut">✂ برش از خط جداکننده</div></div>';window.print()}
 function fillParentClasses(){const el=document.getElementById('pm-class');if(!el)return;const old=el.value;el.innerHTML=myClasses().map(c=>'<option value="'+escHtml(c.id)+'">'+escHtml(c.label)+'</option>').join('')||'<option value="">کلاسی ندارید</option>';if(old)el.value=old}
 function syncParentWeekday(){const v=document.getElementById('pm-date')?.value;const p=typeof parseJalali==='function'?parseJalali(v):null;if(p){const d=jalaliWeekday(p.jy,p.jm,p.jd);const sel=document.getElementById('pm-day');if(sel)sel.value=d}}
@@ -12155,7 +12162,7 @@ var downloadFileSequence=0;
       fields=fields.filter(function(f,idx){return idx===0||list.some(function(st,i){return hasValue(f[1](st,i));});});
       table='<table><thead><tr>'+fields.map(function(f){return '<th>'+f[0]+'</th>';}).join('')+'</tr></thead><tbody>'+list.map(function(st,i){return '<tr>'+fields.map(function(f){var v=f[1](st,i);return '<td>'+(hasValue(v)?escapeWordHtml(v):'')+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table>';
     }
-    var html='<h2 style="text-align:center">'+window.DASTYAR_SCHOOL_NAME+'</h2><h3 style="text-align:center">'+title+'</h3><p style="text-align:center">کلاس: '+val(cls?cls.label:'همه کلاس‌ها')+' | تعداد: '+list.length+' نفر | سال تحصیلی: ۱۴۰۵–۱۴۰۶</p>'+table+'<p>مدیر مدرسه: '+window.DASTYAR_PRINCIPAL_NAME+'</p>';
+    var html='<h2 style="text-align:center">'+window.DASTYAR_SCHOOL_NAME+'</h2><h3 style="text-align:center">'+title+'</h3><p style="text-align:center">کلاس: '+val(cls?cls.label:'همه کلاس‌ها')+' | تعداد: '+list.length+' نفر | سال تحصیلی: '+window.DASTYAR_ACADEMIC_YEAR+'</p>'+table+'<p>مدیر مدرسه: '+window.DASTYAR_PRINCIPAL_NAME+'</p>';
     window.downloadWordHtml(title,html,true);
   };
 })();
@@ -13850,7 +13857,7 @@ window.printSchoolDocument=function(url,kind,name){
     <label>نام معلم<input id="sfe-header-teacher" class="sfe-field" style="width:100%" placeholder="نام و نام خانوادگی معلم" /></label>
     <label>نام درس<input id="sfe-header-subject" class="sfe-field" style="width:100%" placeholder="مثلاً فارسی" /></label>
     <label>تاریخ آزمون (شمسی)<input id="sfe-header-date" class="sfe-field" style="width:100%" placeholder="مثلاً ۱۴۰۵/۰۸/۰۷" inputmode="numeric" /></label>
-    <label>سال تحصیلی<input id="sfe-school-year" class="sfe-field" style="width:100%" value="۱۴۰۵–۱۴۰۶" /></label>
+    <label>سال تحصیلی<input id="sfe-school-year" class="sfe-field" style="width:100%" value="" data-dastyar-academic-year-input /></label>
     <label>مدت آزمون (دقیقه)<input id="sfe-header-duration" class="sfe-field" style="width:100%" type="number" min="1" max="600" step="1" placeholder="مثلاً ۴۵" /></label>
    </div>
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">
@@ -19345,7 +19352,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  if(window.__dastyarAcademicYearRolloverV1)return;
  window.__dastyarAcademicYearRolloverV1=true;
  var GRADE_NEXT={'اول':'دوم','دوم':'سوم','سوم':'چهارم','چهارم':'پنجم','پنجم':'ششم','ششم':'فارغ‌التحصیلان'};
- var SOURCE_YEAR_DEFAULT='۱۴۰۵–۱۴۰۶',TARGET_YEAR_DEFAULT='۱۴۰۶–۱۴۰۷';
+ var SOURCE_YEAR_DEFAULT=window.DASTYAR_ACADEMIC_YEAR,TARGET_YEAR_DEFAULT=window.DASTYAR_NEXT_ACADEMIC_YEAR;
  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
  function norm(v){return String(v||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').trim();}
  function yearAscii(v){return String(v||'').replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));}).replace(/[–—]/g,'-').trim();}
@@ -19394,7 +19401,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   var source=(document.getElementById('dastyar-rollover-source-year')||{}).value||SOURCE_YEAR_DEFAULT;
   var target=(document.getElementById('dastyar-rollover-target-year')||{}).value||TARGET_YEAR_DEFAULT;
   var src=yearAscii(source),dst=yearAscii(target),targetDisplay=String(target).trim().replace(/[–—-]/g,'–'),box=document.getElementById('dastyar-rollover-class-list');
-  if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||src===dst){box.innerHTML='<div style="color:#b91c1c">سال مبدأ و مقصد را با قالب ۱۴۰۵–۱۴۰۶ وارد کنید و متفاوت باشند.</div>';return;}
+  if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||src===dst){box.innerHTML='<div style="color:#b91c1c">سال مبدأ و مقصد باید معتبر و متفاوت باشند.</div>';return;}
   var rows=sourceClasses(source);
   if(!rows.length){box.innerHTML='<div style="color:#b91c1c">کلاسی برای سال مبدأ پیدا نشد. سال مبدأ را بررسی کنید؛ اگر کلاس‌ها برچسب سال ندارند، فقط در اولین انتقال سال قدیمی را انتخاب کنید.</div>';return;}
   box.innerHTML='<div style="font-size:.8rem;color:#475569;margin-bottom:6px">کلاس‌های مبدأ ('+rows.length+'). فقط کلاس‌هایی را انتخاب کنید که دانش‌آموزانشان باید منتقل شوند:</div>'+
@@ -19413,7 +19420,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   var source=(document.getElementById('dastyar-rollover-source-year')||{}).value||SOURCE_YEAR_DEFAULT;
   var target=(document.getElementById('dastyar-rollover-target-year')||{}).value||TARGET_YEAR_DEFAULT;
   var src=yearAscii(source),dst=yearAscii(target),targetDisplay=String(target).trim().replace(/[–—-]/g,'–');
-  if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||!consecutiveYears(source,target)){status('سال مقصد باید دقیقاً سال بعد از سال مبدأ باشد؛ مانند ۱۴۰۵–۱۴۰۶ و ۱۴۰۶–۱۴۰۷.',true);return;}
+  if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||!consecutiveYears(source,target)){status('سال مقصد باید دقیقاً سال بعد از سال مبدأ باشد.',true);return;}
   var selected=Array.from(document.querySelectorAll('.dastyar-rollover-source:checked')).map(function(x){return String(x.value);});
   if(!selected.length){status('حداقل یک کلاس مبدأ را انتخاب کنید.',true);return;}
   var sources=selected.map(function(id){return allClasses().find(function(c){return String(c.id)===id;});}).filter(Boolean);
