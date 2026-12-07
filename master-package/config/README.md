@@ -7,7 +7,7 @@ This is the first executable building block for school-neutral deployments.
 - `tests/school-config-runtime.test.mjs`: dependency-free Node.js tests.
 
 ## Contract
-The generated config must use schema version 1 and contain school identity, deployment origin/base path, backend public connection details, local storage namespace, and PWA branding. The storage namespace must exactly match the immutable school ID.
+The generated config must use schema version 1 and contain school identity, deployment origin/base path, backend public connection details, local storage namespace, and PWA branding. Copy the example file to the deployment root as `school-config.js`; both the main app and parent portal load it before their application code. The storage namespace must exactly match the immutable school ID.
 
 Only a Supabase publishable/anon key may be shipped to a browser. Service-role keys, secret keys, passwords, and private credentials are rejected. Unknown properties are rejected so credentials cannot be added accidentally.
 
@@ -19,4 +19,4 @@ node --test master-package/tests/school-config-runtime.test.mjs
 ```
 
 ## Integration status
-This runtime is deliberately not yet injected into the live app HTML. The next integration step must first route the existing Supabase URL/key, school identity, IndexedDB/localStorage names, parent portal and service worker through one validated config. Do not copy the generated config into the production school deployment until the migration and browser regression tests are complete.
+The runtime is now loaded by the main app and parent portal, and its activation scopes localStorage, sessionStorage and IndexedDB names to the immutable school ID unless `preserveLegacyNames` is explicitly enabled for a legacy deployment. The service worker imports the same config/runtime and scopes its cache and shared-inbox database. PWA manifest and all remaining school-specific identity, roster, asset path, and server-function settings still require the release-generation phase. Do not deploy this work branch to the production school.

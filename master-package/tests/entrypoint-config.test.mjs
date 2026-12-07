@@ -33,3 +33,12 @@ test('school-one Supabase project and key are not hard-coded in either page', ()
     assert.doesNotMatch(html, /sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0/, label);
   }
 });
+
+test('service worker uses generated school configuration and school-scoped cache cleanup', () => {
+  const worker = fs.readFileSync(new URL('../../sw.js', import.meta.url), 'utf8');
+  assert.match(worker, /importScripts\('\.\/school-config\.js', '\.\/master-package\/runtime\/school-config-runtime\.js'\)/);
+  assert.match(worker, /CACHE_PREFIX = 'dastyar-shell-' \+ SCHOOL_ID \+ '-'/);
+  assert.match(worker, /key\.indexOf\(CACHE_PREFIX\) === 0/);
+  assert.doesNotMatch(worker, /key\.indexOf\('dastyar-shell-'\) === 0/);
+  assert.match(worker, /BASE = DASTYAR_CONFIG\.deployment\.basePath/);
+});

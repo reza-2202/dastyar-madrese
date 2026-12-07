@@ -1,5 +1,5 @@
 // Copy this file to school-config.js and replace every placeholder.
-// This is a template only; the current application does not load it yet.
+// This is a template only. Copy it to the deployment root as school-config.js and replace every placeholder.
 // Never put a Supabase service_role/secret key in this file.
 (function (root) {\nroot.DASTYAR_SCHOOL_CONFIG = Object.freeze({
   schemaVersion: 1,
