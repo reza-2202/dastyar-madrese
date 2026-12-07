@@ -39,14 +39,20 @@ if (app) {
   add("main app does not contain production publishable key",
     !/sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0/.test(app),
     "replace the school-one public key through generated config");
-    const rosterNames = [...app.matchAll(/(?:const|var)\s+([A-Z0-9_]*(?:STUDENTS|ROSTER)[A-Z0-9_]*)\s*=\s*\[/g)].map(m => m[1]);
+  const rosterNames = [...app.matchAll(/(?:const|var)\s+([A-Z0-9_]*(?:STUDENTS|ROSTER)[A-Z0-9_]*)\s*=\s*\[(?!\s*\])/g)].map(m => m[1]);
   add("no embedded class roster arrays", rosterNames.length === 0,
     rosterNames.length ? `embedded roster constants: ${rosterNames.join(", ")}` : "no matching roster constants found");
   add("no fixed school-one deployment path", !/\/dastyar-madrese\//.test(app),
     "all base paths and asset URLs must be generated from the school config");
   add("main app has no hard-coded school-one identity",
     !/دبستان شهید فتح‌الله فلاح‌پور|سید حسین نورایی انور/.test(app),
-    "school and principal identity must come from the generated config");
+    "school, principal and school staff identity must come from the generated config");
+  add("main app has no default demo credentials",
+    !/Admin@1404|password\s*:\s*['"]1234['"]/.test(app),
+    "new schools must not inherit known demo usernames/passwords");
+  add("main app academic year is configuration-driven",
+    !/۱۴۰۵–۱۴۰۶|۱۴۰۶–۱۴۰۷/.test(app),
+    "academic year and rollover defaults must come from school config");
 }
 if (parents) {
   add("parent portal loads school config before application code",
@@ -61,6 +67,9 @@ if (parents) {
   add("parent portal has no school-one GitHub Pages fallback",
     !/reza-2202\.github\.io\/dastyar-madrese/.test(parents),
     "icon and fallback URLs must be relative to the generated deployment");
+  add("parent portal has no school-one brand",
+    !/دبستان شهید فتح‌الله فلاح‌پور|سید حسین نورایی انور/.test(parents),
+    "parent portal branding must come from the same generated school config");
 }
 if (worker) {
   add("service worker has a school-specific cache namespace",
