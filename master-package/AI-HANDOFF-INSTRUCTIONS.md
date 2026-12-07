@@ -49,3 +49,17 @@ Read:
 ## Important distinction
 
 A second ChatGPT account's connectors may be used for the new GitHub/Supabase resources, but that does not make the two accounts' credentials or permissions interchangeable. The human owner must explicitly grant access and accept invitations. Never ask for passwords or private keys in chat.
+
+
+## New implementation files added during the current build
+
+- `master-package/tools/generate-school-config.mjs`: generates and validates the school-specific public `school-config.js` from environment variables. It accepts only a Supabase publishable/anon key and never reads a service-role key.
+- `master-package/config/deployment.env.example`: placeholder-only environment variable template.
+- `master-package/database/control-plane-schema.sql`: initial private control-plane metadata schema for tenants, domains, plans, subscriptions, entitlements, server nodes, tenant placement, backup/restore metadata, invoices, billing events and audit history. It is for a separate disposable control-plane project only.
+- `master-package/database/TENANT-ISOLATION-DESIGN.md`: table-by-table inventory and migration/security requirements for all 30 school application tables. This is a design document, not a migration.
+- `master-package/tests/control-plane-schema.test.mjs`: static safety checks for the control-plane schema.
+- `master-package/RELEASE-STATUS.md`: current factual status and release blockers.
+
+The school configuration contract now includes `deployment.mode` with exactly three supported values: `dedicated`, `shared`, and `hybrid`. This setting selects a profile but does not itself enforce tenant isolation. Shared and hybrid use remain blocked until the auth and tenant-isolation prerequisites are implemented and tested.
+
+The GitHub Actions workflow `.github/workflows/master-package-checks.yml` includes syntax checks, the Node regression suite and manual `workflow_dispatch`. Do not claim the latest suite passed unless a run on the latest commit is visible and successful.
