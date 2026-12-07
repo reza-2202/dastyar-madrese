@@ -54,6 +54,10 @@ test('rejects absolute URLs and path traversal in REST calls', () => {
   const api = load(async () => new Response(''));
   assert.throws(() => api.rest(config, 'https://other.example/rest/v1/sa_students'), /relative path/);
   assert.throws(() => api.rest(config, '../auth/v1/token'), /traverse parent paths/);
+  assert.throws(() => api.rest(config, '%2e%2e/auth/v1/token'), /traverse parent paths/);
+  assert.throws(() => api.rest(config, 'rpc%2f..%2fauth/v1/token'), /traverse parent paths/);
+  assert.throws(() => api.rest(config, 'rpc/%ZZ'), /invalid percent encoding/);
+  assert.throws(() => api.rest(config, 'rpc%5c..%5cauth/v1/token'), /traverse parent paths/);
 });
 
 test('rejects unknown providers and missing Supabase SDK', () => {
