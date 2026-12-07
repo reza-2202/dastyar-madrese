@@ -1,7 +1,7 @@
 // Copy this file to school-config.js and replace every placeholder.
 // This is a template only; the current application does not load it yet.
 // Never put a Supabase service_role/secret key in this file.
-window.DASTYAR_SCHOOL_CONFIG = Object.freeze({
+(function (root) {\nroot.DASTYAR_SCHOOL_CONFIG = Object.freeze({
   schemaVersion: 1,
   school: {
     id: "replace-with-unique-school-id",
@@ -29,3 +29,4 @@ window.DASTYAR_SCHOOL_CONFIG = Object.freeze({
     themeColor: "#1565C0"
   }
 });
+})(typeof self !== 'undefined' ? self : globalThis);

@@ -1,5 +1,9 @@
-const CACHE = 'dastyar-shell-v75-20261207-teacher-student-search';
-const BASE = '/dastyar-madrese/';
+importScripts('./school-config.js', './master-package/runtime/school-config-runtime.js');
+var DASTYAR_CONFIG = self.DASTYAR_SCHOOL_CONFIG_API.activate();
+var SCHOOL_ID = DASTYAR_CONFIG.school.id;
+var CACHE_PREFIX = 'dastyar-shell-' + SCHOOL_ID + '-';
+var CACHE = CACHE_PREFIX + 'v1';
+var BASE = DASTYAR_CONFIG.deployment.basePath;
 const SHELL = [
   BASE + 'index.html',
   BASE + 'parents.html',
@@ -28,7 +32,7 @@ self.addEventListener('activate', function (event) {
       // Never delete caches owned by another app on the same origin.
       return Promise.all(
         keys.filter(function (key) {
-          return key.indexOf('dastyar-shell-') === 0 && key !== CACHE;
+          return key.indexOf(CACHE_PREFIX) === 0 && key !== CACHE;
         }).map(function (key) {
           return caches.delete(key);
         })

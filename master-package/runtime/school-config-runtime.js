@@ -194,7 +194,7 @@
     proto.removeItem = function (name) { return remove.call(this, scopedName(name, prefix)); };
     proto.key = function (index) {
       var count = 0;
-      for (var i = 0; i < this.length; i++) {
+      for (var i = 0, total = lengthDescriptor.get.call(this); i < total; i++) {
         var raw = key.call(this, i);
         if (typeof raw === 'string' && raw.indexOf(prefix) === 0) {
           if (count === Number(index)) return raw.slice(prefix.length);
@@ -204,24 +204,26 @@
       return null;
     };
     proto.clear = function () {
-      for (var i = this.length - 1; i >= 0; i--) {
+      for (var i = lengthDescriptor.get.call(this) - 1; i >= 0; i--) {
         var raw = key.call(this, i);
         if (typeof raw === 'string' && raw.indexOf(prefix) === 0) remove.call(this, raw);
       }
     };
     if (lengthDescriptor && lengthDescriptor.configurable && typeof lengthDescriptor.get === 'function') {
-      Object.defineProperty(proto, 'length', {
-        configurable: true,
-        enumerable: lengthDescriptor.enumerable,
-        get: function () {
-          var count = 0;
-          for (var i = 0; i < lengthDescriptor.get.call(this); i++) {
-            var raw = key.call(this, i);
-            if (typeof raw === 'string' && raw.indexOf(prefix) === 0) count++;
+      try {
+        Object.defineProperty(proto, 'length', {
+          configurable: true,
+          enumerable: lengthDescriptor.enumerable,
+          get: function () {
+            var count = 0;
+            for (var i = 0, total = lengthDescriptor.get.call(this); i < total; i++) {
+              var raw = key.call(this, i);
+              if (typeof raw === 'string' && raw.indexOf(prefix) === 0) count++;
+            }
+            return count;
           }
-          return count;
-        }
-      });
+        });
+      } catch (_) { /* key() and clear() remain scoped even if length is not configurable */ }
     }
     Object.defineProperty(proto, '__dastyarNamespaceInstalled', { value: true, configurable: false });
   }
