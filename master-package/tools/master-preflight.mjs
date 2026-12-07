@@ -22,11 +22,12 @@ const app = read("index.html");
 const parents = read("parents.html");
 const worker = read("sw.js");
 const manifestText = read("manifest.webmanifest");
+const versionText = read("version.json");
 const config = read("school-config.js");
-const required = ["index.html", "parents.html", "sw.js", "manifest.webmanifest"];
+const required = ["index.html", "parents.html", "sw.js", "manifest.webmanifest", "version.json"];
 for (const file of required) add(`required file: ${file}`, !!read(file), read(file) ? "present" : "missing");
 
-add("generated school-config.js exists", !!config,
+add("version metadata has no school-one deployment URL", !!versionText && !/reza-2202\\.github\\.io\\/dastyar-madrese|\\/dastyar-madrese\\//.test(versionText),\n  "version.json must be generated for the target school deployment");\n\nadd("generated school-config.js exists", !!config,
   config ? "present" : "missing; package generation has not injected the school configuration");
 
 if (app) {
@@ -45,7 +46,7 @@ if (app) {
   add("no fixed school-one deployment path", !/\/dastyar-madrese\//.test(app),
     "all base paths and asset URLs must be generated from the school config");
   add("main app has no hard-coded school-one identity",
-    !/دبستان شهید فتح‌الله فلاح‌پور|سید حسین نورایی انور/.test(app),
+    !/دبستان شهید فتح‌الله فلاح‌پور|سید حسین نورایی انور|مدرسه شهید فتح الله فلاح‌پور|پژمان سامانی‌پور/.test(app),
     "school, principal and school staff identity must come from the generated config");
   add("main app has no default demo credentials",
     !/Admin@1404|password\s*:\s*['"]1234['"]/.test(app),
