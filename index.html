@@ -19,6 +19,7 @@
 <meta name="application-name" content="دستیار مدرسه و معلم"/>
 <script src="./school-config.js"></script>
 <script src="./master-package/runtime/school-config-runtime.js"></script>
+<script src="./master-package/runtime/backend-provider-runtime.js"></script>
 <script>
 window.DASTYAR_CONFIG = window.DASTYAR_SCHOOL_CONFIG_API.activate();
 window.DASTYAR_APP_BASE_URL = new URL(window.DASTYAR_CONFIG.deployment.basePath, window.DASTYAR_CONFIG.deployment.origin).href;
@@ -2452,7 +2453,7 @@ async function init(){
   if(login)login.classList.remove('hidden');
   try{
     const SB=(typeof supabase!=='undefined')?supabase:(typeof window.supabase!=='undefined'?window.supabase:null);
-    if(SB&&SB.createClient){ sb=SB.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{'x-client-info':'dastyar-school-app'}}}); window.sb=sb; }
+    if(SB&&SB.createClient){ sb=window.DASTYAR_BACKEND_API.createClient(DASTYAR_CONFIG,SB,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{'x-client-info':'dastyar-school-app'}}}); window.sb=sb; }
   }catch(e){console.warn('راه‌اندازی محلی انجام شد؛ اتصال سرور بعداً بررسی می‌شود.',e);}
   if(typeof fillTeacherSelect==='function')fillTeacherSelect();
   try{ jdateInitAll(); }catch(e){}
