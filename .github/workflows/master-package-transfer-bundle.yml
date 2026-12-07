@@ -99,6 +99,47 @@ jobs:
           test "$SERVICE_TABLE" = "t"
           test "$SERVICE_BYPASS" = "t"
 
+      - name: Smoke-test school data-plane baseline with minimal Supabase platform stubs
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          createdb -h 127.0.0.1 -U postgres dastyar_school_ci
+          psql -h 127.0.0.1 -U postgres -d dastyar_school_ci -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS 'SELECT NULL::uuid';
+          CREATE SCHEMA storage;
+          CREATE TABLE storage.buckets (
+            id text PRIMARY KEY,
+            name text NOT NULL,
+            public boolean NOT NULL DEFAULT false,
+            file_size_limit bigint,
+            allowed_mime_types text[]
+          );
+          CREATE TABLE storage.objects (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            bucket_id text NOT NULL,
+            name text NOT NULL
+          );
+          ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+          GRANT USAGE ON SCHEMA auth, storage TO anon, authenticated, service_role;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+          SQL
+          psql -h 127.0.0.1 -U postgres -d dastyar_school_ci -v ON_ERROR_STOP=1 -f master-package/database/schema-baseline.sql
+          TABLE_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_school_ci -Atc "select count(*) from pg_tables where schemaname in ('public', 'dastyar_private')")"
+          RLS_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_school_ci -Atc "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'dastyar_private') and c.relkind = 'r' and c.relrowsecurity")"
+          BUCKET_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_school_ci -Atc "select count(*) from storage.buckets")"
+          STUDENT_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_school_ci -Atc "select count(*) from public.sa_students")"
+          USER_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_school_ci -Atc "select count(*) from public.sa_users")"
+          CLASS_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_school_ci -Atc "select count(*) from public.sa_classes")"
+          test "$TABLE_COUNT" = "30"
+          test "$RLS_COUNT" = "30"
+          test "$BUCKET_COUNT" = "3"
+          test "$STUDENT_COUNT" = "0"
+          test "$USER_COUNT" = "0"
+          test "$CLASS_COUNT" = "0"
+
       - name: Generate synthetic config and run fail-closed release preflight
         env:
           DASTYAR_SCHOOL_ID: preflight-school-001
