@@ -1386,8 +1386,9 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="page on" id="page-dashboard">
 <div class="card no-print" id="dastyar-manager-backup-card" style="display:none;border:1px solid #bfdbfe;background:#f8fbff">
  <div class="ct">🛟 پشتیبان اطلاعات این دستگاه</div>
- <p style="font-size:.82rem;line-height:1.9;color:#475569;margin:4px 0 10px">در آماده‌سازی نخست، آرشیو کامل مدرسه با اتصال سرور و دریافت صفحه‌بندی‌شده ذخیره می‌شود؛ خروجی‌های بعدی از حافظه محلی مدیر ساخته می‌شوند. صف همگام‌سازی نیز حفظ می‌شود.</p>
- <button type="button" class="btn btn-p btn-sm" onclick="dastyarExportFullBackup()">⬇️ دریافت پشتیبان کامل اطلاعات محلی</button>
+ <p style="font-size:.82rem;line-height:1.9;color:#475569;margin:4px 0 10px">پشتیبان اضطراری، بدون اتصال سرور از اطلاعات موجود روی همین دستگاه فایل می‌سازد و کمبودهای آن را گزارش می‌کند. پشتیبان کامل مدرسه فقط پس از تأیید آرشیو همه جدول‌ها قابل تهیه است.</p>
+ <button type="button" data-backup-action="emergency" class="btn btn-p btn-sm" onclick="dastyarExportEmergencyBackup()">🛟 دریافت پشتیبان اضطراری همین دستگاه (آفلاین)</button>
+ <button type="button" data-backup-action="full" class="btn btn-o btn-sm" onclick="dastyarExportFullBackup()">⬇️ دریافت پشتیبان کامل مدرسه</button>
  <button type="button" class="btn btn-o btn-sm" onclick="document.getElementById('dastyar-manager-restore-file').click()">♻️ بازیابی از فایل پشتیبان</button>
  <input id="dastyar-manager-restore-file" type="file" accept=".json,application/json" style="display:none" onchange="dastyarImportFullBackup(this)">
  <div id="dastyar-manager-backup-status" role="status" style="font-size:.78rem;line-height:1.8;margin-top:9px;color:#334155">فایل پشتیبان شامل اطلاعات حساس دانش‌آموزان و سوابق مدرسه است؛ رمزهای ورود و توکن‌های محرمانه حذف می‌شوند. فقط در محل امن نگهداری کنید.</div>
@@ -17575,6 +17576,13 @@ else{install();setTimeout(install,900)}
   if(!byId('quick-about-tile')){
    aboutGrid.appendChild(tile('quick-about-tile','درباره برنامه','ℹ️',function(){if(typeof window.go==='function')window.go('about');}));
   }
+  var backupGroup=makeGroup('quick-backup-group','group-backup','＋','پشتیبان‌گیری و بازیابی');
+  var backupCard=byId('dastyar-manager-backup-card');
+  if(backupCard&&backupCard.parentNode!==backupGroup){backupCard.style.margin='8px 0 0';backupGroup.appendChild(backupCard);}
+  var yearGroup=makeGroup('quick-year-rollover-group','group-year-rollover','＋','تعیین و انتقال سال تحصیلی');
+  var yearCard=byId('dastyar-year-rollover-card');
+  if(yearCard&&yearCard.parentNode!==yearGroup){yearCard.style.margin='8px 0 0';yearGroup.appendChild(yearCard);}
+  [backupGroup,yearGroup].forEach(function(group){var mark=group.querySelector('.home-tile-group-mark');function syncMark(){if(mark)mark.textContent=group.open?'−':'＋';}if(!group.__dastyarPlusMinus){group.addEventListener('toggle',syncMark);group.__dastyarPlusMinus=true;}syncMark();});
   var ordered=[
    stats,
    home.querySelector('.group-students'),
@@ -17587,6 +17595,8 @@ else{install();setTimeout(install,900)}
    home.querySelector('.group-performance'),
    syncGroup,
    reminderGroup,
+   backupGroup,
+   yearGroup,
    aboutGroup
   ];
   /* چیدمان را فقط وقتی واقعاً جابه‌جا شده اصلاح کن؛ از جابه‌جایی مکرر کل گروه‌ها در هر ورود به داشبورد جلوگیری می‌شود. */
@@ -19483,17 +19493,21 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   var snapshot=null;try{if(typeof cache!=='undefined'&&cache)snapshot=clean(JSON.parse(JSON.stringify(cache)));}catch(e){}
   return {format:'dastyar-school-full-backup',schemaVersion:3,createdAt:new Date().toISOString(),source:{deviceLocalOnly:true,databaseEnumerationComplete:listed.complete,databases:dbs.map(function(d){return d.name;}),excludedSecrets:true},databases:dbs,localStorage:local,appSnapshot:snapshot,limitations:listed.complete?[]:['این مرورگر امکان فهرست‌کردن همه پایگاه‌های IndexedDB را ندارد؛ فقط پایگاه اصلی در فایل قرار گرفت.','اطلاعات ورود، رمزها و توکن‌ها عمداً صادر نمی‌شوند.']};
  }
- window.dastyarExportFullBackup=async function(){
+ window.dastyarExportFullBackup=async function(options){
+  options=options||{};
   if(!admin())return;
-  var button=document.querySelector('#dastyar-manager-backup-card button');
+  var button=document.querySelector('#dastyar-manager-backup-card [data-backup-action="'+(options.emergency?'emergency':'full')+'"]');
   if(button)button.disabled=true;
   status('در حال تهیه پشتیبان از حافظه‌های محلی برنامه؛ ممکن است فایل‌های پیوست نیز رمزگذاری متنی شوند…',false);
   try{
-   var payload=await exportAll(),json=JSON.stringify(payload),blob=new Blob([json],{type:'application/json;charset=utf-8'});
+   var payload=await exportAll();
+   if(options.emergency){payload.backup={kind:'device-emergency',schoolArchiveComplete:false,createdAt:new Date().toISOString(),coverage:options.coverage||{}};payload.source.schoolArchiveComplete=false;payload.limitations=(payload.limitations||[]).concat(['این فایل فقط پشتیبان اضطراری حافظه‌های همین دستگاه است و کامل‌بودن اطلاعات کل مدرسه را تأیید نمی‌کند.','این نسخهٔ اضطراری برای جلوگیری از جایگزینی مخازن محلی، مستقیماً قابل‌بازیابی نیست؛ بازیابی امنِ ادغامی باید جداگانه انجام شود.']);}
+   else if(options.schoolArchiveComplete===true){payload.backup={kind:'school-archive-device-export',schoolArchiveComplete:true,createdAt:new Date().toISOString(),archiveManifest:options.archiveManifest||null};payload.source.schoolArchiveComplete=true;}
+   var json=JSON.stringify(payload),blob=new Blob([json],{type:'application/json;charset=utf-8'});
    if(blob.size>MAX_BYTES)fail('حجم پشتیبان بیش از حد مجاز ۱۰۰ مگابایت است. برای جلوگیری از فایل ناقص، خروجی ساخته نشد.');
    var url=URL.createObjectURL(blob),a=document.createElement('a'),stamp=new Date().toISOString().replace(/[:.]/g,'-');
-   a.href=url;a.download='پشتیبان-محلی-مدرسه-'+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);
-   status('پشتیبان محلی ساخته شد. پایگاه‌های ذخیره‌شده: '+payload.databases.length+'؛ حجم: '+Math.round(blob.size/1024)+' کیلوبایت. رمزها و توکن‌ها برای امنیت در فایل قرار نگرفتند. این فایل جایگزین پشتیبان مرکزی سرور نیست.',false);
+   a.href=url;a.download=(options.emergency?'پشتیبان-اضطراری-همین-دستگاه-':'پشتیبان-محلی-مدرسه-')+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);
+   status((options.emergency?'پشتیبان اضطراری همین دستگاه ساخته شد. ':'پشتیبان محلی ساخته شد. ')+'پایگاه‌های ذخیره‌شده: '+payload.databases.length+'؛ حجم: '+Math.round(blob.size/1024)+' کیلوبایت. رمزها و توکن‌ها برای امنیت در فایل قرار نگرفتند. '+(options.emergency?'این فایل پشتیبان کامل مدرسه نیست و فعلاً برای بازیابی مستقیم استفاده نشود.':'این فایل جایگزین پشتیبان مرکزی سرور نیست.'),false);
    return true;
   }catch(e){status('تهیه پشتیبان ناموفق بود: '+(e&&e.message||e),true);return false;}
   finally{if(button)button.disabled=false;}
@@ -19550,6 +19564,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    if(file.size>MAX_BYTES)fail('حجم فایل بیش از حد مجاز ۱۰۰ مگابایت است.');
    var data=JSON.parse(await file.text());
    if(!data||data.format!=='dastyar-school-full-backup'||![1,2,3].includes(Number(data.schemaVersion)))fail('ساختار فایل پشتیبان معتبر یا پشتیبانی‌شده نیست.');
+   if(data.backup&&(data.backup.kind==='device-emergency'||data.backup.schoolArchiveComplete===false))fail('این فایل پشتیبان اضطراری و ناقصِ همین دستگاه است. برای جلوگیری از پاک‌شدن یا جایگزینی اطلاعات فعلی، بازیابی مستقیم آن غیرفعال است؛ فایل را نگه دارید و از گزینهٔ بازیابی برای این فایل استفاده نکنید.');
    if(Number(data.schemaVersion)===3&&(!Array.isArray(data.databases)||!data.databases.length))fail('فهرست پایگاه‌های موجود در فایل پشتیبان ناقص است.');
    if(Number(data.schemaVersion)<3&&(!data.indexedDB||typeof data.indexedDB!=='object'))fail('فایل پشتیبان قدیمی ساختار قابل‌بازیابی ندارد.');
    if(!confirm('هشدار: بازیابی، مخازن محلی موجود در فایل را جایگزین می‌کند. ابتدا از اطلاعات فعلی همین دستگاه پشتیبان بگیرید. رمزها و توکن‌های ذخیره‌شده در فایل بازیابی نمی‌شوند. ادامه می‌دهید؟'))return;
@@ -19673,6 +19688,13 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   localStorage.removeItem('dastyar_manager_backup_dirty_tables_v1');
   return {manifest:manifest,refreshed:true,partialRefresh:!fullRefresh};
  }
+ window.dastyarExportEmergencyBackup=async function(){
+  if(!isAdmin()){status('تهیهٔ پشتیبان فقط برای مدیر اصلی مجاز است.',true);return;}
+  if(typeof originalExport!=='function'){status('تابع پشتیبان‌گیری اصلی در دسترس نیست؛ عملیات متوقف شد.',true);return;}
+  var coverage={tables:TABLES.map(function(item){var rows=Array.isArray(cache&&cache[item[1]])?cache[item[1]]:null;return {table:item[0],localKey:item[1],present:!!rows,rowCount:rows?rows.length:null};}),archiveManifest:readManifest(),source:'current-device-only'};
+  try{var ok=await originalExport({emergency:true,coverage:coverage});if(ok!==true)throw new Error('ساخت فایل اضطراری کامل نشد.');}
+  catch(e){status('پشتیبان اضطراری ساخته نشد: '+(e&&e.message||e)+' اطلاعات محلی تغییر نکرده‌اند.',true);}
+ };
  window.dastyarExportFullBackup=async function(){
   if(!isAdmin()){status('تهیهٔ پشتیبان فقط برای مدیر اصلی مجاز است.',true);return;}
   if(typeof originalExport!=='function'){status('تابع پشتیبان‌گیری اصلی در دسترس نیست؛ عملیات متوقف شد.',true);return;}
@@ -19681,7 +19703,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    status('در حال بررسی کامل‌بودن آرشیو مدرسه؛ در آماده‌سازی نخست، جدول‌ها صفحه‌بندی و در حافظهٔ محلی مدیر ذخیره می‌شوند…',false);
    var result=await prepare(),m=result.manifest;
    status('آرشیو مدرسه آماده است. در حال ساخت فایل فقط از حافظهٔ محلی…',false);
-   var exportOk=await originalExport();
+   var exportOk=await originalExport({schoolArchiveComplete:true,archiveManifest:m});
    if(exportOk!==true)throw new Error('ساخت فایل خروجی ناموفق بود؛ پیام خطای مرحلهٔ تهیه فایل را بررسی کنید.');
    var total=Object.keys(m.counts||{}).reduce(function(sum,k){return sum+(Number(m.counts[k])||0);},0);
    var note=result.stale?' آرشیو قبلی به‌صورت آفلاین استفاده شد و ممکن است تغییرات پس از '+new Date(m.completedAt).toLocaleString('fa-IR')+' را نداشته باشد.':(result.refreshed?' آرشیو با دریافت صفحه‌بندی‌شدهٔ جدول‌ها تازه شد.':' از آرشیو محلی آماده‌شده استفاده شد؛ برای این خروجی دریافت مجدد جدول‌ها انجام نشد.');
@@ -19761,7 +19783,8 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    '<div id="dastyar-rollover-class-list" style="margin-top:10px"></div>'+
    '<button type="button" class="btn btn-p" style="margin-top:10px" onclick="dastyarRunAcademicYearRollover()">بررسی و اجرای ارتقای دانش‌آموزان</button>'+
    '<div id="dastyar-year-rollover-status" role="status" style="font-size:.78rem;line-height:1.8;margin-top:9px;color:#475569">ابتدا سال مبدأ و مقصد را بررسی و کلاس‌های موردنظر را انتخاب کنید. این عملیات فقط برای مدیر اصلی است.</div>';
-  if(backup&&backup.parentNode===dashboard)backup.insertAdjacentElement('afterend',card);else dashboard.insertBefore(card,dashboard.firstChild);
+  var yearGroup=document.getElementById('quick-year-rollover-group');
+  if(yearGroup)yearGroup.appendChild(card);else if(backup&&backup.parentNode===dashboard)backup.insertAdjacentElement('afterend',card);else dashboard.insertBefore(card,dashboard.firstChild);
  }
  function access(){
   var card=document.getElementById('dastyar-year-rollover-card');
