@@ -91,3 +91,10 @@ test('main and parent pages have syntactically valid inline JavaScript', () => {
   const runtime = fs.readFileSync(new URL('../runtime/school-config-runtime.js', import.meta.url), 'utf8');
   new vm.Script(runtime, { filename: 'school-config-runtime.js' });
 });
+
+test('main app school and principal branding comes only from generated config', () => {
+  assert.doesNotMatch(app, /دبستان شهید فتح‌الله فلاح‌پور|سید حسین نورایی انور|مدرسه شهید فتح‌الله|پژمان سامانی‌پور/);
+  assert.match(app, /window\.DASTYAR_SCHOOL_NAME = window\.DASTYAR_CONFIG\.school\.displayName/);
+  assert.match(app, /window\.DASTYAR_PRINCIPAL_NAME = window\.DASTYAR_CONFIG\.school\.principalDisplayName/);
+  assert.match(app, /data-dastyar-school-name/);
+});
