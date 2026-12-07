@@ -94,8 +94,12 @@ test('activate namespaces localStorage and sessionStorage without clearing anoth
   session.setItem('only-me', 'session-value');
   assert.equal(local.getItem('only-me'), 'local-value');
   assert.equal(session.getItem('only-me'), 'session-value');
-  assert.throws(() => local.getItem('dastyar-other-school--keep'), /another school/);
-  assert.throws(() => session.getItem('dastyar-other-school--keep'), /another school/);
+  let localNamespaceError = null;
+  let sessionNamespaceError = null;
+  try { local.getItem('dastyar-other-school--keep'); } catch (error) { localNamespaceError = error; }
+  try { session.getItem('dastyar-other-school--keep'); } catch (error) { sessionNamespaceError = error; }
+  assert.match(String(localNamespaceError && localNamespaceError.message), /another school/);
+  assert.match(String(sessionNamespaceError && sessionNamespaceError.message), /another school/);
   assert.equal(local.length, 1);
   assert.equal(session.length, 1);
   assert.equal(local.key(0), 'only-me');
