@@ -324,3 +324,20 @@ Latest verification:
 ### Production blockers remain
 
 No fresh Supabase install, executable data-plane tenant migration, secure first-admin/authentication replacement, cross-tenant database/Storage/Realtime/Edge Function tests, full legacy-call migration, browser E2E, restore drill, or fresh-account installation has been certified. Shared and hybrid remain blocked; dedicated mode is not production-ready until its clean database and browser acceptance gates pass. This artifact remains a development transfer snapshot only.
+
+
+## Verified CI and transfer snapshot — 2026-12-08
+
+- Latest full GitHub Actions regression workflow: **49/49 tests passed, 0 failed**.
+  - Workflow run: `47919318928`
+  - Commit: `53b7d727816ec0a2a5bd52bc32daf95b09b1efa8`
+- Latest transfer-bundle workflow: **success**.
+  - Workflow run: `47919321442`
+  - Artifact: `master-school-transfer-snapshot` (artifact ID `16104268979`)
+  - Archive contains 55 files; ZIP integrity check passed.
+  - SHA-256: `8f7b73baa0962155dead3593ed21e5def434327f94984792b735f6b8a3e4ac1b`
+  - Artifact expiry: 2026-12-21 21:07 UTC.
+- The CI package scan and fail-closed preflight steps passed. Dedicated synthetic-school provisioning passes the current static release preflight. Shared and hybrid modes remain intentionally blocked pending real server-enforced tenant isolation.
+- The downloaded ZIP is still explicitly marked **DEVELOPMENT TRANSFER SNAPSHOT — NOT A PRODUCTION RELEASE**. No SQL was applied to the live school-one Supabase project; no production deployment or main-branch change was made.
+- These checks do not replace fresh-project database installation, security review, browser E2E, restore drills, or verification using the user's separate GitHub/Supabase organization.
+
