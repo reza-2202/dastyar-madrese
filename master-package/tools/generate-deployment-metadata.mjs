@@ -60,5 +60,6 @@ const version = fs.existsSync(versionPath) ? JSON.parse(fs.readFileSync(versionP
 version.url = baseUrl;
 version.name = config.pwa.name;
 version.schoolId = config.school.id;
+version.deploymentMode = config.deployment.mode;
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
 console.log('Generated manifest.webmanifest and version.json for ' + config.school.id);
