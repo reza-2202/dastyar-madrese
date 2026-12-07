@@ -26,6 +26,22 @@ function validConfig() {
   };
 }
 
+test('school activation installs the provider fetch router after validating school identity', () => {
+  const config = validConfig();
+  let received = null;
+  const context = vm.createContext({
+    URL,
+    DASTYAR_SCHOOL_CONFIG: config,
+    DASTYAR_BACKEND_API: {
+      installFetchRouter(value) { received = value; }
+    }
+  });
+  vm.runInContext(runtimeSource, context, { filename: 'school-config-runtime.js' });
+  context.DASTYAR_SCHOOL_CONFIG_API.activate();
+  assert.equal(received.school.id, 'school-demo-001');
+  assert.equal(received.backend.supabaseUrl, 'https://demo-project.supabase.co');
+});
+
 test('accepts a complete school-specific public configuration', () => {
   const result = loadApi(validConfig()).validate(validConfig());
   assert.equal(result.valid, true, result.errors.join('\n'));
