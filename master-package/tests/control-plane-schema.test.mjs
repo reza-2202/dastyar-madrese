@@ -12,7 +12,7 @@ test('control plane creates only platform metadata tables', () => {
   for (const table of [
     'tenants', 'tenant_domains', 'subscription_plans', 'subscriptions',
     'tenant_entitlements', 'server_nodes', 'tenant_server_assignments',
-    'backup_jobs', 'restore_events', 'billing_events', 'audit_events'
+    'backup_jobs', 'restore_events', 'billing_events', 'billing_invoices', 'subscription_status_history', 'audit_events'
   ]) {
     assert.ok(lower.includes('create table if not exists dastyar_control.' + table), 'missing table ' + table);
   }
@@ -34,6 +34,8 @@ test('control-plane schema includes subscription states and standby placement', 
   assert.ok(lower.includes("assignment_role text not null check (assignment_role in ('primary', 'standby'))"));
   assert.ok(lower.includes('tenant_one_active_primary_node'));
   assert.ok(lower.includes('tenant_one_active_standby_node'));
+  assert.ok(lower.includes('subscriptions_one_current_entitlement'));
+  assert.ok(lower.includes('tenant_server_one_active_role_per_node'));
 });
 
 test('control-plane SQL is transactional and contains no destructive DDL', () => {
