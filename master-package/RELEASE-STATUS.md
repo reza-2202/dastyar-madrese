@@ -206,3 +206,12 @@ Latest verification:
 - Full regression suite: **39 passed, 0 failed**.
 - Transfer snapshot workflow **47916325112** completed successfully; artifact **16103465498** was produced from the same commit (development snapshot only, not a production release).
 - Real-browser testing across two separately installed PWAs and clean-database installation remain outstanding release gates.
+
+
+## Verification update — deployment path traversal validation
+
+- School configuration validation now rejects the special dot-segment base paths `/./` and `/../` so generated application and PWA URLs cannot use a path-traversal deployment prefix.
+- The JSON Schema mirrors the runtime validation rule.
+- Added regression coverage for both rejected paths.
+- GitHub Actions run **47916558679** completed successfully for commit `84783c3bccc7a322eafa1a4ff000608fac876c72`; all syntax checks and the complete regression suite passed.
+- This remains configuration hardening; it does not certify hosting, database, authentication, or tenant isolation.
