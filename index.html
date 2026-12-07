@@ -19601,7 +19601,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  async function fetchTable(table,key){
   var all=[],offset=0;
   while(true){
-   var result=await window.sb.from(table).select('*').range(offset,offset+PAGE_SIZE-1);
+   var result=await window.sb.from(table).select('*').order('id',{ascending:true}).range(offset,offset+PAGE_SIZE-1);
    if(!result||result.error||!Array.isArray(result.data))throw new Error('دریافت کامل جدول '+table+' ممکن نشد: '+(result&&result.error&&result.error.message||'پاسخ نامعتبر سرور'));
    all=all.concat(result.data);
    if(all.length>MAX_ROWS)throw new Error('تعداد رکوردهای '+table+' از حد ایمنی '+MAX_ROWS+' بیشتر است؛ خروجی کامل متوقف شد.');
