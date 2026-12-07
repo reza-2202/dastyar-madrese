@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <script src="./school-config.js"></script>
 <script src="./master-package/runtime/school-config-runtime.js"></script>
+<script src="./master-package/runtime/backend-provider-runtime.js"></script>
 <script>window.DASTYAR_SCHOOL_CONFIG_API.activate();</script>
 <title>پرونده اولیا — دستیار مدرسه</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet"/>
@@ -89,8 +90,6 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
 <script>
 (function(){
   var DASTYAR_CONFIG=window.DASTYAR_SCHOOL_CONFIG_API.activate();
-  var SB_URL=DASTYAR_CONFIG.backend.supabaseUrl;
-  var SB_KEY=DASTYAR_CONFIG.backend.publishableKey;
   var pkg=null, token="", filePackageId="", fileMode=false;
   var FILE_DB_NAME="dastyar_parent_portal_files_v1",FILE_STORE="packages";
   function $(id){return document.getElementById(id);}
@@ -180,9 +179,9 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
   }
   function normName(raw){return String(raw||"").trim().replace(/[\s\u200c]+/g," ").toLowerCase();}
   async function rpc(name, args){
-    var res=await fetch(SB_URL.replace(/\/$/,"")+"/rest/v1/rpc/"+name, {
+    var res=await DASTYAR_BACKEND_API.rest(DASTYAR_CONFIG,"rpc/"+name, {
       method:"POST",
-      headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"application/json"},
+      headers:{"Content-Type":"application/json"},
       body:JSON.stringify(args||{})
     });
     var txt=await res.text(); var data=null;
@@ -235,8 +234,8 @@ button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;backg
     }
     if(!pkg){
       try{
-        var url=SB_URL.replace(/\/$/,"")+"/rest/v1/parent_portal_packages?token=eq."+encodeURIComponent(token)+"&select=*&limit=1";
-        var res=await fetch(url,{headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY}});
+        var path="parent_portal_packages?token=eq."+encodeURIComponent(token)+"&select=*&limit=1";
+        var res=await DASTYAR_BACKEND_API.rest(DASTYAR_CONFIG,path,{});
         var arr=await res.json();
         if(Array.isArray(arr)&&arr[0]) pkg=arr[0].package||arr[0].p_package||arr[0].payload||arr[0];
       }catch(e){}
