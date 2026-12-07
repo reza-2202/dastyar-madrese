@@ -47,7 +47,7 @@ test('creates the Supabase SDK client only from configured public credentials', 
   assert.equal(received[0], 'https://school-demo.supabase.co');
   assert.equal(received[1], 'sb_publishable_example_key_1234567890');
   assert.deepEqual(received[2], { auth: { persistSession: false } });
-  assert.throws(() => api.createClient(config(), null), /SDK library is unavailable/);
+  assert.throws(() => api.createClient(config(), null), /JavaScript client library is unavailable/);
 });
 
 test('routes REST, Storage and Edge Function calls through their own service prefixes', async () => {
@@ -76,7 +76,7 @@ test('preserves caller authorization and request headers', async () => {
   assert.equal(calls[0].init.method, 'PATCH');
 });
 
-test('rejects absolute URLs, query/fragment injection and traversal paths', async () => {
+test('rejects absolute URLs, fragments and traversal paths while permitting PostgREST query strings', async () => {
   const { api } = load();
   for (const path of [
     'https://attacker.example/steal',
