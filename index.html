@@ -19729,21 +19729,20 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
  function norm(v){return String(v||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').trim();}
  function yearAscii(v){return String(v||'').replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));}).replace(/[–—]/g,'-').trim();}
- function isAdmin(){return !!(window.user&&window.user.role==='admin');}
+ function isAdmin(){return !!(user&&user.role==='admin');}
  function status(msg,bad){var el=document.getElementById('dastyar-year-rollover-status');if(el){el.textContent=msg;el.style.color=bad?'#b91c1c':'#166534';}}
- function allClasses(){return Array.isArray(window.cache&&cache.classes)?cache.classes:[];}
+ function allClasses(){return Array.isArray(cache&&cache.classes)?cache.classes:[];}
  function classGrade(c){var g=norm(c&&c.grade);if(GRADE_NEXT[g])return g;var label=norm(c&&c.label);var first=label.split(/[\s—-]+/)[0];return GRADE_NEXT[first]?first:'';}
  function classSection(c){var sec=norm(c&&c.section);if(sec)return sec;var label=norm(c&&c.label);var m=label.match(/^(?:اول|دوم|سوم|چهارم|پنجم|ششم)\s+([^—-]+)/);return m?m[1].trim():'';}
  function classYear(c){var label=String(c&&c.label||'');var m=label.match(/سال\s*تحصیلی\s*([۰-۹0-9٠-٩]{4}\s*[–—-]\s*[۰-۹0-9٠-٩]{4})/);return m?yearAscii(m[1]):'';}
  function yearLabel(c){return classYear(c);}
  function sourceClasses(year){
-  var rows=allClasses().filter(function(c){return classGrade(c)&&c&&c.id!=null;});
+  var rows=allClasses().filter(function(c){return c&&c.id!=null&&classGrade(c);});
   var exact=rows.filter(function(c){return yearLabel(c)===yearAscii(year);});
   if(exact.length)return exact;
-  // Initial transition: legacy classes have no year marker. Once year-tagged classes exist,
-  // later transitions select only the explicitly requested source year.
-  var anyTagged=rows.some(function(c){return !!yearLabel(c);});
-  return anyTagged?[]:rows.filter(function(c){return !yearLabel(c);});
+  // The untagged legacy classes represent the first configured school year only.
+  if(yearAscii(year)===yearAscii(SOURCE_YEAR_DEFAULT))return rows.filter(function(c){return !yearLabel(c);});
+  return [];
  }
  function makeId(){try{if(window.crypto&&crypto.randomUUID)return 'yr_'+crypto.randomUUID();}catch(e){}return 'yr_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,12);}
  function insertCard(){
@@ -19784,7 +19783,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  };
  window.dastyarRunAcademicYearRollover=async function(){
   if(!isAdmin()){status('این عملیات فقط در دسترس مدیر اصلی است.',true);return;}
-  if(!navigator.onLine||window.isOffline||!window.sb){status('برای انتقال امن کلاس‌ها اتصال سرور لازم است. اطلاعات محلی تغییر نکرد.',true);return;}
+  if(!navigator.onLine||window.isOffline||!sb){status('برای انتقال امن کلاس‌ها اتصال سرور لازم است. اطلاعات محلی تغییر نکرد.',true);return;}
   try{
    if(localStorage.getItem('dastyar_manual_offline')==='1'||localStorage.getItem('dastyar_server_restricted_v1')==='1'){status('حالت آفلاین یا محدودیت سرور فعال است؛ عملیات متوقف شد و هیچ تغییری انجام نشد.',true);return;}
   }catch(e){}
@@ -19802,9 +19801,13 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    var c=sources[i],grade=classGrade(c),next=GRADE_NEXT[grade],section=classSection(c);
    if(!next){status('پایه یکی از کلاس‌ها قابل تشخیص نیست: '+(c.label||c.id),true);return;}
    var label=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(section?' '+section:'')+' — سال تحصیلی '+dst.replace(/-/g,'–');
-   if(allClasses().some(function(x){return norm(x.label)===norm(label)||String(x.rollover_source_id||'')===String(c.id)&&classYear(x)===dst;})){status('کلاس مقصد از قبل وجود دارد: '+label+'؛ برای جلوگیری از انتقال تکراری، عملیات متوقف شد.',true);return;}
+   if(allClasses().some(function(x){return norm(x.label)===norm(label);})){status('کلاس مقصد از قبل وجود دارد: '+label+'؛ برای جلوگیری از انتقال تکراری، عملیات متوقف شد.',true);return;}
    var list=students.filter(function(st){return st&&String(st.class_id)===String(c.id);});
-   plans.push({source:c,target:{id:makeId(),label:label,grade:next,section:section,teacher_name:c.teacher_name||'',teacher_user:c.teacher_user||'',rollover_source_id:String(c.id)},students:list});
+   var serverRows=await sb.from('sa_students').select('id').eq('class_id',c.id);
+   if(serverRows&&serverRows.error)throw new Error('بررسی تعداد دانش‌آموزان کلاس '+(c.label||c.id)+' از سرور ناموفق بود: '+serverRows.error.message);
+   var serverCount=Array.isArray(serverRows&&serverRows.data)?serverRows.data.length:0;
+   if(serverCount!==list.length)throw new Error('تعداد دانش‌آموزان کلاس '+(c.label||c.id)+' در حافظه محلی ('+list.length+') با سرور ('+serverCount+') برابر نیست. ابتدا فهرست را با اتصال سالم تازه‌سازی کنید؛ هیچ تغییری انجام نشد.');
+   plans.push({source:c,target:{id:makeId(),label:label,grade:next,section:section,teacher_name:c.teacher_name||'',teacher_user:c.teacher_user||''},students:list});
   }
   var total=plans.reduce(function(n,p){return n+p.students.length;},0);
   var summary=plans.map(function(p){return (p.source.label||p.source.id)+' ← '+p.target.label+' ('+p.students.length+' نفر)';}).join('\n');
