@@ -53,7 +53,7 @@ if (config) {
 
 if (app) {
   add("main app loads school config before application code",
-    /school-config\.js/.test(app.slice(0, 30000)),
+    /school-config\.js/.test(app.slice(0, 30000)) && /school-config-runtime\.js/.test(app.slice(0, 30000)),
     "must be loaded before the Supabase client and application initialization");
   add("main app does not contain production Supabase endpoint",
     !/ulaxykeiusmihfvuxnxy\.supabase\.co/i.test(app),
@@ -78,7 +78,7 @@ if (app) {
 }
 if (parents) {
   add("parent portal loads school config before application code",
-    /school-config\.js/.test(parents.slice(0, 20000)),
+    /school-config\.js/.test(parents.slice(0, 20000)) && /school-config-runtime\.js/.test(parents.slice(0, 20000)),
     "parent portal must use the exact same school configuration as the main app");
   add("parent portal does not contain production Supabase endpoint",
     !/ulaxykeiusmihfvuxnxy\.supabase\.co/i.test(parents),
@@ -95,7 +95,7 @@ if (parents) {
 }
 if (worker) {
   add("service worker has a school-specific cache namespace",
-    /importScripts\\(.*school-config\\.js/.test(worker) && /DASTYAR_SCHOOL_CONFIG|schoolNamespace|schoolId/.test(worker),
+    /importScripts\([^)]*school-config\.js/.test(worker) && /DASTYAR_SCHOOL_CONFIG|schoolNamespace|schoolId/.test(worker),
     "cache name and deletion filter must be scoped to one immutable school ID");
   add("service worker does not delete all dastyar-shell caches",
     !/key\.indexOf\(['"]dastyar-shell-['"]\)\s*===\s*0/.test(worker),
@@ -117,7 +117,7 @@ if (manifestText) {
 }
 if (config) {
   add("client config contains no service-role/secret key",
-    !/(service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY)\s*[:=]/i.test(config),
+    !/(service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY)/i.test(config),
     "only a publishable/anon key may be present in a browser bundle");
 }
 
