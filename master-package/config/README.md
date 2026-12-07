@@ -51,3 +51,8 @@ node master-package/tools/generate-school-config.mjs
 The generator validates the result with the same runtime used by the app, then creates the root `school-config.js`. It refuses to overwrite an existing file unless `--force` is explicitly supplied. It never reads a service-role environment variable and never prints the publishable key.
 
 Supported deployment modes are `dedicated`, `shared`, and `hybrid`. Selecting a mode does not itself make shared tenancy safe; shared/hybrid remain blocked until the tenant-isolation design and auth prerequisites are implemented and tested.
+
+
+### Browser storage isolation detail
+
+The school runtime applies the immutable school namespace to both `localStorage` and `sessionStorage`, including `clear()`, `key()` and `length`, and namespaces IndexedDB database names. This is a client-side collision-prevention measure only; it is not a security boundary and does not replace server-side tenant authorization or RLS.
