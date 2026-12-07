@@ -19365,15 +19365,199 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
 </script>
 
 
-<script id="dastyar-full-school-backup-v1">
+<script id="dastyar-full-school-backup-v2">
 (function(){
  'use strict';
- var DB_NAME='dastyar_offline_db', DB_VERSION=3;
- function backupStatus(message,isError){var el=document.getElementById('dastyar-manager-backup-status');if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#166534';}}
- function requireAdmin(){if(!window.user||window.user.role!=='admin'){backupStatus('این عملیات فقط در دسترس مدیر اصلی مدرسه است.',true);return false;}return true;}
- function openBackupDB(){return new Promise(function(resolve,reject){if(!window.indexedDB){reject(new Error('IndexedDB در این مرورگر پشتیبانی نمی‌شود.'));return;}var req=indexedDB.open(DB_NAME,DB_VERSION);req.onsuccess=function(){resolve(req.result);};req.onerror=function(){reject(req.error||new Error('بازکردن حافظه محلی ناموفق بود.'));};req.onblocked=function(){reject(new Error('پایگاه‌داده توسط بخش دیگری از برنامه مشغول است؛ صفحه را تازه‌سازی کنید.'));};});}
- function readAllStores(db){return new Promise(function(resolve,reject){var names=Array.from(db.objectStoreNames),out={};if(!names.length){resolve(out);return;}var tx=db.transaction(names,'readonly'),left=names.length;names.forEach(function(name){var req=tx.objectStore(name).getAll();req.onsuccess=function(){out[name]=req.result||[];if(!--left)resolve(out);};req.onerror=function(){reject(req.error||new Error('خواندن مخزن '+name+' ناموفق بود.'));};});tx.onerror=function(){reject(tx.error||new Error('خواندن پایگاه‌داده محلی ناموفق بود.'));};});}
- window.dastyarExportFullBackup=async function(){if(!requireAdmin())return;var button=document.querySelector('#dastyar-manager-backup-card button');if(button)button.disabled=true;backupStatus('در حال جمع‌آوری اطلاعات محلی و صف همگام‌سازی…',false);try{var db=await openBackupDB(),stores=await readAllStores(db),local={};for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key&&key.indexOf('dastyar_')===0)local[key]=localStorage.getItem(key);}var payload={format:'dastyar-school-full-backup',schemaVersion:2,createdAt:new Date().toISOString(),source:{database:DB_NAME,databaseVersion:db.version,stores:Object.keys(stores)},localStorage:local,indexedDB:stores,appSnapshot:(typeof cache!=='undefined'&&cache)?JSON.parse(JSON.stringify(cache)):null};db.close();var blob=new Blob([JSON.stringify(payload)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a'),stamp=new Date().toISOString().replace(/[:.]/g,'-');a.href=url;a.download='پشتیبان-اطلاعات-محلی-مدرسه-'+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1500);backupStatus('پشتیبان اطلاعات موجود روی همین دستگاه ساخته شد. مخازن محلی: '+Object.keys(stores).length+'؛ حجم فایل: '+Math.round(blob.size/1024)+' کیلوبایت. فایل را امن نگه دارید.',false);}catch(e){backupStatus('تهیه پشتیبان ناموفق بود: '+(e&&e.message||e),true);}finally{if(button)button.disabled=false;}};
- window.dastyarImportFullBackup=async function(input){if(!requireAdmin())return;var file=input&&input.files&&input.files[0];if(!file)return;try{if(file.size>100*1024*1024)throw new Error('حجم فایل بیش از حد مجاز ۱۰۰ مگابایت است.');var data=JSON.parse(await file.text());if(!data||data.format!=='dastyar-school-full-backup'||![1,2].includes(Number(data.schemaVersion))||!data.indexedDB||typeof data.indexedDB!=='object')throw new Error('ساختار فایل پشتیبان معتبر یا پشتیبانی‌شده نیست.');if(!confirm('هشدار: بازیابی، مخازن محلی همین دستگاه و داده‌های فعلی آن‌ها را با محتوای فایل جایگزین می‌کند. ابتدا از وضعیت فعلی همین دستگاه پشتیبان بگیرید. ادامه می‌دهید؟'))return;if(!confirm('مطمئن هستید فایل انتخاب‌شده متعلق به همین مدرسه است؟'))return;backupStatus('در حال اعتبارسنجی و بازیابی مخازن محلی؛ صفحه را نبندید…',false);var db=await openBackupDB(),names=Array.from(db.objectStoreNames),source=data.indexedDB;names.forEach(function(name){if(source[name]!==undefined&&!Array.isArray(source[name]))throw new Error('ساختار مخزن '+name+' معتبر نیست.');});await new Promise(function(resolve,reject){var tx=db.transaction(names,'readwrite');names.forEach(function(name){var st=tx.objectStore(name);st.clear();(Array.isArray(source[name])?source[name]:[]).forEach(function(row){st.put(row);});});tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error||new Error('بازیابی پایگاه‌داده محلی ناموفق بود.'));};tx.onabort=function(){reject(tx.error||new Error('تراکنش بازیابی لغو شد؛ داده‌های قبلی باید دست‌نخورده باقی مانده باشند.'));};});try{var saved=data.localStorage||{};Object.keys(saved).forEach(function(key){if(key.indexOf('dastyar_')===0)localStorage.setItem(key,String(saved[key]));});}catch(storageError){db.close();throw new Error('مخازن IndexedDB بازیابی شدند، اما بخشی از تنظیمات محلی بازیابی نشد: '+storageError.message);}db.close();backupStatus('بازیابی اطلاعات محلی انجام شد. برنامه در حال تازه‌سازی است…',false);setTimeout(function(){location.reload();},1200);}catch(e){backupStatus('بازیابی انجام نشد: '+(e&&e.message||e),true);}finally{if(input)input.value='';}};
+ var MAIN_DB='dastyar_offline_db';
+ var KNOWN_DBS=['dastyar_offline_db','dastyar_school_document_archive_v1','dastyar_shared_inbox_pending'];
+ var SECRET_KEY=/(password|passwd|secret|token|authorization|api.?key|private.?key|access.?key|credential)/i;
+ var MAX_BYTES=100*1024*1024;
+ function status(message,isError){var el=document.getElementById('dastyar-manager-backup-status');if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#166534';}}
+ function admin(){var u=window.user; if(!u||u.role!=='admin'){status('این عملیات فقط در دسترس مدیر اصلی مدرسه است.',true);return false;}return true;}
+ function fail(message){throw new Error(message);}
+ function openDB(name,version,upgrade){
+  return new Promise(function(resolve,reject){
+   var req=version?indexedDB.open(name,version):indexedDB.open(name);
+   req.onupgradeneeded=function(){if(typeof upgrade==='function')upgrade(req.result,req.transaction);};
+   req.onsuccess=function(){resolve(req.result);};
+   req.onerror=function(){reject(req.error||new Error('بازکردن پایگاه‌داده '+name+' ناموفق بود.'));};
+   req.onblocked=function(){reject(new Error('پایگاه‌داده '+name+' مشغول است؛ برنامه را ببندید و دوباره تلاش کنید.'));};
+  });
+ }
+ function clean(value){
+  if(value===null||typeof value!=='object')return value;
+  if(typeof Blob!=='undefined'&&value instanceof Blob)return value;
+  if(value instanceof Date)return value;
+  if(Array.isArray(value))return value.map(clean);
+  var out={};Object.keys(value).forEach(function(k){if(!SECRET_KEY.test(k))out[k]=clean(value[k]);});return out;
+ }
+ function bytesToBase64(buffer){
+  var bytes=new Uint8Array(buffer),step=0x8000,binary='';
+  for(var i=0;i<bytes.length;i+=step)binary+=String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+step,bytes.length)));
+  return btoa(binary);
+ }
+ function base64ToBytes(text){var raw=atob(text),out=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;}
+ async function encode(value){
+  if(value===undefined)return {__dastyarBackupType:'Undefined'};
+  if(value===null||typeof value!=='object')return value;
+  if(value instanceof Date)return {__dastyarBackupType:'Date',value:value.toISOString()};
+  if(typeof Blob!=='undefined'&&value instanceof Blob){
+   var isFile=typeof File!=='undefined'&&value instanceof File;
+   return {__dastyarBackupType:isFile?'File':'Blob',mime:value.type||'',name:isFile?value.name:undefined,lastModified:isFile?value.lastModified:undefined,data:bytesToBase64(await value.arrayBuffer())};
+  }
+  if(value instanceof ArrayBuffer)return {__dastyarBackupType:'ArrayBuffer',data:bytesToBase64(value)};
+  if(ArrayBuffer.isView(value))return {__dastyarBackupType:'TypedArray',name:value.constructor.name,data:bytesToBase64(value.buffer.slice(value.byteOffset,value.byteOffset+value.byteLength))};
+  if(Array.isArray(value)){var arr=[];for(var i=0;i<value.length;i++)arr.push(await encode(value[i]));return arr;}
+  var out={};for(var k of Object.keys(value))out[k]=await encode(value[k]);return out;
+ }
+ async function decode(value){
+  if(value===null||typeof value!=='object')return value;
+  if(value.__dastyarBackupType==='Undefined')return undefined;
+  if(value.__dastyarBackupType==='Date')return new Date(value.value);
+  if(value.__dastyarBackupType==='Blob'||value.__dastyarBackupType==='File'){
+   var blob=new Blob([base64ToBytes(value.data)],{type:value.mime||''});
+   if(value.__dastyarBackupType==='File'&&typeof File!=='undefined')return new File([blob],value.name||'file',{type:value.mime||'',lastModified:value.lastModified||Date.now()});
+   return blob;
+  }
+  if(value.__dastyarBackupType==='ArrayBuffer')return base64ToBytes(value.data).buffer;
+  if(value.__dastyarBackupType==='TypedArray'){
+   var bytes=base64ToBytes(value.data),ctor=window[value.name];
+   if(typeof ctor==='function'&&ctor.BYTES_PER_ELEMENT)return new ctor(bytes.buffer);
+   return bytes;
+  }
+  if(Array.isArray(value)){var arr=[];for(var i=0;i<value.length;i++)arr.push(await decode(value[i]));return arr;}
+  var out={};for(var k of Object.keys(value))out[k]=await decode(value[k]);return out;
+ }
+ function storeSchema(store){
+  var indexes=[];for(var i=0;i<store.indexNames.length;i++){var ix=store.index(store.indexNames[i]);indexes.push({name:ix.name,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry});}
+  return {keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:indexes};
+ }
+ async function exportDatabase(name){
+  var db=await openDB(name),out={name:name,version:db.version,stores:{}};
+  try{
+   var names=Array.from(db.objectStoreNames);
+   if(!names.length)return out;
+   var tx=db.transaction(names,'readonly');
+   var pending=names.length;
+   await new Promise(function(resolve,reject){
+    names.forEach(function(n){
+     var st=tx.objectStore(n),schema=storeSchema(st),dataReq=st.getAll(),keysReq=st.keyPath===null?st.getAllKeys():null;
+     dataReq.onsuccess=async function(){
+      try{
+       var values=[];for(var j=0;j<(dataReq.result||[]).length;j++){
+        var row=clean(dataReq.result[j]);
+        values.push({value:await encode(row),key:keysReq?await new Promise(function(r,e){if(keysReq.readyState==='done')r(keysReq.result[j]);else{keysReq.onsuccess=function(){r(keysReq.result[j]);};keysReq.onerror=function(){e(keysReq.error);};}}):undefined});
+       }
+       out.stores[n]={schema:schema,records:values};
+       if(!--pending)resolve();
+      }catch(e){reject(e);}
+     };
+     dataReq.onerror=function(){reject(dataReq.error||new Error('خواندن مخزن '+n+' ناموفق بود.'));};
+     if(keysReq)keysReq.onerror=function(){reject(keysReq.error||new Error('خواندن کلیدهای '+n+' ناموفق بود.'));};
+    });
+    tx.onerror=function(){reject(tx.error||new Error('خواندن پایگاه‌داده '+name+' ناموفق بود.'));};
+   });
+   return out;
+  }finally{db.close();}
+ }
+ async function listExistingDatabases(){
+  if(typeof indexedDB.databases!=='function')return {names:[MAIN_DB],complete:false};
+  var list=await indexedDB.databases();
+  return {names:list.map(function(x){return x.name;}).filter(function(n){return KNOWN_DBS.indexOf(n)>=0;}),complete:true};
+ }
+ async function exportAll(){
+  var listed=await listExistingDatabases(),dbs=[];
+  if(listed.names.indexOf(MAIN_DB)<0)listed.names.unshift(MAIN_DB);
+  for(var i=0;i<listed.names.length;i++)dbs.push(await exportDatabase(listed.names[i]));
+  var local={};
+  for(var j=0;j<localStorage.length;j++){var key=localStorage.key(j);if(key&&key.indexOf('dastyar_')===0&&!SECRET_KEY.test(key)){var raw=localStorage.getItem(key);try{local[key]=JSON.parse(raw);}catch(e){local[key]=raw;}}}
+  var snapshot=null;try{if(typeof cache!=='undefined'&&cache)snapshot=clean(JSON.parse(JSON.stringify(cache)));}catch(e){}
+  return {format:'dastyar-school-full-backup',schemaVersion:3,createdAt:new Date().toISOString(),source:{deviceLocalOnly:true,databaseEnumerationComplete:listed.complete,databases:dbs.map(function(d){return d.name;}),excludedSecrets:true},databases:dbs,localStorage:local,appSnapshot:snapshot,limitations:listed.complete?[]:['این مرورگر امکان فهرست‌کردن همه پایگاه‌های IndexedDB را ندارد؛ فقط پایگاه اصلی در فایل قرار گرفت.','اطلاعات ورود، رمزها و توکن‌ها عمداً صادر نمی‌شوند.']};
+ }
+ window.dastyarExportFullBackup=async function(){
+  if(!admin())return;
+  var button=document.querySelector('#dastyar-manager-backup-card button');
+  if(button)button.disabled=true;
+  status('در حال تهیه پشتیبان از حافظه‌های محلی برنامه؛ ممکن است فایل‌های پیوست نیز رمزگذاری متنی شوند…',false);
+  try{
+   var payload=await exportAll(),json=JSON.stringify(payload),blob=new Blob([json],{type:'application/json;charset=utf-8'});
+   if(blob.size>MAX_BYTES)fail('حجم پشتیبان بیش از حد مجاز ۱۰۰ مگابایت است. برای جلوگیری از فایل ناقص، خروجی ساخته نشد.');
+   var url=URL.createObjectURL(blob),a=document.createElement('a'),stamp=new Date().toISOString().replace(/[:.]/g,'-');
+   a.href=url;a.download='پشتیبان-محلی-مدرسه-'+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);
+   status('پشتیبان محلی ساخته شد. پایگاه‌های ذخیره‌شده: '+payload.databases.length+'؛ حجم: '+Math.round(blob.size/1024)+' کیلوبایت. رمزها و توکن‌ها برای امنیت در فایل قرار نگرفتند. این فایل جایگزین پشتیبان مرکزی سرور نیست.',false);
+  }catch(e){status('تهیه پشتیبان ناموفق بود: '+(e&&e.message||e),true);}
+  finally{if(button)button.disabled=false;}
+ };
+ async function ensureTargetDatabase(meta){
+  var db;
+  try{db=await openDB(meta.name);}
+  catch(e){throw e;}
+  if(!db.objectStoreNames.length){
+   db.close();
+   await new Promise(function(resolve,reject){
+    var req=indexedDB.open(meta.name,Math.max(1,Number(meta.version)||1));
+    req.onupgradeneeded=function(){var d=req.result;Object.keys(meta.stores||{}).forEach(function(n){var sc=meta.stores[n].schema||{},st=d.createObjectStore(n,{keyPath:sc.keyPath===undefined?null:sc.keyPath,autoIncrement:!!sc.autoIncrement});(sc.indexes||[]).forEach(function(ix){st.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry});});});};
+    req.onsuccess=function(){req.result.close();resolve();};req.onerror=function(){reject(req.error);};
+   });
+   db=await openDB(meta.name);
+  }
+  var missing=Object.keys(meta.stores||{}).filter(function(n){return !db.objectStoreNames.contains(n);});
+  if(missing.length){
+   var next=db.version+1;db.close();
+   await new Promise(function(resolve,reject){
+    var req=indexedDB.open(meta.name,next);
+    req.onupgradeneeded=function(){var d=req.result;missing.forEach(function(n){var sc=meta.stores[n].schema||{},st=d.createObjectStore(n,{keyPath:sc.keyPath===undefined?null:sc.keyPath,autoIncrement:!!sc.autoIncrement});(sc.indexes||[]).forEach(function(ix){st.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry});});});};
+    req.onsuccess=function(){req.result.close();resolve();};req.onerror=function(){reject(req.error);};
+   });
+   db=await openDB(meta.name);
+  }
+  return db;
+ }
+ async function restoreDatabase(meta){
+  var db=await ensureTargetDatabase(meta),names=Object.keys(meta.stores||{}).filter(function(n){return db.objectStoreNames.contains(n);});
+  try{
+   var decoded={};
+   for(var i=0;i<names.length;i++){var n=names[i],records=meta.stores[n].records||[];decoded[n]=[];for(var j=0;j<records.length;j++)decoded[n].push({key:records[j].key,value:await decode(records[j].value)});}
+   await new Promise(function(resolve,reject){
+    var tx=db.transaction(names,'readwrite');
+    names.forEach(function(n){
+     var st=tx.objectStore(n);st.clear();
+     decoded[n].forEach(function(row){if(st.keyPath===null)st.put(row.value,row.key);else st.put(row.value);});
+    });
+    tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error||new Error('بازیابی مخزن‌های '+meta.name+' ناموفق بود.'));};tx.onabort=function(){reject(tx.error||new Error('تراکنش بازیابی '+meta.name+' لغو شد.'));};
+   });
+  }finally{db.close();}
+ }
+ window.dastyarImportFullBackup=async function(input){
+  if(!admin())return;
+  var file=input&&input.files&&input.files[0];if(!file)return;
+  try{
+   if(file.size>MAX_BYTES)fail('حجم فایل بیش از حد مجاز ۱۰۰ مگابایت است.');
+   var data=JSON.parse(await file.text());
+   if(!data||data.format!=='dastyar-school-full-backup'||![1,2,3].includes(Number(data.schemaVersion)))fail('ساختار فایل پشتیبان معتبر یا پشتیبانی‌شده نیست.');
+   if(Number(data.schemaVersion)===3&&(!Array.isArray(data.databases)||!data.databases.length))fail('فهرست پایگاه‌های موجود در فایل پشتیبان ناقص است.');
+   if(Number(data.schemaVersion)<3&&(!data.indexedDB||typeof data.indexedDB!=='object'))fail('فایل پشتیبان قدیمی ساختار قابل‌بازیابی ندارد.');
+   if(!confirm('هشدار: بازیابی، مخازن محلی موجود در فایل را جایگزین می‌کند. ابتدا از اطلاعات فعلی همین دستگاه پشتیبان بگیرید. رمزها و توکن‌های ذخیره‌شده در فایل بازیابی نمی‌شوند. ادامه می‌دهید؟'))return;
+   if(!confirm('مطمئن هستید فایل انتخاب‌شده متعلق به همین مدرسه است؟'))return;
+   status('در حال اعتبارسنجی فایل و بازیابی اطلاعات محلی؛ صفحه را نبندید…',false);
+   if(Number(data.schemaVersion)===3){
+    for(var i=0;i<data.databases.length;i++){
+     var dbmeta=data.databases[i];
+     if(!dbmeta||KNOWN_DBS.indexOf(dbmeta.name)<0||!dbmeta.stores||typeof dbmeta.stores!=='object')fail('نام یا ساختار یکی از پایگاه‌های فایل معتبر نیست.');
+     for(var n of Object.keys(dbmeta.stores)){var sc=dbmeta.stores[n];if(!sc||!sc.schema||!Array.isArray(sc.records))fail('ساختار مخزن '+n+' معتبر نیست.');}
+    }
+    for(var k=0;k<data.databases.length;k++)await restoreDatabase(data.databases[k]);
+   }else{
+    var db=await openDB(MAIN_DB,3),names=Array.from(db.objectStoreNames),source=data.indexedDB;
+    names.forEach(function(n){if(source[n]!==undefined&&!Array.isArray(source[n]))fail('ساختار مخزن '+n+' معتبر نیست.');});
+    await new Promise(function(resolve,reject){var tx=db.transaction(names,'readwrite');names.forEach(function(n){var st=tx.objectStore(n);st.clear();(Array.isArray(source[n])?source[n]:[]).forEach(function(row){st.put(row);});});tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error||new Error('بازیابی پایگاه‌داده محلی ناموفق بود.'));};tx.onabort=function(){reject(tx.error||new Error('تراکنش بازیابی لغو شد.'));};});db.close();
+   }
+   var saved=data.localStorage||{};
+   Object.keys(saved).forEach(function(key){if(key.indexOf('dastyar_')===0&&!SECRET_KEY.test(key)){var value=saved[key];localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value));}});
+   status('بازیابی اطلاعات محلی انجام شد. برنامه در حال تازه‌سازی است…',false);
+   setTimeout(function(){location.reload();},1200);
+  }catch(e){status('بازیابی انجام نشد: '+(e&&e.message||e),true);}
+  finally{if(input)input.value='';}
+ };
 })();
 </script>
