@@ -9,23 +9,26 @@ const parents = fs.readFileSync(new URL('../../parents.html', import.meta.url), 
 function assertConfigBootstrap(html, label) {
   const configAt = html.indexOf('<script src="./school-config.js"></script>');
   const runtimeAt = html.indexOf('<script src="./master-package/runtime/school-config-runtime.js"></script>');
+  const backendAt = html.indexOf('<script src="./master-package/runtime/backend-provider-runtime.js"></script>');
   assert.ok(configAt >= 0, label + ' must load generated school config');
   assert.ok(runtimeAt > configAt, label + ' must load validator after config');
+  assert.ok(backendAt > runtimeAt, label + ' must load backend provider adapter after config validation runtime');
   const appScriptAt = html.indexOf('<script', runtimeAt + 1);
-  assert.ok(appScriptAt > runtimeAt, label + ' must continue with application scripts after config');
+  assert.ok(appScriptAt > backendAt, label + ' must continue with application scripts after backend adapter');
 }
 
 test('main application bootstraps generated school config before application code', () => {
   assertConfigBootstrap(app, 'main app');
   assert.match(app, /const SB_URL = DASTYAR_CONFIG\.backend\.supabaseUrl;/);
   assert.match(app, /const SB_KEY = DASTYAR_CONFIG\.backend\.publishableKey;/);
+  assert.match(app, /DASTYAR_BACKEND_API\.createClient\(DASTYAR_CONFIG,SB/);
   assert.match(app, /const PRINCIPAL = DASTYAR_CONFIG\.school\.principalDisplayName/);
 });
 
 test('parent portal uses the same school backend config', () => {
   assertConfigBootstrap(parents, 'parent portal');
   assert.match(parents, /var SB_URL=DASTYAR_CONFIG\.backend\.supabaseUrl;/);
-  assert.match(parents, /var SB_KEY=DASTYAR_CONFIG\.backend\.publishableKey;/);
+  assert.match(parents, /DASTYAR_BACKEND_API\.rest\(DASTYAR_CONFIG/);
 });
 
 test('school-one Supabase project and key are not hard-coded in either page', () => {
