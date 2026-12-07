@@ -27,7 +27,9 @@ const config = read("school-config.js");
 const required = ["index.html", "parents.html", "sw.js", "manifest.webmanifest", "version.json"];
 for (const file of required) add(`required file: ${file}`, !!read(file), read(file) ? "present" : "missing");
 
-add("version metadata has no school-one deployment URL", !!versionText && !/reza-2202\\.github\\.io\\/dastyar-madrese|\\/dastyar-madrese\\//.test(versionText),\n  "version.json must be generated for the target school deployment");\n\nadd("generated school-config.js exists", !!config,
+add("version metadata has no school-one deployment URL", !!versionText && !/reza-2202\.github\.io\/dastyar-madrese|\/dastyar-madrese\//.test(versionText),
+  "version.json must be generated for the target school deployment");
+
   config ? "present" : "missing; package generation has not injected the school configuration");
 
 if (app) {
