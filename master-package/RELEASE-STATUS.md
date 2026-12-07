@@ -404,3 +404,11 @@ This is still not a fresh Supabase project installation or a production security
 ### Still open — do not represent this snapshot as a finished product
 
 The executable school data-plane tenant isolation and cross-tenant denial policies, secure replacement for the legacy plaintext `sa_users.password` authentication, trusted first-admin/teacher provisioning, full migration of remaining direct backend calls, Supabase Auth/Storage/Realtime/Edge Function validation, real browser/PWA/offline acceptance, backup/restore and year-rollover drills, and fresh-account installation have not been completed or certified. Shared and hybrid modes remain blocked by fail-closed preflight. No live school-one branch or Supabase project was changed.
+
+
+## Bulk student import class-safety correction — 2026-12-08
+
+- Fixed a concrete onboarding/data-integrity defect in the bulk text importer: it previously auto-selected the first class in the class list and could silently file students into the wrong class when the manager had not chosen a default.
+- The importer now keeps the default class selector empty, accepts an explicitly named class in each row, and otherwise requires the manager to deliberately choose the default class. It no longer falls back to the first class by array order.
+- Added regression coverage in `master-package/tests/bulk-import-class-safety.test.mjs`.
+- This is a targeted import-safety fix only; it does not complete multi-class teacher assignment, secure account provisioning, or the end-to-end onboarding wizard.
