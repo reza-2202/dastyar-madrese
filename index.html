@@ -3290,7 +3290,7 @@ async function ensureUsersFromServer(force){
 function myClasses(){
   if(!user) return [];
   const classes=Array.isArray(cache.classes)?cache.classes:[];
-  if(user.role==='admin') return classes;
+  if(user.role==='admin'||user.role==='manager') return classes;
   // شناسه‌ها ممکن است در snapshot آفلاین و پاسخ سرور با نوع متفاوت (عدد/رشته) باشند.
   const classIds=Array.isArray(user.class_ids)?user.class_ids.map(id=>String(id).trim()):[];
   const matched=classes.filter(c=>c&&c.id!=null&&classIds.includes(String(c.id).trim()));
@@ -5113,7 +5113,7 @@ function renderStudents(){
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   const cf=document.getElementById('sf-class').value;
   const adminSearchWrap=document.getElementById('sf-admin-search-wrap');
-  const isAdminSearch=!!(user&&user.role==='admin');
+  const isAdminSearch=!!(user&&(user.role==='admin'||user.role==='manager'));
   if(adminSearchWrap)adminSearchWrap.style.display=isAdminSearch?'block':'none';
   const searchInput=document.getElementById('sf-admin-search');
   const searchTerm=isAdminSearch&&searchInput?normalizeStudentAdminSearch(searchInput.value):'';
