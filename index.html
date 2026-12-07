@@ -19502,5 +19502,9 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
 </script>
 
 
+<script>
+/* Narrow read-only bridge: the main app keeps user/cache in lexical scope. */
+window.DASTYAR_TEACHER_IMPORT_CONTEXT=function(){return {user:user,cache:cache};};
+</script>
 <script src="master-package/runtime/teacher-import-preview.js"></script>
 <script src="master-package/runtime/teacher-import-ui.js"></script>
