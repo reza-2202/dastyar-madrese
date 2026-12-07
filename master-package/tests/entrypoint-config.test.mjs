@@ -13,7 +13,7 @@ function assertConfigBootstrap(html, label) {
   assert.ok(configAt >= 0, label + ' must load generated school config');
   assert.ok(runtimeAt > configAt, label + ' must load validator after config');
   assert.ok(backendAt > runtimeAt, label + ' must load backend provider adapter after config validation runtime');
-  const appScriptAt = html.indexOf('<script', runtimeAt + 1);
+  const appScriptAt = html.indexOf('<script', backendAt + 1);
   assert.ok(appScriptAt > backendAt, label + ' must continue with application scripts after backend adapter');
 }
 
