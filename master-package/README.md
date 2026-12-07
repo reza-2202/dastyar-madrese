@@ -21,6 +21,10 @@
 
 See `SOURCE-AUDIT-2026-12-07.md` and `architecture/CONFIG-AND-PROVIDER-CONTRACT.md`. The audit found school-specific roster data embedded in the inherited root `index.html` (12 roster constants, approximately 234 student rows), 35 fixed localStorage keys, several IndexedDB stores, school-specific Supabase/PWA settings, and historical repository artifacts. Therefore the repository root must not be zipped or distributed as-is. The configuration/provider document is a design contract only; it is not yet wired into the application.
 
+## Storage and deployment isolation audit
+
+See `STORAGE-PWA-INVENTORY-2026-12-07.md` for the IndexedDB/localStorage/PWA inventory and the cross-school cache deletion defect found in the inherited service worker. `config/school-config.schema.json` and `config/school-config.example.js` define a placeholder-only configuration contract. **They are not yet loaded by the application** and do not make the current root files school-neutral.
+
 ## Not ready yet
 
 This is not yet a complete transferable application package. Before it can be used for another school, the following work remains:
