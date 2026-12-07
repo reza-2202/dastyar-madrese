@@ -5079,14 +5079,15 @@ function cropStudentPhoto(file){return new Promise(function(resolve,reject){
 async function setStudentPhoto(studentId,input){try{var file=input&&input.files&&input.files[0];if(!file)return;if(!file.type||file.type.indexOf('image/')!==0){if(typeof toast==='function')toast('فقط فایل تصویری مجاز است');return;}var dataUrl=await cropStudentPhoto(file);if(!dataUrl){if(typeof toast==='function')toast('ویرایش عکس لغو شد');return;}var st=(cache.students||[]).find(function(s){return String(s.id)===String(studentId);});if(!st){if(typeof toast==='function')toast('دانش‌آموز پیدا نشد');return;}var blob=await fetch(dataUrl).then(function(r){return r.blob();});if(blob.type!=='image/jpeg'||blob.size>256*1024)throw new Error('حجم عکس پس از فشرده‌سازی هنوز بیش از حد مجاز است');if(navigator.onLine&&sb){try{var uploaded=await studentPhotoUpload(studentId,blob);saveStudentPhotoLocal(studentId,dataUrl);st.photo=uploaded.signed_url||dataUrl;st.photo_path=uploaded.photo_path||'';if(typeof toast==='function')toast('عکس برش‌خورده و کم‌حجم با موفقیت در سرور امن ذخیره شد.');}catch(serverError){st.photo=dataUrl;saveStudentPhotoLocal(studentId,dataUrl);if(typeof toast==='function')toast('عکس فعلاً فقط روی همین گوشی نگه داشته شد؛ ارسال به سرور انجام نشد: '+serverError.message);}}else{st.photo=dataUrl;saveStudentPhotoLocal(studentId,dataUrl);if(typeof toast==='function')toast('عکس ویرایش‌شده فعلاً روی همین گوشی ذخیره شد و پس از اتصال و ورود دوباره منتقل می‌شود.');}try{renderStudents();}catch(e){}}catch(e){console.error(e);if(typeof toast==='function')toast('ذخیره عکس ناموفق بود: '+(e.message||e));}finally{try{if(input)input.value='';}catch(e){}}}
 async function removeStudentPhoto(studentId){try{var st=(cache.students||[]).find(function(s){return String(s.id)===String(studentId);});if(!st)return;if(!navigator.onLine||!sb){if(typeof toast==='function')toast('برای حذف کامل عکس از سرور، ابتدا اتصال اینترنت را برقرار کنید.');return;}await studentPhotoJson('delete',{student_id:String(studentId)});saveStudentPhotoLocal(studentId,null);st.photo=null;st.photo_path='';try{renderStudents();}catch(e){}if(typeof toast==='function')toast('عکس از سرور و حافظه محلی حذف شد.');}catch(e){console.error(e);if(typeof toast==='function')toast('حذف عکس انجام نشد: '+(e.message||e));}}
 function sortStudentsByLastName(list){
+  function key(v){return String(v==null?'':v).trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ');}
   return (list||[]).slice().sort(function(a,b){
-    var al=String((a&&a.last_name)||'').trim();
-    var bl=String((b&&b.last_name)||'').trim();
-    var c=al.localeCompare(bl,'fa',{sensitivity:'base'});
-    if(c!==0) return c;
-    var af=String((a&&a.first_name)||'').trim();
-    var bf=String((b&&b.first_name)||'').trim();
-    return af.localeCompare(bf,'fa',{sensitivity:'base'});
+    var al=key(a&&a.last_name),bl=key(b&&b.last_name);
+    var c=al.localeCompare(bl,'fa',{sensitivity:'base',ignorePunctuation:true});
+    if(c!==0)return c;
+    var af=key(a&&a.first_name),bf=key(b&&b.first_name);
+    c=af.localeCompare(bf,'fa',{sensitivity:'base',ignorePunctuation:true});
+    if(c!==0)return c;
+    return String((a&&a.id)||'').localeCompare(String((b&&b.id)||''),'fa');
   });
 }
 
@@ -5274,7 +5275,7 @@ function showAddStudent(){
       <label>انتخاب دانش‌آموز موجود</label>
       <select id="ns-existing-student" onchange="applyExistingStudentToForm()">
         <option value="">— انتخاب کنید —</option>
-        ${myStudents().map(s=>{const cl=cache.classes.find(c=>c.id===s.class_id);return '<option value="'+s.id+'">'+((s.first_name||'')+' '+(s.last_name||'')).trim()+(cl?(' — '+cl.label):'')+'</option>';}).join('')}
+        ${sortStudentsByLastName(myStudents()).map(s=>{const cl=cache.classes.find(c=>c.id===s.class_id);return '<option value="'+s.id+'">'+((s.first_name||'')+' '+(s.last_name||'')).trim()+(cl?(' — '+cl.label):'')+'</option>';}).join('')}
       </select>
     </div>
     <div class="fg"><label>نام</label><input id="ns-first"/></div>
@@ -6158,7 +6159,7 @@ function saveExportPrincipalName(){
 function initExportPrincipalName(){try{const el=document.getElementById('export-principal-name');if(el)el.value=localStorage.getItem('dastyar_export_principal_name')||PRINCIPAL;}catch(_){}}
 function exportStudentsExcel(){
  if(!studentDataAdmin())return;if(typeof XLSX==='undefined'){toast('کتابخانه Excel بارگذاری نشده؛ اینترنت را بررسی کنید');return;}
- const rows=cache.students.map(s=>{const out={};Object.keys(s).forEach(k=>{if(['created_at','updated_at','school_id','teacher_id','user_id'].includes(k))return;out[STUDENT_FIELD_LABELS[k]||k]=s[k]==null?'':s[k];});const cl=cache.classes.find(c=>c.id===s.class_id);out['نام کلاس']=cl?.label||'';return out;});
+ const rows=sortStudentsByLastName(cache.students||[]).map(s=>{const out={};Object.keys(s).forEach(k=>{if(['created_at','updated_at','school_id','teacher_id','user_id'].includes(k))return;out[STUDENT_FIELD_LABELS[k]||k]=s[k]==null?'':s[k];});const cl=cache.classes.find(c=>c.id===s.class_id);out['نام کلاس']=cl?.label||'';return out;});
  const wb=XLSX.utils.book_new();
  const ws=XLSX.utils.json_to_sheet(rows);const headers=Object.keys(rows[0]||{'نام':' '});
  ws['!cols']=headers.map(k=>({wch:Math.min(30,Math.max(14,String(k).length+5))}));
@@ -6216,7 +6217,7 @@ function searchStudentFile(){
  if(!input||!results)return;
  const q=(input.value||'').trim().toLowerCase();
  const allowed=new Set(myStudents().map(s=>s.id));
- const list=cache.students.filter(s=>allowed.has(s.id)&&(!q||[s.first_name,s.last_name,s.code,s.father_name].some(v=>String(v||'').toLowerCase().includes(q))));
+ const list=sortStudentsByLastName(cache.students.filter(s=>allowed.has(s.id)&&(!q||[s.first_name,s.last_name,s.code,s.father_name].some(v=>String(v||'').toLowerCase().includes(q)))));
  if(!list.length){results.innerHTML='<div class="empty">'+(q?'دانش‌آموزی با این مشخصات پیدا نشد':'برای شروع، نام یا کد دانش‌آموز را جستجو کنید')+'</div>';return;}
  results.innerHTML=list.slice(0,30).map(s=>'<button class="btn btn-o btn-sm" style="margin:3px" onclick="openStudentDossier(\''+s.id+'\')">👨‍🎓 '+escHtml((s.first_name||'')+' '+(s.last_name||''))+' — '+escHtml(s.code||'بدون کد')+'</button>').join('');
  if(q&&list.length===1) openStudentDossier(list[0].id);
@@ -7345,7 +7346,7 @@ function toggleQaPanel(which){
 function fillQaExportStudents(){
   var sel=document.getElementById('ac-export-student');if(!sel)return;
   var cls=document.getElementById('ac-class')?.value||'',old=sel.value;
-  var students=(cache.students||[]).filter(function(st){return String(st.class_id)===String(cls);}).sort(function(a,b){return String(a.first_name||'').localeCompare(String(b.first_name||''),'fa')||String(a.last_name||'').localeCompare(String(b.last_name||''),'fa');});
+  var students=sortStudentsByLastName((cache.students||[]).filter(function(st){return String(st.class_id)===String(cls);}));
   sel.innerHTML='<option value="all">گزارش گروهی کلاس (همه دانش‌آموزان)</option>'+students.map(function(st){return '<option value="'+escHtml(st.id)+'">'+escHtml((st.first_name||'')+' '+(st.last_name||''))+'</option>';}).join('');
   if(Array.from(sel.options).some(function(o){return o.value===old;}))sel.value=old;
 }
@@ -11686,7 +11687,7 @@ function renderPublicInviteStudents(){
  const box=document.getElementById('pubiv-students'); if(!box)return;
  const cls=document.getElementById('pubiv-class')?.value;
  let students=(user?.role==='admin'?cache.students:myStudents()).filter(st=>!cls||String(st.class_id)===String(cls));
- students.sort((a,b)=>((a.first_name||'')+' '+(a.last_name||'')).localeCompare((b.first_name||'')+' '+(b.last_name||''),'fa'));
+ students=sortStudentsByLastName(students);
  box.innerHTML=students.length?students.map(st=>{const cl=cache.classes.find(c=>c.id===st.class_id);return '<label style="display:flex;align-items:center;gap:8px;padding:6px;border-bottom:1px solid #f1f5f9;font-weight:normal"><input type="checkbox" class="pubiv-student-check" value="'+escHtml(st.id)+'" checked style="width:18px;height:18px"> <span>'+escHtml((st.first_name||'')+' '+(st.last_name||''))+' <small style="color:#64748b">('+escHtml(cl?.label||'')+')</small></span></label>';}).join(''):'<div class="empty">دانش‌آموزی در این انتخاب وجود ندارد.</div>';
 }
 function selectPublicInviteStudents(checked){document.querySelectorAll('.pubiv-student-check').forEach(el=>el.checked=checked);}
@@ -16964,7 +16965,7 @@ function write(a){rows=Array.isArray(a)?a:[];window.__dastyarAchievementsRows=ro
 function creds(){return {p_username:String(user&&(user.username||user.full_name)||''),p_password:String(window.__dastyarSessionPassword||'')}}
 function isAdmin(){return !!(user&&user.role==='admin')}
 function ownClass(id){if(isAdmin())return true;try{return (typeof myClasses==='function'?myClasses():[]).some(function(c){return String(c.id)===String(id)})}catch(e){return (user&&Array.isArray(user.class_ids)?user.class_ids:[]).map(String).includes(String(id))}}
-function studentsForClass(id){return (cache.students||[]).filter(function(x){return String(x.class_id)===String(id)})}
+function studentsForClass(id){return (typeof sortStudentsByLastName==='function'?sortStudentsByLastName((cache.students||[]).filter(function(x){return String(x.class_id)===String(id)})):(cache.students||[]).filter(function(x){return String(x.class_id)===String(id)}))}
 function classLabel(id){var c=(cache.classes||[]).find(function(x){return String(x.id)===String(id)});return c&&c.label||'کلاس'}
 function medal(r){var map={bronze:['🥉','برنزی','#b45309'],silver:['🥈','نقره‌ای','#64748b'],gold:['🥇','طلایی','#b7791f'],special:['🏅','نشان ویژه افتخار','#7c3aed']};return map[r.medal_level]||['🌟','تشویق','#1d4ed8']}
 function medalImage(level){var colors={bronze:['#8f3d16','#e9a35a','#f8d8a0'],silver:['#64748b','#dbe4ee','#ffffff'],gold:['#9a6508','#f2c94c','#fff2b2'],special:['#5b21b6','#a78bfa','#ede9fe']};var c=colors[level]||colors.gold;var svg='<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="0 0 120 140"><defs><linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+c[1]+'"/><stop offset=".48" stop-color="'+c[0]+'"/><stop offset="1" stop-color="'+c[2]+'"/></linearGradient><radialGradient id="m" cx="32%" cy="24%" r="78%"><stop stop-color="'+c[2]+'"/><stop offset=".42" stop-color="'+c[1]+'"/><stop offset="1" stop-color="'+c[0]+'"/></radialGradient></defs><path d="M27 7h27l8 54H39z" fill="url(#r)" stroke="'+c[0]+'" stroke-width="2"/><path d="M66 7h27L81 61H58z" fill="url(#r)" stroke="'+c[0]+'" stroke-width="2"/><path d="M39 49l19 12-11 15-15-15zM81 49L62 61l11 15 15-15z" fill="'+c[0]+'" opacity=".65"/><circle cx="60" cy="91" r="39" fill="url(#m)" stroke="'+c[2]+'" stroke-width="5"/><circle cx="60" cy="91" r="31" fill="none" stroke="'+c[0]+'" stroke-width="2" opacity=".75"/><circle cx="60" cy="91" r="25" fill="url(#r)" stroke="'+c[2]+'" stroke-width="2"/><path d="M60 70l7 14 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z" fill="'+c[2]+'" stroke="'+c[0]+'" stroke-width="1.5"/><path d="M35 74q7-17 21-18" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/></svg>';return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
@@ -18769,7 +18770,7 @@ var state={tasks:[],feedback:[],loading:false,classId:'',showArchived:false};
 function userNow(){return window.user||null}
 function dbNow(){return window.sb||null}
 function allClasses(){try{var u=userNow(),c=window.cache||cache||{},cs=c.classes||[];if(u&&u.role==='teacher'&&typeof window.myClasses==='function')return window.myClasses();if(u&&u.role==='teacher')return cs.filter(function(c){return (u.class_ids||[]).map(String).indexOf(String(c.id))>=0});return cs}catch(e){return []}}
-function studentsFor(id){var c=window.cache||cache||{};return (c.students||[]).filter(function(s){return String(s.class_id)===String(id)}).sort(function(a,b){return ((a.first_name||'')+' '+(a.last_name||'')).localeCompare((b.first_name||'')+' '+(b.last_name||''),'fa')})}
+function studentsFor(id){var c=window.cache||cache||{};return (c.students||[]).filter(function(s){return String(s.class_id)===String(id)}).sort(function(a,b){var x=String(a.last_name||'').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک'),y=String(b.last_name||'').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک');return x.localeCompare(y,'fa',{sensitivity:'base'})||String(a.first_name||'').localeCompare(String(b.first_name||''),'fa',{sensitivity:'base'});})}
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function digits(v){return String(v==null?'':v).replace(/[0-9]/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[Number(d)]})}
 function fa(v){if(!v)return '—';try{return digits(new Date(String(v).slice(0,10)+'T12:00:00').toLocaleDateString('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}))}catch(e){return digits(v)}}
