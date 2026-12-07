@@ -30,6 +30,8 @@ jobs:
         run: node --check master-package/tools/generate-deployment-metadata.mjs
       - name: Check school config generator syntax
         run: node --check master-package/tools/generate-school-config.mjs
+      - name: Check backend provider runtime syntax
+        run: node --check master-package/runtime/backend-provider-runtime.js
       - name: Check preflight tool syntax
         run: node --check master-package/tools/master-preflight.mjs
       - name: Run regression tests
