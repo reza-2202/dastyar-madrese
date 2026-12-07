@@ -1,67 +1,117 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const source = fs.readFileSync(path.resolve(here, '../runtime/backend-provider-runtime.js'), 'utf8');
-const config = {
-  backend: {
-    provider: 'supabase',
-    supabaseUrl: 'https://demo-project.supabase.co',
-    publishableKey: 'sb_publishable_demo_key_1234567890'
-  }
-};
+const runtimePath = path.resolve(here, '../runtime/backend-provider-runtime.js');
+const source = fs.readFileSync(runtimePath, 'utf8');
 
-function load(fetchImpl) {
-  const context = vm.createContext({ URL, Headers, fetch: fetchImpl });
-  vm.runInContext(source, context);
-  return context.DASTYAR_BACKEND_API;
+function load(fetchImpl = async () => ({ ok: true })) {
+  const calls = [];
+  const context = vm.createContext({
+    URL,
+    Headers,
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return fetchImpl(url, init);
+    }
+  });
+  vm.runInContext(source, context, { filename: 'backend-provider-runtime.js' });
+  return { api: context.DASTYAR_BACKEND_API, calls };
 }
 
-test('creates the Supabase client through the provider boundary', () => {
-  const api = load(async () => new Response(''));
-  const calls = [];
-  const sdk = { createClient: (...args) => { calls.push(args); return { client: true }; } };
-  const options = { auth: { persistSession: false } };
-  const result = api.createClient(config, sdk, options);
-  assert.deepEqual(result, { client: true });
-  assert.equal(calls[0][0], config.backend.supabaseUrl);
-  assert.equal(calls[0][1], config.backend.publishableKey);
-  assert.equal(calls[0][2], options);
+function config(provider = 'supabase') {
+  return { backend: {
+    provider,
+    supabaseUrl: 'https://school-demo.supabase.co',
+    publishableKey: 'sb_publishable_example_key_1234567890'
+  } };
+}
+
+test('registers Supabase and exposes all supported provider surfaces', () => {
+  const { api } = load();
+  assert.deepEqual(Array.from(api.providers()), ['supabase']);
+  assert.equal(typeof api.rest, 'function');
+  assert.equal(typeof api.storage, 'function');
+  assert.equal(typeof api.functions, 'function');
 });
 
-test('sends REST requests through the configured provider and adds public headers', async () => {
-  let captured;
-  const api = load(async (url, init) => {
-    captured = { url, init };
-    return new Response('[]', { status: 200 });
+test('creates the Supabase SDK client only from configured public credentials', () => {
+  const { api } = load();
+  let received;
+  const sdk = { createClient: (...args) => (received = args, { ready: true }) };
+  assert.equal(api.createClient(config(), sdk, { auth: { persistSession: false } }).ready, true);
+  assert.equal(received[0], 'https://school-demo.supabase.co');
+  assert.equal(received[1], 'sb_publishable_example_key_1234567890');
+  assert.deepEqual(received[2], { auth: { persistSession: false } });
+  assert.throws(() => api.createClient(config(), null), /SDK library is unavailable/);
+});
+
+test('routes REST, Storage and Edge Function calls through their own service prefixes', async () => {
+  const { api, calls } = load();
+  await api.rest(config(), 'sa_students?select=id', { method: 'GET' });
+  await api.storage(config(), 'object/school-files/report.pdf', { method: 'GET' });
+  await api.functions(config(), 'award-certificate', { method: 'POST', body: '{}' });
+  assert.match(calls[0].url, /^https:\/\/school-demo\.supabase\.co\/rest\/v1\/sa_students\?select=id$/);
+  assert.match(calls[1].url, /^https:\/\/school-demo\.supabase\.co\/storage\/v1\/object\/school-files\/report\.pdf$/);
+  assert.match(calls[2].url, /^https:\/\/school-demo\.supabase\.co\/functions\/v1\/award-certificate$/);
+  for (const call of calls) {
+    assert.equal(call.init.headers.get('apikey'), config().backend.publishableKey);
+    assert.equal(call.init.headers.get('Authorization'), 'Bearer ' + config().backend.publishableKey);
+  }
+});
+
+test('preserves caller authorization and request headers', async () => {
+  const { api, calls } = load();
+  await api.rest(config(), 'sa_students', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer user-session-token', 'Content-Type': 'application/json' },
+    body: '{"active":true}'
   });
-  const response = await api.rest(config, 'rpc/get_parent_portal_package', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}'
-  });
-  assert.equal(response.status, 200);
-  assert.equal(captured.url, 'https://demo-project.supabase.co/rest/v1/rpc/get_parent_portal_package');
-  assert.equal(captured.init.headers.get('apikey'), config.backend.publishableKey);
-  assert.equal(captured.init.headers.get('Authorization'), 'Bearer ' + config.backend.publishableKey);
+  assert.equal(calls[0].init.headers.get('Authorization'), 'Bearer user-session-token');
+  assert.equal(calls[0].init.headers.get('Content-Type'), 'application/json');
+  assert.equal(calls[0].init.method, 'PATCH');
 });
 
-test('rejects absolute URLs and path traversal in REST calls', () => {
-  const api = load(async () => new Response(''));
-  assert.throws(() => api.rest(config, 'https://other.example/rest/v1/sa_students'), /relative path/);
-  assert.throws(() => api.rest(config, '../auth/v1/token'), /traverse parent paths/);
-  assert.throws(() => api.rest(config, '%2e%2e/auth/v1/token'), /traverse parent paths/);
-  assert.throws(() => api.rest(config, 'rpc%2f..%2fauth/v1/token'), /traverse parent paths/);
-  assert.throws(() => api.rest(config, 'rpc/%ZZ'), /invalid percent encoding/);
-  assert.throws(() => api.rest(config, 'rpc%5c..%5cauth/v1/token'), /traverse parent paths/);
+test('rejects absolute URLs, query/fragment injection and traversal paths', async () => {
+  const { api } = load();
+  for (const path of [
+    'https://attacker.example/steal',
+    '../admin',
+    'folder/../admin',
+    '%2e%2e/admin',
+    'folder/%2e%2e/admin',
+    'folder%2f..%2fadmin',
+    'sa_students?select=*',
+    'sa_students#fragment',
+    'folder\\\\..\\\\admin'
+  ]) {
+    assert.throws(() => api.rest(config(), path), /relative path|traversal|encoding/i, path);
+  }
 });
 
-test('rejects unknown providers and missing Supabase SDK', () => {
-  const api = load(async () => new Response(''));
-  assert.throws(() => api.createClient({ backend: { ...config.backend, provider: 'other' } }, {}, {}), /Unsupported backend provider/);
-  assert.throws(() => api.createClient(config, null, {}), /client library is unavailable/);
+test('rejects missing and unknown providers', () => {
+  const { api } = load();
+  assert.throws(() => api.rest({}, 'sa_students'), /provider is missing/);
+  assert.throws(() => api.rest(config('unknown'), 'sa_students'), /Unsupported backend provider/);
+});
+
+test('requires a complete adapter contract and prevents provider replacement', () => {
+  const { api } = load();
+  assert.throws(() => api.register('other', { createClient() {}, rest() {} }), /must implement/);
+  const adapter = {
+    createClient: () => 'client',
+    rest: () => 'rest',
+    storage: () => 'storage',
+    functions: () => 'functions'
+  };
+  api.register('custom-db', adapter);
+  assert.equal(api.createClient(config('custom-db')), 'client');
+  assert.equal(api.rest(config('custom-db'), 'x'), 'rest');
+  assert.equal(api.storage(config('custom-db'), 'x'), 'storage');
+  assert.equal(api.functions(config('custom-db'), 'x'), 'functions');
+  assert.throws(() => api.register('custom-db', adapter), /already registered/);
 });
