@@ -34,3 +34,19 @@ This generates the school's manifest identity, install name, icon URLs, share-ta
 
 
 The school academic year must be two consecutive four-digit years (Latin or Persian digits). The app formats it for reports and derives the following year for the rollover tool. School and principal display names are plain text only; markup/control characters are rejected.
+
+
+## Generate a school configuration without editing application code
+
+1. Copy `config/deployment.env.example` into the deployment environment.
+2. Replace the sample school ID, name, academic year, deployment mode, GitHub Pages origin/base path, Supabase URL and publishable key.
+3. Set the values as environment variables (for GitHub Actions, use repository/environment Variables and Secrets; the publishable key is public by design, but do not use a service-role or secret key).
+4. From the repository root, run:
+
+```sh
+node master-package/tools/generate-school-config.mjs
+```
+
+The generator validates the result with the same runtime used by the app, then creates the root `school-config.js`. It refuses to overwrite an existing file unless `--force` is explicitly supplied. It never reads a service-role environment variable and never prints the publishable key.
+
+Supported deployment modes are `dedicated`, `shared`, and `hybrid`. Selecting a mode does not itself make shared tenancy safe; shared/hybrid remain blocked until the tenant-isolation design and auth prerequisites are implemented and tested.
