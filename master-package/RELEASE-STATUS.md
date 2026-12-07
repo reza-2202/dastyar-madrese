@@ -142,3 +142,15 @@ The compare confirms that the working branch contains a substantial master-packa
 No push-triggered Actions run was returned for the latest recorded documentation commit at the time of this check. Therefore CI is **not verified**. Previous conversational claims of a local test count must not be treated as evidence unless the exact test command and output can be recovered or rerun.
 
 **Deployment instruction for the receiving AI:** do not deploy this branch as a live school product yet. First finish the release gates, then create and test a clean artifact. If the owner wants the receiving AI to continue development, use this branch as a development handoff only, not as an installable release.
+
+
+## Verification and delivery update — 2026-12-08
+
+- The failed Actions run `47911624723` was investigated from its job log. It exposed a real defect: the REST path validator extracted the PostgREST query string (for example `?select=id`) but returned only the path, silently dropping the query before the request was sent.
+- Fixed `runtime/backend-provider-runtime.js` to preserve the permitted REST query string after validating the path segments.
+- GitHub Actions run `47912652766` for commit `c8a40e96ea02b525d6d8b5630d7d9a777abfefb9` completed successfully after the fix. The regression suite passed, including the formerly failing REST/Storage/Functions routing test.
+- The transfer-bundle workflow completed successfully for the latest documentation commit `60e682b04dd3f06fc0adaa896c12596cdea7da43`. Artifact: `master-school-transfer-snapshot`, 1,274,426 bytes, SHA-256 `adc9d46971d19295587ffa16d2d8cc7cd5d116acc4cd0673cd0eed28d312c5e5`, expires 2026-12-21.
+- The new `DEPLOYMENT-MODES-AND-PROVISIONING.md` runbook spells out the three modes and the provisioning/security gates. The three mode names are accepted by the configuration runtime, but that is not proof that all three deployment profiles are operational.
+- The Actions regression workflow for the final documentation-only commit `60e682b04dd3f06fc0adaa896c12596cdea7da43` was still running at the time of this update. Do not mark that exact head as green until it completes.
+
+**Still not a production release:** complete adapter migration, tenant/RLS isolation, secure first-admin provisioning, fresh Supabase install, cross-tenant negative tests, browser E2E, recovery drills and final installation validation remain open. The artifact is a development/transfer snapshot only.
