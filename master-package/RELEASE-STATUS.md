@@ -250,7 +250,7 @@ Latest verification:
 - Dedicated mode is described only as eligible for dedicated-profile validation; it is **not** declared production-ready and still requires a clean isolated database install and browser acceptance tests.
 - Added regression tests in `tests/release-gates.test.mjs` to prevent this safety gate and the design-only status from being silently removed.
 - Changes are isolated to `master-package-work`; no edits were made to `main` or the live school-one Supabase project.
-- GitHub Actions verification for this exact change is pending and must be inspected before reporting a pass.
+- GitHub Actions verification completed successfully after the follow-up regression fixes: run **47918539070**, commit `d72722047dc61ed1619572437a092d9c854f9110`; **46 passed, 0 failed**. The matching transfer workflow **47918539201** also completed successfully.
 
 
 ## Fresh-school provisioning integration verification — 2026-12-08
@@ -291,3 +291,13 @@ Latest verification:
 - Shared and hybrid tenant isolation, secure first-admin setup, authentication hardening, CORS/RLS/Storage/Realtime/Edge Function security and cross-tenant denial tests remain incomplete.
 - Browser E2E coverage, real two-school same-origin cache/PWA isolation, backup/restore drill, school-year rollover, and fresh-account installation have not been completed.
 - The transfer artifact is a development handoff snapshot only. Do not deploy it to a live school.
+
+
+## Latest packaged snapshot — 2026-12-08
+
+- Transfer workflow **47918539201** completed successfully on `master-package-work`, commit `d72722047dc61ed1619572437a092d9c854f9110`.
+- Regression workflow **47918539070** completed successfully: **46 passed, 0 failed**.
+- Artifact ID: `16105320396`; ZIP: `Dastyar-Master-Transfer-2026-12-08-r3.zip`.
+- Local ZIP integrity check passed; **54 files**; SHA-256: `7addb2a4f90ebf4b17d9a8032b9e153b7c9b6a1c45ef92c941cde92be9c36e3c`.
+- The CI package job independently ran the full regression suite, generated a synthetic dedicated configuration, passed the 29-check preflight, and assembled the explicit allow-list.
+- This remains a development transfer snapshot. The database, security, tenant-isolation, browser E2E and disaster-recovery gates remain open.
