@@ -44,3 +44,9 @@ This audit inspected the working branch's current `index.html`, `parents.html`, 
 - Base: `main` at the previously verified school-one production source baseline.
 - The branch contains the database/Edge Function preparation snapshot and documentation, but its root app files are still inherited from the school-one source.
 - No change was made to `main` or to the live Supabase project during this audit.
+
+## Release-gate dry run
+
+A read-only check of the same ten core conditions used by `tools/master-preflight.mjs` was evaluated against the current branch source. Only the placeholder config's "no secret-key assignment" condition passes. The other nine are expected blockers at this stage: config is not loaded by either HTML page, roster constants remain embedded, the school-one Supabase URL and deployment paths remain, and the worker/manifest are not yet school-configured. This is a static evaluation of the conditions, not a claim that the Node preflight script was executed in a local package runtime.
+
+**Result: 1/10 core conditions currently pass.** The gate is intentionally fail-closed; do not bypass it to produce a ZIP.
