@@ -168,3 +168,11 @@ That earlier CI statement was superseded by the verification below: the workflow
 
 - The receiving-account instructions were expanded in `SECOND-CHATGPT-TRANSFER.md`: upload this allow-listed ZIP as a development snapshot, verify the second account's new GitHub/Supabase connections, create a separate master repository and disposable Supabase test project there, and never fall back to the old production school resources.
 - Latest handoff instructions commit: `763cd5ccfeffb455c55d0b5af98395a1c6e0f395`. The artifact must be rebuilt from this or a later commit before transfer so the ZIP contains the current receiving-account instructions.
+
+
+## Final packaging hardening — 2026-12-08
+
+- A final inspection of the transfer archive found one remaining hard-coded school-one name in the manager's parent-invitation print footer. It has been replaced with the configured `window.DASTYAR_SCHOOL_NAME` on the isolated working branch. The live `main` branch remains untouched.
+- The entrypoint regression test now explicitly checks the exact spelling variant that was found, preventing the same literal from returning.
+- The transfer workflow now uploads the allow-listed folder directly rather than zipping a ZIP file, avoiding a confusing nested-archive download.
+- These changes are on `master-package-work` only. The new bundle must be downloaded from the workflow run for the final commit after both Actions workflows complete successfully.
