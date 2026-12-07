@@ -19623,6 +19623,12 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   cache[key]=all;
   return all.length;
  }
+ async function assertNoPendingAccountWrites(){
+  if(!window.DastyarOffline||typeof window.DastyarOffline.status!=='function')return;
+  var state=window.DastyarOffline.status(),pending=state&&state.pending?await state.pending:[];
+  var accountWrites=(pending||[]).filter(function(item){return item&&String(item.table||'')==='sa_users';});
+  if(accountWrites.length)throw new Error('در صف محلی '+accountWrites.length+' تغییر مربوط به حساب معلم/مدیر وجود دارد. چون رمزهای ورود عمداً در فایل پشتیبان ذخیره نمی‌شوند، ابتدا این تغییرات را با اتصال سرور همگام کنید و سپس پشتیبان بگیرید. صف و اطلاعات فعلی حذف نمی‌شوند.');
+ }
  async function restoreCachedArrays(){
   if(hasArrays())return true;
   if(!window.DastyarOffline||typeof window.DastyarOffline.loadSnapshot!=='function')return false;
@@ -19644,6 +19650,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   }
   if(window.__dastyarDeltaBaselinePending)throw new Error('همگام‌سازی اولیه هنوز در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید.');
   if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())throw new Error('به دلیل محدودیت یا خطای اخیر سرور، آماده‌سازی کامل متوقف شد؛ هیچ دادهٔ محلی حذف یا جایگزین نشد.');
+  await assertNoPendingAccountWrites();
   if(typeof window.__dastyarDeltaSyncNow==='function'&&window.__dastyarDeltaSyncReady){
    var deltaOk=await window.__dastyarDeltaSyncNow();
    if(deltaOk===false)throw new Error('همگام‌سازی تغییرات اخیر تأیید نشد؛ برای جلوگیری از پشتیبان ناقص، خروجی ساخته نشد.');
