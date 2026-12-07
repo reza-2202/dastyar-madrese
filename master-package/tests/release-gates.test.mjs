@@ -8,6 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const preflight = fs.readFileSync(path.resolve(here, '../tools/master-preflight.mjs'), 'utf8');
 const tenantDesign = fs.readFileSync(path.resolve(here, '../database/TENANT-ISOLATION-DESIGN.md'), 'utf8');
 const roadmap = fs.readFileSync(path.resolve(here, '../IMPLEMENTATION-ROADMAP.md'), 'utf8');
+const deploymentModes = fs.readFileSync(path.resolve(here, '../DEPLOYMENT-MODES-AND-PROVISIONING.md'), 'utf8');
 
 test('release preflight explicitly blocks unverified shared and hybrid modes', () => {
   assert.match(preflight, /configuredDeploymentMode === "shared" \|\| configuredDeploymentMode === "hybrid"/);
