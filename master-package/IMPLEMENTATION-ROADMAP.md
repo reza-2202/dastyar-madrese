@@ -73,7 +73,7 @@
 
 ## Phase 6 — release packaging and commercial readiness
 
-- [ ] Build the three explicit profiles: dedicated per-school deployment, central shared SaaS, and hybrid central application with a dedicated school data plane.
+- [ ] Build the three explicit profiles: (1) dedicated per-school application and backend; (2) centrally hosted shared SaaS with server-enforced tenant isolation; and (3) hybrid centrally hosted application with a dedicated school backend/data plane.
 - [ ] Produce a clean ZIP from an explicit allow-list.
 - [ ] Include setup guide, environment template, database setup, provisioning guide, operations guide and AI handoff instructions.
 - [ ] Test on a fresh GitHub account/repository and a disposable Supabase organization/project.
