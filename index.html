@@ -1675,6 +1675,14 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <p style="font-size:.8rem;color:#64748b;margin-bottom:12px">همه معلمان در همین بخش قرار دارند. نام هر معلم را لمس کنید تا تغییر نام کاربری و رمز همان معلم باز شود.</p>
 <div id="tlist"></div>
 </div>
+<div class="card no-print" id="teacher-import-preview-card" style="display:none;border:1px solid #bfdbfe;background:#f8fbff">
+ <div class="ct">📥 پیش‌نمایش ورود گروهی معلمان از Excel</div>
+ <p class="meta" style="line-height:1.9">فایل Excel یا CSV را انتخاب کنید. فقط برگهٔ اول خوانده می‌شود و اطلاعات روی همین دستگاه بررسی می‌شود. هیچ حساب کاربری ساخته نمی‌شود و هیچ اطلاعاتی به سرور ارسال نخواهد شد.</p>
+ <div class="fg"><label for="teacher-import-file">انتخاب فایل معلمان (حداکثر ۱۰ مگابایت)</label><input id="teacher-import-file" type="file" accept=".xlsx,.xls,.csv"/></div>
+ <div id="teacher-import-preview-status" class="meta" role="status" style="margin-top:8px;white-space:pre-wrap"></div>
+ <div id="teacher-import-preview-output" style="margin-top:10px"></div>
+ <div class="meta" style="margin-top:10px;padding:9px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa">توجه امنیتی: تا تکمیل احراز هویت امن و ایجاد حساب از مسیر مورد اعتماد سرور، این بخش فقط برای بررسی فایل است. ستون رمز عبور، گذرواژه، token یا secret را در فایل قرار ندهید.</div>
+</div>
 <div class="card">
 <details style="border:1px solid #e2e8f0;border-radius:12px;padding:10px">
 <summary style="cursor:pointer;font-weight:700;color:#0f172a;padding:4px">🔐 تغییر رمز مدیر</summary>
@@ -19493,3 +19501,6 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
 })();
 </script>
 
+
+<script src="master-package/runtime/teacher-import-preview.js"></script>
+<script src="master-package/runtime/teacher-import-ui.js"></script>
