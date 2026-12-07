@@ -23,7 +23,7 @@
         throw new Error('Backend path traversal is not allowed');
       }
     }
-    return value;
+    return value + query;
   }
 
   function getAdapter(config) {
@@ -54,7 +54,7 @@
     var adapter = getAdapter(config);
     var allowed = ['rest', 'storage', 'functions'];
     if (allowed.indexOf(service) < 0) throw new Error('Unsupported backend service: ' + service);
-    return adapter.request(config.backend, service, normalizePath(path), init || {});
+    return adapter.request(config.backend, service, normalizePath(path, true), init || {});
   }
 
   function rest(config, path, init) { return request(config, 'rest', path, init); }
