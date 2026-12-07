@@ -74,8 +74,8 @@
           fail('deployment.origin', 'must be an HTTPS origin without a path');
         }
       } catch (_) { fail('deployment.origin', 'must be a valid HTTPS origin'); }
-      if (typeof config.deployment.basePath !== 'string' || !/^\/[A-Za-z0-9._-]+\/$/.test(config.deployment.basePath)) {
-        fail('deployment.basePath', 'must start and end with / and contain one path segment');
+      if (typeof config.deployment.basePath !== 'string' || !/^\/(?:[A-Za-z0-9._-]+\/)?$/.test(config.deployment.basePath)) {
+        fail('deployment.basePath', 'must be / for a domain-root deployment or /segment/ for a subpath deployment');
       }
     }
 

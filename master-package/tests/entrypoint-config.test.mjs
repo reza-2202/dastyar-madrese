@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
 const app = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const parents = fs.readFileSync(new URL('../../parents.html', import.meta.url), 'utf8');
@@ -50,4 +51,12 @@ test('deployment metadata generator is present and derives URLs from school conf
   assert.match(generator, /config\.school\.id/);
   assert.match(generator, /manifest\.webmanifest/);
   assert.match(generator, /version\.json/);
+});
+
+test('school config example is valid JavaScript and exposes config to window or worker globals', () => {
+  const source = fs.readFileSync(new URL('../config/school-config.example.js', import.meta.url), 'utf8');
+  const sandbox = {};
+  vm.runInNewContext(source, sandbox, { timeout: 1000 });
+  assert.equal(sandbox.DASTYAR_SCHOOL_CONFIG.schemaVersion, 1);
+  assert.equal(sandbox.DASTYAR_SCHOOL_CONFIG.storage.namespace, sandbox.DASTYAR_SCHOOL_CONFIG.school.id);
 });

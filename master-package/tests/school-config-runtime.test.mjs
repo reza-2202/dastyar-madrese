@@ -104,3 +104,10 @@ test('activate namespaces IndexedDB open/delete and filters database enumeration
   const names = await context.indexedDB.databases();
   assert.deepEqual(names.map(x => x.name), ['offline']);
 });
+
+test('accepts a domain-root deployment base path', () => {
+  const config = validConfig();
+  config.deployment.basePath = '/';
+  const result = loadApi(config).validate(config);
+  assert.equal(result.valid, true, result.errors.join('\n'));
+});
