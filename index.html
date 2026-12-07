@@ -19736,6 +19736,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  function classSection(c){var sec=norm(c&&c.section);if(sec)return sec;var label=norm(c&&c.label);var m=label.match(/^(?:اول|دوم|سوم|چهارم|پنجم|ششم)\s+([^—-]+)/);return m?m[1].trim():'';}
  function classYear(c){var label=String(c&&c.label||'');var m=label.match(/سال\s*تحصیلی\s*([۰-۹0-9٠-٩]{4}\s*[–—-]\s*[۰-۹0-9٠-٩]{4})/);return m?yearAscii(m[1]):'';}
  function yearLabel(c){return classYear(c);}
+ function consecutiveYears(source,target){var a=yearAscii(source).split('-').map(Number),b=yearAscii(target).split('-').map(Number);return a.length===2&&b.length===2&&a[0]>0&&a[1]===a[0]+1&&b[0]===a[0]+1&&b[1]===a[1]+1;}
  function sourceClasses(year){
   var rows=allClasses().filter(function(c){return c&&c.id!=null&&classGrade(c);});
   var exact=rows.filter(function(c){return yearLabel(c)===yearAscii(year);});
@@ -19791,7 +19792,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   var source=(document.getElementById('dastyar-rollover-source-year')||{}).value||SOURCE_YEAR_DEFAULT;
   var target=(document.getElementById('dastyar-rollover-target-year')||{}).value||TARGET_YEAR_DEFAULT;
   var src=yearAscii(source),dst=yearAscii(target);
-  if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||src===dst){status('سال تحصیلی مبدأ و مقصد معتبر نیستند.',true);return;}
+  if(!/^\d{4}-\d{4}$/.test(src)||!/^\d{4}-\d{4}$/.test(dst)||!consecutiveYears(source,target)){status('سال مقصد باید دقیقاً سال بعد از سال مبدأ باشد؛ مانند ۱۴۰۵–۱۴۰۶ و ۱۴۰۶–۱۴۰۷.',true);return;}
   var selected=Array.from(document.querySelectorAll('.dastyar-rollover-source:checked')).map(function(x){return String(x.value);});
   if(!selected.length){status('حداقل یک کلاس مبدأ را انتخاب کنید.',true);return;}
   var sources=selected.map(function(id){return allClasses().find(function(c){return String(c.id)===id;});}).filter(Boolean);
@@ -19801,7 +19802,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    var c=sources[i],grade=classGrade(c),next=GRADE_NEXT[grade],section=classSection(c);
    if(!next){status('پایه یکی از کلاس‌ها قابل تشخیص نیست: '+(c.label||c.id),true);return;}
    var label=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(section?' '+section:'')+' — سال تحصیلی '+dst.replace(/-/g,'–');
-   if(allClasses().some(function(x){return norm(x.label)===norm(label);})){status('کلاس مقصد از قبل وجود دارد: '+label+'؛ برای جلوگیری از انتقال تکراری، عملیات متوقف شد.',true);return;}
+   if(allClasses().some(function(x){return norm(x.label)===norm(label);})||plans.some(function(existing){return norm(existing.target.label)===norm(label);})){status('کلاس مقصد از قبل وجود دارد: '+label+'؛ برای جلوگیری از انتقال تکراری، عملیات متوقف شد.',true);return;}
    var list=students.filter(function(st){return st&&String(st.class_id)===String(c.id);});
    var serverRows=await sb.from('sa_students').select('id').eq('class_id',c.id);
    if(serverRows&&serverRows.error)throw new Error('بررسی تعداد دانش‌آموزان کلاس '+(c.label||c.id)+' از سرور ناموفق بود: '+serverRows.error.message);
