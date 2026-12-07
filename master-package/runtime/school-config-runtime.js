@@ -193,18 +193,26 @@
     }
     Object.defineProperty(proto, '__dastyarNamespaceInstalled', { value: true, configurable: false });
   }
-  function installWebStorageNamespace(prefix) {
-    if (!prefix) return;
-    var storage;
-    try { storage = root.localStorage; } catch (_) { return; }
-    if (!storage) return;
+  function installWebStorageNamespace(storage, prefix) {
+    if (!prefix || !storage) return;
     var proto = Object.getPrototypeOf(storage);
-    if (!proto || proto.__dastyarNamespaceInstalled) return;
+    if (!proto) return;
+    if (proto.__dastyarNamespaceInstalled) {
+      if (proto.__dastyarNamespacePrefix !== prefix) {
+        throw new Error('Dastyar Web Storage namespace is already bound to another school');
+      }
+      return;
+    }
     var get = proto.getItem, set = proto.setItem, remove = proto.removeItem;
-    var clear = proto.clear, key = proto.key;
+    var key = proto.key;
     var lengthDescriptor = Object.getOwnPropertyDescriptor(proto, 'length');
+    if (typeof get !== 'function' || typeof set !== 'function' ||
+        typeof remove !== 'function' || typeof key !== 'function' ||
+        !lengthDescriptor || typeof lengthDescriptor.get !== 'function') {
+      throw new Error('Browser Web Storage API is incomplete; refusing unsafe namespace activation');
+    }
     proto.getItem = function (name) { return get.call(this, scopedName(name, prefix)); };
-    proto.setItem = function (name, value) { return set.call(this, scopedName(name, prefix), value); };
+    proto.setItem = function (name, value) { return set.call(this, scopedName(name, prefix)); };
     proto.removeItem = function (name) { return remove.call(this, scopedName(name, prefix)); };
     proto.key = function (index) {
       var count = 0;
@@ -223,7 +231,7 @@
         if (typeof raw === 'string' && raw.indexOf(prefix) === 0) remove.call(this, raw);
       }
     };
-    if (lengthDescriptor && lengthDescriptor.configurable && typeof lengthDescriptor.get === 'function') {
+    if (lengthDescriptor.configurable) {
       try {
         Object.defineProperty(proto, 'length', {
           configurable: true,
@@ -239,7 +247,10 @@
         });
       } catch (_) { /* key() and clear() remain scoped even if length is not configurable */ }
     }
-    Object.defineProperty(proto, '__dastyarNamespaceInstalled', { value: true, configurable: false });
+    Object.defineProperties(proto, {
+      __dastyarNamespaceInstalled: { value: true, configurable: false },
+      __dastyarNamespacePrefix: { value: prefix, configurable: false }
+    });
   }
   function activate() {
     var config = getConfig();
@@ -256,7 +267,12 @@
     }
     if (prefix) {
       installIndexedDBNamespace(prefix);
-      installWebStorageNamespace(prefix);
+      try { installWebStorageNamespace(root.localStorage, prefix); } catch (error) {
+        if (error && /already bound to another school|API is incomplete/.test(error.message || '')) throw error;
+      }
+      try { installWebStorageNamespace(root.sessionStorage, prefix); } catch (error) {
+        if (error && /already bound to another school|API is incomplete/.test(error.message || '')) throw error;
+      }
     }
     installedNamespace = prefix || 'legacy';
     return config;
