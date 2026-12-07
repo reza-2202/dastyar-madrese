@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v70-20261207-assessment-print';
+const CACHE = 'dastyar-shell-v71-20261207-surname-sort';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
