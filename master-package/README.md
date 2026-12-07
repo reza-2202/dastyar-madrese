@@ -6,10 +6,11 @@
 
 ## What is included so far
 
+- `database/extensions.sql`: required PostgreSQL extensions; apply first.
 - `database/schema-baseline.sql`: schema-only snapshot generated from the live school database. It includes the current `public` and `dastyar_private` application tables, constraints, indexes, policies, functions, triggers, and Storage bucket definitions. It does **not** export school records.
 - `database/privileges-snapshot.sql`: current application grants captured for review; do not treat these as security-approved defaults.
 - `database/migration-history.json`: inventory of the 36 migrations recorded by the live database (the repo contains only 16 SQL files).
-- `database/platform-setup.sql`: initial setup for the required Supabase extensions, Realtime publication membership, and daily birthday-reminder schedule.
+- `database/platform-setup.sql`: Realtime publication membership and daily birthday-reminder schedule; apply after the schema baseline.
 - `supabase/functions/*/index.ts`: source exported from the currently deployed Edge Functions:
   - `student-photos` (live version 5)
   - `teacher-shared-inbox` (live version 6)
@@ -23,7 +24,7 @@ This is not yet a complete transferable application package. Before it can be us
 1. Refactor school name, school ID, Supabase URL/key, GitHub base path, PWA identity, and CORS origins into a per-school configuration.
 2. Isolate IndexedDB database names, localStorage prefixes, service-worker cache names, and all offline queues by school/deployment.
 3. Review and harden SECURITY DEFINER RPC grants and authentication without breaking the existing teacher/manager workflows.
-4. Verify the baseline SQL in a **new disposable Supabase project**, including grants, Storage policies, cron, and Realtime; do not run it against the current production project.
+4. In a **new disposable Supabase project**, validate in this order: `extensions.sql` → `schema-baseline.sql` → `privileges-snapshot.sql` → `platform-setup.sql`; verify grants, Storage policies, cron, and Realtime. Never run these snapshots against the current production project.
 5. Add a repeatable school provisioning process and a provider adapter boundary for future non-Supabase backends.
 6. Add tests for all existing school workflows, offline sync, egress behavior, parent portal delivery methods, and academic-year rollover.
 7. Produce the final ZIP and separate-file download set only after the new-school deployment passes validation.
