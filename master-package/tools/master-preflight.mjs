@@ -10,6 +10,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
+import { URL } from "node:url";
 
 const root = process.cwd();
 const read = (file) => {
@@ -32,6 +34,22 @@ add("version metadata has no school-one deployment URL", !!versionText && !/reza
 
 add("generated school-config.js exists", !!config,
   config ? "present" : "missing; package generation has not injected the school configuration");
+
+if (config) {
+  try {
+    const sandbox = { URL };
+    vm.runInNewContext(config, sandbox, { timeout: 1000, filename: "school-config.js" });
+    const runtimeSource = read("master-package/runtime/school-config-runtime.js");
+    if (!runtimeSource) throw new Error("missing master-package/runtime/school-config-runtime.js");
+    vm.runInNewContext(runtimeSource, sandbox, { timeout: 1000, filename: "school-config-runtime.js" });
+    const api = sandbox.DASTYAR_SCHOOL_CONFIG_API;
+    const result = api.validate(sandbox.DASTYAR_SCHOOL_CONFIG);
+    add("school config passes runtime validation", result.valid,
+      result.valid ? "school identity, backend, storage namespace and PWA fields are valid" : result.errors.join("; "));
+  } catch (error) {
+    add("school config passes runtime validation", false, error.message || String(error));
+  }
+}
 
 if (app) {
   add("main app loads school config before application code",
@@ -77,7 +95,7 @@ if (parents) {
 }
 if (worker) {
   add("service worker has a school-specific cache namespace",
-    /DASTYAR_SCHOOL_CONFIG|schoolNamespace|schoolId/.test(worker),
+    /importScripts\\(.*school-config\\.js/.test(worker) && /DASTYAR_SCHOOL_CONFIG|schoolNamespace|schoolId/.test(worker),
     "cache name and deletion filter must be scoped to one immutable school ID");
   add("service worker does not delete all dastyar-shell caches",
     !/key\.indexOf\(['"]dastyar-shell-['"]\)\s*===\s*0/.test(worker),
