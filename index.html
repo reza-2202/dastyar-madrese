@@ -1386,7 +1386,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="page on" id="page-dashboard">
 <div class="card no-print" id="dastyar-manager-backup-card" style="display:none;border:1px solid #bfdbfe;background:#f8fbff">
  <div class="ct">🛟 پشتیبان اطلاعات این دستگاه</div>
- <p style="font-size:.82rem;line-height:1.9;color:#475569;margin:4px 0 10px">تهیه نسخه پشتیبان از اطلاعات ذخیره‌شده روی همین دستگاه، حافظه محلی و صف همگام‌سازی. این عملیات هیچ درخواستی به سرور ارسال نمی‌کند.</p>
+ <p style="font-size:.82rem;line-height:1.9;color:#475569;margin:4px 0 10px">در آماده‌سازی نخست، آرشیو کامل مدرسه با اتصال سرور و دریافت صفحه‌بندی‌شده ذخیره می‌شود؛ خروجی‌های بعدی از حافظه محلی مدیر ساخته می‌شوند. صف همگام‌سازی نیز حفظ می‌شود.</p>
  <button type="button" class="btn btn-p btn-sm" onclick="dastyarExportFullBackup()">⬇️ دریافت پشتیبان کامل اطلاعات محلی</button>
  <button type="button" class="btn btn-o btn-sm" onclick="document.getElementById('dastyar-manager-restore-file').click()">♻️ بازیابی از فایل پشتیبان</button>
  <input id="dastyar-manager-restore-file" type="file" accept=".json,application/json" style="display:none" onchange="dastyarImportFullBackup(this)">
@@ -19656,6 +19656,17 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   }catch(e){status('پشتیبان کامل ساخته نشد: '+(e&&e.message||e)+' اطلاعات محلی فعلی دست‌نخورده باقی مانده‌اند.',true);}
   finally{if(btn)btn.disabled=false;}
  };
+ // Any incoming Realtime change invalidates the coverage timestamp. The next online
+ // backup refreshes all tables once; offline export is allowed only from a still-valid archive.
+ var realtimeQueue=window.queueDastyarDashboardRealtimeRefresh;
+ if(typeof realtimeQueue==='function'&&!realtimeQueue.__dastyarBackupManifestHook){
+  var wrappedRealtimeQueue=function(table,payload){
+   try{localStorage.removeItem(MANIFEST_KEY);}catch(e){}
+   return realtimeQueue.apply(this,arguments);
+  };
+  wrappedRealtimeQueue.__dastyarBackupManifestHook=true;
+  window.queueDastyarDashboardRealtimeRefresh=wrappedRealtimeQueue;
+ }
  window.__dastyarManagerBackupPrepare=prepare;
 })();
 </script>
