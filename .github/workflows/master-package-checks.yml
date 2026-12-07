@@ -6,14 +6,29 @@ on:
   pull_request:
     branches:
       - master-package-work
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: master-package-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout working branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - run: node --check master-package/tools/generate-deployment-metadata.mjs
-      - run: node --check master-package/tools/master-preflight.mjs
-      - run: node --test master-package/tests/*.test.mjs
+          node-version: "22"
+      - name: Check deployment metadata generator syntax
+        run: node --check master-package/tools/generate-deployment-metadata.mjs
+      - name: Check preflight tool syntax
+        run: node --check master-package/tools/master-preflight.mjs
+      - name: Run regression tests
+        run: node --test master-package/tests/*.test.mjs
