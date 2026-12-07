@@ -67,7 +67,8 @@ create table if not exists dastyar_control.subscriptions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (current_period_end is null or current_period_start is null or current_period_end > current_period_start),
-  check (grace_until is null or current_period_end is null or grace_until >= current_period_end)
+  check (grace_until is null or current_period_end is null or grace_until >= current_period_end),
+  unique (tenant_id, id)
 );
 create index if not exists subscriptions_tenant_status_idx
   on dastyar_control.subscriptions(tenant_id, status, current_period_end);
@@ -147,7 +148,8 @@ create table if not exists dastyar_control.backup_jobs (
   error_code text,
   retention_until timestamptz,
   created_at timestamptz not null default now(),
-  check (completed_at is null or started_at is null or completed_at >= started_at)
+  check (completed_at is null or started_at is null or completed_at >= started_at),
+  unique (tenant_id, id)
 );
 create index if not exists backup_jobs_tenant_recent_idx
   on dastyar_control.backup_jobs(tenant_id, requested_at desc);
@@ -155,7 +157,7 @@ create index if not exists backup_jobs_tenant_recent_idx
 create table if not exists dastyar_control.restore_events (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references dastyar_control.tenants(id) on delete restrict,
-  backup_job_id uuid not null references dastyar_control.backup_jobs(id) on delete restrict,
+  backup_job_id uuid not null,
   target_node_id uuid references dastyar_control.server_nodes(id) on delete set null,
   state text not null default 'requested'
     check (state in ('requested', 'approved', 'running', 'succeeded', 'failed', 'rolled_back')),
@@ -165,7 +167,10 @@ create table if not exists dastyar_control.restore_events (
   completed_at timestamptz,
   measured_rpo_seconds integer check (measured_rpo_seconds is null or measured_rpo_seconds >= 0),
   measured_rto_seconds integer check (measured_rto_seconds is null or measured_rto_seconds >= 0),
-  notes text
+  notes text,
+  constraint restore_backup_same_tenant_fk
+    foreign key (tenant_id, backup_job_id)
+    references dastyar_control.backup_jobs(tenant_id, id) on delete restrict
 );
 create index if not exists restore_events_tenant_recent_idx
   on dastyar_control.restore_events(tenant_id, requested_at desc);
@@ -175,20 +180,24 @@ create table if not exists dastyar_control.billing_events (
   provider_key text not null,
   provider_event_ref text not null,
   tenant_id uuid references dastyar_control.tenants(id) on delete restrict,
-  subscription_id uuid references dastyar_control.subscriptions(id) on delete restrict,
+  subscription_id uuid,
   event_type text not null,
   payload_sha256 text check (payload_sha256 is null or payload_sha256 ~ '^[a-f0-9]{64}$'),
   received_at timestamptz not null default now(),
   processed_at timestamptz,
   processing_state text not null default 'pending'
     check (processing_state in ('pending', 'processed', 'ignored', 'failed')),
-  unique (provider_key, provider_event_ref)
+  unique (provider_key, provider_event_ref),
+  check (subscription_id is null or tenant_id is not null),
+  constraint billing_event_subscription_same_tenant_fk
+    foreign key (tenant_id, subscription_id)
+    references dastyar_control.subscriptions(tenant_id, id) on delete restrict
 );
 
 create table if not exists dastyar_control.billing_invoices (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references dastyar_control.tenants(id) on delete restrict,
-  subscription_id uuid references dastyar_control.subscriptions(id) on delete restrict,
+  subscription_id uuid,
   provider_key text not null,
   provider_invoice_ref text not null,
   invoice_status text not null
@@ -203,13 +212,17 @@ create table if not exists dastyar_control.billing_invoices (
   paid_at timestamptz,
   created_at timestamptz not null default now(),
   unique (provider_key, provider_invoice_ref),
-  check (period_end is null or period_start is null or period_end > period_start)
+  check (subscription_id is null or tenant_id is not null),
+  check (period_end is null or period_start is null or period_end > period_start),
+  constraint invoice_subscription_same_tenant_fk
+    foreign key (tenant_id, subscription_id)
+    references dastyar_control.subscriptions(tenant_id, id) on delete restrict
 );
 
 create table if not exists dastyar_control.subscription_status_history (
   id bigint generated always as identity primary key,
   tenant_id uuid not null references dastyar_control.tenants(id) on delete restrict,
-  subscription_id uuid not null references dastyar_control.subscriptions(id) on delete restrict,
+  subscription_id uuid not null,
   from_status text,
   to_status text not null
     check (to_status in ('trial', 'active', 'past_due', 'grace', 'suspended', 'cancelled', 'expired')),
@@ -219,7 +232,10 @@ create table if not exists dastyar_control.subscription_status_history (
   actor_ref text,
   occurred_at timestamptz not null default now(),
   metadata jsonb not null default '{}'::jsonb
-    check (jsonb_typeof(metadata) = 'object')
+    check (jsonb_typeof(metadata) = 'object'),
+  constraint subscription_history_same_tenant_fk
+    foreign key (tenant_id, subscription_id)
+    references dastyar_control.subscriptions(tenant_id, id) on delete restrict
 );
 
 create table if not exists dastyar_control.audit_events (
