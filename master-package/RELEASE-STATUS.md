@@ -274,3 +274,20 @@ Latest verification:
 - A static scan of the ZIP found no school-one production Supabase endpoint/key and no school-one branding in `index.html` or `parents.html`. References to server-side environment variable names such as `SUPABASE_SERVICE_ROLE_KEY` are intentional in Edge Function source; no actual secret values are included.
 - The CI package job generated a synthetic dedicated-school configuration and ran the fail-closed preflight before packaging.
 - The ZIP remains a **development transfer snapshot, not a production-ready install**. A green JavaScript regression suite does not replace fresh-database installation, security review, browser E2E, or tenant-isolation verification.
+
+
+## Verified incremental checkpoint — 2026-12-08
+
+- Working branch commit: `ee323b5dc9a0c48d0709a3f7d57395e2eb952169` (follow-up documentation/test commits may advance the branch).
+- GitHub Actions regression workflow run **47918511056** completed its test step successfully: **46/46 tests passed**.
+- GitHub Actions transfer workflow run **47918510994** completed successfully. It reran the regression suite, generated a synthetic dedicated-school configuration, passed the fail-closed preflight gate, assembled the explicit allow-list and uploaded a transfer snapshot.
+- The synthetic provisioning test verifies that a fresh dedicated-school config and deployment metadata can be generated, that preflight passes, and that service-role/secret credentials are rejected before browser config is written.
+- The preflight is a static source/config gate. It does not certify database installation, auth, tenant isolation, browser workflows, backup/restore or production readiness.
+
+### Still not complete / not certified
+
+- No disposable Supabase project has been provisioned or migrated; the live school-one project remains untouched.
+- The provider adapter has not replaced every legacy Supabase call path.
+- Shared and hybrid tenant isolation, secure first-admin setup, authentication hardening, CORS/RLS/Storage/Realtime/Edge Function security and cross-tenant denial tests remain incomplete.
+- Browser E2E coverage, real two-school same-origin cache/PWA isolation, backup/restore drill, school-year rollover, and fresh-account installation have not been completed.
+- The transfer artifact is a development handoff snapshot only. Do not deploy it to a live school.
