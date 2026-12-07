@@ -134,7 +134,7 @@ test('parent portal branding is school-config driven', () => {
 });
 
 test('main and parent pages do not retain school-one branding or deployment identifiers', () => {
-  for (const text of ['دبستان شهید فتح‌الله فلاح‌پور','سید حسین نورایی انور','مدرسه شهید فتح الله فلاح‌پور','پژمان سامانی‌پور','reza-2202.github.io/dastyar-madrese','ulaxykeiusmihfvuxnxy.supabase.co']) {
+  for (const text of ['دبستان شهید فتح‌الله فلاح‌پور','سید حسین نورایی انور','مدرسه شهید فتح الله فلاح‌پور','مدرسه شهید فتح الله فلاح پور','پژمان سامانی‌پور','reza-2202.github.io/dastyar-madrese','ulaxykeiusmihfvuxnxy.supabase.co']) {
     assert.doesNotMatch(app + parents, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
 });
