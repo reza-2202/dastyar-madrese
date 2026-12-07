@@ -392,3 +392,15 @@ The PostgreSQL baseline test uses minimal mock `auth` and `storage` schemas only
 - Artifact ID: `16104288891`; ZIP: `Dastyar-Master-Transfer-2026-12-08-r14.zip`; **57 files**; all 55 tests passed again after download; ZIP and internal checksum verification passed; SHA-256 `a5f14470e7ea0ebb4fba7f3d4ea108619596ab904e844bc8aae63c560e634a62`.
 
 This is still not a fresh Supabase project installation or a production security certification. The school schema smoke test uses minimal mock platform schemas; real Supabase Auth/Storage/Realtime/Edge Function behavior, security policy review, tenant isolation, browser E2E and disaster recovery remain open.
+
+
+## Latest verified transfer snapshot — 2026-12-08 (r15)
+
+- Source branch: `master-package-work`; source commit: `3dbaef5c7d8f3cd5027edd6708cc1276a8101a5d`.
+- Regression workflow **47925893029** completed successfully. Transfer workflow **47925897505** completed successfully; all package steps passed, including the complete regression suite, disposable PostgreSQL 16 smoke tests for the control-plane and school baseline, synthetic configuration/preflight, allow-list assembly, secret/production-identifier scan and artifact upload.
+- Artifact ID: `16107341616`; ZIP: `Dastyar-Master-Transfer-2026-12-08-r15.zip`; **58 files**; archive integrity passed; SHA-256: `82ff35cbc63f419e9b89a321ae7b1bcbbe554c84a8a012b9a14f8cbe448c4169`.
+- The school baseline smoke test is against minimal PostgreSQL platform stubs, not a real Supabase project. Successful schema installation is not security approval.
+
+### Still open — do not represent this snapshot as a finished product
+
+The executable school data-plane tenant isolation and cross-tenant denial policies, secure replacement for the legacy plaintext `sa_users.password` authentication, trusted first-admin/teacher provisioning, full migration of remaining direct backend calls, Supabase Auth/Storage/Realtime/Edge Function validation, real browser/PWA/offline acceptance, backup/restore and year-rollover drills, and fresh-account installation have not been completed or certified. Shared and hybrid modes remain blocked by fail-closed preflight. No live school-one branch or Supabase project was changed.
