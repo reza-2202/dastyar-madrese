@@ -19,7 +19,7 @@ function validConfig() {
   return {
     schemaVersion: 1,
     school: { id: 'school-demo-001', displayName: 'مدرسه آزمایشی', principalDisplayName: '', academicYear: '1405-1406' },
-    deployment: { origin: 'https://demo.github.io', basePath: '/school-demo/' },
+    deployment: { mode: 'dedicated', origin: 'https://demo.github.io', basePath: '/school-demo/' },
     backend: { provider: 'supabase', supabaseUrl: 'https://demo-project.supabase.co', publishableKey: 'sb_publishable_demo_key_1234567890' },
     storage: { namespace: 'school-demo-001', preserveLegacyNames: false },
     pwa: { name: 'دستیار مدرسه', shortName: 'دستیار', description: 'سامانه آموزشی آزمایشی', themeColor: '#1565C0' }
@@ -139,4 +139,19 @@ test('activate rejects a config for another origin or base path', () => {
   const wrongPath = vm.createContext({ URL, DASTYAR_SCHOOL_CONFIG: config, location: { origin: 'https://demo.github.io', pathname: '/another-school/' } });
   vm.runInContext(runtimeSource, wrongPath);
   assert.throws(() => wrongPath.DASTYAR_SCHOOL_CONFIG_API.activate(), /outside the configured school deployment base path/);
+});
+
+
+test('accepts each supported deployment mode and rejects unknown modes', () => {
+  for (const mode of ['dedicated', 'shared', 'hybrid']) {
+    const config = validConfig();
+    config.deployment.mode = mode;
+    const result = loadApi(config).validate(config);
+    assert.equal(result.valid, true, mode + ': ' + result.errors.join('\\n'));
+  }
+  const invalid = validConfig();
+  invalid.deployment.mode = 'multi-writer';
+  const result = loadApi(invalid).validate(invalid);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(x => x.includes('deployment.mode')));
 });
