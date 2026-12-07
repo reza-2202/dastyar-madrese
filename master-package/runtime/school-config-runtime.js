@@ -212,7 +212,7 @@
       throw new Error('Browser Web Storage API is incomplete; refusing unsafe namespace activation');
     }
     proto.getItem = function (name) { return get.call(this, scopedName(name, prefix)); };
-    proto.setItem = function (name, value) { return set.call(this, scopedName(name, prefix)); };
+    proto.setItem = function (name, value) { return set.call(this, scopedName(name, prefix), value); };
     proto.removeItem = function (name) { return remove.call(this, scopedName(name, prefix)); };
     proto.key = function (index) {
       var count = 0;
