@@ -55,6 +55,16 @@ test('deployment metadata generator is present and derives URLs from school conf
   assert.match(generator, /version\.json/);
 });
 
+test('school config generator validates public environment and writes no service-role value', () => {
+  const generator = fs.readFileSync(new URL('../tools/generate-school-config.mjs', import.meta.url), 'utf8');
+  assert.match(generator, /DASTYAR_DEPLOYMENT_MODE/);
+  assert.match(generator, /DASTYAR_SCHOOL_ID/);
+  assert.match(generator, /DASTYAR_SCHOOL_CONFIG_API\.validate/);
+  assert.match(generator, /SUPABASE_PUBLISHABLE_KEY/);
+  assert.doesNotMatch(generator, /process\.env\.SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(generator, /--force/);
+});
+
 test('school config example is valid JavaScript and exposes config to window or worker globals', () => {
   const source = fs.readFileSync(new URL('../config/school-config.example.js', import.meta.url), 'utf8');
   const sandbox = {};
