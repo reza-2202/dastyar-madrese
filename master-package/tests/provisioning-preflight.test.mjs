@@ -86,3 +86,28 @@ test('school provisioning rejects a service-role or secret key before writing br
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test('shared and hybrid configurations are generated but blocked by the fail-closed tenant release gate', () => {
+  for (const mode of ['shared', 'hybrid']) {
+    const dir = fixture();
+    try {
+      const generated = run('master-package/tools/generate-school-config.mjs', dir, {
+        ...validEnv,
+        DASTYAR_SCHOOL_ID: `school-${mode}-demo`,
+        DASTYAR_DEPLOYMENT_MODE: mode
+      });
+      assert.equal(generated.status, 0, generated.stderr || generated.stdout);
+      const metadata = run('master-package/tools/generate-deployment-metadata.mjs', dir);
+      assert.equal(metadata.status, 0, metadata.stderr || metadata.stdout);
+      const preflight = run('master-package/tools/master-preflight.mjs', dir);
+      assert.notEqual(preflight.status, 0, `${mode} must remain blocked until tenant isolation is certified`);
+      assert.match(preflight.stdout, /shared\/hybrid tenant isolation release gate/);
+      assert.match(preflight.stdout, /BLOCKED by design/);
+      const config = fs.readFileSync(path.join(dir, 'school-config.js'), 'utf8');
+      assert.match(config, new RegExp(`school-${mode}-demo`));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
