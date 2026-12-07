@@ -19552,9 +19552,11 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
     }
     for(var k=0;k<data.databases.length;k++)await restoreDatabase(data.databases[k]);
    }else{
-    var db=await openDB(MAIN_DB,3),names=Array.from(db.objectStoreNames),source=data.indexedDB;
-    names.forEach(function(n){if(source[n]!==undefined&&!Array.isArray(source[n]))fail('ساختار مخزن '+n+' معتبر نیست.');});
-    await new Promise(function(resolve,reject){var tx=db.transaction(names,'readwrite');names.forEach(function(n){var st=tx.objectStore(n);st.clear();(Array.isArray(source[n])?source[n]:[]).forEach(function(row){st.put(row);});});tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error||new Error('بازیابی پایگاه‌داده محلی ناموفق بود.'));};tx.onabort=function(){reject(tx.error||new Error('تراکنش بازیابی لغو شد.'));};});db.close();
+    var db=await openDB(MAIN_DB,3),source=data.indexedDB;
+    var names=Array.from(db.objectStoreNames).filter(function(n){return Array.isArray(source[n]);});
+    Object.keys(source).forEach(function(n){if(db.objectStoreNames.contains(n)&&source[n]!==undefined&&!Array.isArray(source[n]))fail('ساختار مخزن '+n+' معتبر نیست.');});
+    if(!names.length)fail('هیچ مخزن سازگار برای بازیابی در فایل قدیمی پیدا نشد.');
+    await new Promise(function(resolve,reject){var tx=db.transaction(names,'readwrite');names.forEach(function(n){var st=tx.objectStore(n);st.clear();source[n].forEach(function(row){st.put(clean(row));});});tx.oncomplete=resolve;tx.onerror=function(){reject(tx.error||new Error('بازیابی پایگاه‌داده محلی ناموفق بود.'));};tx.onabort=function(){reject(tx.error||new Error('تراکنش بازیابی لغو شد.'));};});db.close();
    }
    var saved=data.localStorage||{};
    Object.keys(saved).forEach(function(key){if(key.indexOf('dastyar_')===0&&!SECRET_KEY.test(key)){var value=saved[key];localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value));}});
