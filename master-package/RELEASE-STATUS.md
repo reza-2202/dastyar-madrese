@@ -95,3 +95,34 @@ This is a provider boundary building block, not yet a completed migration of eve
 - Ran the provider-runtime regression suite in the same isolated environment: **7/7 passed**.
 - The tests cover the Supabase SDK client factory, REST query handling, Storage and Edge Function endpoint prefixes, caller bearer-token preservation, invalid/traversal paths, unknown providers and custom adapter registration.
 - GitHub Actions run/status data was not returned for the latest branch commits, so CI is still marked **unverified**. The local test result must not be represented as a successful GitHub Actions run.
+
+
+## Re-audit snapshot — 2026-12-07 23:53 (working branch)
+
+A fresh read-only scan of the current branch source measured:
+- `index.html`: 1,816,309 characters / 19,499 lines.
+- Direct `fetch(` occurrences in `index.html`: 39. This includes application API traffic and unrelated file/data-URL fetches; it is not a count of 39 Supabase requests.
+- Literal Supabase REST path fragments in `index.html`: 7; Storage path fragments: 4; Edge Function path fragments: 4.
+- The school-one Supabase hostname appears zero times in both `index.html` and `parents.html`.
+- `parents.html` has zero direct `fetch(` calls in this scan; it still has to be functionally browser-tested.
+- `index.html` has 246 textual `localStorage.` references and 10 `indexedDB.open(` occurrences. These counts do not prove every key/database is correctly tenant-namespaced.
+- `sw.js` still contains one `dastyar-shell-` cache-prefix occurrence; its exact activation/deletion logic must be verified against two same-origin school deployments.
+
+Interpretation:
+- The backend-provider runtime is still a partial boundary. The 39 fetch call sites need classification and migration one by one; generic fetches for data URLs, version metadata, document blobs and external media should not be blindly routed through the backend adapter.
+- Zero production-host literals in the two HTML entry points is a useful result, not proof of provider portability or tenant isolation.
+- Shared/hybrid deployment remains blocked until server-verified tenant identity and isolation are implemented for every school table, storage object, RPC/function, realtime channel and offline queue.
+
+Repository state:
+- The working branch exists and remains separate from `main`.
+- GitHub compare currently reports `master-package-work` as diverged from `main` (135 commits ahead, 4 behind; merge base `f5866d17abd008e2d3f7f5160859c8a4c5f64a9c`). Do not force-push or blindly merge/rebase. Review the four newer main commits and preserve the working branch before any synchronization.
+- No push-triggered workflow run was returned for commit `e55a3f919f74a9c3cd2d8c202b2a804afc149ea7`; CI status for that commit remains unverified.
+
+Next engineering sequence:
+1. Map all 39 fetch call sites into backend traffic vs generic resource traffic; route only backend REST/Storage/Functions calls through the adapter.
+2. Finish auth/session, RLS and tenant isolation with server-derived tenant identity; no browser-supplied tenant ID may authorize access.
+3. Replace static school roster/identity assumptions while preserving manager bulk-import workflows.
+4. Isolate service-worker cache deletion, IndexedDB databases, localStorage keys and pending sync queues per immutable school ID.
+5. Install the schema and migrations in a disposable Supabase project; run advisors and cross-tenant negative tests.
+6. Run browser E2E for manager, teacher, parent, offline sync, print, PWA install, backup/restore and academic-year rollover.
+7. Reconcile branch divergence safely, obtain green CI, build an explicit allow-list ZIP and scan its contents before calling it a final handoff.
