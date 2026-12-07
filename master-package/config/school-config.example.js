@@ -11,6 +11,7 @@ root.DASTYAR_SCHOOL_CONFIG = Object.freeze({
     academicYear: "1405-1406"
   },
   deployment: {
+    mode: "dedicated",
     origin: "https://YOUR-OWNER.github.io",
     basePath: "/YOUR-REPOSITORY/"
   },
