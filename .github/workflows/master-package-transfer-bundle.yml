@@ -66,8 +66,16 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_preflight_only_12345678901234567890
         run: |
           set -euo pipefail
-          trap 'rm -f school-config.js' EXIT
+          cp manifest.webmanifest "$RUNNER_TEMP/manifest.webmanifest.original"
+          cp version.json "$RUNNER_TEMP/version.json.original"
+          cleanup() {
+            cp "$RUNNER_TEMP/manifest.webmanifest.original" manifest.webmanifest
+            cp "$RUNNER_TEMP/version.json.original" version.json
+            rm -f school-config.js
+          }
+          trap cleanup EXIT
           node master-package/tools/generate-school-config.mjs
+          node master-package/tools/generate-deployment-metadata.mjs
           node master-package/tools/master-preflight.mjs
 
       - name: Assemble explicit transfer allow-list
