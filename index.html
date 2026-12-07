@@ -19479,7 +19479,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   if(listed.names.indexOf(MAIN_DB)<0)listed.names.unshift(MAIN_DB);
   for(var i=0;i<listed.names.length;i++)dbs.push(await exportDatabase(listed.names[i]));
   var local={};
-  for(var j=0;j<localStorage.length;j++){var key=localStorage.key(j);if(key&&key.indexOf('dastyar_')===0&&!SECRET_KEY.test(key)){var raw=localStorage.getItem(key);try{local[key]=JSON.parse(raw);}catch(e){local[key]=raw;}}}
+  for(var j=0;j<localStorage.length;j++){var key=localStorage.key(j);if(key&&key.indexOf('dastyar_')===0&&!SECRET_KEY.test(key)){var raw=localStorage.getItem(key);try{local[key]=clean(JSON.parse(raw));}catch(e){local[key]=raw;}}}
   var snapshot=null;try{if(typeof cache!=='undefined'&&cache)snapshot=clean(JSON.parse(JSON.stringify(cache)));}catch(e){}
   return {format:'dastyar-school-full-backup',schemaVersion:3,createdAt:new Date().toISOString(),source:{deviceLocalOnly:true,databaseEnumerationComplete:listed.complete,databases:dbs.map(function(d){return d.name;}),excludedSecrets:true},databases:dbs,localStorage:local,appSnapshot:snapshot,limitations:listed.complete?[]:['این مرورگر امکان فهرست‌کردن همه پایگاه‌های IndexedDB را ندارد؛ فقط پایگاه اصلی در فایل قرار گرفت.','اطلاعات ورود، رمزها و توکن‌ها عمداً صادر نمی‌شوند.']};
  }
