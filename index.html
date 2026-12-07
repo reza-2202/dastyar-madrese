@@ -19797,7 +19797,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   var sources=selected.map(function(id){return allClasses().find(function(c){return String(c.id)===id;});}).filter(Boolean);
   if(sources.length!==selected.length){status('یکی از کلاس‌های انتخابی دیگر در حافظه موجود نیست؛ فهرست را تازه کنید.',true);return;}
   var plans=[],students=Array.isArray(cache.students)?cache.students:[];
-  for(var i=0;i<sources.length;i++){
+  try{for(var i=0;i<sources.length;i++){
    var c=sources[i],grade=classGrade(c),next=GRADE_NEXT[grade],section=classSection(c);
    if(!next){status('پایه یکی از کلاس‌ها قابل تشخیص نیست: '+(c.label||c.id),true);return;}
    var label=(next==='فارغ‌التحصیلان'?'فارغ‌التحصیلان':next)+(section?' '+section:'')+' — سال تحصیلی '+dst.replace(/-/g,'–');
@@ -19808,7 +19808,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    var serverCount=Array.isArray(serverRows&&serverRows.data)?serverRows.data.length:0;
    if(serverCount!==list.length)throw new Error('تعداد دانش‌آموزان کلاس '+(c.label||c.id)+' در حافظه محلی ('+list.length+') با سرور ('+serverCount+') برابر نیست. ابتدا فهرست را با اتصال سالم تازه‌سازی کنید؛ هیچ تغییری انجام نشد.');
    plans.push({source:c,target:{id:makeId(),label:label,grade:next,section:section,teacher_name:c.teacher_name||'',teacher_user:c.teacher_user||''},students:list});
-  }
+  }}catch(preflightError){status('بررسی پیش از انتقال ناموفق بود: '+(preflightError&&preflightError.message||preflightError)+'. هیچ تغییری انجام نشد.',true);return;}
   var total=plans.reduce(function(n,p){return n+p.students.length;},0);
   var summary=plans.map(function(p){return (p.source.label||p.source.id)+' ← '+p.target.label+' ('+p.students.length+' نفر)';}).join('\n');
   if(!confirm('انتقال سال تحصیلی فقط مشخصات دانش‌آموزان را جابه‌جا می‌کند. سوابق آموزشی به همان کلاس قبلی متصل می‌مانند.\n\n'+summary+'\n\nمجموع: '+total+' دانش‌آموز\n\nآیا ادامه می‌دهید؟'))return;
