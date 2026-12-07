@@ -16,6 +16,7 @@ window.DASTYAR_SCHOOL_CONFIG = Object.freeze({
     academicYear: "1405-1406"
   },
   deployment: {
+    mode: "dedicated", // dedicated | shared | hybrid
     origin: "https://OWNER.github.io",
     basePath: "/REPOSITORY/",
     appUrl: "https://OWNER.github.io/REPOSITORY/",
