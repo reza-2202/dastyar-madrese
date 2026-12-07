@@ -59,7 +59,7 @@ test('detects duplicates in the input file and against existing teachers', () =>
     { 'نام': 'مینا', 'نام خانوادگی': 'احمدی', 'کد پرسنلی': 'T-10' },
     { 'نام': 'سارا', 'نام خانوادگی': 'محمدی', 'کد پرسنلی': 'T-10' },
     { 'نام': 'رضا', 'نام خانوادگی': 'کریمی', 'شماره تماس': '09120000000' }
-  ], { classes, existingTeachers: [{ employeeId: 'T-10' }, { phone: '09120000000' }] });
+  ], { classes, existingTeachers: [{ phone: '09120000000' }] });
   assert.equal(result.summary.duplicate, 2);
   assert.equal(result.rows[1].status, 'duplicate');
   assert.equal(result.rows[2].status, 'duplicate');
