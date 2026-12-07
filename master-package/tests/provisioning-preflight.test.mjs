@@ -57,7 +57,7 @@ test('fresh-school provisioning generates config and metadata that pass release 
     assert.equal(metadata.status, 0, metadata.stderr || metadata.stdout);
     const preflight = run('master-package/tools/master-preflight.mjs', dir);
     assert.equal(preflight.status, 0, preflight.stdout + preflight.stderr);
-    assert.match(preflight.stdout, /Result: 29\\/29 checks passed; 0 blocker\(s\)\./);
+    assert.match(preflight.stdout, /Result: 29.29 checks passed; 0 blocker\\(s\\)\\./);
     const config = fs.readFileSync(path.join(dir, 'school-config.js'), 'utf8');
     assert.match(config, /school-demo-001/);
     assert.doesNotMatch(config, /service_role|sb_secret_/i);
