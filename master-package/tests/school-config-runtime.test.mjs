@@ -31,6 +31,17 @@ test('accepts a complete school-specific public configuration', () => {
   assert.equal(result.valid, true, result.errors.join('\n'));
 });
 
+test('getConfig deeply freezes school identity and backend settings after validation', () => {
+  const config = validConfig();
+  const api = loadApi(config);
+  const loaded = api.getConfig();
+  assert.equal(Object.isFrozen(loaded), true);
+  for (const section of ['school', 'deployment', 'backend', 'storage', 'pwa']) {
+    assert.equal(Object.isFrozen(loaded[section]), true, section + ' must be immutable');
+  }
+  assert.equal(loaded.school.id, 'school-demo-001');
+});
+
 test('rejects a school storage namespace that differs from school ID', () => {
   const config = validConfig();
   config.storage.namespace = 'another-school';
