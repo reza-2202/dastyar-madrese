@@ -7915,14 +7915,25 @@ function printAssessmentOverviewStudentDetail(){
  var report=document.getElementById('assessment-overview-student-detail');
  if(!report||!report.querySelector('.monthly-student-assessment-print')){toast('ابتدا گزارش تفصیلی را از نمای کلی باز کنید');return;}
  var win=window.open('','_blank');if(!win){toast('اجازه باز شدن پنجره چاپ را بدهید');return;}
+ // فقط نسخه چاپی: عرض ستون‌ها متعادل می‌شود؛ نمای صفحه و خروجی Word بدون تغییر می‌مانند.
+ var printContent=report.innerHTML.replace(
+  '<colgroup><col style="width:5%"><col style="width:8%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:71%"></colgroup>',
+  '<colgroup><col style="width:6%"><col style="width:12%"><col style="width:10%"><col style="width:12%"><col style="width:10%"><col style="width:12%"><col style="width:38%"></colgroup>'
+ );
  var html='<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش تفصیلی ارزشیابی</title><style>'+
- '@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;color:#111;font-size:9pt}'+
- 'table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 3mm}th,td{border:1px solid #334155;padding:2mm;text-align:right;vertical-align:top;overflow-wrap:anywhere}th{background:#e8eef5}'+
- '.monthly-student-assessment-print{width:100%;border:1px solid #334155;padding:3mm}.monthly-assessment-summary{border:1px solid #64748b;padding:2mm;margin:2mm 0}'+
- '.monthly-assessment-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm}.monthly-assessment-metrics>div{border:1px solid #9aa8b8;padding:2mm;text-align:center}'+
- '.monthly-assessment-heading{text-align:center;border-bottom:1px solid #334155;padding-bottom:3mm;margin-bottom:3mm}.monthly-assessment-photo{max-width:28mm;max-height:28mm;object-fit:cover}'+
+ '@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;color:#111;font-size:8.5pt;line-height:1.4}'+
+ 'table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 2mm}th,td{border:1px solid #334155;padding:1.2mm;text-align:right;vertical-align:top;overflow-wrap:anywhere}th{background:#e8eef5}'+
+ '.monthly-assessment-subject-table{font-size:7.5pt;table-layout:fixed;margin-top:1.5mm}'+
+ '.monthly-assessment-subject-table th,.monthly-assessment-subject-table td{padding:1mm .8mm;line-height:1.35;vertical-align:middle;white-space:normal;word-break:normal;overflow-wrap:normal}'+
+ '.monthly-assessment-subject-table th{text-align:center;font-size:7.2pt;font-weight:bold}'+
+ '.monthly-assessment-subject-table td:first-child,.monthly-assessment-subject-table td:nth-child(3),.monthly-assessment-subject-table td:nth-child(4),.monthly-assessment-subject-table td:nth-child(5),.monthly-assessment-subject-table td:nth-child(6){text-align:center}'+
+ '.monthly-assessment-subject-table td.monthly-assessment-subject-note{vertical-align:top;overflow-wrap:break-word;line-height:1.4}'+
+ '.monthly-assessment-subject-table tr{break-inside:avoid;page-break-inside:avoid}'+
+ '.monthly-student-assessment-print{width:100%;border:1px solid #334155;padding:2mm}.monthly-assessment-summary{border:1px solid #64748b;padding:1.5mm;margin:1.5mm 0}'+
+ '.monthly-assessment-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5mm}.monthly-assessment-metrics>div{border:1px solid #9aa8b8;padding:1.5mm;text-align:center}'+
+ '.monthly-assessment-heading{text-align:center;border-bottom:1px solid #334155;padding-bottom:2mm;margin-bottom:2mm}.monthly-assessment-photo{max-width:25mm;max-height:25mm;object-fit:cover}'+
  '@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}'+
- '</style></head><body>'+report.innerHTML+'</body></html>';
+ '</style></head><body>'+printContent+'</body></html>';
  win.document.open();win.document.write(html);win.document.close();win.onload=function(){win.focus();win.print();};
 }
 function exportAssessmentOverviewStudentDetailWord(){
