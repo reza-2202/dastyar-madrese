@@ -6,15 +6,20 @@
  */
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { URL } from 'node:url';
 
 const configPath = 'school-config.js';
 if (!fs.existsSync(configPath)) throw new Error('Missing generated school-config.js');
-const sandbox = {};
+const sandbox = { URL };
 vm.runInNewContext(fs.readFileSync(configPath, 'utf8'), sandbox, { timeout: 1000, filename: configPath });
+const runtimePath = 'master-package/runtime/school-config-runtime.js';
+vm.runInNewContext(fs.readFileSync(runtimePath, 'utf8'), sandbox, { timeout: 1000, filename: runtimePath });
 const config = sandbox.DASTYAR_SCHOOL_CONFIG;
-if (!config || !config.school || !config.deployment || !config.pwa) {
-  throw new Error('school-config.js did not expose a complete DASTYAR_SCHOOL_CONFIG');
+if (!config || !sandbox.DASTYAR_SCHOOL_CONFIG_API) {
+  throw new Error('school-config.js or the validation runtime is missing');
 }
+const validation = sandbox.DASTYAR_SCHOOL_CONFIG_API.validate(config);
+if (!validation.valid) throw new Error('Invalid school config: ' + validation.errors.join('; '));
 const baseUrl = new URL(config.deployment.basePath, config.deployment.origin).href;
 const asset = name => new URL(name, baseUrl).href;
 const manifest = {

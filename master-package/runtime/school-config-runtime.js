@@ -240,6 +240,13 @@
   }
   function activate() {
     var config = getConfig();
+    var location = root.location;
+    if (location && location.origin && location.origin !== config.deployment.origin) {
+      throw new Error('Dastyar deployment origin does not match the generated school configuration');
+    }
+    if (location && location.pathname && location.pathname.indexOf(config.deployment.basePath) !== 0) {
+      throw new Error('Dastyar page is outside the configured school deployment base path');
+    }
     var prefix = storagePrefix(config);
     if (installedNamespace && installedNamespace !== prefix) {
       throw new Error('Dastyar storage namespace cannot change during this page lifetime');

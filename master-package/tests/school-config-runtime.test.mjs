@@ -130,3 +130,13 @@ test('rejects markup in school branding fields', () => {
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(x => x.includes('plain text without markup')));
 });
+
+test('activate rejects a config for another origin or base path', () => {
+  const config = validConfig();
+  const wrongOrigin = vm.createContext({ URL, DASTYAR_SCHOOL_CONFIG: config, location: { origin: 'https://other.example', pathname: '/school-demo/' } });
+  vm.runInContext(runtimeSource, wrongOrigin);
+  assert.throws(() => wrongOrigin.DASTYAR_SCHOOL_CONFIG_API.activate(), /origin does not match/);
+  const wrongPath = vm.createContext({ URL, DASTYAR_SCHOOL_CONFIG: config, location: { origin: 'https://demo.github.io', pathname: '/another-school/' } });
+  vm.runInContext(runtimeSource, wrongPath);
+  assert.throws(() => wrongPath.DASTYAR_SCHOOL_CONFIG_API.activate(), /outside the configured school deployment base path/);
+});
