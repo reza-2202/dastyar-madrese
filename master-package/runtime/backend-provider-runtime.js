@@ -9,12 +9,19 @@
 
   function normalizePath(path) {
     var value = String(path || '').trim();
-    if (!value || /^https?:\/\//i.test(value) || value.indexOf('\\') >= 0) {
+    if (!value || /^https?:\/\//i.test(value) || value.indexOf('\\\\') >= 0) {
       throw new Error('Backend REST path must be a non-empty relative path');
     }
     value = value.replace(/^\/+/, '');
-    if (value.split(/[/?#]/).indexOf('..') >= 0) {
-      throw new Error('Backend REST path cannot traverse parent paths');
+    var pathname = value.split(/[?#]/, 1)[0];
+    var segments = pathname.split('/');
+    for (var i = 0; i < segments.length; i += 1) {
+      var decoded;
+      try { decoded = decodeURIComponent(segments[i]); }
+      catch (_) { throw new Error('Backend REST path contains invalid percent encoding'); }
+      if (decoded === '.' || decoded === '..' || decoded.indexOf('/') >= 0 || decoded.indexOf('\\\\') >= 0) {
+        throw new Error('Backend REST path cannot traverse parent paths');
+      }
     }
     return value;
   }
