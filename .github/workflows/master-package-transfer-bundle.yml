@@ -1,0 +1,81 @@
+name: Build master product transfer bundle
+
+on:
+  push:
+    branches:
+      - master-package-work
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: master-product-transfer-bundle
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout isolated working branch
+        uses: actions/checkout@v4
+        with:
+          ref: master-package-work
+
+      - name: Verify source package preconditions
+        run: |
+          test -f index.html
+          test -f parents.html
+          test -f sw.js
+          test -f manifest.webmanifest
+          test -f master-package/README.md
+          test -f master-package/RELEASE-STATUS.md
+          test -f master-package/database/schema-baseline.sql
+          test -f master-package/database/control-plane-schema.sql
+          test -f master-package/runtime/school-config-runtime.js
+
+      - name: Assemble explicit transfer allow-list
+        run: |
+          set -euo pipefail
+          OUT="dist/master-school-transfer"
+          mkdir -p "$OUT"
+          for file in index.html parents.html sw.js manifest.webmanifest version.json icon-192.png icon-512.png apple-touch-icon.png; do
+            if [ -f "$file" ]; then
+              cp "$file" "$OUT/"
+            fi
+          done
+          cp -R master-package "$OUT/"
+          if [ -d supabase/functions ]; then
+            mkdir -p "$OUT/supabase"
+            cp -R supabase/functions "$OUT/supabase/"
+          fi
+          if [ -f supabase/config.toml ]; then
+            mkdir -p "$OUT/supabase"
+            cp supabase/config.toml "$OUT/supabase/"
+          fi
+          mkdir -p "$OUT/.github/workflows"
+          cp .github/workflows/master-package-checks.yml "$OUT/.github/workflows/"
+          cat > "$OUT/TRANSFER-BUNDLE-STATUS.txt" <<'EOF'
+          MASTER-SCHOOL-FULL-PRODUCT-2026
+          DEVELOPMENT TRANSFER SNAPSHOT — NOT A PRODUCTION RELEASE
+
+          This bundle is an intermediate source/handoff snapshot from master-package-work.
+          It is NOT yet an install-ready or production-ready product.
+          Do not deploy it to a real school or apply SQL to the live school-one Supabase project.
+          A disposable Supabase project, full tenant-isolation implementation, security review,
+          browser regression tests, restore drill, and final artifact scan are still required.
+          school-config.js and all secrets must be created only in the target environment.
+          This bundle intentionally excludes .git, backups, real school data, and secret files.
+          EOF
+          find "$OUT" -type f -print0 | sort -z | xargs -0 sha256sum > "$OUT/SHA256SUMS.txt"
+          cd dist
+          zip -qr master-school-transfer-snapshot.zip master-school-transfer
+
+      - name: Upload transfer snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-school-transfer-snapshot
+          path: dist/master-school-transfer-snapshot.zip
+          if-no-files-found: error
+          retention-days: 14
