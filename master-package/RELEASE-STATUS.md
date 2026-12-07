@@ -412,3 +412,19 @@ The executable school data-plane tenant isolation and cross-tenant denial polici
 - The importer now keeps the default class selector empty, accepts an explicitly named class in each row, and otherwise requires the manager to deliberately choose the default class. It no longer falls back to the first class by array order.
 - Added regression coverage in `master-package/tests/bulk-import-class-safety.test.mjs`.
 - This is a targeted import-safety fix only; it does not complete multi-class teacher assignment, secure account provisioning, or the end-to-end onboarding wizard.
+
+
+## پیشرفت جدید — پیش‌نمایش امن ورود گروهی معلمان
+
+- هستهٔ مستقل `runtime/teacher-import-preview.js` به شاخهٔ `master-package-work` افزوده شد.
+- این هسته عنوان ستون‌های فارسی/انگلیسی را نگاشت می‌کند، کلاس‌ها را فقط با شناسه/نام/کد دقیق تطبیق می‌دهد، ردیف‌های ناقص و کلاس ناشناخته را علامت‌گذاری می‌کند و تکراری‌های احتمالی را گزارش می‌دهد.
+- هر ستون حاوی رمز، گذرواژه، secret یا token در صورت داشتن مقدار، باعث رد ردیف می‌شود.
+- این مرحله فقط پیش‌نمایش است: فایل XLSX هنوز توسط این ماژول خوانده نمی‌شود، UI متصل نیست، هیچ حسابی ساخته نمی‌شود و هیچ داده‌ای در سرور ذخیره نمی‌شود.
+- فایل آزمون `tests/teacher-import-preview.test.mjs` افزوده شد. با این حال برای commitهای جدید هنوز نتیجهٔ GitHub Actions یا وضعیت check از اتصال GitHub برنگشته است؛ بنابراین آزمون‌های جدید را **سبز/تأییدشده اعلام نمی‌کنیم** تا اجرای واقعی آن‌ها مشاهده شود.
+- commitهای این مرحله:
+  - `5a1b208ef6e7b8bd5c3e2abe62a7e297d8159d05` — موتور پیش‌نمایش.
+  - `1c322c18813a28eef8001b3d3ffb73e856ca024a` — آزمون‌های اولیه.
+  - `2e88c652337101c53e265c838fbd4d224755ab6e` — اصلاح assertionهای مستقل از realm.
+  - `06aeb2496d312136a637bd35a1426528d69e1340` — ثبت دامنه و محدودیت‌ها در نیازمندی راه‌اندازی.
+
+این تغییرات روی شاخهٔ کاری‌اند و هیچ تغییری روی `main` یا Supabase زندهٔ مدرسه اول انجام نشده است.
