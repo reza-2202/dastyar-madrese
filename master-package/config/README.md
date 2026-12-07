@@ -31,3 +31,6 @@ node master-package/tools/generate-deployment-metadata.mjs
 ```
 
 This generates the school's manifest identity, install name, icon URLs, share-target URL, and version-check URL from the same configuration. It does not publish or deploy anything.
+
+
+The school academic year must be two consecutive four-digit years (Latin or Persian digits). The app formats it for reports and derives the following year for the rollover tool. School and principal display names are plain text only; markup/control characters are rejected.

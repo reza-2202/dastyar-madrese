@@ -111,3 +111,22 @@ test('accepts a domain-root deployment base path', () => {
   const result = loadApi(config).validate(config);
   assert.equal(result.valid, true, result.errors.join('\n'));
 });
+
+test('accepts Persian-digit academic year and rejects nonconsecutive years', () => {
+  const good = validConfig();
+  good.school.academicYear = '۱۴۰۵–۱۴۰۶';
+  assert.equal(loadApi(good).validate(good).valid, true);
+  const bad = validConfig();
+  bad.school.academicYear = '1405-1407';
+  const result = loadApi(bad).validate(bad);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(x => x.includes('two consecutive four-digit years')));
+});
+
+test('rejects markup in school branding fields', () => {
+  const config = validConfig();
+  config.school.displayName = '<img src=x>';
+  const result = loadApi(config).validate(config);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(x => x.includes('plain text without markup')));
+});
