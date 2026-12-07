@@ -82,6 +82,10 @@
 
 **Gate:** all tests pass, artifact scan is clean, and rollback/recovery instructions are verified.
 
+## School onboarding and staff/student setup — required product phase
+
+The complete school onboarding audit and acceptance criteria are recorded in `SCHOOL-ONBOARDING-REQUIREMENTS.md`. This is not yet implemented end-to-end. The existing app has a manager student import tool and a teacher-account editor, but it does not yet provide a complete secure school setup wizard, teacher account creation/import, or a verified class/teacher assignment workflow. Do not mark this phase complete until the acceptance tests in that document pass on a disposable Supabase project. Plaintext `sa_users.password` must not be extended; secure authentication and trusted server-side provisioning are prerequisites.
+
 ## Immediate next work
 
 1. Inspect and map the existing application flows and persistence calls.
