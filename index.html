@@ -1764,6 +1764,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="card no-print">
 <div class="ct">مدیریت دانش‌آموزان</div>
 <div class="fg"><label>کلاس</label><select id="sf-class" onchange="renderStudents()"><option value="">همه کلاس‌های من</option></select></div>
+<div class="fg" id="sf-admin-search-wrap" style="display:none"><label for="sf-admin-search">🔎 جستجوی دانش‌آموز (ویژه مدیر؛ همه مشخصات ثبت‌شده)</label><input id="sf-admin-search" type="search" oninput="renderStudents()" placeholder="نام، کد، نام والدین، تلفن، نشانی و سایر مشخصات..."/></div>
 <button class="btn btn-p btn-sm" id="student-roster-toggle" onclick="toggleStudentRoster()">👥 مشاهده فهرست دانش‌آموزان</button>
 <button class="btn btn-o btn-sm" onclick="showAddStudent()">＋ افزودن دانش‌آموز</button>
 <button class="btn btn-o btn-sm" onclick="printStudentList('full')">🖨️ چاپ مشخصات کامل</button> <button class="btn btn-o btn-sm" onclick="printStudentList('full')">📄 PDF مشخصات کامل</button> <button class="btn btn-o btn-sm" onclick="downloadStudentRosterWord('full')">📝 دریافت Word مشخصات</button> <button class="btn btn-o btn-sm" onclick="printStudentList('grades')">📝 چاپ برگه ثبت نمره</button> <button class="btn btn-o btn-sm" onclick="printStudentList('grades')">📄 PDF برگه نمره</button> <button class="btn btn-o btn-sm" onclick="downloadStudentRosterWord('grades')">📝 دریافت Word برگه نمره</button>
@@ -5085,11 +5086,47 @@ function sortStudentsByLastName(list){
   });
 }
 
+function normalizeStudentAdminSearch(value){
+  return String(value==null?'':value).toLowerCase()
+    .replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));})
+    .replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));})
+    .replace(/[يى]/g,'ی').replace(/ك/g,'ک')
+    .replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim();
+}
+function studentSearchableText(student){
+  if(!student||typeof student!=='object')return '';
+  return Object.keys(student).filter(function(key){
+    var k=String(key).toLowerCase();
+    return !/(password|token|secret|auth|photo|image|avatar|dataurl|base64|session|apikey)/i.test(k);
+  }).map(function(key){
+    var value=student[key];
+    if(value==null||typeof value==='object'){
+      if(Array.isArray(value))return value.filter(function(x){return ['string','number','boolean'].includes(typeof x);}).join(' ');
+      return '';
+    }
+    if(typeof value==='string'&&(value.indexOf('data:image')===0||value.length>500))return '';
+    return String(value);
+  }).join(' ');
+}
+
 function renderStudents(){
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   const cf=document.getElementById('sf-class').value;
+  const adminSearchWrap=document.getElementById('sf-admin-search-wrap');
+  const isAdminSearch=!!(user&&user.role==='admin');
+  if(adminSearchWrap)adminSearchWrap.style.display=isAdminSearch?'block':'none';
+  const searchInput=document.getElementById('sf-admin-search');
+  const searchTerm=isAdminSearch&&searchInput?normalizeStudentAdminSearch(searchInput.value):'';
   let list=myStudents();
-  if(cf) list=list.filter(s=>s.class_id===cf);
+  if(cf) list=list.filter(s=>String(s.class_id)===String(cf));
+  if(searchTerm){
+    const classByIdForSearch=new Map((cache.classes||[]).map(function(c){return [String(c.id),c];}));
+    list=list.filter(function(student){
+      const cl=classByIdForSearch.get(String(student.class_id));
+      const classText=cl?[cl.name,cl.label,cl.grade,cl.section].filter(Boolean).join(' '):'';
+      return normalizeStudentAdminSearch(studentSearchableText(student)+' '+classText).includes(searchTerm);
+    });
+  }
   list=sortStudentsByLastName(list);
   const box=document.getElementById('slist');
   const classById=new Map((cache.classes||[]).map(function(c){return [c.id,c];}));
