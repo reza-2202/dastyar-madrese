@@ -4,6 +4,7 @@ This is the first executable building block for school-neutral deployments.
 
 ## Files
 - `runtime/school-config-runtime.js`: browser-safe validator and accessor for the generated `window.DASTYAR_SCHOOL_CONFIG` object.
+- `runtime/backend-provider-runtime.js`: provider boundary for Supabase client construction and REST transport; additional Supabase REST/Storage/Functions call sites in the inherited app still need to be moved behind this adapter.
 - `tests/school-config-runtime.test.mjs`: dependency-free Node.js tests.
 
 ## Contract
