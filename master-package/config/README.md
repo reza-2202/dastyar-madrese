@@ -61,3 +61,8 @@ The school runtime applies the immutable school namespace to both `localStorage`
 ### Immutable runtime configuration
 
 After validation, the runtime deeply freezes the school configuration object and each nested section. The school ID, deployment target, backend endpoint, storage namespace and PWA identity therefore cannot be changed accidentally by later application code. This is a client-side integrity safeguard, not an authorization boundary; server-side tenant verification and RLS remain mandatory.
+
+
+### Rejecting foreign browser-storage namespaces
+
+For newly namespaced school deployments, the runtime rejects explicit Web Storage keys and IndexedDB database names already carrying another school's `dastyar-<school-id>--` prefix. It does not silently re-prefix those names. This helps prevent an imported or manually constructed identifier from addressing a different school's browser namespace. It does not identify legacy unnamespaced backup files; the backup/restore workflow must separately validate the immutable school ID embedded in backup metadata.
