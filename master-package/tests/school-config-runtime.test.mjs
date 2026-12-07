@@ -140,6 +140,16 @@ test('activate namespaces IndexedDB open/delete and filters database enumeration
   assert.deepEqual(names.map(x => x.name), ['offline']);
 });
 
+test('rejects dot-segment deployment base paths', () => {
+  for (const basePath of ['/./', '/../']) {
+    const config = validConfig();
+    config.deployment.basePath = basePath;
+    const result = loadApi(config).validate(config);
+    assert.equal(result.valid, false, basePath);
+    assert.ok(result.errors.some(x => x.includes('dot segments are not allowed')));
+  }
+});
+
 test('accepts a domain-root deployment base path', () => {
   const config = validConfig();
   config.deployment.basePath = '/';
