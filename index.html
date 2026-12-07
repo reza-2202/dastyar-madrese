@@ -1804,7 +1804,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <button class="btn btn-o" onclick="if(window.downloadPublicInvitationsWord)downloadPublicInvitationsWord()">خروجی Word</button>
 </div>
 </div>
-<div class="card no-print" id="sf-admin-search-wrap" style="display:none">
+<div class="card no-print" id="sf-admin-search-wrap" hidden style="display:none">
 <div class="ct">🔎 جستجوی دانش‌آموزان</div>
 <div class="fg"><label for="sf-admin-search">جستجو در همه مشخصات ثبت‌شده دانش‌آموزان</label><input id="sf-admin-search" type="search" oninput="renderStudents()" placeholder="نام، نام خانوادگی، کد، نام والدین، تلفن، نشانی و سایر مشخصات..."/></div>
 </div>
@@ -3659,7 +3659,7 @@ function applyAdminInvitationAccess(){
     if(group)group.style.display=isTeacher?'none':'';
   });
   const adminSearchWrap=document.getElementById('sf-admin-search-wrap');
-  if(adminSearchWrap)adminSearchWrap.style.display=isManager?'block':'none';
+  if(adminSearchWrap){adminSearchWrap.hidden=!isManager;adminSearchWrap.style.setProperty('display',isManager?'block':'none','important');}
   const backupCard=document.getElementById('dastyar-manager-backup-card');
   if(backupCard)backupCard.style.display=isAdmin?'block':'none';
   ['invitation-tile','public-invite-panel','invite-maker'].forEach(id=>{
@@ -5127,7 +5127,7 @@ function renderStudents(){
   const cf=document.getElementById('sf-class').value;
   const adminSearchWrap=document.getElementById('sf-admin-search-wrap');
   const isAdminSearch=!!(user&&(user.role==='admin'||user.role==='manager'));
-  if(adminSearchWrap)adminSearchWrap.style.display=isAdminSearch?'block':'none';
+  if(adminSearchWrap){adminSearchWrap.hidden=!isAdminSearch;adminSearchWrap.style.setProperty('display',isAdminSearch?'block':'none','important');}
   const searchInput=document.getElementById('sf-admin-search');
   const searchTerm=isAdminSearch&&searchInput?normalizeStudentAdminSearch(searchInput.value):'';
   let list=myStudents();
