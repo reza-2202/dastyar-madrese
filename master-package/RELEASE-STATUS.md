@@ -31,7 +31,7 @@
 
 ## موانع انتشار
 
-1. اجرای طراحی `database/TENANT-ISOLATION-DESIGN.md` به‌صورت migration واقعی و اثبات جداسازی همه داده‌ها و مسیرهای tenant در دیتابیس، Storage، Realtime، Edge Functions و صف‌های آفلاین.
+1. تکمیل مرز provider adapter برای تمام درخواست‌های مستقیم REST/Storage/Functions و اجرای طراحی `database/TENANT-ISOLATION-DESIGN.md` به‌صورت migration واقعی و اثبات جداسازی همه داده‌ها و مسیرهای tenant در دیتابیس، Storage، Realtime، Edge Functions و صف‌های آفلاین.
 2. بازبینی و اصلاح CORS و مجوزهای هر Edge Function برای استقرار مستقل و اشتراکی.
 3. بازبینی سیاست‌های RLS، توابع SECURITY DEFINER و مجوز EXECUTE؛ baseline فعلی به‌تنهایی تأیید امنیت نیست. schema کنترل مرکزی نیز فقط metadata را مدیریت می‌کند و هنوز جایگزین جداسازی tenant در ۳۰ جدول برنامه مدرسه نیست.
 4. طراحی و تست provisioning اولین مدیر مدرسه و احراز هویت امن؛ اطلاعات ورود پیش‌فرض یا رمز ساده ممنوع است.
@@ -56,6 +56,7 @@
 ## Current verification snapshot — 2026-12-07
 
 - A local isolated Node.js run of the school-configuration runtime suite passed **12/12** tests.
+- A local isolated Node.js run of the new backend-provider adapter suite passed **4/4** tests; it covers client construction, REST URL/header behavior, rejection of absolute/traversal paths, and unknown providers.
 - The school-config generator passed `node --check`; a synthetic dedicated-school configuration was generated and parsed successfully; a secret-key input was rejected.
 - An earlier full GitHub Actions run reported 24/25 tests passing. The one failure was a test assertion that expected whitespace around a minified JavaScript assignment; the assertion was corrected to allow optional whitespace.
 - A new GitHub Actions run for the latest handoff update is pending. Do not mark the complete regression suite as passed until that run finishes successfully.
