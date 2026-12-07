@@ -242,3 +242,12 @@ Latest verification:
 - Added regression assertions for foreign-school Storage keys and IndexedDB database names.
 - GitHub Actions run **47917536798** passed on commit `e83e6da480591ec31497b45c5735051693c01283`: **41 passed, 0 failed**.
 - This is defense against accidental local cross-school access; backup-file tenant identity validation and server-side authorization remain separate mandatory controls.
+
+
+## Safety hardening — deployment-mode release gate
+
+- Added a fail-closed check to `tools/master-preflight.mjs`: configurations for `shared` or `hybrid` now produce a release blocker until an executable tenant-isolation migration for all 30 school tables and passing cross-tenant database, Storage, Realtime and Edge Function tests exist.
+- Dedicated mode is described only as eligible for dedicated-profile validation; it is **not** declared production-ready and still requires a clean isolated database install and browser acceptance tests.
+- Added regression tests in `tests/release-gates.test.mjs` to prevent this safety gate and the design-only status from being silently removed.
+- Changes are isolated to `master-package-work`; no edits were made to `main` or the live school-one Supabase project.
+- GitHub Actions verification for this exact change is pending and must be inspected before reporting a pass.
