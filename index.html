@@ -3652,6 +3652,14 @@ async function setTeacherPassword(userId){
 function applyAdminInvitationAccess(){
   const isAdmin=!!(user&&user.role==='admin');
   const isManager=!!(user&&(user.role==='admin'||user.role==='manager'));
+  const isTeacher=!!(user&&user.role==='teacher');
+  // این سه گروه فقط در پنل مدیر دیده می‌شوند؛ خود کارت‌ها و قابلیت‌هایشان حذف یا بازنویسی نمی‌شوند.
+  ['quick-backup-group','quick-year-rollover-group'].forEach(id=>{
+    const group=document.getElementById(id);
+    if(group)group.style.display=isTeacher?'none':'';
+  });
+  const adminSearchWrap=document.getElementById('sf-admin-search-wrap');
+  if(adminSearchWrap)adminSearchWrap.style.display=isManager?'block':'none';
   const backupCard=document.getElementById('dastyar-manager-backup-card');
   if(backupCard)backupCard.style.display=isAdmin?'block':'none';
   ['invitation-tile','public-invite-panel','invite-maker'].forEach(id=>{
