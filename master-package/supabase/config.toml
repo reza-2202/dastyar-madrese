@@ -1,0 +1,16 @@
+# Supabase CLI function settings.
+# These functions implement their own application-level authorization.
+# Re-check this setting whenever a function is changed.
+project_id = "REPLACE_WITH_NEW_SCHOOL_PROJECT_REF"
+
+[functions.student-photos]
+verify_jwt = false
+
+[functions.teacher-shared-inbox]
+verify_jwt = false
+
+[functions.restore-shared-inbox]
+verify_jwt = false
+
+[functions.award-certificate]
+verify_jwt = false
