@@ -56,3 +56,8 @@ Supported deployment modes are `dedicated`, `shared`, and `hybrid`. Selecting a 
 ### Browser storage isolation detail
 
 The school runtime applies the immutable school namespace to both `localStorage` and `sessionStorage`, including `clear()`, `key()` and `length`, and namespaces IndexedDB database names. This is a client-side collision-prevention measure only; it is not a security boundary and does not replace server-side tenant authorization or RLS.
+
+
+### Immutable runtime configuration
+
+After validation, the runtime deeply freezes the school configuration object and each nested section. The school ID, deployment target, backend endpoint, storage namespace and PWA identity therefore cannot be changed accidentally by later application code. This is a client-side integrity safeguard, not an authorization boundary; server-side tenant verification and RLS remain mandatory.
