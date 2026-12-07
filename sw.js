@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v72-20261207-manager-controls-role-visibility';
+const CACHE = 'dastyar-shell-v73-20261207-force-hide-admin-search';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
