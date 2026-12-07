@@ -9,17 +9,20 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" name="viewport"/>
 <meta content="#1565C0" name="theme-color"/>
-<link rel="manifest" href="/dastyar-madrese/manifest.webmanifest?v=share-target-58"/>
-<link rel="apple-touch-icon" href="/dastyar-madrese/apple-touch-icon.png"/>
-<link rel="icon" type="image/png" sizes="192x192" href="/dastyar-madrese/icon-192.png"/>
-<link rel="icon" type="image/png" sizes="512x512" href="/dastyar-madrese/icon-512.png"/>
+<link rel="manifest" href="./manifest.webmanifest?v=share-target-58"/>
+<link rel="apple-touch-icon" href="./apple-touch-icon.png"/>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"/>
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-title" content="دستیار مدرسه"/>
 <meta name="application-name" content="دستیار مدرسه و معلم"/>
 <script src="./school-config.js"></script>
 <script src="./master-package/runtime/school-config-runtime.js"></script>
-<script>window.DASTYAR_SCHOOL_CONFIG_API.activate();</script>
+<script>
+window.DASTYAR_CONFIG = window.DASTYAR_SCHOOL_CONFIG_API.activate();
+window.DASTYAR_APP_BASE_URL = new URL(window.DASTYAR_CONFIG.deployment.basePath, window.DASTYAR_CONFIG.deployment.origin).href;
+</script>
 <script id="dastyar-pwa-early-install-capture">
 (function(){
   window.__dastyarEarlyInstallPrompt = null;
@@ -1295,8 +1298,8 @@ button[onclick*="search" i]:before{font-family:"Font Awesome 6 Free";font-weight
 <script>
 // Cache the app shell after the first online visit; no changes to the app appearance.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  var swUrl = (location.pathname.indexOf('/dastyar-madrese') === 0) ? '/dastyar-madrese/sw.js' : './sw.js';
-  var scope = (location.pathname.indexOf('/dastyar-madrese') === 0) ? '/dastyar-madrese/' : './';
+  var swUrl = new URL('sw.js', window.DASTYAR_APP_BASE_URL).href;
+  var scope = window.DASTYAR_APP_BASE_URL;
   navigator.serviceWorker.register(swUrl, { scope: scope, updateViaCache: 'none' }).then(function(reg){
     try{ console.info('[PWA] service worker ok', reg.scope); }catch(e){}
     return navigator.serviceWorker.ready;
@@ -2391,7 +2394,8 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div id="print-area"></div>
 <div class="toast" id="toast"></div>
 <script>
-const DASTYAR_CONFIG = window.DASTYAR_SCHOOL_CONFIG_API.activate();
+const DASTYAR_CONFIG = window.DASTYAR_CONFIG;
+const APP_BASE_URL = window.DASTYAR_APP_BASE_URL;
 const SB_URL = DASTYAR_CONFIG.backend.supabaseUrl;
 const SB_KEY = DASTYAR_CONFIG.backend.publishableKey;
 try{window.__DASTYAR_SUPABASE_URL=SB_URL;window.__DASTYAR_SUPABASE_ANON=SB_KEY;}catch(e){}
@@ -4236,7 +4240,7 @@ async function exportOfflineTeacherPack(mode){
     var pack={
       type:'dastyar_offline_teacher_pack',version:'2026.10.28.54',offline_only:true,exported_at:new Date().toISOString(),
       teacher:{username:u.username||'',full_name:u.full_name||'',role:u.role||'',class_ids:classIds},
-      school:'دبستان شهید فتح‌الله فلاح‌پور',queue:portableQueue,cache:byTable,attendance_queue:pendingAttendance,pending_documents:pendingDocs
+      school:DASTYAR_CONFIG.school.displayName,queue:portableQueue,cache:byTable,attendance_queue:pendingAttendance,pending_documents:pendingDocs
     };
     var packJson=JSON.stringify(pack);
     var blob=new Blob([packJson],{type:'application/json;charset=utf-8'});
@@ -11820,8 +11824,8 @@ window.addEventListener('afterprint',function(){const area=document.getElementBy
   // این نسخه همین فایل است — برای به‌روزرسانی واقعی باید فایل جدید را جایگزین کنید
     const CURRENT_VERSION = '2026.10.28.54';
     const CURRENT_BUILD = '20261112x';
-    const VERSION_URL = 'https://reza-2202.github.io/dastyar-madrese/version.json?t=' + Date.now();
-  const FALLBACK_APP_URL = 'https://reza-2202.github.io/dastyar-madrese/';
+    const VERSION_URL = new URL('version.json', APP_BASE_URL).href;
+  const FALLBACK_APP_URL = APP_BASE_URL;
   const box = document.getElementById('dastyar-update-box');
   const title = document.getElementById('dastyar-update-title');
   const message = document.getElementById('dastyar-update-message');
@@ -11913,7 +11917,7 @@ window.addEventListener('afterprint',function(){const area=document.getElementBy
         if (manual || isLocal) {
           show(
             'بررسی نسخه',
-            'بررسی نسخه آنلاین انجام نشد یا نسخه همین فایل آخرین است. نسخه فعلی: ' + CURRENT_VERSION + ' — لینک رسمی: https://reza-2202.github.io/dastyar-madrese/',
+            'بررسی نسخه آنلاین انجام نشد یا نسخه همین فایل آخرین است. نسخه فعلی: ' + CURRENT_VERSION + ' — لینک رسمی: ' + FALLBACK_APP_URL + '',
             FALLBACK_APP_URL,
             false
           );
@@ -15065,7 +15069,7 @@ window.sfeOpenFromUrl=async function(url,name){
 
 <div id="dastyar-install-bar" role="dialog" aria-label="نصب اپلیکیشن">
   <div class="row">
-    <img src="/dastyar-madrese/icon-192.png" alt="آیکون برنامه" width="52" height="52"/>
+    <img src="./icon-192.png" alt="آیکون برنامه" width="52" height="52"/>
     <div>
       <b>نصب اپلیکیشن دستیار مدرسه</b>
       <span>با نصب، برنامه مثل واتساپ در لیست برنامه‌ها می‌آید و اطلاعات همان لینک را دارد.</span>
@@ -15587,14 +15591,14 @@ window.generateParentPortalFile=async function(classId,studentId,options){
     localStorage.setItem(PASSWORDS_KEY,JSON.stringify(passwordMap));
     const createdAt=new Date().toISOString(),durationHours=parentDurationHours();
     const expiresAt=durationHours>0?new Date(Date.now()+durationHours*3600000).toISOString():null;
-    const pkg={v:2,school:'دبستان شهید فتح‌الله فلاح‌پور',class_name:cls.label,created_at:createdAt,package_id:packageId,expires_at:expiresAt,package_salt:packageSalt,login_mode:mode,records:records};
+    const pkg={v:2,school:DASTYAR_CONFIG.school.displayName,class_name:cls.label,created_at:createdAt,package_id:packageId,expires_at:expiresAt,package_salt:packageSalt,login_mode:mode,records:records};
     const wrapper={format:'dastyar_parent_portal_file',version:1,package_id:packageId,created_at:createdAt,expires_at:expiresAt,package:pkg};
     const blob=new Blob([JSON.stringify(wrapper)],{type:'application/json;charset=utf-8'});
     if(blob.size>50*1024*1024)throw new Error('حجم فایل از سقف ۵۰ مگابایت بیشتر است؛ اطلاعات را در چند بسته کوچک‌تر صادر کنید.');
     const safeClass=String(cls.label||'کلاس').replace(/[\\/:*?"<>|]/g,'-').replace(/\\s+/g,'-');
     const fileName='پرونده-اولیا-'+safeClass+'-'+createdAt.slice(0,10)+'.dastyar.json';
     const file=typeof File==='function'?new File([blob],fileName,{type:'application/json'}):null;
-    const base=new URL(PARENT_PORTAL_RELATIVE,'https://reza-2202.github.io/dastyar-madrese/');
+    const base=new URL(PARENT_PORTAL_RELATIVE,APP_BASE_URL);
     base.hash='f='+encodeURIComponent(packageId);
     const link=base.href;
     window.__dastyarParentFile={blob:blob,file:file,fileName:fileName,link:link,packageId:packageId};
@@ -15721,7 +15725,7 @@ window.generateParentPortalLink=async function(classId,studentId){
     credentialRows.push({name:(st.first_name||'')+' '+(st.last_name||''),class_name:cls.label,student_code:nid,password:password,login_mode:mode,login_identity:identity});
   }
   localStorage.setItem(PASSWORDS_KEY,JSON.stringify(passwordMap));
-  const pkg={v:2,school:'دبستان شهید فتح‌الله فلاح‌پور',class_name:cls.label,created_at:new Date().toISOString(),package_salt:packageSalt,login_mode:mode,records:records};
+  const pkg={v:2,school:DASTYAR_CONFIG.school.displayName,class_name:cls.label,created_at:new Date().toISOString(),package_salt:packageSalt,login_mode:mode,records:records};
   showStatus('ارسال به سرور... لطفاً صبر کنید');
   const published=await sb.rpc('publish_parent_portal_package',{
     p_class_id:String(classId),
@@ -15739,7 +15743,7 @@ window.generateParentPortalLink=async function(classId,studentId){
   else if(typeof publishData==='object') shortToken=String(publishData.token||publishData.id||publishData.short_token||'');
   if(!shortToken){showStatus('سرور شناسه لینک را برنگرداند: '+String(published.data).slice(0,150),true);return '';}
   try{localStorage.setItem('dastyar_parent_mode_'+String(classId),mode);}catch(e){}
-  const base=new URL(PARENT_PORTAL_RELATIVE,'https://reza-2202.github.io/dastyar-madrese/');
+  const base=new URL(PARENT_PORTAL_RELATIVE,APP_BASE_URL);
   base.hash='t='+encodeURIComponent(shortToken);
   const link=base.href;
   const resultId=studentId?'parent-portal-dossier-result':'parent-portal-evaluation-result';
@@ -15824,7 +15828,7 @@ window.refreshParentPortalPackageAfterFollowup=async function(classId){
    records.push({login_hash:await shaHex(packageSalt+'|'+mode+'|'+identity),login_mode:mode,salt:bytesToB64u(salt),iv:bytesToB64u(iv),data:bytesToB64u(new Uint8Array(encrypted))});
    if(i===0||(i+1)%10===0||i===students.length-1)await new Promise(function(resolve){setTimeout(resolve,0);});
   }
-  const pkg={v:2,school:'دبستان شهید فتح‌الله فلاح‌پور',class_name:cls.label,created_at:new Date().toISOString(),package_salt:packageSalt,login_mode:mode,records:records};
+  const pkg={v:2,school:DASTYAR_CONFIG.school.displayName,class_name:cls.label,created_at:new Date().toISOString(),package_salt:packageSalt,login_mode:mode,records:records};
   const saved=await sb.rpc('refresh_parent_portal_package',{p_class_id:String(classId),p_username:credentials.p_username,p_password:credentials.p_password,p_package:pkg});
   if(saved&&saved.error)throw saved.error;
   return saved&&saved.data?saved.data:{updated:false,reason:'no_active_package'};
@@ -17104,7 +17108,7 @@ async function shareAward(id){
   var medalSvg=r.medal_level?'<defs><linearGradient id="awardRibbon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0b3"/><stop offset=".45" stop-color="'+(r.medal_level==='bronze'?'#a34b1b':r.medal_level==='silver'?'#64748b':r.medal_level==='special'?'#6d28d9':'#a66a08')+'"/><stop offset="1" stop-color="#f5d77c"/></linearGradient><radialGradient id="awardMedal"><stop stop-color="#fff7cf"/><stop offset=".45" stop-color="'+(r.medal_level==='bronze'?'#d18a4d':r.medal_level==='silver'?'#e2e8f0':r.medal_level==='special'?'#c4b5fd':'#facc15')+'"/><stop offset="1" stop-color="'+(r.medal_level==='bronze'?'#8f3d16':r.medal_level==='silver'?'#64748b':r.medal_level==='special'?'#5b21b6':'#9a6508')+'"/></radialGradient></defs><g transform="translate(545 155)"><path d="M-42 0h34l14 83h-32zM8 0h34L18 83h-32z" fill="url(#awardRibbon)" stroke="#8b6a27" stroke-width="2"/><path d="M-26 0h14l9 65h-13zM12 0h14L13 65H0z" fill="#fff" opacity=".22"/><circle cx="0" cy="108" r="61" fill="url(#awardMedal)" stroke="#fff0b3" stroke-width="8"/><circle cx="0" cy="108" r="49" fill="none" stroke="#8b6a27" stroke-width="2"/><circle cx="0" cy="108" r="39" fill="url(#awardRibbon)" stroke="#fff5cf" stroke-width="2"/><path d="M0 77l10 21 23 2-17 15 5 23-21-12-21 12 5-23-17-15 23-2z" fill="#fff3bf" stroke="#8b6a27" stroke-width="2"/><path d="M-38 87q10-24 31-29" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".65"/></g>':'';
   var awardTemplatePath=/ورزش/.test(String(r.award_type||''))?'01-sport-2.png':/درسی|تحصیلی/.test(String(r.award_type||''))?'02-education.png':/انضباط|شایستگی/.test(String(r.award_type||''))?'03-discipline-general-competency.png':/مذهبی|قرآنی/.test(String(r.award_type||''))?'04-religious-quranic.png':'';
   if(awardTemplatePath){
-   var awardTemplateImage=await new Promise(function(resolve,reject){var ti=new Image();ti.onload=function(){resolve(ti)};ti.onerror=function(){reject(new Error('تصویر قالب لوح بارگذاری نشد'))};ti.src='/dastyar-madrese/'+awardTemplatePath+'?v=20261121'});
+   var awardTemplateImage=await new Promise(function(resolve,reject){var ti=new Image();ti.onload=function(){resolve(ti)};ti.onerror=function(){reject(new Error('تصویر قالب لوح بارگذاری نشد'))};ti.src=new URL(String(awardTemplatePath).replace(/^\/+/,''),APP_BASE_URL).href+'?v=20261121'});
    var awardTemplateCanvas=document.createElement('canvas');awardTemplateCanvas.width=1200;awardTemplateCanvas.height=1200;
    var awardTemplateCtx=awardTemplateCanvas.getContext('2d');
    if(!awardTemplateCtx)throw new Error('ساخت بوم تقدیرنامه ممکن نشد');
