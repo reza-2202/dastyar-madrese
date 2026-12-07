@@ -57,8 +57,8 @@
 
 The historical notes below record incremental engineering checkpoints. For the current state, use this section and the final verified snapshot at the end of the file; older test counts and artifact identifiers are historical, not current.
 
-- Latest code verification: GitHub Actions run `47919693919`, commit `deeede1274e7f35159c1fa83cdd83626cdc5102a`; **51/51 tests passed, 0 failed**.
-- Latest verified source package: GitHub Actions transfer run `47919693820`, artifact `16104618545`; 56 files; SHA-256 `5852001f61a7c587b3b452aee4d6c770b589365f1e8bf99ebf6df04e3b53e351`.
+- Latest code verification: GitHub Actions run `47920690528`, commit `c37e9e3d50ab9349d2e856c883175f304158ab84`; **54/54 tests passed, 0 failed**.
+- Latest verified source package: GitHub Actions transfer run `47920690598`, artifact `16103499217`; 56 files; SHA-256 `8f485609dd8faa01aafd1192e8f67684a8678224bead03c9f6462161aa0f4edc`.
 - An additional documentation-only commit adds `QUICK-START-FA.md), a Persian safe-handoff guide. It does not change application runtime code.
 - The service-worker isolation tests now verify school-specific cache opening and deletion limited to stale caches belonging to the same school.
 - These results certify automated source/configuration checks only. They do not certify a fresh database installation, complete tenant isolation, production security, browser acceptance, restore drills, or any production deployment.
