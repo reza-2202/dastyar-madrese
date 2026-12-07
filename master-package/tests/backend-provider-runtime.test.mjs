@@ -20,11 +20,11 @@ function load(fetchImpl = async () => ({ ok: true })) {
     }
   });
   vm.runInContext(source, context, { filename: 'backend-provider-runtime.js' });
-  return { api: context.DASTYAR_BACKEND_API, calls };
+  return { api: context.DASTYAR_BACKEND_API, calls, context };
 }
 
 function config(provider = 'supabase') {
-  return { backend: {
+  return { school: { id: 'school-demo-001' }, backend: {
     provider,
     supabaseUrl: 'https://school-demo.supabase.co',
     publishableKey: 'sb_publishable_example_key_1234567890'
@@ -91,6 +91,38 @@ test('rejects absolute URLs, fragments and traversal paths while permitting Post
     assert.throws(() => api.rest(config(), path), /relative path|traversal|encoding/i, path);
   }
   assert.doesNotThrow(() => api.rest(config(), 'sa_students?select=id'));
+});
+
+test('routes legacy direct REST, Storage and Function fetches through the provider adapter', async () => {
+  const { api, calls, context } = load();
+  const router = api.installFetchRouter(config());
+  assert.equal(typeof router, 'function');
+  assert.equal(api.installFetchRouter(config()), router, 'router installation must be idempotent');
+
+  await context.fetch('https://school-demo.supabase.co/rest/v1/sa_students?select=id', {
+    method: 'GET', headers: { Accept: 'application/json' }
+  });
+  await context.fetch('https://school-demo.supabase.co/storage/v1/object/teacher-documents/report.pdf?download=1', {
+    method: 'GET'
+  });
+  await context.fetch('https://school-demo.supabase.co/functions/v1/award-certificate?mode=share', {
+    method: 'POST', body: '{}'
+  });
+  await context.fetch('https://cdn.example.org/library/chart.js', { method: 'GET' });
+
+  assert.match(calls[0].url, /^https:\/\/school-demo\.supabase\.co\/rest\/v1\/sa_students\?select=id$/);
+  assert.match(calls[1].url, /^https:\/\/school-demo\.supabase\.co\/storage\/v1\/object\/teacher-documents\/report\.pdf\?download=1$/);
+  assert.match(calls[2].url, /^https:\/\/school-demo\.supabase\.co\/functions\/v1\/award-certificate\?mode=share$/);
+  assert.equal(calls[3].url, 'https://cdn.example.org/library/chart.js');
+  assert.equal(calls[3].init.headers.has('apikey'), false, 'unrelated origins must bypass backend routing');
+});
+
+test('backend fetch router refuses to be rebound to another school', () => {
+  const { api } = load();
+  api.installFetchRouter(config());
+  const other = config();
+  other.school.id = 'school-demo-002';
+  assert.throws(() => api.installFetchRouter(other), /already bound to another school or backend/);
 });
 
 test('rejects missing and unknown providers', () => {
