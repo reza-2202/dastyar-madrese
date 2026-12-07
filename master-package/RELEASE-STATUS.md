@@ -88,3 +88,10 @@ On the isolated `master-package-work` branch:
 ### Important remaining limitation
 
 This is a provider boundary building block, not yet a completed migration of every direct Supabase REST, Storage, Functions, Realtime and Auth call in the application. Do not describe backend portability as complete until all call sites are routed through the adapter and browser-level integration tests pass.
+
+### Verification update — backend provider boundary
+
+- Ran `node --check` against the provider runtime in an isolated Node.js 22.16.0 environment: passed.
+- Ran the provider-runtime regression suite in the same isolated environment: **7/7 passed**.
+- The tests cover the Supabase SDK client factory, REST query handling, Storage and Edge Function endpoint prefixes, caller bearer-token preservation, invalid/traversal paths, unknown providers and custom adapter registration.
+- GitHub Actions run/status data was not returned for the latest branch commits, so CI is still marked **unverified**. The local test result must not be represented as a successful GitHub Actions run.
