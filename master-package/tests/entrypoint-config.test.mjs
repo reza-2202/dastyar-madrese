@@ -71,3 +71,24 @@ test('master app contains no bundled student rosters or default demo credentials
   const seed = app.slice(seedStart, seedEnd);
   assert.doesNotMatch(seed, /sa_users|sa_students|password\\s*:/i);
 });
+
+function checkInlineScripts(html, label) {
+  const re = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi;
+  let match, count = 0;
+  while ((match = re.exec(html))) {
+    const attrs = match[1] || '';
+    if (/\\bsrc\\s*=/.test(attrs)) continue;
+    if (/\\btype\\s*=\\s*["'](?:application\\/json|importmap)/i.test(attrs)) continue;
+    new vm.Script(match[2], { filename: label + ' inline script #' + (++count) });
+  }
+  return count;
+}
+
+test('main and parent pages have syntactically valid inline JavaScript', () => {
+  assert.ok(checkInlineScripts(app, 'index.html') > 0);
+  assert.ok(checkInlineScripts(parents, 'parents.html') > 0);
+  const worker = fs.readFileSync(new URL('../../sw.js', import.meta.url), 'utf8');
+  new vm.Script(worker, { filename: 'sw.js' });
+  const runtime = fs.readFileSync(new URL('../runtime/school-config-runtime.js', import.meta.url), 'utf8');
+  new vm.Script(runtime, { filename: 'school-config-runtime.js' });
+});
