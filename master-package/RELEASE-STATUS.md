@@ -126,3 +126,19 @@ Next engineering sequence:
 5. Install the schema and migrations in a disposable Supabase project; run advisors and cross-tenant negative tests.
 6. Run browser E2E for manager, teacher, parent, offline sync, print, PWA install, backup/restore and academic-year rollover.
 7. Reconcile branch divergence safely, obtain green CI, build an explicit allow-list ZIP and scan its contents before calling it a final handoff.
+
+
+## Latest repository comparison correction — 2026-12-07
+
+A fresh GitHub compare against `main` reports:
+- `master-package-work`: 136 commits ahead, 4 commits behind.
+- Merge base: `f5866d17abd008e2d3f7f5160859c8a4c5f64a9c`.
+- Current `main` head: `f12c4d75517dd718ed4f4b661ae65ff906f63555`.
+
+The four commits not yet represented by the working branch include the two production-branch reverts that removed the experimental backend provider runtime and test from `main`. Do not cherry-pick those reverts into the master branch: they reverse work that is intentionally present only on the working branch. Review the other two commits and the complete diff before deciding how to synchronize. The working branch must remain isolated.
+
+The compare confirms that the working branch contains a substantial master-package change set, including school-neutralized `index.html`, config/runtime, SQL baselines, Edge Function copies, tests, and handoff documentation. This is not equivalent to a release-ready product: the open gates listed above remain mandatory.
+
+No push-triggered Actions run was returned for the latest recorded documentation commit at the time of this check. Therefore CI is **not verified**. Previous conversational claims of a local test count must not be treated as evidence unless the exact test command and output can be recovered or rerun.
+
+**Deployment instruction for the receiving AI:** do not deploy this branch as a live school product yet. First finish the release gates, then create and test a clean artifact. If the owner wants the receiving AI to continue development, use this branch as a development handoff only, not as an installable release.
