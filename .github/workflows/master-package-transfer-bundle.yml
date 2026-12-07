@@ -84,33 +84,20 @@ jobs:
           RLS_COUNT="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'dastyar_control' and c.relkind = 'r' and c.relrowsecurity")"
           test "$TABLE_COUNT" = "13"
           test "$RLS_COUNT" = "13"
-          psql -h 127.0.0.1 -U postgres -d dastyar_ci -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
-          BEGIN
-            IF has_schema_privilege('anon', 'dastyar_control', 'USAGE') THEN
-              RAISE EXCEPTION 'anon unexpectedly has control-plane schema usage';
-            END IF;
-            IF has_schema_privilege('authenticated', 'dastyar_control', 'USAGE') THEN
-              RAISE EXCEPTION 'authenticated unexpectedly has control-plane schema usage';
-            END IF;
-            IF NOT has_schema_privilege('service_role', 'dastyar_control', 'USAGE') THEN
-              RAISE EXCEPTION 'service_role is missing control-plane schema usage';
-            END IF;
-            IF has_table_privilege('anon', 'dastyar_control.tenants', 'SELECT') THEN
-              RAISE EXCEPTION 'anon unexpectedly has control-plane table access';
-            END IF;
-            IF has_table_privilege('authenticated', 'dastyar_control.tenants', 'SELECT') THEN
-              RAISE EXCEPTION 'authenticated unexpectedly has control-plane table access';
-            END IF;
-            IF NOT has_table_privilege('service_role', 'dastyar_control.tenants', 'SELECT') THEN
-              RAISE EXCEPTION 'service_role is missing control-plane table access';
-            END IF;
-            IF NOT (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'service_role') THEN
-              RAISE EXCEPTION 'service_role must bypass RLS for trusted server-side control-plane operations';
-            END IF;
-          END
-          $;
-          SQL
+          ANON_SCHEMA="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select has_schema_privilege('anon', 'dastyar_control', 'USAGE')")"
+          AUTH_SCHEMA="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select has_schema_privilege('authenticated', 'dastyar_control', 'USAGE')")"
+          SERVICE_SCHEMA="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select has_schema_privilege('service_role', 'dastyar_control', 'USAGE')")"
+          ANON_TABLE="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select has_table_privilege('anon', 'dastyar_control.tenants', 'SELECT')")"
+          AUTH_TABLE="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select has_table_privilege('authenticated', 'dastyar_control.tenants', 'SELECT')")"
+          SERVICE_TABLE="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select has_table_privilege('service_role', 'dastyar_control.tenants', 'SELECT')")"
+          SERVICE_BYPASS="$(psql -h 127.0.0.1 -U postgres -d dastyar_ci -Atc "select rolbypassrls from pg_roles where rolname = 'service_role'")"
+          test "$ANON_SCHEMA" = "f"
+          test "$AUTH_SCHEMA" = "f"
+          test "$SERVICE_SCHEMA" = "t"
+          test "$ANON_TABLE" = "f"
+          test "$AUTH_TABLE" = "f"
+          test "$SERVICE_TABLE" = "t"
+          test "$SERVICE_BYPASS" = "t"
 
       - name: Generate synthetic config and run fail-closed release preflight
         env:
