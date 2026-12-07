@@ -301,3 +301,12 @@ Latest verification:
 - Local ZIP integrity check passed; **54 files**; SHA-256: `7addb2a4f90ebf4b17d9a8032b9e153b7c9b6a1c45ef92c941cde92be9c36e3c`.
 - The CI package job independently ran the full regression suite, generated a synthetic dedicated configuration, passed the 29-check preflight, and assembled the explicit allow-list.
 - This remains a development transfer snapshot. The database, security, tenant-isolation, browser E2E and disaster-recovery gates remain open.
+
+
+## Deployment-profile gate verification — 2026-12-08
+
+- Expanded the provisioning regression suite to cover all three deployment-mode configuration values.
+- Dedicated mode: synthetic school config + deployment metadata pass the current 29-check preflight.
+- Shared and hybrid modes: configuration generation succeeds, but preflight intentionally fails closed with the tenant-isolation blocker. This is the expected safe behavior until the executable tenant schema/policies and cross-tenant denial tests are implemented.
+- GitHub Actions run **47918736046** completed the regression test step successfully: **47/47 tests passed**.
+- Transfer packaging run **47918736121** passed the full regression suite and synthetic dedicated-school preflight before assembling the development snapshot.
