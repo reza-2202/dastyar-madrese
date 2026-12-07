@@ -1,0 +1,38 @@
+# Dastyar School — Master Package (Work in Progress)
+
+> **Status: preparation snapshot only — NOT READY TO DEPLOY.**
+> This branch is a protected working copy for building the reusable master package.
+> The original `main` branch and the live school deployment have not been changed.
+
+## What is included so far
+
+- `database/schema-baseline.sql`: schema-only snapshot generated from the live school database. It includes the current `public` and `dastyar_private` application tables, constraints, indexes, policies, functions, triggers, and Storage bucket definitions. It does **not** export school records.
+- `database/platform-setup.sql`: initial setup for the required Supabase extensions, Realtime publication membership, and daily birthday-reminder schedule.
+- `supabase/functions/*/index.ts`: source exported from the currently deployed Edge Functions:
+  - `student-photos` (live version 5)
+  - `teacher-shared-inbox` (live version 6)
+  - `restore-shared-inbox` (live version 1)
+  - `award-certificate` (live version 4)
+
+## Not ready yet
+
+This is not yet a complete transferable application package. Before it can be used for another school, the following work remains:
+
+1. Refactor school name, school ID, Supabase URL/key, GitHub base path, PWA identity, and CORS origins into a per-school configuration.
+2. Isolate IndexedDB database names, localStorage prefixes, service-worker cache names, and all offline queues by school/deployment.
+3. Review and harden SECURITY DEFINER RPC grants and authentication without breaking the existing teacher/manager workflows.
+4. Verify the baseline SQL in a **new disposable Supabase project**, including grants, Storage policies, cron, and Realtime; do not run it against the current production project.
+5. Add a repeatable school provisioning process and a provider adapter boundary for future non-Supabase backends.
+6. Add tests for all existing school workflows, offline sync, egress behavior, parent portal delivery methods, and academic-year rollover.
+7. Produce the final ZIP and separate-file download set only after the new-school deployment passes validation.
+
+## Important exclusions
+
+- No production school data, student records, user rows, credentials, or Storage objects are included.
+- Historical backup schemas/tables are intentionally excluded from the reusable school schema.
+- Never put a Supabase `service_role` key in browser code or in a downloadable package.
+- Do not deploy this work-in-progress branch to the live school.
+
+## Source of truth
+
+The live source application remains the existing repository's `main` branch. This branch is only a staging area for extracting and preparing the master package.
