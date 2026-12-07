@@ -111,3 +111,9 @@ test('school academic year is normalized and the next year is calculated from co
   assert.match(app, /window\.DASTYAR_NEXT_ACADEMIC_YEAR=academicMatch/);
   assert.doesNotMatch(app, /۱۴۰۵–۱۴۰۶|۱۴۰۶–۱۴۰۷/);
 });
+
+test('parent portal branding is school-config driven', () => {
+  assert.doesNotMatch(parents, /دبستان شهید فتح‌الله فلاح‌پور/);
+  assert.match(parents, /DASTYAR_CONFIG\.school\.displayName/);
+  assert.match(parents, /esc\(DASTYAR_CONFIG\.school\.displayName\)/);
+});
