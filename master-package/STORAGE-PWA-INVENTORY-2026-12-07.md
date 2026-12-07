@@ -98,3 +98,17 @@ The main app and parent portal must load the same generated school config before
 4. Test shared-file receipt and parent file-package caching separately for both schools.
 5. Export a full backup from A and attempt restore into B; reject by default with a clear message.
 6. Confirm school A's existing deployed installation continues to read the exact pre-existing storage keys/database names.
+
+
+## Working-branch correction — 2026-12-08
+
+The findings above describe the earlier source baseline and must not be read as the current state of `master-package-work`.
+
+On the isolated working branch:
+- The service worker now derives its cache namespace from the immutable school ID: `dastyar-shell-<school-id>-`.
+- Activation deletes only older caches with that exact school-specific prefix; it no longer deletes every `dastyar-shell-` cache on the shared origin.
+- The worker obtains its base path from the generated school configuration.
+- The worker loads the school configuration runtime before opening its shared-inbox IndexedDB database, so that database name is school-namespaced by the runtime.
+- The browser runtime now namespaces both `localStorage` and `sessionStorage`, as well as IndexedDB names, for newly configured schools.
+
+Automated source/runtime tests cover the scoped cache-cleanup rule, generated base path, IndexedDB naming, and Web Storage namespace behavior. These tests are not a substitute for the required real-browser test with two separately installed school PWAs on the same origin. School IDs must be unique and immutable; reusing an ID would intentionally reuse the same namespace.
