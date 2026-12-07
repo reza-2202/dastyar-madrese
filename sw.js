@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v71-20261207-surname-sort';
+const CACHE = 'dastyar-shell-v72-20261207-manager-controls-role-visibility';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
