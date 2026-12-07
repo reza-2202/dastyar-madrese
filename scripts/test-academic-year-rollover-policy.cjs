@@ -19,4 +19,5 @@ assert.match(code, /sb\.from\('sa_students'\)\.update\(\{class_id:sc\.sourceId\}
 assert.match(code, /sb\.from\('sa_classes'\)\.delete\(\)\.in\('id',ids\)/, 'rollback may delete only newly-created target classes');
 assert.doesNotMatch(code, /\.from\('(sa_attendance|sa_scores|sa_competencies|sa_activities|sa_evaluations|sa_discipline|sa_finance|sa_student_guidance)'\)/, 'historical academic records must never be updated or moved');
 assert.doesNotMatch(code, /\.from\('sa_classes'\)\.delete\(\)\.eq\('id',p\.source\.id\)/, 'source classes must never be deleted');
-console.log('Academic-year rollover policy checks passed.');
+assert.match(html, /local\\[key\\]=clean\\(JSON\\.parse\\(raw\\)\\)/, 'nested local backup snapshots must be sanitized before export');
+console.log('Academic-year rollover and backup secret-sanitization policy checks passed.');
