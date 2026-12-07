@@ -341,3 +341,17 @@ No fresh Supabase install, executable data-plane tenant migration, secure first-
 - The downloaded ZIP is still explicitly marked **DEVELOPMENT TRANSFER SNAPSHOT — NOT A PRODUCTION RELEASE**. No SQL was applied to the live school-one Supabase project; no production deployment or main-branch change was made.
 - These checks do not replace fresh-project database installation, security review, browser E2E, restore drills, or verification using the user's separate GitHub/Supabase organization.
 
+
+
+## Provider transport bridge — 2026-12-08
+
+- Added a bootstrap-installed fetch router in `runtime/backend-provider-runtime.js`. String/URL-based requests to the configured backend origin under `/rest/v1/`, `/storage/v1/` and `/functions/v1/` now dispatch through the registered provider adapter.
+- The router is installed from the validated school-config activation path, before the main app and parent portal initialize their clients.
+- Non-backend origins continue through native fetch. Auth and unknown backend paths remain on native fetch. `Request` object inputs are intentionally left on native fetch until their streaming bodies and inherited request options can be safely adapted.
+- Added regression coverage for REST/Storage/Functions routing, query strings, preservation of unrelated-origin fetches, router idempotency, cross-school rebinding rejection and bootstrap wiring.
+- GitHub Actions run **47920319486** passed: **54 passed, 0 failed**. Transfer workflow **47920319180** passed all tests, synthetic configuration/preflight, bundle security scan and artifact upload.
+- Artifact ID: `16104906448`; ZIP: `Dastyar-Master-Transfer-2026-12-08-r10.zip`; 56 files; SHA-256 `695fea38bec7eccda6a8dd94ab4e6c2df022a9ebdbbf0dd7b83406b6f54b2a87`. ZIP integrity, internal checksums and all 54 tests were independently verified after download.
+
+### Remaining provider-portability limits
+
+This is a transport bridge, not full backend portability. The configuration schema still enables only Supabase; Supabase Auth and unsupported endpoint families remain provider-specific; Request-object fetches are not routed; and the full application must still be exercised in browsers before this bridge can be considered behaviorally safe. Do not claim that a second database provider is production-ready.
