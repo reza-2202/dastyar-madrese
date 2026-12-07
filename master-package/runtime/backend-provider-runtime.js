@@ -9,8 +9,8 @@
 
   function normalizePath(path) {
     var value = String(path || '').trim();
-    if (!value || /^https?:\/\//i.test(value) || value.indexOf('\\') >= 0) {
-      throw new Error('Backend REST path must be a non-empty relative path');
+    if (!value || /^https?:\/\//i.test(value) || value.indexOf('\\') >= 0 || value.indexOf('#') >= 0) {
+      throw new Error('Backend path must be a non-empty relative path without fragments');
     }
     value = value.replace(/^\/+/, '');
     var pathname = value.split(/[?#]/, 1)[0];
@@ -20,7 +20,7 @@
       try { decoded = decodeURIComponent(segments[i]); }
       catch (_) { throw new Error('Backend REST path contains invalid percent encoding'); }
       if (decoded === '.' || decoded === '..' || decoded.indexOf('/') >= 0 || decoded.indexOf('\\') >= 0) {
-        throw new Error('Backend REST path cannot traverse parent paths');
+        throw new Error('Backend path traversal is not allowed');
       }
     }
     return value;
@@ -50,24 +50,34 @@
     return getAdapter(config).createClient(config.backend, sdk, options || {});
   }
 
-  function rest(config, path, init) {
-    return getAdapter(config).request(config.backend, normalizePath(path), init || {});
+  function request(config, service, path, init) {
+    var adapter = getAdapter(config);
+    var allowed = ['rest', 'storage', 'functions'];
+    if (allowed.indexOf(service) < 0) throw new Error('Unsupported backend service: ' + service);
+    return adapter.request(config.backend, service, normalizePath(path), init || {});
   }
+
+  function rest(config, path, init) { return request(config, 'rest', path, init); }
+  function storage(config, path, init) { return request(config, 'storage', path, init); }
+  function functions(config, path, init) { return request(config, 'functions', path, init); }
 
   register('supabase', {
     createClient: function (backend, sdk, options) {
       if (!sdk || typeof sdk.createClient !== 'function') {
-        throw new Error('Supabase JavaScript client library is unavailable');
+        throw new Error('Supabase SDK library is unavailable');
       }
       return sdk.createClient(backend.supabaseUrl, backend.publishableKey, options);
     },
-    request: function (backend, path, init) {
+    request: function (backend, service, path, init) {
       if (typeof root.fetch !== 'function') throw new Error('Fetch API is unavailable');
-      var base = String(backend.supabaseUrl).replace(/\/+$/, '') + '/rest/v1/';
-      var url = new URL(path, base);
-      var expectedOrigin = new URL(backend.supabaseUrl).origin;
-      if (url.origin !== expectedOrigin || url.pathname.indexOf('/rest/v1/') !== 0) {
-        throw new Error('Backend REST request escaped the configured Supabase REST endpoint');
+      var prefixes = { rest: '/rest/v1/', storage: '/storage/v1/', functions: '/functions/v1/' };
+      var prefix = prefixes[service];
+      if (!prefix) throw new Error('Unsupported Supabase service: ' + service);
+      var baseUrl = String(backend.supabaseUrl).replace(/\/+$/, '');
+      var url = new URL(prefix + path, baseUrl + '/');
+      var expectedOrigin = new URL(baseUrl).origin;
+      if (url.origin !== expectedOrigin || url.pathname.indexOf(prefix) !== 0) {
+        throw new Error('Backend request escaped the configured Supabase service endpoint');
       }
       var headers = new Headers(init.headers || {});
       if (!headers.has('apikey')) headers.set('apikey', backend.publishableKey);
@@ -83,6 +93,8 @@
     register: register,
     createClient: createClient,
     rest: rest,
+    storage: storage,
+    functions: functions,
     providers: function () { return Object.keys(adapters); }
   });
 })(globalThis);
