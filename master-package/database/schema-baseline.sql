@@ -415,11 +415,12 @@ ALTER TABLE public.sa_homework_feedback ADD CONSTRAINT sa_homework_feedback_pkey
 
 ALTER TABLE public.sa_homework_feedback ADD CONSTRAINT sa_homework_feedback_status_check CHECK (status = ANY (ARRAY['done'::text, 'partial'::text, 'not_done'::text]));
 
+ALTER TABLE public.sa_homework_tasks ADD CONSTRAINT sa_homework_tasks_pkey PRIMARY KEY (id);
+
 ALTER TABLE public.sa_homework_feedback ADD CONSTRAINT sa_homework_feedback_task_id_fkey FOREIGN KEY (task_id) REFERENCES sa_homework_tasks(id) ON DELETE RESTRICT;
 
 ALTER TABLE public.sa_homework_tasks ADD CONSTRAINT sa_homework_tasks_guidance_id_key UNIQUE (guidance_id);
 
-ALTER TABLE public.sa_homework_tasks ADD CONSTRAINT sa_homework_tasks_pkey PRIMARY KEY (id);
 
 ALTER TABLE public.sa_messages ADD CONSTRAINT sa_messages_pkey PRIMARY KEY (id);
 
