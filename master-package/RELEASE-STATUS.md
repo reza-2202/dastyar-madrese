@@ -368,3 +368,17 @@ This is a transport bridge, not full backend portability. The configuration sche
 ### Scope boundary
 
 This smoke test validates only the private platform control-plane schema on vanilla PostgreSQL 16. It does **not** install or validate the 30-table school data-plane baseline, Supabase Auth/Storage/Realtime/Edge Functions, school tenant isolation, browser workflows, or disaster recovery. Those release gates remain open.
+
+
+## School data-plane schema smoke test — 2026-12-08
+
+- Added a second disposable PostgreSQL 16 database to the transfer workflow with minimal `auth` and `storage` platform stubs. This is a schema-compatibility smoke test, not a substitute for a real Supabase project.
+- The first clean install exposed two foreign-key ordering defects in `schema-baseline.sql`: the primary keys for `sa_homework_tasks` and `sa_shared_inbox_tokens` were declared after dependent foreign keys. Both statements were moved before their dependent references.
+- The corrected run installed the school baseline successfully and verified **30 school tables, 30 tables with RLS enabled, 3 storage bucket definitions, and zero seeded student, user or class records**.
+- The same workflow also installed the 13-table private control-plane schema twice and checked its role grants/RLS; ran all 54 JavaScript tests; generated synthetic school/PWA metadata; passed preflight and the artifact secret/production-identifier scan.
+- Transfer workflow **47922046666** completed successfully on commit `aba4880d68150ef4b69fbd6f3a4413ab1f68b9ae`.
+- Artifact ID: `16105850968`; ZIP: `Dastyar-Master-Transfer-2026-12-08-r13.zip`; **57 files**; ZIP integrity and all internal checksums passed; all **54 tests** passed again after download; SHA-256 `74749e0b402031bddb900b4f84c7e7744887a89500b15832a529fd1f09f068ca`.
+
+### Important security and platform caveat
+
+The PostgreSQL baseline test uses minimal mock `auth` and `storage` schemas only to validate DDL ordering and schema compatibility. It does not certify Supabase Auth, Storage, Realtime, cron, Edge Functions, real grants, or tenant isolation. The baseline still contains legacy broad permissive policies and the custom `sa_users` password model identified in `SECURITY-REVIEW.md`; a successful schema install is not security approval and does not make the product deployable.
