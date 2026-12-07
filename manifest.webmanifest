@@ -1,10 +1,10 @@
 {
-  "id": "https://reza-2202.github.io/dastyar-madrese/",
+  "id": "./",
   "name": "دستیار مدرسه و معلم",
   "short_name": "دستیار مدرسه",
-  "description": "دبستان شهید فتح‌الله فلاح‌پور — البرز، ساوجبلاغ، کوهسار، چندار",
-  "start_url": "https://reza-2202.github.io/dastyar-madrese/?source=pwa",
-  "scope": "https://reza-2202.github.io/dastyar-madrese/",
+  "description": "سامانه آموزشی مدرسه",
+  "start_url": "./?source=pwa",
+  "scope": "./",
   "display": "standalone",
   "display_override": [
     "standalone",
@@ -22,19 +22,19 @@
   ],
   "icons": [
     {
-      "src": "https://reza-2202.github.io/dastyar-madrese/icon-192.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://reza-2202.github.io/dastyar-madrese/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://reza-2202.github.io/dastyar-madrese/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -44,7 +44,7 @@
     "client_mode": "navigate-existing"
   },
   "share_target": {
-    "action": "/dastyar-madrese/?share-target=1",
+    "action": "./?share-target=1",
     "method": "POST",
     "enctype": "multipart/form-data",
     "params": {

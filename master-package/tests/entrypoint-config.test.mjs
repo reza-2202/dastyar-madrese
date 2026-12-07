@@ -42,3 +42,12 @@ test('service worker uses generated school configuration and school-scoped cache
   assert.doesNotMatch(worker, /key\.indexOf\('dastyar-shell-'\) === 0/);
   assert.match(worker, /BASE = DASTYAR_CONFIG\.deployment\.basePath/);
 });
+
+test('deployment metadata generator is present and derives URLs from school config', () => {
+  const generator = fs.readFileSync(new URL('../tools/generate-deployment-metadata.mjs', import.meta.url), 'utf8');
+  assert.match(generator, /config\.deployment\.basePath/);
+  assert.match(generator, /config\.pwa\.name/);
+  assert.match(generator, /config\.school\.id/);
+  assert.match(generator, /manifest\.webmanifest/);
+  assert.match(generator, /version\.json/);
+});

@@ -20,3 +20,14 @@ node --test master-package/tests/school-config-runtime.test.mjs
 
 ## Integration status
 The runtime is now loaded by the main app and parent portal, and its activation scopes localStorage, sessionStorage and IndexedDB names to the immutable school ID unless `preserveLegacyNames` is explicitly enabled for a legacy deployment. The service worker imports the same config/runtime and scopes its cache and shared-inbox database. PWA manifest and all remaining school-specific identity, roster, asset path, and server-function settings still require the release-generation phase. Do not deploy this work branch to the production school.
+
+
+## Generate school-specific PWA metadata
+
+After placing the reviewed public `school-config.js` at the deployment root, run:
+
+```sh
+node master-package/tools/generate-deployment-metadata.mjs
+```
+
+This generates the school's manifest identity, install name, icon URLs, share-target URL, and version-check URL from the same configuration. It does not publish or deploy anything.
