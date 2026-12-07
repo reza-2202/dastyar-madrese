@@ -1,49 +1,71 @@
-# Dastyar School — Master Package (Work in Progress)
+# دستیار مدرسه و معلم — بسته مادر
 
-> **Status: preparation snapshot only — NOT READY TO DEPLOY.**
-> This branch is a protected working copy for building the reusable master package.
-> The original `main` branch and the live school deployment have not been changed.
+> **وضعیت: در حال ساخت؛ هنوز برای نصب یا انتشار واقعی آماده نیست.**
 
-## What is included so far
+این شاخه کاری برای تبدیل برنامه موجود به محصول مادر چندمدرسه‌ای و قابل تکثیر ساخته شده است. توسعه فقط روی `master-package-work` انجام می‌شود. شاخه `main`، استقرار زنده مدرسه اول و دیتابیس زنده آن خارج از محدوده تغییر هستند.
 
-- `database/extensions.sql`: required PostgreSQL extensions; apply first.
-- `database/schema-baseline.sql`: schema-only snapshot generated from the live school database. It includes the current `public` and `dastyar_private` application tables, constraints, indexes, policies, functions, triggers, and Storage bucket definitions. It does **not** export school records.
-- `database/privileges-snapshot.sql`: current application grants captured for review; do not treat these as security-approved defaults.
-- `database/migration-history.json`: inventory of the 36 migrations recorded by the live database (the repo contains only 16 SQL files).
-- `database/platform-setup.sql`: Realtime publication membership and daily birthday-reminder schedule; apply after the schema baseline.
-- `supabase/functions/*/index.ts`: source exported from the currently deployed Edge Functions:
-  - `student-photos` (live version 5)
-  - `teacher-shared-inbox` (live version 6)
-  - `restore-shared-inbox` (live version 1)
-  - `award-certificate` (live version 4)
+شناسه محصول: `MASTER-SCHOOL-FULL-PRODUCT-2026`
 
-## Latest audit (2026-12-07)
+## محصول نهایی چه خواهد بود؟
 
-See `SOURCE-AUDIT-2026-12-07.md` and `architecture/CONFIG-AND-PROVIDER-CONTRACT.md`. The audit found school-specific roster data embedded in the inherited root `index.html` (12 roster constants, approximately 234 student rows), 35 fixed localStorage keys, several IndexedDB stores, school-specific Supabase/PWA settings, and historical repository artifacts. Therefore the repository root must not be zipped or distributed as-is. The configuration/provider document is a design contract only; it is not yet wired into the application.
+یک محصول واحد با سه شیوه استقرار:
 
-## Storage and deployment isolation audit
+1. **اختصاصی:** مخزن، تنظیمات و پروژه Supabase مستقل برای هر مدرسه.
+2. **اشتراکی مرکزی:** چند مدرسه روی پلتفرم مرکزی با جداسازی سخت‌گیرانه داده‌ها و اشتراک.
+3. **اختصاصی میزبانی‌شده / هیبریدی:** تجربه میزبانی مرکزی با دیتابیس یا منابع اختصاصی در صورت نیاز.
 
-See `STORAGE-PWA-INVENTORY-2026-12-07.md` for the IndexedDB/localStorage/PWA inventory and the cross-school cache deletion defect found in the inherited service worker. `config/school-config.schema.json` and `config/school-config.example.js` define a placeholder-only configuration contract. **They are not yet loaded by the application** and do not make the current root files school-neutral.
+معماری همچنین باید افزودن application server، سرور standby، backup/restore و بازیابی کنترل‌شده را پشتیبانی کند. وجود سرور دوم به‌تنهایی failover دیتابیس نیست؛ multi-writer یا failover خودکار تا زمان طراحی replication، fencing و آزمون بازیابی فعال نمی‌شود.
 
-## Not ready yet
+## چه چیزهایی در شاخه کاری وجود دارد؟
 
-This is not yet a complete transferable application package. Before it can be used for another school, the following work remains:
+- برنامه اصلی و پرتال اولیا که در حال تبدیل به پیکربندی مدرسه‌محور هستند.
+- runtime اعتبارسنج پیکربندی و namespace ذخیره‌سازی محلی.
+- نمونه تنظیمات و JSON Schema.
+- baseline دیتابیس بدون رکوردهای واقعی مدرسه، فایل‌های SQL زیرساخت و تاریخچه migration.
+- کد Edge Functions موجود برای بازبینی و آماده‌سازی استقرار چندمدرسه‌ای.
+- معماری، نقشه راه، ممیزی امنیت و دستورالعمل انتقال به حساب دوم.
+- تست‌های خودکار و ابزار preflight.
 
-1. Refactor school name, school ID, Supabase URL/key, GitHub base path, PWA identity, and CORS origins into a per-school configuration.
-2. Isolate IndexedDB database names, localStorage prefixes, service-worker cache names, and all offline queues by school/deployment.
-3. Review and harden SECURITY DEFINER RPC grants and authentication without breaking the existing teacher/manager workflows.
-4. In a **new disposable Supabase project**, validate in this order: `extensions.sql` → `schema-baseline.sql` → `privileges-snapshot.sql` → `platform-setup.sql`; verify grants, Storage policies, cron, and Realtime. Never run these snapshots against the current production project.
-5. Add a repeatable school provisioning process and a provider adapter boundary for future non-Supabase backends.
-6. Add tests for all existing school workflows, offline sync, egress behavior, parent portal delivery methods, and academic-year rollover.
-7. Produce the final ZIP and separate-file download set only after the new-school deployment passes validation.
+برای جزئیات دقیق و موانع انتشار، فایل [وضعیت اجرایی محصول مادر](RELEASE-STATUS.md) و [نقشه راه](IMPLEMENTATION-ROADMAP.md) را بخوان.
 
-## Important exclusions
+## ساختار فایل‌های مهم
 
-- No production school data, student records, user rows, credentials, or Storage objects are included.
-- Historical backup schemas/tables are intentionally excluded from the reusable school schema.
-- Never put a Supabase `service_role` key in browser code or in a downloadable package.
-- Do not deploy this work-in-progress branch to the live school.
+- `index.html` و `parents.html`: برنامه اصلی و پرتال اولیا.
+- `sw.js`: سرویس‌ورکر؛ باید برای هر مدرسه cache و scope مستقل داشته باشد.
+- `master-package/config/`: نمونه پیکربندی و schema.
+- `master-package/runtime/`: اعتبارسنج و دسترسی به پیکربندی مدرسه.
+- `master-package/database/`: baseline و فایل‌های SQL؛ فقط برای محیط آزمایشی تا زمان تأیید.
+- `supabase/functions/`: توابع سمت سرور؛ نیازمند بازبینی امنیت و tenant isolation.
+- `master-package/tests/`: تست‌های رگرسیون.
+- `master-package/tools/`: ابزارهای تولید metadata و preflight.
 
-## Source of truth
+## اصول امنیت و داده
 
-The live source application remains the existing repository's `main` branch. This branch is only a staging area for extracting and preparing the master package.
+- هیچ اطلاعات واقعی دانش‌آموز یا معلم نباید وارد بسته مادر شود.
+- فقط publishable/anon key مجاز است در تنظیمات مرورگر قرار گیرد؛ service-role و secret key هرگز در HTML، ZIP یا Git قرار نمی‌گیرند.
+- در استقرار اشتراکی، tenant ID ارسالی مرورگر به‌تنهایی مبنای مجوز نیست؛ جداسازی باید سمت سرور و در RLS و Storage enforce شود.
+- انقضای اشتراک نباید داده آموزشی را حذف یا قفل کند؛ خروجی گرفتن و دوره ارفاق باید پشتیبانی شوند.
+- پشتیبان‌گیری و بازیابی باید در محیط آزمایشی تمرین شوند.
+
+## آزمون‌ها
+
+با Node.js 22 یا بالاتر از ریشه مخزن:
+
+```sh
+node --test master-package/tests/*.test.mjs
+```
+
+GitHub Actions نیز تست‌های رگرسیون را روی شاخه کاری اجرا می‌کند. نتیجه باید در تب Actions بررسی شود.
+
+ابزار preflight پس از آماده‌شدن پیکربندی واقعی مدرسه اجرا می‌شود:
+
+```sh
+node master-package/tools/master-preflight.mjs
+```
+
+## راه‌اندازی و تحویل
+
+در این مرحله فایل‌ها و SQLها در حال تکمیل‌اند. هنوز نباید این شاخه را روی مدرسه واقعی منتشر کرد یا SQLها را روی پروژه Supabase مدرسه اول اجرا کرد. ZIP نهایی تنها پس از عبور از آزمون‌ها، بررسی امنیت، اسکن داده و نصب آزمایشی ساخته می‌شود.
+
+راهنمای اصلی انتقال و اجرای حساب دوم:
+`master-package/MASTER-SCHOOL-3MODE-HA-2026-EXECUTION-HANDOFF.md`
