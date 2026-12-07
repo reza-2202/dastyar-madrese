@@ -94,8 +94,8 @@ test('activate namespaces localStorage and sessionStorage without clearing anoth
   session.setItem('only-me', 'session-value');
   assert.equal(local.getItem('only-me'), 'local-value');
   assert.equal(session.getItem('only-me'), 'session-value');
-  assert.equal(local.getItem('dastyar-other-school--keep'), null);
-  assert.equal(session.getItem('dastyar-other-school--keep'), null);
+  assert.throws(() => local.getItem('dastyar-other-school--keep'), /another school/);
+  assert.throws(() => session.getItem('dastyar-other-school--keep'), /another school/);
   assert.equal(local.length, 1);
   assert.equal(session.length, 1);
   assert.equal(local.key(0), 'only-me');
@@ -141,6 +141,10 @@ test('activate namespaces IndexedDB open/delete and filters database enumeration
   const context = vm.createContext({ URL, DASTYAR_SCHOOL_CONFIG: validConfig(), indexedDB: new FactoryMock() });
   vm.runInContext(runtimeSource, context);
   context.DASTYAR_SCHOOL_CONFIG_API.activate();
+  assert.throws(
+    () => context.indexedDB.open('dastyar-other-school--offline'),
+    /another school/
+  );
   context.indexedDB.open('offline');
   context.indexedDB.deleteDatabase('offline');
   assert.deepEqual(calls, [
