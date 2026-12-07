@@ -5126,7 +5126,7 @@ function renderStudents(){
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   const cf=document.getElementById('sf-class').value;
   const adminSearchWrap=document.getElementById('sf-admin-search-wrap');
-  // جستجوی فهرست برای مدیران و معلمان فعال است؛ محدوده معلم فقط myStudents() یعنی کلاس‌های مجاز خودش است.
+  // جستجو برای مدیر و معلم فعال است؛ فهرست معلم از myStudents() می‌آید و فقط کلاس‌های مجاز او را شامل می‌شود.
   const canSearchStudents=!!(user&&(user.role==='admin'||user.role==='manager'||user.role==='teacher'));
   if(adminSearchWrap){adminSearchWrap.hidden=!canSearchStudents;adminSearchWrap.style.setProperty('display',canSearchStudents?'block':'none','important');}
   const searchInput=document.getElementById('sf-admin-search');
