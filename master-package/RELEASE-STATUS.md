@@ -61,3 +61,6 @@
 - An earlier full GitHub Actions run reported 24/25 tests passing. The one failure was a test assertion that expected whitespace around a minified JavaScript assignment; the assertion was corrected to allow optional whitespace.
 - A new GitHub Actions run for the latest handoff update is pending. Do not mark the complete regression suite as passed until that run finishes successfully.
 - The control-plane SQL has not been executed against PostgreSQL/Supabase; its static test is not a substitute for a fresh-project install and advisor review.
+
+- A separate read-only source audit pass on the current working branch passed **10/10** checks for script load order, adapter wiring in both pages, deployment-mode agreement, control-plane tenant-consistent references, and absence of the school-one production endpoint from the two HTML entry points.
+- GitHub Actions attempts seen during this session were cancelled before a completed full-suite result. The full repository regression suite is therefore still **not certified green**; use the workflow's manual `workflow_dispatch` after the branch has settled.
