@@ -340,3 +340,17 @@ GitHub Actions باید:
 6. تا رسیدن به معیارهای Gate 1 تا Gate 8 ادامه بده؛ صرف ایجاد مستندات را پایان کار اعلام نکن.
 
 **تعریف پایان کار:** مالک یک بسته واقعی و آزموده‌شده داشته باشد که با وارد کردن تنظیمات محرمانه در محیط مقصد بتواند یک مدرسه جدید را در هر یک از سه شیوه استقرار راه‌اندازی کند، داده مدارس جدا بماند، برنامه آفلاین کار کند، و در خرابی سرویس امکان بازیابی کنترل‌شده وجود داشته باشد.
+
+
+## 12) Current implementation additions and release status
+
+The working branch now also contains:
+- `master-package/tools/generate-school-config.mjs` and `master-package/config/deployment.env.example` for validated, environment-driven school configuration.
+- `deployment.mode` in the school configuration contract with `dedicated`, `shared`, and `hybrid`.
+- `master-package/database/control-plane-schema.sql` and `CONTROL-PLANE-README.md` for a separate private platform control-plane database.
+- `master-package/database/TENANT-ISOLATION-DESIGN.md` covering all 30 application tables and the security/auth prerequisites for shared deployment.
+- `master-package/tests/control-plane-schema.test.mjs` and an expanded GitHub Actions regression workflow.
+
+These additions are source-controlled design/runtime assets only. The control-plane SQL has not been applied to any Supabase project. The school application data-plane schema is not yet multi-tenant safe. Do not enable shared/hybrid production traffic until the tenant-isolation migration, secure identity mapping, RLS, Storage, Realtime, RPC, Edge Function and offline queue tests are implemented and pass.
+
+Current release status and blockers are tracked in `master-package/RELEASE-STATUS.md`. A final ZIP must not be produced from the repository root or from an unrestricted GitHub archive. Build only from a reviewed allow-list after secret/data scans and fresh-project tests pass.
