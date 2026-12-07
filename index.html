@@ -5126,10 +5126,11 @@ function renderStudents(){
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   const cf=document.getElementById('sf-class').value;
   const adminSearchWrap=document.getElementById('sf-admin-search-wrap');
-  const isAdminSearch=!!(user&&(user.role==='admin'||user.role==='manager'));
-  if(adminSearchWrap){adminSearchWrap.hidden=!isAdminSearch;adminSearchWrap.style.setProperty('display',isAdminSearch?'block':'none','important');}
+  // جستجوی فهرست برای مدیران و معلمان فعال است؛ محدوده معلم فقط myStudents() یعنی کلاس‌های مجاز خودش است.
+  const canSearchStudents=!!(user&&(user.role==='admin'||user.role==='manager'||user.role==='teacher'));
+  if(adminSearchWrap){adminSearchWrap.hidden=!canSearchStudents;adminSearchWrap.style.setProperty('display',canSearchStudents?'block':'none','important');}
   const searchInput=document.getElementById('sf-admin-search');
-  const searchTerm=isAdminSearch&&searchInput?normalizeStudentAdminSearch(searchInput.value):'';
+  const searchTerm=canSearchStudents&&searchInput?normalizeStudentAdminSearch(searchInput.value):'';
   let list=myStudents();
   if(cf) list=list.filter(s=>String(s.class_id)===String(cf));
   if(searchTerm){
