@@ -7,6 +7,8 @@
 ## What is included so far
 
 - `database/schema-baseline.sql`: schema-only snapshot generated from the live school database. It includes the current `public` and `dastyar_private` application tables, constraints, indexes, policies, functions, triggers, and Storage bucket definitions. It does **not** export school records.
+- `database/privileges-snapshot.sql`: current application grants captured for review; do not treat these as security-approved defaults.
+- `database/migration-history.json`: inventory of the 36 migrations recorded by the live database (the repo contains only 16 SQL files).
 - `database/platform-setup.sql`: initial setup for the required Supabase extensions, Realtime publication membership, and daily birthday-reminder schedule.
 - `supabase/functions/*/index.ts`: source exported from the currently deployed Edge Functions:
   - `student-photos` (live version 5)
