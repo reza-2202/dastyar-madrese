@@ -19586,22 +19586,27 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  window.__dastyarManagerBackupCompletenessV1=true;
  var MANIFEST_KEY='dastyar_manager_backup_manifest_v1',MAX_ROWS=100000,PAGE_SIZE=500,FRESH_MS=6*60*60*1000;
  var TABLES=[
-  ['sa_users','users'],['sa_classes','classes'],['sa_students','students'],['sa_attendance','attendance'],
-  ['sa_scores','scores'],['sa_competencies','competencies'],['sa_activities','activities'],['sa_evaluations','evaluations'],
-  ['sa_discipline','discipline'],['sa_finance','finance'],['sa_student_guidance','student_guidance'],
-  ['sa_parent_contacts','parent_contacts'],['sa_documents','documents'],['sa_messages','messages'],
-  ['sa_weekly_schedules','weekly_schedules'],['sa_homework_tasks','homework_tasks'],['sa_homework_feedback','homework_feedback'],
-  ['sa_class_homework','class_homework'],['sa_class_homework_feedback','class_homework_feedback'],['sa_achievements','achievements']
+  ['sa_users','users','id'],['sa_classes','classes','id'],['sa_students','students','id'],['sa_attendance','attendance','id'],
+  ['sa_scores','scores','id'],['sa_competencies','competencies','id'],['sa_activities','activities','id'],['sa_evaluations','evaluations','id'],
+  ['sa_discipline','discipline','id'],['sa_finance','finance','id'],['sa_student_guidance','student_guidance','id'],
+  ['sa_parent_contacts','parent_contacts','local'],['sa_documents','documents','id'],['sa_messages','messages','id'],
+  ['sa_weekly_schedules','weekly_schedules','id'],['sa_homework_tasks','homework_tasks','id'],['sa_homework_feedback','homework_feedback','id'],
+  ['sa_class_homework','class_homework','id'],['sa_class_homework_feedback','class_homework_feedback','id'],['sa_achievements','achievements','id'],
+  ['sa_parent_portal_packages','parent_portal_packages','class_id'],['sa_teacher_parent_link_permission','teacher_parent_link_permission','id']
  ];
  var originalExport=window.dastyarExportFullBackup;
  function readManifest(){try{return JSON.parse(localStorage.getItem(MANIFEST_KEY)||'null')}catch(e){return null}}
  function status(message,isError){var el=document.getElementById('dastyar-manager-backup-status');if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#166534';}}
  function isAdmin(){return !!(window.user&&window.user.role==='admin')}
  function hasArrays(){return TABLES.every(function(item){return Array.isArray(cache&&cache[item[1]]);});}
- async function fetchTable(table,key){
+ async function fetchTable(table,key,sortKey){
+  if(sortKey==='local'){
+   if(!Array.isArray(cache[key]))cache[key]=[];
+   return cache[key].length;
+  }
   var all=[],offset=0;
   while(true){
-   var result=await window.sb.from(table).select('*').order('id',{ascending:true}).range(offset,offset+PAGE_SIZE-1);
+   var result=await window.sb.from(table).select('*').order(sortKey||'id',{ascending:true}).range(offset,offset+PAGE_SIZE-1);
    if(!result||result.error||!Array.isArray(result.data))throw new Error('دریافت کامل جدول '+table+' ممکن نشد: '+(result&&result.error&&result.error.message||'پاسخ نامعتبر سرور'));
    all=all.concat(result.data);
    if(all.length>MAX_ROWS)throw new Error('تعداد رکوردهای '+table+' از حد ایمنی '+MAX_ROWS+' بیشتر است؛ خروجی کامل متوقف شد.');
@@ -19648,7 +19653,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   var known=TABLES.map(function(item){return item[0];});
   if(!fullRefresh&&dirty.some(function(name){return known.indexOf(name)<0;}))throw new Error('یک جدول تغییرکرده هنوز در فهرست آرشیو تعریف نشده است؛ پشتیبان کامل متوقف شد.');
   for(var i=0;i<targets.length;i++){
-   var table=targets[i][0],key=targets[i][1];counts[table]=await fetchTable(table,key);
+   var table=targets[i][0],key=targets[i][1],sortKey=targets[i][2];counts[table]=await fetchTable(table,key,sortKey);
    if(completed.indexOf(table)<0)completed.push(table);
   }
   if(completed.length!==TABLES.length)throw new Error('پوشش همهٔ جدول‌های مدرسه تأیید نشد؛ خروجی ساخته نشد.');
