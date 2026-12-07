@@ -36,6 +36,10 @@ test('control-plane schema includes subscription states and standby placement', 
   assert.ok(lower.includes('tenant_one_active_standby_node'));
   assert.ok(lower.includes('subscriptions_one_current_entitlement'));
   assert.ok(lower.includes('tenant_server_one_active_role_per_node'));
+  assert.ok(lower.includes('restore_backup_same_tenant_fk'));
+  assert.ok(lower.includes('billing_event_subscription_same_tenant_fk'));
+  assert.ok(lower.includes('invoice_subscription_same_tenant_fk'));
+  assert.ok(lower.includes('subscription_history_same_tenant_fk'));
 });
 
 test('control-plane SQL is transactional and contains no destructive DDL', () => {
