@@ -85,12 +85,12 @@ test('rejects absolute URLs, query/fragment injection and traversal paths', asyn
     '%2e%2e/admin',
     'folder/%2e%2e/admin',
     'folder%2f..%2fadmin',
-    'sa_students?select=*',
     'sa_students#fragment',
     'folder\\\\..\\\\admin'
   ]) {
     assert.throws(() => api.rest(config(), path), /relative path|traversal|encoding/i, path);
   }
+  assert.doesNotThrow(() => api.rest(config(), 'sa_students?select=id'));
 });
 
 test('rejects missing and unknown providers', () => {
@@ -104,9 +104,7 @@ test('requires a complete adapter contract and prevents provider replacement', (
   assert.throws(() => api.register('other', { createClient() {}, rest() {} }), /must implement/);
   const adapter = {
     createClient: () => 'client',
-    rest: () => 'rest',
-    storage: () => 'storage',
-    functions: () => 'functions'
+    request: (_backend, service) => service
   };
   api.register('custom-db', adapter);
   assert.equal(api.createClient(config('custom-db')), 'client');
