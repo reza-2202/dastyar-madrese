@@ -301,6 +301,11 @@
       installWebStorageNamespace(getWebStorage('sessionStorage'), prefix);
     }
     installedNamespace = prefix || 'legacy';
+    // The main app and parent portal load the backend adapter before activate().
+    // Service workers intentionally omit it and only use the school-scoped cache.
+    if (root.DASTYAR_BACKEND_API && typeof root.DASTYAR_BACKEND_API.installFetchRouter === 'function') {
+      root.DASTYAR_BACKEND_API.installFetchRouter(config);
+    }
     return config;
   }
 
