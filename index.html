@@ -7917,8 +7917,8 @@ function printAssessmentOverviewStudentDetail(){
  var win=window.open('','_blank');if(!win){toast('اجازه باز شدن پنجره چاپ را بدهید');return;}
  // فقط نسخه چاپی: عرض ستون‌ها متعادل می‌شود؛ نمای صفحه و خروجی Word بدون تغییر می‌مانند.
  var printContent=report.innerHTML.replace(
-  /(<table\\b[^>]*class="monthly-assessment-subject-table"[^>]*>\\s*<colgroup>)[\\s\\S]*?(<\\/colgroup>)/,
-  '$1<col style="width:6%"><col style="width:12%"><col style="width:10%"><col style="width:12%"><col style="width:10%"><col style="width:12%"><col style="width:38%">$2'
+  '<colgroup><col style="width:5%"><col style="width:8%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:4%"><col style="width:71%"></colgroup>',
+  '<colgroup><col style="width:6%"><col style="width:12%"><col style="width:10%"><col style="width:12%"><col style="width:10%"><col style="width:12%"><col style="width:38%"></colgroup>'
  );
  var html='<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش تفصیلی ارزشیابی</title><style>'+
  '@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;color:#111;font-size:8.5pt;line-height:1.4}'+
