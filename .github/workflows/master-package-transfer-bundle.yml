@@ -16,15 +16,21 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout isolated working branch
         uses: actions/checkout@v4
         with:
           ref: master-package-work
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Verify source package preconditions
         run: |
+          set -euo pipefail
           test -f index.html
           test -f parents.html
           test -f sw.js
@@ -34,10 +40,40 @@ jobs:
           test -f master-package/database/schema-baseline.sql
           test -f master-package/database/control-plane-schema.sql
           test -f master-package/runtime/school-config-runtime.js
+          test -f master-package/runtime/backend-provider-runtime.js
+          test -f master-package/tools/generate-school-config.mjs
+          test -f master-package/tools/master-preflight.mjs
+
+      - name: Run the complete master-package regression suite
+        run: |
+          node --check master-package/tools/generate-deployment-metadata.mjs
+          node --check master-package/tools/generate-school-config.mjs
+          node --check master-package/runtime/backend-provider-runtime.js
+          node --check master-package/tools/master-preflight.mjs
+          node --test master-package/tests/*.test.mjs
+
+      - name: Generate synthetic config and run fail-closed release preflight
+        env:
+          DASTYAR_SCHOOL_ID: preflight-school-001
+          DASTYAR_SCHOOL_NAME: مدرسه آزمایشی پیش‌انتشار
+          DASTYAR_ACADEMIC_YEAR: 1405-1406
+          DASTYAR_DEPLOYMENT_MODE: dedicated
+          DASTYAR_ORIGIN: https://preflight.example.invalid
+          DASTYAR_BASE_PATH: /school/
+          DASTYAR_PWA_NAME: Dastyar Preflight
+          DASTYAR_PWA_SHORT_NAME: Dastyar
+          SUPABASE_URL: https://preflight-project.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_preflight_only_12345678901234567890
+        run: |
+          set -euo pipefail
+          trap 'rm -f school-config.js' EXIT
+          node master-package/tools/generate-school-config.mjs
+          node master-package/tools/master-preflight.mjs
 
       - name: Assemble explicit transfer allow-list
         run: |
           set -euo pipefail
+          test ! -e school-config.js
           OUT="dist/master-school-transfer"
           mkdir -p "$OUT"
           for file in index.html parents.html sw.js manifest.webmanifest version.json icon-192.png icon-512.png apple-touch-icon.png; do
@@ -68,7 +104,17 @@ jobs:
           school-config.js and all secrets must be created only in the target environment.
           This bundle intentionally excludes .git, backups, real school data, and secret files.
           EOF
-          find "$OUT" -type f -print0 | sort -z | xargs -0 sha256sum > "$OUT/SHA256SUMS.txt"
+
+          # Exclude the checksum manifest itself; otherwise it would contain a
+          # self-referential, inherently invalid checksum.
+          (
+            cd "$OUT"
+            find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum
+          ) > "$OUT/SHA256SUMS.txt"
+          (
+            cd "$OUT"
+            sha256sum --check SHA256SUMS.txt
+          )
 
       - name: Upload transfer snapshot
         uses: actions/upload-artifact@v4
