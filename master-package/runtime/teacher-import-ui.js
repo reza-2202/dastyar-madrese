@@ -6,7 +6,8 @@
  'use strict';
  if(root.DASTYAR_TEACHER_IMPORT_UI)return;
  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
- function renderPreviewHtml(result){
+ function getContext(){try{return typeof root.DASTYAR_TEACHER_IMPORT_CONTEXT==='function'?root.DASTYAR_TEACHER_IMPORT_CONTEXT():{user:root.user,cache:root.cache};}catch(e){return {user:null,cache:null};}}
+ function renderPreviewHtml(result,classes){
   if(!result||!Array.isArray(result.rows))return '<p>پیش‌نمایش معتبر نیست.</p>';
   var summary=result.summary||{};
   var html='<div style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0">'+
@@ -18,6 +19,7 @@
   html+='<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:.78rem"><thead><tr>'+
    ['ردیف','نام و نام خانوادگی','نام کاربری/کد پرسنلی','نقش','کلاس‌های تطبیق‌یافته','وضعیت','توضیحات'].map(function(x){return '<th style="padding:7px;border:1px solid #dbeafe;background:#eff6ff;text-align:right;white-space:nowrap">'+x+'</th>';}).join('')+
    '</tr></thead><tbody>';
+  var classNames={};(Array.isArray(classes)?classes:[]).forEach(function(c){if(c&&c.id!=null)classNames[String(c.id)]=String(c.label||c.name||c.id);});
   result.rows.forEach(function(row){
    var notes=(row.errors||[]).concat(row.warnings||[]).join(' ');
    var statusLabel={ready:'آماده بررسی',needs_review:'نیازمند بررسی',duplicate:'تکراری احتمالی',invalid:'نامعتبر'}[row.status]||'نامشخص';
@@ -25,7 +27,7 @@
     '<td style="padding:7px;border:1px solid #e2e8f0">'+esc((row.firstName||'')+' '+(row.lastName||''))+'</td>'+
     '<td style="padding:7px;border:1px solid #e2e8f0" dir="ltr">'+esc(row.employeeId||'—')+'</td>'+
     '<td style="padding:7px;border:1px solid #e2e8f0">'+esc(row.role||'معلم')+'</td>'+
-    '<td style="padding:7px;border:1px solid #e2e8f0">'+esc((row.classIds||[]).join('، ')||'تعیین نشده')+'</td>'+
+    '<td style="padding:7px;border:1px solid #e2e8f0">'+esc((row.classIds||[]).map(function(id){return classNames[String(id)]||String(id);}).join('، ')||'تعیین نشده')+'</td>'+
     '<td style="padding:7px;border:1px solid #e2e8f0">'+statusLabel+'</td>'+
     '<td style="padding:7px;border:1px solid #e2e8f0">'+esc(notes||'—')+'</td></tr>';
   });
@@ -34,7 +36,8 @@
  function mount(){
   var card=root.document&&document.getElementById('teacher-import-preview-card');
   if(!card)return;
-  var allowed=!!(root.user&&(root.user.role==='admin'||root.user.role==='manager'));
+  var context=getContext(),activeUser=context.user,activeCache=context.cache;
+  var allowed=!!(activeUser&&(activeUser.role==='admin'||activeUser.role==='manager'));
   var page=document.getElementById('page-teacheraccounts');
   var active=!!(page&&page.classList.contains('on'));
   card.style.display=allowed&&active?'block':'none';
@@ -48,7 +51,8 @@
    if(status)status.textContent='';
    if(output)output.innerHTML='';
    if(!file.files||!file.files[0])return;
-   if(!root.user||(root.user.role!=='admin'&&root.user.role!=='manager')){if(status)status.textContent='فقط مدیر مجاز به پیش‌نمایش فایل معلمان است.';return;}
+   var context=getContext(),activeUser=context.user,activeCache=context.cache;
+   if(!activeUser||(activeUser.role!=='admin'&&activeUser.role!=='manager')){if(status)status.textContent='فقط مدیر مجاز به پیش‌نمایش فایل معلمان است.';return;}
    var selected=file.files[0],name=String(selected.name||'').toLowerCase();
    if(!/\.(xlsx|xls|csv)$/.test(name)){if(status)status.textContent='فقط فایل Excel یا CSV پشتیبانی می‌شود.';file.value='';return;}
    if(selected.size>10*1024*1024){if(status)status.textContent='حجم فایل باید کمتر از ۱۰ مگابایت باشد.';file.value='';return;}
@@ -61,10 +65,10 @@
     var sheetName=workbook.SheetNames[0],sheet=workbook.Sheets[sheetName];
     var rows=root.XLSX.utils.sheet_to_json(sheet,{defval:'',raw:false});
     if(!rows.length)throw new Error('برگهٔ اول فایل ردیف داده‌ای ندارد.');
-    var classes=Array.isArray(root.cache&&root.cache.classes)?root.cache.classes:[];
-    var existing=Array.isArray(root.cache&&root.cache.users)?root.cache.users.filter(function(u){return u&&u.role==='teacher';}).map(function(u){return {employeeId:u.employee_id||u.employeeId||'',phone:u.phone||u.mobile||''};}):[];
+    var classes=Array.isArray(activeCache&&activeCache.classes)?activeCache.classes:[];
+    var existing=Array.isArray(activeCache&&activeCache.users)?activeCache.users.filter(function(u){return u&&u.role==='teacher';}).map(function(u){return {employeeId:u.employee_id||u.employeeId||'',phone:u.phone||u.mobile||''};}):[];
     var result=root.DASTYAR_TEACHER_IMPORT_PREVIEW.previewTeacherImport(rows,{classes:classes,existingTeachers:existing});
-    if(output)output.innerHTML=renderPreviewHtml(result);
+    if(output)output.innerHTML=renderPreviewHtml(result,classes);
     if(status)status.textContent='پیش‌نمایش برگهٔ «'+sheetName+'» آماده شد. این عملیات فقط‌خواندنی بود؛ هیچ اطلاعاتی ذخیره یا ارسال نشد.';
    }catch(error){if(status)status.textContent='خواندن فایل ناموفق بود: '+String(error&&error.message||error);}
   });
