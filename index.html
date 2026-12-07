@@ -1390,7 +1390,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
  <button type="button" class="btn btn-p btn-sm" onclick="dastyarExportFullBackup()">⬇️ دریافت پشتیبان کامل اطلاعات محلی</button>
  <button type="button" class="btn btn-o btn-sm" onclick="document.getElementById('dastyar-manager-restore-file').click()">♻️ بازیابی از فایل پشتیبان</button>
  <input id="dastyar-manager-restore-file" type="file" accept=".json,application/json" style="display:none" onchange="dastyarImportFullBackup(this)">
- <div id="dastyar-manager-backup-status" role="status" style="font-size:.78rem;line-height:1.8;margin-top:9px;color:#334155">فایل پشتیبان شامل اطلاعات حساس دانش‌آموزان و ممکن است شامل اطلاعات ورود ذخیره‌شده باشد؛ آن را فقط در محل امن نگهداری کنید.</div>
+ <div id="dastyar-manager-backup-status" role="status" style="font-size:.78rem;line-height:1.8;margin-top:9px;color:#334155">فایل پشتیبان شامل اطلاعات حساس دانش‌آموزان و سوابق مدرسه است؛ رمزهای ورود و توکن‌های محرمانه حذف می‌شوند. فقط در محل امن نگهداری کنید.</div>
 </div>
 <div class="wel">
 <div class="wel-topline">
@@ -19617,7 +19617,16 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   cache[key]=all;
   return all.length;
  }
+ async function restoreCachedArrays(){
+  if(hasArrays())return true;
+  if(!window.DastyarOffline||typeof window.DastyarOffline.loadSnapshot!=='function')return false;
+  var snapshot=await window.DastyarOffline.loadSnapshot();
+  if(!snapshot||typeof snapshot!=='object')return false;
+  TABLES.forEach(function(item){if(Array.isArray(snapshot[item[1]]))cache[item[1]]=snapshot[item[1]].slice();});
+  return hasArrays();
+ }
  async function prepare(){
+  await restoreCachedArrays();
   var prior=readManifest(),age=prior?Date.now()-Number(prior.completedAt||0):Infinity;
   var fresh=prior&&prior.complete===true&&age>=0&&age<FRESH_MS&&hasArrays();
   if(fresh)return {manifest:prior,refreshed:false};
