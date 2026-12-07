@@ -2,9 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
 const source = await readFile(new URL('../runtime/teacher-import-preview.js', import.meta.url), 'utf8');
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(source, sandbox);
@@ -20,8 +17,8 @@ test('maps Persian headers and explicit class names without creating accounts', 
     { 'نام': 'مینا', 'نام خانوادگی': 'احمدی', 'کد پرسنلی': 'T-10', 'کلاس': 'اول ب', 'درس': 'ریاضی، علوم' }
   ], { classes });
   assert.equal(result.summary.ready, 1);
-  assert.deepEqual(result.rows[0].classIds, ['class-b']);
-  assert.deepEqual(result.rows[0].subjects, ['ریاضی', 'علوم']);
+  assert.equal(Array.from(result.rows[0].classIds).join(','), 'class-b');
+  assert.equal(Array.from(result.rows[0].subjects).join(','), 'ریاضی,علوم');
   assert.equal(result.canCreateAccounts, false);
   assert.equal(result.writesPerformed, 0);
 });
@@ -32,7 +29,7 @@ test('maps English headers and known roles', () => {
   ], { classes });
   assert.equal(result.rows[0].status, 'ready');
   assert.equal(result.rows[0].role, 'principal');
-  assert.deepEqual(result.rows[0].classIds, ['class-a']);
+  assert.equal(Array.from(result.rows[0].classIds).join(','), 'class-a');
 });
 
 test('rejects rows with password or secret columns', () => {
@@ -48,7 +45,7 @@ test('does not silently assign a missing or unknown class', () => {
     { 'نام': 'علی', 'نام خانوادگی': 'رضایی' }
   ], { classes });
   assert.equal(missing.rows[0].status, 'needs_review');
-  assert.deepEqual(missing.rows[0].classIds, []);
+  assert.equal(Array.from(missing.rows[0].classIds).length, 0);
 
   const unknown = previewTeacherImport([
     { 'نام': 'علی', 'نام خانوادگی': 'رضایی', 'کلاس': 'کلاس ناشناخته' }
