@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v73-20261207-force-hide-admin-search';
+const CACHE = 'dastyar-shell-v74-20261207-network-first-app-shell';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
@@ -117,23 +117,26 @@ self.addEventListener('fetch', function (event) {
       var isParentPortal = requestUrl.pathname === BASE + 'parents.html';
       var pageKey = isAppShell ? BASE + 'index.html' : event.request;
 
-      if (isParentPortal) {
+      // Keep the canonical app shell and parent portal network-first while online,
+      // so GitHub Pages deployments are not hidden by an older cache. If offline,
+      // fall back to the last successfully cached page for uninterrupted local use.
+      if (isAppShell || isParentPortal) {
         try {
-          var freshParentPage = await fetch(event.request, { cache: 'no-store' });
-          if (freshParentPage && freshParentPage.ok) {
-            await cacheSuccessfulResponse(cache, pageKey, freshParentPage);
-            return freshParentPage;
+          var freshPage = await fetch(event.request, { cache: 'no-store' });
+          if (freshPage && freshPage.ok) {
+            await cacheSuccessfulResponse(cache, pageKey, freshPage);
+            return freshPage;
           }
-          var fallbackParentPage = await cache.match(pageKey);
-          return fallbackParentPage || freshParentPage;
+          var fallbackPage = await cache.match(pageKey) || (isAppShell ? await cache.match(BASE) : undefined);
+          return fallbackPage || freshPage;
         } catch (error) {
-          var offlineParentPage = await cache.match(pageKey);
-          if (offlineParentPage) return offlineParentPage;
+          var offlinePage = await cache.match(pageKey) || (isAppShell ? await cache.match(BASE) : undefined);
+          if (offlinePage) return offlinePage;
           throw error;
         }
       }
 
-      var cachedPage = await cache.match(pageKey) || (isAppShell ? await cache.match(BASE) : undefined);
+      var cachedPage = await cache.match(pageKey);
       if (cachedPage) return cachedPage;
 
       try {
