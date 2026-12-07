@@ -19489,17 +19489,21 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   finally{if(button)button.disabled=false;}
  };
  async function ensureTargetDatabase(meta){
-  var db;
-  try{db=await openDB(meta.name);}
-  catch(e){throw e;}
-  if(!db.objectStoreNames.length){
-   db.close();
-   await new Promise(function(resolve,reject){
-    var req=indexedDB.open(meta.name,Math.max(1,Number(meta.version)||1));
-    req.onupgradeneeded=function(){var d=req.result;Object.keys(meta.stores||{}).forEach(function(n){var sc=meta.stores[n].schema||{},st=d.createObjectStore(n,{keyPath:sc.keyPath===undefined?null:sc.keyPath,autoIncrement:!!sc.autoIncrement});(sc.indexes||[]).forEach(function(ix){st.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry});});});};
-    req.onsuccess=function(){req.result.close();resolve();};req.onerror=function(){reject(req.error);};
-   });
+  var db,existingNames=null;
+  try{if(typeof indexedDB.databases==='function')existingNames=(await indexedDB.databases()).map(function(x){return x.name;});}catch(e){}
+  var existed=existingNames?existingNames.indexOf(meta.name)>=0:null;
+  function createSchema(d){Object.keys(meta.stores||{}).forEach(function(n){if(d.objectStoreNames.contains(n))return;var sc=meta.stores[n].schema||{},st=d.createObjectStore(n,{keyPath:sc.keyPath===undefined?null:sc.keyPath,autoIncrement:!!sc.autoIncrement});(sc.indexes||[]).forEach(function(ix){st.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry});});});}
+  if(existed===false){
+   await new Promise(function(resolve,reject){var req=indexedDB.open(meta.name,Math.max(1,Number(meta.version)||1));req.onupgradeneeded=function(){createSchema(req.result);};req.onsuccess=function(){req.result.close();resolve();};req.onerror=function(){reject(req.error||new Error('ساخت پایگاه‌داده مقصد ناموفق بود.'));};});
    db=await openDB(meta.name);
+  }else{
+   db=await openDB(meta.name);
+   if(!db.objectStoreNames.length){
+    var emptyName=meta.name;db.close();
+    await new Promise(function(resolve,reject){var del=indexedDB.deleteDatabase(emptyName);del.onsuccess=resolve;del.onerror=function(){reject(del.error||new Error('آماده‌سازی پایگاه‌داده مقصد ناموفق بود.'));};del.onblocked=function(){reject(new Error('پایگاه‌داده مقصد در حال استفاده است.'));};});
+    await new Promise(function(resolve,reject){var req=indexedDB.open(meta.name,Math.max(1,Number(meta.version)||1));req.onupgradeneeded=function(){createSchema(req.result);};req.onsuccess=function(){req.result.close();resolve();};req.onerror=function(){reject(req.error||new Error('ساخت پایگاه‌داده مقصد ناموفق بود.'));};});
+    db=await openDB(meta.name);
+   }
   }
   var missing=Object.keys(meta.stores||{}).filter(function(n){return !db.objectStoreNames.contains(n);});
   if(missing.length){
