@@ -39,7 +39,7 @@ if (app) {
   add("main app does not contain production publishable key",
     !/sb_publishable_7T0rFOE6BDPqyym3CjSRKQ_DwOV_TN0/.test(app),
     "replace the school-one public key through generated config");
-  const rosterNames = [...app.matchAll(/(?:const|var)\\s+([A-Z0-9_]*(?:STUDENTS|ROSTER)[A-Z0-9_]*)\\s*=\\s*\\[/g)].map(m => m[1]);
+    const rosterNames = [...app.matchAll(/(?:const|var)\s+([A-Z0-9_]*(?:STUDENTS|ROSTER)[A-Z0-9_]*)\s*=\s*\[/g)].map(m => m[1]);
   add("no embedded class roster arrays", rosterNames.length === 0,
     rosterNames.length ? `embedded roster constants: ${rosterNames.join(", ")}` : "no matching roster constants found");
   add("no fixed school-one deployment path", !/\/dastyar-madrese\//.test(app),
