@@ -19640,6 +19640,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  function readDirty(){try{var value=JSON.parse(localStorage.getItem('dastyar_manager_backup_dirty_tables_v1')||'[]');return Array.isArray(value)?value:[]}catch(e){return []}}
  async function prepare(){
   await restoreCachedArrays();
+  await assertNoPendingAccountWrites();
   var prior=readManifest(),age=prior?Date.now()-Number(prior.completedAt||0):Infinity,dirty=readDirty();
   var archiveValid=prior&&prior.complete===true&&age>=0&&hasArrays()&&prior.counts&&Object.keys(prior.counts).length===TABLES.length;
   var fullRefresh=!archiveValid||age>=FRESH_MS;
@@ -19650,7 +19651,6 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   }
   if(window.__dastyarDeltaBaselinePending)throw new Error('همگام‌سازی اولیه هنوز در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید.');
   if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())throw new Error('به دلیل محدودیت یا خطای اخیر سرور، آماده‌سازی کامل متوقف شد؛ هیچ دادهٔ محلی حذف یا جایگزین نشد.');
-  await assertNoPendingAccountWrites();
   if(typeof window.__dastyarDeltaSyncNow==='function'&&window.__dastyarDeltaSyncReady){
    var deltaOk=await window.__dastyarDeltaSyncNow();
    if(deltaOk===false)throw new Error('همگام‌سازی تغییرات اخیر تأیید نشد؛ برای جلوگیری از پشتیبان ناقص، خروجی ساخته نشد.');
