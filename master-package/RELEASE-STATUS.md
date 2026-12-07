@@ -176,3 +176,18 @@ That earlier CI statement was superseded by the verification below: the workflow
 - The entrypoint regression test now explicitly checks the exact spelling variant that was found, preventing the same literal from returning.
 - The transfer workflow now uploads the allow-listed folder directly rather than zipping a ZIP file, avoiding a confusing nested-archive download.
 - These changes are on `master-package-work` only. The new bundle must be downloaded from the workflow run for the final commit after both Actions workflows complete successfully.
+
+
+## Verification update — Web Storage isolation hardening
+
+Working-branch change set:
+- Applied the immutable school namespace to both `localStorage` and `sessionStorage`, including `getItem`, `setItem`, `removeItem`, `key`, `length` and `clear`.
+- Kept each Storage area independent: clearing session storage does not clear local storage, and neither operation can clear another school's prefixed keys.
+- Added a fail-closed check when the Web Storage API surface is incomplete or already bound to a different school namespace.
+- Added regression coverage for local/session storage isolation and preservation of other-school keys.
+- Updated the configuration documentation to clarify that browser namespacing prevents accidental collisions but is not a security boundary and does not replace server-side tenant authorization.
+
+Verification:
+- GitHub Actions workflow run **47915877084** completed successfully on commit `098f9287baeae4468e01f39ebf128b5cd3c2ac02`.
+- All syntax-check steps and the full `node --test master-package/tests/*.test.mjs` regression suite passed.
+- This remains browser-runtime unit coverage; real-browser multi-deployment testing is still a release gate.
