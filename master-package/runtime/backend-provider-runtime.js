@@ -6,6 +6,10 @@
 (function (root) {
   'use strict';
   var adapters = Object.create(null);
+  var nativeFetch = typeof root.fetch === 'function' ? root.fetch.bind(root) : null;
+  var fetchRouterInstalled = false;
+  var fetchRouterSchoolId = null;
+  var fetchRouterOrigin = null;
 
   function normalizePath(path, allowQuery) {
     var value = String(path || '').trim();
@@ -59,7 +63,7 @@
     if (['rest', 'storage', 'functions'].indexOf(service) < 0) {
       throw new Error('Unsupported backend service: ' + service);
     }
-    return getAdapter(config).request(config.backend, service, normalizePath(path, service === 'rest'), init || {});
+    return getAdapter(config).request(config.backend, service, normalizePath(path, true), init || {});
   }
 
   function rest(config, path, init) { return request(config, 'rest', path, init); }
@@ -67,7 +71,7 @@
   function functions(config, path, init) { return request(config, 'functions', path, init); }
 
   function supabaseRequest(backend, service, path, init) {
-    if (typeof root.fetch !== 'function') throw new Error('Fetch API is unavailable');
+    if (!nativeFetch) throw new Error('Fetch API is unavailable');
     var origin = new URL(backend.supabaseUrl);
     if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.hash) {
       throw new Error('Supabase URL must be an HTTPS project origin');
@@ -83,7 +87,67 @@
     var requestInit = {};
     Object.keys(init).forEach(function (key) { if (key !== 'headers') requestInit[key] = init[key]; });
     requestInit.headers = headers;
-    return root.fetch(url.href, requestInit);
+    return nativeFetch(url.href, requestInit);
+  }
+
+  function installFetchRouter(config) {
+    var adapter = getAdapter(config);
+    var backendOrigin;
+    try {
+      var backendUrl = new URL(config.backend.supabaseUrl);
+      if (backendUrl.protocol !== 'https:' || backendUrl.pathname !== '/' || backendUrl.search || backendUrl.hash) {
+        throw new Error('Backend URL must be an HTTPS project origin');
+      }
+      backendOrigin = backendUrl.origin;
+    } catch (error) {
+      throw new Error('Cannot install backend fetch router: ' + (error.message || String(error)));
+    }
+    var schoolId = config.school && config.school.id ? String(config.school.id) : '';
+    if (!schoolId) throw new Error('Cannot install backend fetch router without an immutable school ID');
+    if (!nativeFetch) throw new Error('Fetch API is unavailable');
+
+    if (fetchRouterInstalled) {
+      if (fetchRouterSchoolId !== schoolId || fetchRouterOrigin !== backendOrigin) {
+        throw new Error('Backend fetch router is already bound to another school or backend');
+      }
+      return root.fetch;
+    }
+
+    var prefixes = [
+      { service: 'rest', prefix: '/rest/v1/' },
+      { service: 'storage', prefix: '/storage/v1/' },
+      { service: 'functions', prefix: '/functions/v1/' }
+    ];
+    root.fetch = function (input, init) {
+      // Keep Request objects on the native path because their streaming body and
+      // inherited RequestInit cannot be safely reconstructed here.
+      if (typeof input !== 'string' && !(typeof URL !== 'undefined' && input instanceof URL)) {
+        return nativeFetch(input, init);
+      }
+      var parsed;
+      try {
+        var base = root.location && root.location.href ? root.location.href : backendOrigin + '/';
+        parsed = new URL(String(input), base);
+      } catch (_) {
+        return nativeFetch(input, init);
+      }
+      if (parsed.origin !== backendOrigin) return nativeFetch(input, init);
+
+      for (var i = 0; i < prefixes.length; i += 1) {
+        var route = prefixes[i];
+        if (parsed.pathname.indexOf(route.prefix) === 0) {
+          var relativePath = parsed.pathname.slice(route.prefix.length) + parsed.search;
+          return request(config, route.service, relativePath, init || {});
+        }
+      }
+      // Auth and any unknown Supabase endpoints remain on the native transport
+      // until their own provider-neutral contracts and tests are implemented.
+      return nativeFetch(input, init);
+    };
+    fetchRouterInstalled = true;
+    fetchRouterSchoolId = schoolId;
+    fetchRouterOrigin = backendOrigin;
+    return root.fetch;
   }
 
   register('supabase', {
@@ -104,6 +168,7 @@
     rest: rest,
     storage: storage,
     functions: functions,
+    installFetchRouter: installFetchRouter,
     providers: function () { return Object.keys(adapters); }
   });
 })(globalThis);
