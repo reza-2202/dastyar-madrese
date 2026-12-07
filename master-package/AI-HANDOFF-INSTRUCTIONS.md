@@ -63,3 +63,7 @@ A second ChatGPT account's connectors may be used for the new GitHub/Supabase re
 The school configuration contract now includes `deployment.mode` with exactly three supported values: `dedicated`, `shared`, and `hybrid`. This setting selects a profile but does not itself enforce tenant isolation. Shared and hybrid use remain blocked until the auth and tenant-isolation prerequisites are implemented and tested.
 
 The GitHub Actions workflow `.github/workflows/master-package-checks.yml` includes syntax checks, the Node regression suite and manual `workflow_dispatch`. Do not claim the latest suite passed unless a run on the latest commit is visible and successful.
+
+
+- `master-package/runtime/backend-provider-runtime.js`: initial backend adapter boundary. The main app now creates its Supabase client through this boundary, and the parent portal's RPC/table REST requests use it. This is intentionally partial: audit and move the remaining direct REST, Storage and Edge Function requests in `index.html` behind provider methods before claiming provider portability.
+- `master-package/tests/backend-provider-runtime.test.mjs`: provider boundary tests (client creation, REST request, path validation and unsupported provider handling).
