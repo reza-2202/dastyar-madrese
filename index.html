@@ -18101,7 +18101,7 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
  function readManifest(){try{return JSON.parse(localStorage.getItem(MANIFEST_KEY)||'null')}catch(e){return null}}
  function status(message,isError){var el=document.getElementById('dastyar-manager-backup-status');if(el){el.textContent=message;el.style.color=isError?'#b91c1c':'#166534';}}
  function isAdmin(){return !!(window.user&&window.user.role==='admin')}
- function hasArrays(){return TABLES.every(function(item){return Array.isArray(window.cache&&window.cache[item[1]]);});}
+ function hasArrays(){return TABLES.every(function(item){return Array.isArray(cache&&cache[item[1]]);});}
  async function fetchTable(table,key){
   var all=[],offset=0;
   while(true){
@@ -18113,13 +18113,13 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
    offset+=PAGE_SIZE;
   }
   if(table==='sa_documents'){
-   var previous=Array.isArray(window.cache.documents)?window.cache.documents:[];
+   var previous=Array.isArray(cache.documents)?cache.documents:[];
    var old=new Map(previous.filter(function(x){return x&&x.id;}).map(function(x){return [String(x.id),x];}));
    all=all.filter(function(row){return row&&String(row.file_name||'').indexOf('__DASTYAR_DELETED__:')!==0;}).map(function(row){
     var prior=old.get(String(row.id));if(prior&&prior.local_archive_data_url&&!row.local_archive_data_url)row.local_archive_data_url=prior.local_archive_data_url;return row;
    });
   }
-  window.cache[key]=all;
+  cache[key]=all;
   return all.length;
  }
  async function prepare(){
@@ -18140,7 +18140,7 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
   for(var i=0;i<TABLES.length;i++){var table=TABLES[i][0],key=TABLES[i][1];counts[table]=await fetchTable(table,key);completed.push(table);}
   try{if(typeof window.persistLocalSchoolCache==='function')window.persistLocalSchoolCache();}catch(e){}
   if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function'){
-   await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(window.cache)));
+   await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
   }else throw new Error('ذخیرهٔ آرشیو کامل در پایگاه محلی تأیید نشد؛ فایل پشتیبان ساخته نشد.');
   var manifest={version:1,complete:true,completedAt:Date.now(),completedAtIso:new Date().toISOString(),tables:completed,counts:counts,source:'all-school-tables-paginated'};
   localStorage.setItem(MANIFEST_KEY,JSON.stringify(manifest));
