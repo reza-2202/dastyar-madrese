@@ -2390,7 +2390,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div id="print-area"></div>
 <div class="toast" id="toast"></div>
 <script>
-const DASTYAR_CONFIG = window.DASTYAR_SCHOOL_CONFIG_API.getConfig();
+const DASTYAR_CONFIG = window.DASTYAR_SCHOOL_CONFIG_API.activate();
 const SB_URL = DASTYAR_CONFIG.backend.supabaseUrl;
 const SB_KEY = DASTYAR_CONFIG.backend.publishableKey;
 try{window.__DASTYAR_SUPABASE_URL=SB_URL;window.__DASTYAR_SUPABASE_ANON=SB_KEY;}catch(e){}

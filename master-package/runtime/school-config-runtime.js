@@ -132,8 +132,116 @@
     return config;
   }
 
+
+  var installedNamespace = null;
+  function storagePrefix(config) {
+    return config.storage.preserveLegacyNames ? null : 'dastyar-' + config.storage.namespace + '--';
+  }
+  function scopedName(name, prefix) {
+    var value = String(name);
+    return value.indexOf(prefix) === 0 ? value : prefix + value;
+  }
+  function installIndexedDBNamespace(prefix) {
+    if (!prefix || !root.indexedDB) return;
+    var factory = root.indexedDB;
+    var proto = Object.getPrototypeOf(factory);
+    if (!proto || proto.__dastyarNamespaceInstalled) return;
+    var originalOpen = proto.open;
+    var originalDelete = proto.deleteDatabase;
+    var originalDatabases = proto.databases;
+    if (typeof originalOpen === 'function') {
+      proto.open = function () {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = scopedName(args[0], prefix);
+        return originalOpen.apply(this, args);
+      };
+    }
+    if (typeof originalDelete === 'function') {
+      proto.deleteDatabase = function () {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = scopedName(args[0], prefix);
+        return originalDelete.apply(this, args);
+      };
+    }
+    if (typeof originalDatabases === 'function') {
+      proto.databases = function () {
+        return originalDatabases.apply(this, arguments).then(function (rows) {
+          return (rows || []).filter(function (row) {
+            return row && typeof row.name === 'string' && row.name.indexOf(prefix) === 0;
+          }).map(function (row) {
+            var copy = {};
+            Object.keys(row).forEach(function (key) { copy[key] = row[key]; });
+            copy.name = copy.name.slice(prefix.length);
+            return copy;
+          });
+        });
+      };
+    }
+    Object.defineProperty(proto, '__dastyarNamespaceInstalled', { value: true, configurable: false });
+  }
+  function installWebStorageNamespace(prefix) {
+    if (!prefix) return;
+    var storage;
+    try { storage = root.localStorage; } catch (_) { return; }
+    if (!storage) return;
+    var proto = Object.getPrototypeOf(storage);
+    if (!proto || proto.__dastyarNamespaceInstalled) return;
+    var get = proto.getItem, set = proto.setItem, remove = proto.removeItem;
+    var clear = proto.clear, key = proto.key;
+    var lengthDescriptor = Object.getOwnPropertyDescriptor(proto, 'length');
+    proto.getItem = function (name) { return get.call(this, scopedName(name, prefix)); };
+    proto.setItem = function (name, value) { return set.call(this, scopedName(name, prefix), value); };
+    proto.removeItem = function (name) { return remove.call(this, scopedName(name, prefix)); };
+    proto.key = function (index) {
+      var count = 0;
+      for (var i = 0; i < this.length; i++) {
+        var raw = key.call(this, i);
+        if (typeof raw === 'string' && raw.indexOf(prefix) === 0) {
+          if (count === Number(index)) return raw.slice(prefix.length);
+          count++;
+        }
+      }
+      return null;
+    };
+    proto.clear = function () {
+      for (var i = this.length - 1; i >= 0; i--) {
+        var raw = key.call(this, i);
+        if (typeof raw === 'string' && raw.indexOf(prefix) === 0) remove.call(this, raw);
+      }
+    };
+    if (lengthDescriptor && lengthDescriptor.configurable && typeof lengthDescriptor.get === 'function') {
+      Object.defineProperty(proto, 'length', {
+        configurable: true,
+        enumerable: lengthDescriptor.enumerable,
+        get: function () {
+          var count = 0;
+          for (var i = 0; i < lengthDescriptor.get.call(this); i++) {
+            var raw = key.call(this, i);
+            if (typeof raw === 'string' && raw.indexOf(prefix) === 0) count++;
+          }
+          return count;
+        }
+      });
+    }
+    Object.defineProperty(proto, '__dastyarNamespaceInstalled', { value: true, configurable: false });
+  }
+  function activate() {
+    var config = getConfig();
+    var prefix = storagePrefix(config);
+    if (installedNamespace && installedNamespace !== prefix) {
+      throw new Error('Dastyar storage namespace cannot change during this page lifetime');
+    }
+    if (prefix) {
+      installIndexedDBNamespace(prefix);
+      installWebStorageNamespace(prefix);
+    }
+    installedNamespace = prefix || 'legacy';
+    return config;
+  }
+
   root.DASTYAR_SCHOOL_CONFIG_API = Object.freeze({
     validate: validate,
-    getConfig: getConfig
+    getConfig: getConfig,
+    activate: activate
   });
 })(globalThis);

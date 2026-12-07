@@ -59,3 +59,48 @@ test('getConfig fails closed when configuration is absent or invalid', () => {
   const api = loadApi(undefined);
   assert.throws(() => api.getConfig(), /configuration is invalid/);
 });
+
+test('activate namespaces localStorage and preserves other schools during clear', () => {
+  class StorageMock {
+    constructor() { this.data = new Map([['dastyar-other-school--keep', 'yes']]); }
+    get length() { return this.data.size; }
+    key(i) { return Array.from(this.data.keys())[i] ?? null; }
+    getItem(k) { return this.data.has(String(k)) ? this.data.get(String(k)) : null; }
+    setItem(k, v) { this.data.set(String(k), String(v)); }
+    removeItem(k) { this.data.delete(String(k)); }
+    clear() { this.data.clear(); }
+  }
+  const config = validConfig();
+  const storage = new StorageMock();
+  const context = vm.createContext({ URL, DASTYAR_SCHOOL_CONFIG: config, localStorage: storage });
+  vm.runInContext(runtimeSource, context);
+  context.DASTYAR_SCHOOL_CONFIG_API.activate();
+  storage.setItem('only-me', 'value');
+  assert.equal(storage.getItem('only-me'), 'value');
+  assert.equal(storage.getItem('dastyar-other-school--keep'), null);
+  assert.equal(storage.length, 1);
+  assert.equal(storage.key(0), 'only-me');
+  storage.clear();
+  assert.equal(storage.getItem('only-me'), null);
+  assert.equal(storage.data.get('dastyar-other-school--keep'), 'yes');
+});
+
+test('activate namespaces IndexedDB open/delete and filters database enumeration', async () => {
+  const calls = [];
+  class FactoryMock {
+    open(name) { calls.push(['open', name]); return { name }; }
+    deleteDatabase(name) { calls.push(['delete', name]); return { name }; }
+    databases() { return Promise.resolve([{ name: 'dastyar-school-demo-001--offline' }, { name: 'dastyar-other-school--offline' }]); }
+  }
+  const context = vm.createContext({ URL, DASTYAR_SCHOOL_CONFIG: validConfig(), indexedDB: new FactoryMock() });
+  vm.runInContext(runtimeSource, context);
+  context.DASTYAR_SCHOOL_CONFIG_API.activate();
+  context.indexedDB.open('offline');
+  context.indexedDB.deleteDatabase('offline');
+  assert.deepEqual(calls, [
+    ['open', 'dastyar-school-demo-001--offline'],
+    ['delete', 'dastyar-school-demo-001--offline']
+  ]);
+  const names = await context.indexedDB.databases();
+  assert.deepEqual(names.map(x => x.name), ['offline']);
+});
