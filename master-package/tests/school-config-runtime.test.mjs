@@ -60,7 +60,7 @@ test('getConfig fails closed when configuration is absent or invalid', () => {
   assert.throws(() => api.getConfig(), /configuration is invalid/);
 });
 
-test('activate namespaces localStorage and preserves other schools during clear', () => {
+test('activate namespaces localStorage and sessionStorage without clearing another school', () => {
   class StorageMock {
     constructor() { this.data = new Map([['dastyar-other-school--keep', 'yes']]); }
     get length() { return this.data.size; }
@@ -71,18 +71,32 @@ test('activate namespaces localStorage and preserves other schools during clear'
     clear() { this.data.clear(); }
   }
   const config = validConfig();
-  const storage = new StorageMock();
-  const context = vm.createContext({ URL, DASTYAR_SCHOOL_CONFIG: config, localStorage: storage });
+  const local = new StorageMock();
+  const session = new StorageMock();
+  const context = vm.createContext({
+    URL, DASTYAR_SCHOOL_CONFIG: config, localStorage: local, sessionStorage: session
+  });
   vm.runInContext(runtimeSource, context);
   context.DASTYAR_SCHOOL_CONFIG_API.activate();
-  storage.setItem('only-me', 'value');
-  assert.equal(storage.getItem('only-me'), 'value');
-  assert.equal(storage.getItem('dastyar-other-school--keep'), null);
-  assert.equal(storage.length, 1);
-  assert.equal(storage.key(0), 'only-me');
-  storage.clear();
-  assert.equal(storage.getItem('only-me'), null);
-  assert.equal(storage.data.get('dastyar-other-school--keep'), 'yes');
+
+  local.setItem('only-me', 'local-value');
+  session.setItem('only-me', 'session-value');
+  assert.equal(local.getItem('only-me'), 'local-value');
+  assert.equal(session.getItem('only-me'), 'session-value');
+  assert.equal(local.getItem('dastyar-other-school--keep'), null);
+  assert.equal(session.getItem('dastyar-other-school--keep'), null);
+  assert.equal(local.length, 1);
+  assert.equal(session.length, 1);
+  assert.equal(local.key(0), 'only-me');
+  assert.equal(session.key(0), 'only-me');
+
+  session.clear();
+  assert.equal(session.getItem('only-me'), null);
+  assert.equal(session.data.get('dastyar-other-school--keep'), 'yes');
+  assert.equal(local.getItem('only-me'), 'local-value');
+  local.clear();
+  assert.equal(local.getItem('only-me'), null);
+  assert.equal(local.data.get('dastyar-other-school--keep'), 'yes');
 });
 
 test('activate namespaces IndexedDB open/delete and filters database enumeration', async () => {
