@@ -193,6 +193,9 @@
     }
     Object.defineProperty(proto, '__dastyarNamespaceInstalled', { value: true, configurable: false });
   }
+  function getWebStorage(name) {
+    try { return root[name]; } catch (_) { return null; }
+  }
   function installWebStorageNamespace(storage, prefix) {
     if (!prefix || !storage) return;
     var proto = Object.getPrototypeOf(storage);
@@ -267,12 +270,8 @@
     }
     if (prefix) {
       installIndexedDBNamespace(prefix);
-      try { installWebStorageNamespace(root.localStorage, prefix); } catch (error) {
-        if (error && /already bound to another school|API is incomplete/.test(error.message || '')) throw error;
-      }
-      try { installWebStorageNamespace(root.sessionStorage, prefix); } catch (error) {
-        if (error && /already bound to another school|API is incomplete/.test(error.message || '')) throw error;
-      }
+      installWebStorageNamespace(getWebStorage('localStorage'), prefix);
+      installWebStorageNamespace(getWebStorage('sessionStorage'), prefix);
     }
     installedNamespace = prefix || 'legacy';
     return config;
