@@ -21,7 +21,7 @@ test('security review explicitly records the legacy custom password authenticati
 test('baseline broad anonymous policies remain explicitly documented as unsafe for multi-school release', () => {
   assert.match(baseline, /CREATE POLICY sa_students_all ON public\.sa_students[\s\S]*?TO public USING \(true\) WITH CHECK \(true\)/i);
   assert.match(baseline, /CREATE POLICY sa_users_all ON public\.sa_users[\s\S]*?TO public USING \(true\) WITH CHECK \(true\)/i);
-  assert.match(baseline, /CREATE POLICY school finance access ON public\.sa_finance[\s\S]*?TO anon, authenticated USING \(true\) WITH CHECK \(true\)/i);
+  assert.match(baseline, /CREATE POLICY \"school finance access\" ON public\.sa_finance[\s\S]*?TO anon, authenticated USING \(true\) WITH CHECK \(true\)/i);
   assert.match(review, /RLS for every exposed table/i);
   assert.match(tenantDesign, /shared and hybrid profiles remain \*\*not production-ready\*\*/i);
 });
