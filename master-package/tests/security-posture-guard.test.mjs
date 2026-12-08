@@ -13,7 +13,7 @@ const roadmap = fs.readFileSync(path.resolve(here, '../IMPLEMENTATION-ROADMAP.md
 test('security review explicitly records the legacy custom password authentication blocker', () => {
   assert.match(baseline, /CREATE TABLE IF NOT EXISTS public\.sa_users[\s\S]*?\bpassword\s+text\b/i,
     'baseline change detected: re-review authentication schema before changing this guard');
-  assert.match(review, /custom password handling/i);
+  assert.match(review, /own `sa_users` login model/i);
   assert.match(tenantDesign, /replace custom password auth before shared use/i);
   assert.match(roadmap, /Remove plaintext password storage/i);
 });
@@ -27,7 +27,7 @@ test('baseline broad anonymous policies remain explicitly documented as unsafe f
 });
 
 test('security review keeps exposed Storage and SECURITY DEFINER findings visible', () => {
-  assert.match(review, /SECURITY DEFINER functions executable by the anon role/i);
+  assert.match(review, /SECURITY DEFINER functions executable by the `anon` role/i);
   assert.match(review, /Public upload teacher documents/i);
   assert.match(review, /Storage policies/i);
   assert.match(baseline, /CREATE POLICY "Public upload teacher documents" ON storage\.objects/i);
