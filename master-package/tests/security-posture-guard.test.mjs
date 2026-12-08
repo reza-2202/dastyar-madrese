@@ -22,13 +22,13 @@ test('baseline broad anonymous policies remain explicitly documented as unsafe f
   assert.match(baseline, /CREATE POLICY sa_students_all ON public\.sa_students[\s\S]*?TO public USING \(true\) WITH CHECK \(true\)/i);
   assert.match(baseline, /CREATE POLICY sa_users_all ON public\.sa_users[\s\S]*?TO public USING \(true\) WITH CHECK \(true\)/i);
   assert.match(baseline, /CREATE POLICY \"school finance access\" ON public\.sa_finance[\s\S]*?TO anon, authenticated USING \(true\) WITH CHECK \(true\)/i);
-  assert.match(review, /RLS for every exposed table/i);
+  assert.match(review, /broad permissive policies/i);
   assert.match(tenantDesign, /shared and hybrid profiles remain \*\*not production-ready\*\*/i);
 });
 
 test('security review keeps exposed Storage and SECURITY DEFINER findings visible', () => {
   assert.match(review, /SECURITY DEFINER functions executable by the `anon` role/i);
-  assert.match(review, /Public upload teacher documents/i);
+  assert.match(review, /public teacher-documents bucket/i);
   assert.match(review, /Storage policies/i);
   assert.match(baseline, /CREATE POLICY "Public upload teacher documents" ON storage\.objects/i);
 });
