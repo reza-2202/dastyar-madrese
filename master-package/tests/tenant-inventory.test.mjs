@@ -12,6 +12,10 @@ function sort(values) {
   return values.map((value) => value.toLowerCase()).sort();
 }
 
+function normalizedColumns(value) {
+  return value.split(',').map((column) => column.trim().replace(/"/g, '').toLowerCase()).join(',');
+}
+
 test('tenant-isolation inventory accounts for every school table in the clean schema baseline', () => {
   const baselineTables = [...baseline.matchAll(
     /^CREATE TABLE IF NOT EXISTS\s+((?:public|dastyar_private)\.[a-z_][a-z0-9_]*)/gim
@@ -31,28 +35,29 @@ test('tenant isolation remains explicitly design-only until a reviewed migration
   assert.match(inventory, /shared and hybrid profiles remain \*\*not production-ready\*\*/i);
 });
 
-
 test('school baseline declares referenced primary or unique keys before foreign keys', () => {
   const tableNames = new Set([...baseline.matchAll(
-    /^CREATE TABLE IF NOT EXISTS\\s+(public|dastyar_private)\\.([a-z_][a-z0-9_]*)/gim
+    /^CREATE TABLE IF NOT EXISTS\s+(public|dastyar_private)\.([a-z_][a-z0-9_]*)/gim
   )].map((match) => match[1].toLowerCase() + '.' + match[2].toLowerCase()));
 
   const keys = [...baseline.matchAll(
-    /^ALTER TABLE\\s+(public|dastyar_private)\\.([a-z_][a-z0-9_]*)\\s+ADD CONSTRAINT\\s+[a-z_][a-z0-9_]*\\s+(?:PRIMARY KEY|UNIQUE)\\s*\\(([^)]*)\\)\\s*;/gim
+    /^ALTER TABLE\s+(public|dastyar_private)\.([a-z_][a-z0-9_]*)\s+ADD CONSTRAINT\s+[a-z_][a-z0-9_]*\s+(?:PRIMARY KEY|UNIQUE)\s*\(([^)]*)\)\s*;/gim
   )].map((match) => ({
     position: match.index,
     table: match[1].toLowerCase() + '.' + match[2].toLowerCase(),
-    columns: match[3].replace(/\\s+/g, '').toLowerCase()
+    columns: normalizedColumns(match[3])
   }));
 
   const foreignKeys = [...baseline.matchAll(
-    /^ALTER TABLE\\s+(public|dastyar_private)\\.([a-z_][a-z0-9_]*)\\s+ADD CONSTRAINT\\s+[a-z_][a-z0-9_]*\\s+FOREIGN KEY\\s*\\(([^)]*)\\)\\s+REFERENCES\\s+(?:(public|dastyar_private)\\.)?([a-z_][a-z0-9_]*)\\s*\\(([^)]*)\\)/gim
+    /^ALTER TABLE\s+(public|dastyar_private)\.([a-z_][a-z0-9_]*)\s+ADD CONSTRAINT\s+[a-z_][a-z0-9_]*\s+FOREIGN KEY\s*\(([^)]*)\)\s+REFERENCES\s+(?:(public|dastyar_private)\.)?([a-z_][a-z0-9_]*)\s*\(([^)]*)\)/gim
   )];
+
+  assert.ok(foreignKeys.length > 0, 'baseline parser must discover foreign keys; an empty scan is not a pass');
 
   for (const foreignKey of foreignKeys) {
     const referencedTable = (foreignKey[4] || 'public').toLowerCase() + '.' + foreignKey[5].toLowerCase();
     if (!tableNames.has(referencedTable)) continue; // Supabase platform tables are supplied by the target platform.
-    const referencedColumns = foreignKey[6].replace(/\\s+/g, '').toLowerCase();
+    const referencedColumns = normalizedColumns(foreignKey[6]);
     const matchingKey = keys.filter((key) =>
       key.table === referencedTable && key.columns === referencedColumns
     );
