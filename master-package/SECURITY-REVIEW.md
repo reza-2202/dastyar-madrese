@@ -30,3 +30,10 @@ A new automated guard, `tests/security-posture-guard.test.mjs`, pins the known r
 - SECURITY DEFINER grant review and tenant-isolation migration requirements.
 
 These tests are **not security remediation** and do not make the baseline safe. They deliberately keep the risks visible until a separately reviewed authentication/RLS/Storage migration replaces the unsafe behavior and receives positive authorization tests. The tests are included in the standard Node test glob and must pass before packaging.
+
+
+## Baseline policy findings — explicit release blockers
+
+The school data baseline currently contains broad permissive policies for anonymous/public access, including unrestricted read/write policies on student and user records and a permissive finance policy. These broad permissive policies are inherited from the current single-school application model and are **not acceptable for a multi-school or commercial deployment**. They must be replaced with role- and school-scoped policies and verified with positive and negative authorization tests before release.
+
+The Storage baseline also contains public teacher-document access policies (including the public upload policy). The bucket and its policies must be made private and access must be mediated by authenticated, school-scoped authorization before release.
