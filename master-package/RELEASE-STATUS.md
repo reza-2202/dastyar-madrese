@@ -441,3 +441,13 @@ The executable school data-plane tenant isolation and cross-tenant denial polici
 - فایل‌های جدید: `runtime/teacher-import-preview.js`, `runtime/teacher-import-ui.js`, `tests/teacher-import-preview.test.mjs`, `tests/teacher-import-ui.test.mjs`.
 - محدودیت‌های باقی‌مانده: فقط برگهٔ اول، عدم تشخیص/انتخاب برگه، عدم اتصال به فرایند دعوت/ایجاد حساب، عدم ذخیره و عدم sync؛ احراز هویت امن و API مورد اعتماد سرور همچنان پیش‌نیاز است.
 - همهٔ تغییرات فقط روی شاخهٔ `master-package-work` انجام شده‌اند؛ نسخهٔ زندهٔ مدرسهٔ اول و Supabase آن تغییر نکرده‌اند.
+
+
+## Regression-test parser correction — 2026-12-08
+
+- A review found that the foreign-key ordering test used over-escaped regular expressions. The test could therefore discover zero tables/keys and silently skip the intended relationship checks.
+- Corrected the SQL parsers to match actual DDL tokens and added a hard assertion that at least one foreign key must be discovered; an empty parse can no longer count as a pass.
+- Replayed the corrected parser logic against the current committed school schema baseline: **30 tables, 42 primary/unique key declarations, 5 foreign-key declarations, 0 unresolved in-baseline referenced keys**.
+- The fix is committed on `master-package-work`: `bde73b0870c3e18f30307a961560ce24939fce19`.
+- GitHub Actions results for this exact commit have not yet been returned. The parser-level structural scan above is a direct check of the committed schema text, not a substitute for the complete CI suite or PostgreSQL installation.
+- No production branch, live school database, or school data was changed.
