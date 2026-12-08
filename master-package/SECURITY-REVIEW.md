@@ -18,3 +18,15 @@ This review is based on read-only inspection of the current Supabase project. No
 - Never include `service_role` credentials in frontend files or ZIP downloads.
 - Validate the new schema in a disposable project before using it for a real school.
 - Preserve the current production project unchanged while the master package is being prepared.
+
+
+## CI regression guards — 2026-12-08
+
+A new automated guard, `tests/security-posture-guard.test.mjs`, pins the known release blockers to the current source baseline so they cannot silently disappear from the review record:
+
+- legacy `sa_users.password` custom-password schema;
+- broad anonymous/public access policies on student, user and finance records;
+- public teacher-document Storage policies;
+- SECURITY DEFINER grant review and tenant-isolation migration requirements.
+
+These tests are **not security remediation** and do not make the baseline safe. They deliberately keep the risks visible until a separately reviewed authentication/RLS/Storage migration replaces the unsafe behavior and receives positive authorization tests. The tests are included in the standard Node test glob and must pass before packaging.
