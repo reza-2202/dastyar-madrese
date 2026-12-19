@@ -117,10 +117,11 @@ self.addEventListener('fetch', function (event) {
       var isParentPortal = requestUrl.pathname === BASE + 'parents.html';
       var pageKey = isAppShell ? BASE + 'index.html' : event.request;
 
-      // Keep the canonical app shell and parent portal network-first while online,
-      // so GitHub Pages deployments are not hidden by an older cache. If offline,
-      // fall back to the last successfully cached page for uninterrupted local use.
-      if (isAppShell || isParentPortal) {
+      // The app shell is cache-first for low-egress, instant startup. A new
+      // versioned cache is populated during install when the worker updates.
+      // Only the parent portal is network-first so parent-link fixes appear promptly;
+      // both pages retain their last successful cached copy for offline use.
+      if (isParentPortal) {
         try {
           var freshPage = await fetch(event.request, { cache: 'no-store' });
           if (freshPage && freshPage.ok) {
