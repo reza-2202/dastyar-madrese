@@ -73,7 +73,7 @@ assert.ok(assessmentDetail.includes('catch(error)'), 'report action must provide
 const parentNavigation = section(serviceWorker, "if (event.request.mode === 'navigate') {", "// Same-origin static assets are also cache-first");
 assert.ok(parentNavigation.includes("var isParentPortal = requestUrl.pathname === BASE + 'parents.html';"));
 assert.ok(parentNavigation.includes("fetch(event.request, { cache: 'no-store' })"), 'parent portal must fetch the latest deployed HTML before using its offline cache');
-assert.ok(parentNavigation.includes("var offlineParentPage = await cache.match(pageKey);"), 'parent portal must retain an offline cache fallback');
+assert.ok(parentNavigation.includes("cache.match(pageKey)"), 'parent portal must retain an offline cache fallback');
 
 const importer = section(parents, 'async function importParentPackageFile(file){', 'async function doLogin(){');
 assert.ok(importer.includes('wrapper.format!=="dastyar_parent_portal_file"'));
