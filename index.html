@@ -3055,6 +3055,7 @@ async function reloadAll(){
       teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}})
     ]);
     c=classResult;s=studentResult;
+    if(!reloadSessionCurrent())return;
     var studentIds=Array.isArray(s&&s.data)?s.data.map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean):[];
     function classRows(table,order){
       if(!teacherClassIds.length)return Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}});
@@ -3391,8 +3392,10 @@ async function doLogin(){
   if(navigator.onLine && !loginLocalOnly && sb){
     try{
       let r=await withTimeout(sb.from('sa_users').select('*').eq('username',username).limit(1),12000,'users');
+      if(loginEpoch!==__dastyarSessionEpoch)return;
       if(r&&!r.error&&Array.isArray(r.data)&&!r.data.length){
         r=await withTimeout(sb.from('sa_users').select('*').eq('full_name',username).limit(1),12000,'users-name');
+        if(loginEpoch!==__dastyarSessionEpoch)return;
       }
       if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
         const incoming=r.data[0], incomingId=String(incoming.id||'');
