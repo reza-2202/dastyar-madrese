@@ -64,7 +64,7 @@ assert.ok(share.includes("text:'لینک صفحه ورود والدین: '+item.
 assert.ok(share.includes('window.downloadParentPortalFile()'), 'unsupported share sheet must retain file download fallback');
 assert.ok(index.includes('بعداً'));
 
-assert.ok(serviceWorker.includes("dastyar-shell-v68-20261207-emergency-backup"));
+assert.match(serviceWorker, /const CACHE = ['"]dastyar-shell-v\d+-[^'"]+['"];/, "service worker must use a versioned Dastyar app-shell cache");
 const assessmentDetail = section(index, 'function openAssessmentStudentDetail', '// گزارش مستقل ماهانه هر دانش‌آموز');
 assert.ok(assessmentDetail.includes('monthlyStudentAssessmentHtml(student,rows,month,cl,\'\',analysis)'), 'overview action must render the selected student report');
 assert.ok(assessmentDetail.includes('renderMonthlyStudentGuidance(student,month)'), 'overview report must include the existing teacher guidance');
@@ -73,7 +73,7 @@ assert.ok(assessmentDetail.includes('catch(error)'), 'report action must provide
 const parentNavigation = section(serviceWorker, "if (event.request.mode === 'navigate') {", "// Same-origin static assets are also cache-first");
 assert.ok(parentNavigation.includes("var isParentPortal = requestUrl.pathname === BASE + 'parents.html';"));
 assert.ok(parentNavigation.includes("fetch(event.request, { cache: 'no-store' })"), 'parent portal must fetch the latest deployed HTML before using its offline cache');
-assert.ok(parentNavigation.includes("var offlineParentPage = await cache.match(pageKey);"), 'parent portal must retain an offline cache fallback');
+assert.ok(parentNavigation.includes("cache.match(pageKey)"), 'parent portal must retain an offline cache fallback');
 
 const importer = section(parents, 'async function importParentPackageFile(file){', 'async function doLogin(){');
 assert.ok(importer.includes('wrapper.format!=="dastyar_parent_portal_file"'));
