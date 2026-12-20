@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v78-20261221-manager-delta-recovery';
+const CACHE = 'dastyar-shell-v79-20261221-admin-online-recovery';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
