@@ -26,6 +26,7 @@ on:
       - "scripts/test-chat-message-cache-egress.cjs"
       - "scripts/test-users-delta-egress.cjs"
       - "scripts/test-teacher-online-class-scope.cjs"
+      - "scripts/test-teacher-session-full-baseline.cjs"
       - "scripts/test-realtime-minimal-signal.cjs"
       - "scripts/test-queue-recovery-egress.cjs"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
@@ -128,6 +129,8 @@ jobs:
         run: node scripts/test-users-delta-egress.cjs
       - name: Test teacher online class scope recovery
         run: node scripts/test-teacher-online-class-scope.cjs
+      - name: Test teacher logout full baseline and session isolation
+        run: node scripts/test-teacher-session-full-baseline.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
