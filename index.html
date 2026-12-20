@@ -19675,7 +19675,8 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   return {ok:true,local:true,offline:true};
  }
  var hasLocal=await loadLocalSnapshot();
- if(user.role==='teacher'&&window.__dastyarTeacherForceFullBaseline){
+ if(user.role==='teacher'&&navigator.onLine&&!window.isOffline&&!(window.DastyarOffline&&window.DastyarOffline.isLocalOnly&&window.DastyarOffline.isLocalOnly())&&(window.__dastyarTeacherForceFullBaseline||(window.__dastyarTeacherBaselineRequiredFor&&window.__dastyarTeacherBaselineRequiredFor(user)))){
+  window.__dastyarTeacherForceFullBaseline=true;
   var forcedEpoch=window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch;
   var forcedUserId=String(user.id||user.username||'');
   var forcedTenant=tenantScopeValue(user);
@@ -19699,7 +19700,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
    }
    if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
    return {ok:false,baselineFailed:true,local:hasLocal};
-  }finally{window.__dastyarDeltaBaselinePending=false;}
+  }finally{window.__dastyarDeltaBaselinePending=false;window.__dastyarTeacherForceFullBaseline=false;}
  }
  var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null&&cursorScopeMatches();
  if(!cursorPresent&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return {ok:false,local:hasLocal,baselineDeferred:true,circuitOpen:true};
