@@ -2534,7 +2534,13 @@ function globalStatus(offline){
 async function restoreOfflineSnapshot(){
   try{
     let snap=window.DastyarOffline&&await window.DastyarOffline.loadSnapshot();
-    if(!snap){try{snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null');}catch(_){snap=null;}}
+    if(!snap){
+      if(user&&user.role==='teacher'){
+        try{snap=JSON.parse(localStorage.getItem(dastyarTeacherSnapshotKey(user))||'null');}catch(_){snap=null;}
+      }else{
+        try{snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null');}catch(_){snap=null;}
+      }
+    }
     if(snap&&typeof snap==='object'){
       cache.users=snap.users||[];cache.classes=snap.classes||[];cache.students=snap.students||[];cache.attendance=snap.attendance||[];cache.scores=snap.scores||[];cache.competencies=snap.competencies||[];cache.activities=snap.activities||[];cache.evaluations=snap.evaluations||[];cache.discipline=snap.discipline||[];cache.finance=snap.finance||[];cache.documents=Array.isArray(snap.documents)?snap.documents:[];cache.parent_contacts=Array.isArray(snap.parent_contacts)?snap.parent_contacts:[];cache.customStudentSpecs=snap.customStudentSpecs&&typeof snap.customStudentSpecs==='object'?snap.customStudentSpecs:{};
       if(typeof fillTeacherSelect=='function') fillTeacherSelect();
@@ -2601,6 +2607,11 @@ async function restoreOfflineSnapshot(){
     let principalAccount=cache.users.find(u=>u.role==='admin'||u.username==='admin');
     if(!principalAccount){principalAccount={id:'u_admin',username:'admin',password:'Admin@1404',full_name:PRINCIPAL,role:'admin',class_ids:[]};cache.users.push(principalAccount);}
     principalAccount.full_name=PRINCIPAL;
+    if(user&&user.role==='teacher'){
+      var restoreTeacherIds=Array.isArray(user.class_ids)?user.class_ids.map(function(x){return String(x).trim()}).filter(Boolean):[];
+      if(!restoreTeacherIds.length){try{restoreTeacherIds=(typeof myClasses==='function'?myClasses():[]).map(function(c){return c&&c.id!=null?String(c.id).trim():''}).filter(Boolean)}catch(e){}}
+      dastyarIsolateTeacherCache(user,restoreTeacherIds);
+    }
     if(typeof fillTeacherSelect==='function')fillTeacherSelect();
     if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
     try{dastyarWriteSchoolSnapshotJson(JSON.stringify(cache));}catch(_){}
