@@ -20,6 +20,10 @@ assert(html.includes('if(isManager)return recoverManagerBaseline();'), 'manager 
 assert(html.includes('window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true'), 'manager recovery must require a complete remote baseline before reporting success');
 assert(html.includes('managerRecoveryAttempted=false;'), 'a new login must allow a fresh manager recovery attempt');
 assert(html.includes("localStorage.removeItem(CIRCUIT_KEY)"), 'circuit breaker must be cleared only after successful baseline');
-assert(!/localStorage\\.removeItem\\(['"](?:queue|sync_queue)|objectStore\\(['"](?:queue|sync_queue)['"]\\)\\.clear/.test(html), 'recovery must not clear offline write queues');
+const recoveryStart=html.indexOf('async function recoverManagerBaseline(){');
+const recoveryEnd=html.indexOf('if(isManager&&managerRecoveryAttempted&&circuitOpen)',recoveryStart);
+const recovery=recoveryStart>=0&&recoveryEnd>recoveryStart?html.slice(recoveryStart,recoveryEnd):'';
+assert(recoveryStart>=0&&recoveryEnd>recoveryStart, 'manager recovery helper must be present and bounded');
+assert(!/queue|sync_queue|clear\\s*\\(/i.test(recovery), 'manager recovery must not clear offline write queues or stores');
 
-console.log('User delta and baseline circuit egress checks passed (8 assertions).');
+console.log('User delta and manager baseline recovery checks passed (15 assertions).');
