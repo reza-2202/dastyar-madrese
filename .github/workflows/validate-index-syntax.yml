@@ -28,6 +28,7 @@ on:
       - "scripts/test-teacher-online-class-scope.cjs"
       - "scripts/test-teacher-session-full-baseline.cjs"
       - "scripts/test-teacher-context-isolation.cjs"
+      - "scripts/test-login-connection-diagnostic.cjs"
       - "scripts/test-realtime-minimal-signal.cjs"
       - "scripts/test-queue-recovery-egress.cjs"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
@@ -134,6 +135,8 @@ jobs:
         run: node scripts/test-teacher-session-full-baseline.cjs
       - name: Test teacher context isolation and class ownership
         run: node scripts/test-teacher-context-isolation.cjs
+      - name: Test safe login connection diagnostics
+        run: node scripts/test-login-connection-diagnostic.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
