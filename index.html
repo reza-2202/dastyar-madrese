@@ -3050,11 +3050,52 @@ async function reloadAll(){
     localUsers=localUsers.filter(function(x){return x&&String(x.id||'')!==String(currentUser.id||'')&&String(x.username||'')!==String(currentUser.username||'');});
     localUsers.push(currentUser);
     u={data:localUsers,error:null,local:true};
-    const [classResult,studentResult]=await Promise.all([
-      teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),
-      teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}})
-    ]);
-    c=classResult;s=studentResult;
+
+    // ابتدا کلاس‌های صریح حساب معلم را با یک درخواست محدود بررسی کن.
+    // اگر شناسه‌ها خالی/قدیمی باشند یا در سرور دیگر وجود نداشته باشند،
+    // مانند myClasses() از انتساب دقیق teacher_user / teacher_name بازیابی کن.
+    var classResult=teacherClassIds.length
+      ? await sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade')
+      : {data:[],error:null};
+    if(!reloadSessionCurrent())return;
+    var resolvedClassRows=Array.isArray(classResult&&classResult.data)
+      ? classResult.data.filter(function(row){return row&&row.id!=null;})
+      : [];
+    if(!resolvedClassRows.length){
+      var identityQueries=[];
+      var teacherUsername=String(user&&user.username||'').trim();
+      var teacherFullName=String(user&&user.full_name||'').trim();
+      if(teacherUsername)identityQueries.push(sb.from('sa_classes').select('*').eq('teacher_user',teacherUsername).order('grade'));
+      if(teacherFullName)identityQueries.push(sb.from('sa_classes').select('*').eq('teacher_name',teacherFullName).order('grade'));
+      var identityResults=identityQueries.length?await Promise.all(identityQueries):[];
+      if(!reloadSessionCurrent())return;
+      var identityRows=[],identityQuerySucceeded=false;
+      identityResults.forEach(function(result){
+        if(result&&!result.error&&Array.isArray(result.data)){
+          identityQuerySucceeded=true;
+          identityRows=identityRows.concat(result.data.filter(function(row){return row&&row.id!=null;}));
+        }
+      });
+      var identityMap=new Map();
+      identityRows.forEach(function(row){identityMap.set(String(row.id),row);});
+      resolvedClassRows=Array.from(identityMap.values());
+      if(resolvedClassRows.length){
+        classResult={data:resolvedClassRows,error:null,scopedFallback:true};
+      }else if(identityQuerySucceeded){
+        classResult={data:[],error:null,scopedFallback:true};
+      }else if(identityQueries.length){
+        classResult={data:null,error:(identityResults.find(function(result){return result&&result.error;})||{}).error||{message:'Teacher class assignment could not be resolved from the server.'}};
+      }else{
+        classResult={data:null,error:{message:'Teacher class scope is unavailable.'}};
+      }
+    }
+    c=classResult;
+    teacherClassIds=resolvedClassRows.map(function(row){return String(row.id).trim();}).filter(Boolean);
+    teacherClassIds=Array.from(new Set(teacherClassIds));
+    var studentResult=teacherClassIds.length
+      ? await sb.from('sa_students').select('*').in('class_id',teacherClassIds)
+      : {data:[],error:null};
+    s=studentResult;
     if(!reloadSessionCurrent())return;
     var studentIds=Array.isArray(s&&s.data)?s.data.map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean):[];
     function classRows(table,order){
@@ -3166,6 +3207,29 @@ async function reloadAll(){
     var activePage=document.querySelector('.page.on');
     var activePageId=activePage?String(activePage.id||'').replace(/^page-/,''):'';
     if(user&&(activePageId==='dashboard'||activePageId==='weekly'))await loadWeeklySchedules(false);
+    // اگر معلم هنگام تکمیل بارگذاری آنلاین، صفحه کلاس را زودتر باز کرده باشد،
+    // فهرست کلاس‌ها را با داده تازه پر کن و همان صفحه را از کش تازه‌شده دوباره نمایش بده.
+    if(user&&user.role==='teacher'&&typeof fillSelects==='function'){
+      var classPageConfig={
+        attendance:{selectId:'at-class',loader:typeof loadAttendance==='function'?function(){loadAttendance(true);}:null},
+        activity:{selectId:'ac-class',loader:typeof loadActivities==='function'?function(){loadActivities(true);}:null},
+        evaluation:{selectId:'ev-class',loader:typeof loadEvals==='function'?function(){loadEvals(true);}:null},
+        discipline:{selectId:'di-class',loader:typeof loadDiscipline==='function'?function(){loadDiscipline(true);}:null},
+        finance:{selectId:'fin-class',loader:typeof loadFinance==='function'?function(){loadFinance(true);}:null},
+        report:{selectId:'rp-class',loader:typeof loadReportStudents==='function'?function(){loadReportStudents(true);}:null}
+      };
+      var config=classPageConfig[activePageId];
+      if(config){
+        var classSelect=document.getElementById(config.selectId);
+        var previousClass=String(classSelect&&classSelect.value||'');
+        fillSelects();
+        classSelect=document.getElementById(config.selectId);
+        var nextClass=String(classSelect&&classSelect.value||'');
+        if(nextClass&&(!previousClass||previousClass!==nextClass)&&config.loader){
+          Promise.resolve().then(config.loader);
+        }
+      }
+    }
   }catch(weeklySyncError){console.warn('همگام‌سازی برنامه هفتگی پس از بارگذاری داده‌ها انجام نشد',weeklySyncError);}
 }
 
@@ -3835,8 +3899,10 @@ function fillSelects(){
   ['at-class','ac-class','ac-export-class','ev-class','rp-class','sf-class','ch-class','di-class','fin-class'].forEach(id=>{
     const el=document.getElementById(id);
     if(!el) return;
+    const previousValue=String(el.value||'');
     if(id==='sf-class') el.innerHTML='<option value="">همه</option>'+opts;
     else el.innerHTML=opts||'<option value="">—</option>';
+    if(previousValue&&Array.from(el.options||[]).some(function(option){return String(option.value)===previousValue;}))el.value=previousValue;
   });
   const d=document.getElementById('at-date');
   if(d&&!d.value) d.value=today();
