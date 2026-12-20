@@ -19676,16 +19676,20 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  }
  var hasLocal=await loadLocalSnapshot();
  if(user.role==='teacher'&&window.__dastyarTeacherForceFullBaseline){
+  var forcedEpoch=window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch;
+  var forcedUserId=String(user.id||user.username||'');
+  var forcedTenant=tenantScopeValue(user);
+  function forcedSessionCurrent(){return isDastyarSessionCurrent(forcedEpoch,forcedUserId)&&tenantScopeValue(user)===forcedTenant&&!!window.__dastyarTeacherForceFullBaseline;}
   window.__dastyarDeltaBaselinePending=true;
   window.__dastyarDeltaBaselineTablesSuccess=false;
   window.__dastyarAttendanceFetchWasRemote=false;
   try{
    var forcedFull=await originalReload.apply(this,arguments);
-   if(!user||!window.__dastyarTeacherForceFullBaseline)return {ok:false,stale:true};
+   if(!forcedSessionCurrent())return {ok:false,stale:true};
    if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
     setCursor(0);
     if(typeof originalDocsRefresh==='function'){try{await originalDocsRefresh()}catch(docBaselineError){console.warn('دریافت اسناد در baseline کامل انجام نشد؛ سایر اطلاعات پایه تأیید شده‌اند.',docBaselineError)}}
-    if(!user||!window.__dastyarTeacherForceFullBaseline)return {ok:false,stale:true};
+    if(!forcedSessionCurrent())return {ok:false,stale:true};
     try{localStorage.removeItem(CIRCUIT_KEY)}catch(e){}
     window.__dastyarDeltaCircuitOpenUntil=0;
     window.__dastyarClearTeacherBaselineRequired(user);
