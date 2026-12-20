@@ -20,9 +20,15 @@ assert.match(login, /eq\('teacher_name',teacherLoginFullName\)/, 'login must als
 assert.ok(login.indexOf('identityResults=identityQueries.length?await Promise.all(identityQueries):[]') < login.indexOf("in('id',declaredClassIds)"), 'identity-owned classes must take precedence over possibly stale class_ids');
 assert.match(login, /return !hasOwner\|\|\(!!normalizedLogin&&owner===normalizedLogin\)\|\|\(!!normalizedFullName&&ownerName===normalizedFullName\)/, 'class_ids fallback must reject classes owned by another teacher');
 assert.match(login, /u\.class_ids=verifiedClassIds/, 'the active account must adopt only server-verified class IDs');
+assert.match(login, /if\(loginRole==='teacher'&&navigator\.onLine&&!networkFailed&&!loginLocalOnly\)\{/, 'every online teacher login must require a fresh server baseline, not only a logout marker');
+assert.doesNotMatch(login, /__dastyarTeacherBaselineRequiredFor&&window\.__dastyarTeacherBaselineRequiredFor\(u\)\)\{/, 'baseline must not depend on a prior same-account logout marker');
 
 assert.match(reload, /eq\('teacher_user',teacherUsername\)/, 'full reload must re-check class ownership by account');
 assert.match(reload, /eq\('teacher_name',teacherFullName\)/, 'full reload must support legacy teacher-name ownership');
 assert.match(reload, /user\.class_ids=teacherClassIds\.slice\(\)/, 'full reload must synchronize the active account to the verified class scope');
-assert.match(sw, /dastyar-shell-v84-20261220-teacher-context-isolation/, 'PWA shell cache must be bumped');
+const localMerge = html.slice(html.indexOf('function mergeLocalSchoolCacheIntoMemory(){'), html.indexOf('\nvar LOCAL_IMPORT_TOMBSTONE_KEY'));
+assert.match(localMerge, /teacherServerView=!!\(window\.user&&window\.user\.role==='teacher'/, 'online teacher merge must use server-authoritative mode');
+assert.match(localMerge, /if\(teacherServerView&&\(!pending\|\|!belongsToTeacher\(r,name\)\)\)return/, 'old snapshot rows must not be reintroduced into a teacher server baseline');
+assert.match(localMerge, /teacherClassIds\.has\(String\(item&&item\.class_id\|\|''\)\)/, 'offline attendance queue rows must remain restricted to the active teacher classes');
+assert.match(sw, /dastyar-shell-v85-20261220-teacher-always-server-baseline/, 'PWA shell cache must be bumped');
 console.log('Teacher context isolation, account-owned class resolution, and non-destructive logout checks passed.');
