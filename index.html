@@ -3460,6 +3460,7 @@ async function doLoginInternal(){
   try{savedManualOffline=localStorage.getItem('dastyar_manual_offline')==='1';savedServerRestricted=localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
   var loginLocalOnly=savedManualOffline||savedServerRestricted;
   let networkFailed=!navigator.onLine||loginLocalOnly;
+  var onlineAccountVerified=false;
   try{
     if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly){
       if(loginLocalOnly||!navigator.onLine)window.DastyarOffline.setLocalOnly(true);
@@ -3484,6 +3485,7 @@ async function doLoginInternal(){
           ? dedupeUsers(prior.filter(x=>String(x.id||'')!==incomingId).concat([incoming]))
           : prior.filter(x=>String(x.id||'')!==incomingId).concat([incoming]);
         networkFailed=false;
+        onlineAccountVerified=true;
         try{ globalStatus(false); }catch(e){}
       }else if(r&&!r.error&&Array.isArray(r.data)){
         const wantedLogin=normalizeLoginName(username);
@@ -3495,6 +3497,10 @@ async function doLoginInternal(){
       console.warn(e);
     }
     if(loginEpoch!==__dastyarSessionEpoch)return;
+  }
+  if(loginRole==='teacher' && navigator.onLine && !loginLocalOnly && (!onlineAccountVerified||networkFailed)){
+    if(err){err.textContent='ورود آنلاین متوقف شد؛ اعتبار حساب معلم از سرور تأیید نشد. اتصال را بررسی کنید و دوباره تلاش کنید.';err.classList.remove('hidden');}
+    return;
   }
   if(networkFailed||!navigator.onLine){
     try{ await withTimeout(restoreOfflineSnapshot(),12000,'offline-snapshot'); }catch(e){ console.warn('بازیابی نسخه محلی برای ورود زمان‌بر شد؛ تلاش ورود ادامه می‌یابد.',e); }
