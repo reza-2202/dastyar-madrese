@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('index.html', 'utf8');
 
-const deltaStart = html.indexOf('async function refreshDeltaUi(result){');
+const deltaStart = html.indexOf('async function refreshDeltaUi(result,isCurrent){');
 const deltaEnd = html.indexOf('async function fetchAuthorizedDeltaPage', deltaStart);
 assert(deltaStart >= 0 && deltaEnd > deltaStart, 'delta UI refresh function was not found');
 const delta = html.slice(deltaStart, deltaEnd);
