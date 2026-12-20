@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v80-20261220-teacher-dashboard-yield';
+const CACHE = 'dastyar-shell-v81-20261220-teacher-reload-yield';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
