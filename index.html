@@ -2603,7 +2603,7 @@ async function restoreOfflineSnapshot(){
     principalAccount.full_name=PRINCIPAL;
     if(typeof fillTeacherSelect==='function')fillTeacherSelect();
     if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
-    try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(_){}
+    try{dastyarWriteSchoolSnapshotJson(JSON.stringify(cache));}catch(_){}
   }catch(e){console.warn('نسخه محلی اطلاعات در دسترس نیست.',e);}
 }
 
@@ -2856,7 +2856,7 @@ function persistLocalSchoolCache(){
       evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,
       documents:cache.documents||[], parent_contacts:cache.parent_contacts||[], savedAt:Date.now()
     };
-    localStorage.setItem('dastyar_school_snapshot_v1', JSON.stringify(payload));
+    dastyarWriteSchoolSnapshotJson( JSON.stringify(payload));
   }catch(e){ console.warn('persistLocalSchoolCache',e); }
   try{
     if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function'){
@@ -3022,7 +3022,7 @@ async function flushPendingAttendanceToServer(){
       attendanceSnapshot._savedAt=Date.now();
       localStorage.setItem(dastyarTeacherSnapshotKey(user),JSON.stringify(attendanceSnapshot));
     }else{
-      localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(attendanceSnapshot));
+      dastyarWriteSchoolSnapshotJson(JSON.stringify(attendanceSnapshot));
     }
   }catch(e){}
   if(sent>0&&!quotaBlocked){try{if(window.DastyarOffline&&typeof window.DastyarOffline.noteServerProbeSuccess==='function')window.DastyarOffline.noteServerProbeSuccess();}catch(e){}}
@@ -3044,6 +3044,44 @@ function dastyarTeacherSnapshotKey(account){
   var identity=String(u.id||u.username||'unknown').trim();
   return 'dastyar_school_snapshot_teacher_v1_'+encodeURIComponent(identity);
 }
+function dastyarWriteSchoolSnapshotJson(serialized){
+  if(user&&user.role==='teacher'){
+    var key=dastyarTeacherSnapshotKey(user),incoming=null,previous=null;
+    try{incoming=JSON.parse(String(serialized||'null'))}catch(e){}
+    try{previous=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+    if(!incoming||typeof incoming!=='object')incoming={};
+    var snapshot=Object.assign({},previous&&typeof previous==='object'?previous:{},incoming);
+    snapshot._teacherScopeId=String(user.id||user.username||'');
+    snapshot._savedAt=Date.now();
+    localStorage.setItem(key,JSON.stringify(snapshot));
+    return true;
+  }
+  localStorage.setItem('dastyar_school_snapshot_v1',serialized);
+  return true;
+}
+// تمام مسیرهای ذخیره‌سازی قدیمی نیز در نشست معلم به snapshot اختصاصی هدایت می‌شوند.
+(function(){
+  var offline=window.DastyarOffline;
+  if(!offline||offline.__teacherSnapshotIsolationV1)return;
+  var originalSave=offline.saveSnapshot,originalLoad=offline.loadSnapshot;
+  offline.saveSnapshot=function(value){
+    if(user&&user.role==='teacher'){
+      try{return Promise.resolve(dastyarWriteSchoolSnapshotJson(JSON.stringify(value||{})))}catch(e){return Promise.reject(e)}
+    }
+    return originalSave.apply(this,arguments);
+  };
+  offline.loadSnapshot=function(){
+    if(user&&user.role==='teacher'){
+      try{
+        var scoped=JSON.parse(localStorage.getItem(dastyarTeacherSnapshotKey(user))||'null');
+        if(scoped&&String(scoped._teacherScopeId||'')===String(user.id||user.username||''))return Promise.resolve(scoped);
+      }catch(e){}
+      return Promise.resolve(null);
+    }
+    return originalLoad.apply(this,arguments);
+  };
+  offline.__teacherSnapshotIsolationV1=true;
+})();
 function dastyarFilterTeacherRows(rows,classIds,studentIds){
   if(!Array.isArray(rows))return [];
   var classes=new Set((classIds||[]).map(function(x){return String(x).trim();}));
@@ -4553,7 +4591,7 @@ async function importOfflineTeacherPack(ev){
     var localSnapshot={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]};
     var localSnapshotSaved=false,localSnapshotError=null;
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot){await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));localSnapshotSaved=true;}}catch(e){localSnapshotError=e;}
-    if(!localSnapshotSaved){try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(localSnapshot));localSnapshotSaved=true;}catch(e){localSnapshotError=e;}}
+    if(!localSnapshotSaved){try{dastyarWriteSchoolSnapshotJson(JSON.stringify(localSnapshot));localSnapshotSaved=true;}catch(e){localSnapshotError=e;}}
     if(!localSnapshotSaved)throw new Error('ذخیره پایدار اطلاعات بسته در حافظه محلی ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید.'+(localSnapshotError&&localSnapshotError.message?' '+localSnapshotError.message:''));
     if(importedAttendanceMarkers)localStorage.setItem('dastyar_imported_attendance_fingerprints_v1',JSON.stringify(importedAttendanceMarkers));
     /* بسته در این مرحله فقط در حافظه محلی مدیر ثبت می‌شود. هیچ sync، flush، reloadAll یا درخواست شبکه‌ای از مسیر ورود اجرا نمی‌شود. */
@@ -5342,7 +5380,7 @@ async function saveStudentEdit(){
     Object.assign(st, row);
     try{ if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))); }catch(e){}
     try{
-      localStorage.setItem('dastyar_school_snapshot_v1', JSON.stringify({
+      dastyarWriteSchoolSnapshotJson( JSON.stringify({
         users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
         scores:cache.scores,competencies:cache.competencies,activities:cache.activities,
         evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,
@@ -6062,7 +6100,7 @@ async function saveSixthRosterOffline(section, rows, status){
   window.isOffline=true;
   if(!window.DastyarOffline||!window.DastyarOffline.saveSnapshot)throw new Error('ذخیره‌ساز محلی برنامه در دسترس نیست');
   await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
-  try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(_){}
+  try{dastyarWriteSchoolSnapshotJson(JSON.stringify(cache));}catch(_){}
  }catch(e){status.textContent='ذخیره محلی ناموفق بود: '+(e.message||e);return;}
  // Render immediately. No waiting for the unavailable server.
  renderStudents();refreshDash();
@@ -6913,7 +6951,7 @@ async function clearAttendance(studentId){
    removePendingAttendanceRows(classId,date,studentId,matches.length>0&&matches.every(isPendingLocalAttendanceRow));
    attState[studentId]='';
    cache.attendance=(cache.attendance||[]).filter(a=>!(String(a.student_id)===String(studentId)&&String(a.class_id)===String(classId)&&String(a.date)===String(date)));
-   try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(e){}
+   try{dastyarWriteSchoolSnapshotJson(JSON.stringify(cache));}catch(e){}
    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
    // حذف از سرور (تک‌تک با id؛ و یک‌بار با فیلتر ترکیبی)
    var serverOk=false, serverMsg='';
@@ -6950,7 +6988,7 @@ async function deleteAttendanceRecord(id){
    removePendingAttendanceRows(row.class_id,row.date,row.student_id,isPendingLocalAttendanceRow(row));
    cache.attendance=(cache.attendance||[]).filter(a=>String(a.id)!==String(id));
    try{ if(row.student_id) attState[row.student_id]=''; }catch(e){}
-   try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(e){}
+   try{dastyarWriteSchoolSnapshotJson(JSON.stringify(cache));}catch(e){}
    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
    const node=document.getElementById('att-hist-row-'+String(id).replace(/[^a-zA-Z0-9_-]/g,''));if(node)node.remove();
    // سرور
@@ -7087,7 +7125,7 @@ async function saveAttendance(){
       else attState[sid]='';
     });
     try{
-      localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({
+      dastyarWriteSchoolSnapshotJson(JSON.stringify({
         users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
         scores:cache.scores,competencies:cache.competencies,activities:cache.activities,
         evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,
@@ -7380,7 +7418,7 @@ async function saveExamRecord(){
     cache.activities=(cache.activities||[]).concat([row]);
     try{ if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))); }catch(e){}
     try{
-      localStorage.setItem('dastyar_school_snapshot_v1', JSON.stringify({
+      dastyarWriteSchoolSnapshotJson( JSON.stringify({
         users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
         scores:cache.scores,competencies:cache.competencies,activities:cache.activities,
         evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,
@@ -8684,7 +8722,7 @@ async function saveScores(){
  cache.scores=(cache.scores||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(keptAuto,manualRows);
  cache.competencies=(cache.competencies||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(compRows);
  try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
- try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]}));}catch(e){}
+ try{dastyarWriteSchoolSnapshotJson(JSON.stringify({users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]}));}catch(e){}
  if(sb){
   try{
    const newIds=new Set(manualRows.map(function(x){return String(x.id);}));
@@ -12762,7 +12800,7 @@ function jsonCopy(v){return JSON.parse(JSON.stringify(v));}
 function customMap(){if(!window.cache) return {};cache.customStudentSpecs=cache.customStudentSpecs||{};return cache.customStudentSpecs;}
 function pairsToObject(pairs){var o={};(pairs||[]).forEach(function(p){var k=String(p&&p.title||'').trim();if(k)o[k]=String(p.value==null?'':p.value)});return o;}
 function objectToPairs(v){if(Array.isArray(v))return v.filter(function(x){return x&&String(x.title||'').trim()}).map(function(x){return {title:String(x.title).trim(),value:String(x.value==null?'':x.value)}});if(v&&typeof v==='object')return Object.keys(v).map(function(k){return {title:k,value:String(v[k]==null?'':v[k])}});return [];}
-function persistSnapshot(){var snap;try{snap=jsonCopy(cache||{});}catch(e){return Promise.resolve(false)};try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(snap));}catch(e){}if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function')return Promise.resolve(window.DastyarOffline.saveSnapshot(snap)).then(function(){return true}).catch(function(){return false});return Promise.resolve(false);}
+function persistSnapshot(){var snap;try{snap=jsonCopy(cache||{});}catch(e){return Promise.resolve(false)};try{dastyarWriteSchoolSnapshotJson(JSON.stringify(snap));}catch(e){}if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function')return Promise.resolve(window.DastyarOffline.saveSnapshot(snap)).then(function(){return true}).catch(function(){return false});return Promise.resolve(false);}
 var originalGetCustom=window.getStudentCustomFields;
 window.getStudentCustomFields=function(studentId){
   var m=(window.cache&&cache.customStudentSpecs)||{};var id=String(studentId);
@@ -12829,7 +12867,7 @@ function clone(v){try{return JSON.parse(JSON.stringify(v))}catch(e){return v}}
 function normalizeSpecs(v){if(Array.isArray(v))return v.filter(function(x){return x&&String(x.title||'').trim()}).map(function(x){return {title:String(x.title).trim(),value:String(x.value==null?'':x.value)}});if(v&&typeof v==='object')return Object.keys(v).map(function(k){return {title:String(k).trim(),value:String(v[k]==null?'':v[k])}}).filter(function(x){return x.title});return []}
 function specsFor(st){if(!st)return [];var arr=normalizeSpecs(st.custom_specs);if(arr.length)return arr;var map=(typeof cache!=='undefined'&&cache.customStudentSpecs)||((window.cache&&window.cache.customStudentSpecs)||{});if(Object.prototype.hasOwnProperty.call(map,String(st.id)))return normalizeSpecs(map[String(st.id)]);var cf=st.custom_fields;if(typeof cf==='string'){try{cf=JSON.parse(cf)}catch(e){cf={}}}return normalizeSpecs(cf)}
 function objectCompat(arr){var o={};(arr||[]).forEach(function(x){var k=String(x.title||'').trim();if(k)o[k]=String(x.value==null?'':x.value)});return o}
-function persistLocal(st,arr){var c=(typeof cache!=='undefined'?cache:window.cache);if(!c)return Promise.resolve();st.custom_specs=clone(arr);st.custom_fields=objectCompat(arr);c.customStudentSpecs=c.customStudentSpecs||{};c.customStudentSpecs[String(st.id)]=clone(arr);try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(c))}catch(e){}if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')return Promise.resolve(DastyarOffline.saveSnapshot(clone(c))).catch(function(e){console.warn('ذخیره snapshot:',e)});return Promise.resolve()}
+function persistLocal(st,arr){var c=(typeof cache!=='undefined'?cache:window.cache);if(!c)return Promise.resolve();st.custom_specs=clone(arr);st.custom_fields=objectCompat(arr);c.customStudentSpecs=c.customStudentSpecs||{};c.customStudentSpecs[String(st.id)]=clone(arr);try{dastyarWriteSchoolSnapshotJson(JSON.stringify(c))}catch(e){}if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')return Promise.resolve(DastyarOffline.saveSnapshot(clone(c))).catch(function(e){console.warn('ذخیره snapshot:',e)});return Promise.resolve()}
 async function syncSpecs(st,arr){
   // The existing Supabase-compatible client routes offline writes into its sync_queue/sync store.
   // custom_specs is the canonical IndexedDB array. custom_fields is the existing compatibility column.
@@ -13893,7 +13931,7 @@ window.parseAndRegisterBulkStudents=async function(){
     cache.students=list;
     try{
       if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
-      else try{ localStorage.setItem('dastyar_school_snapshot_v1', JSON.stringify({students:cache.students,classes:cache.classes})); }catch(e){}
+      else try{ dastyarWriteSchoolSnapshotJson( JSON.stringify({students:cache.students,classes:cache.classes})); }catch(e){}
     }catch(e){}
     if(window.sb){
       try{
@@ -14150,7 +14188,7 @@ async function purgeNonBaselineStudents(){
   cache.students=keep;
   try{
     if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
-    else localStorage.setItem('dastyar_school_snapshot_v1', JSON.stringify({students:cache.students,classes:cache.classes,users:cache.users}));
+    else dastyarWriteSchoolSnapshotJson( JSON.stringify({students:cache.students,classes:cache.classes,users:cache.users}));
   }catch(e){}
   // حذف از سرور به‌صورت بهترین تلاش
   if(window.sb){
@@ -19419,7 +19457,7 @@ if(typeof originalPersist==='function')window.persistLocalSchoolCache=function()
  try{
   var snap=readJson('dastyar_school_snapshot_v1')||{};
   snap.student_guidance=Array.isArray(cache.student_guidance)?cache.student_guidance:[];
-  localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(snap));
+  dastyarWriteSchoolSnapshotJson(JSON.stringify(snap));
  }catch(e){}
  try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
  return result;
