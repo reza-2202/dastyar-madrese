@@ -19665,6 +19665,19 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      try{await originalDocsRefresh()}catch(docError){console.warn('Manager document refresh deferred; core data refreshed.',docError)}
     }
     var deltaOk=await syncDelta();
+    var finalCounts={users:(cache.users||[]).length,classes:(cache.classes||[]).length,students:(cache.students||[]).length,attendance:(cache.attendance||[]).length};
+    if(!(finalCounts.classes>0&&finalCounts.students>0&&finalCounts.attendance>0)){
+     restorePreservedManagerCache();
+     managerRecoveryAttempted=false;
+     if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
+     lastDiagnostics.deltaOk=!!deltaOk;
+     lastDiagnostics.finalCacheCounts=finalCounts;
+     lastDiagnostics.finalCoreDataValid=false;
+     lastDiagnostics.completedAt=Date.now();
+     window.__dastyarLastManagerBaselineDiagnostics=lastDiagnostics;
+     try{if(typeof toast==='function')toast('اطلاعات سرور دریافت شد اما در حافظه پنل کامل ننشست؛ داده‌های قبلی و عملیات آفلاین حفظ شدند.');}catch(e){}
+     return {ok:false,local:true,baselineFailed:true,cacheApplyFailed:true,diagnostics:lastDiagnostics};
+    }
     // Repaint manager summaries only after the verified server baseline has landed in cache.
     var dashboardRefreshOk=true;
     try{if(typeof refreshDash==='function')refreshDash();}catch(refreshError){dashboardRefreshOk=false;console.warn('Manager dashboard repaint after baseline failed.',refreshError);}
