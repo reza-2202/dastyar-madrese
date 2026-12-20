@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v78-20261220-teacher-online-class-scope';
+const CACHE = 'dastyar-shell-v79-20261220-teacher-login-single-flight';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
