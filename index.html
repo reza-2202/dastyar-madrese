@@ -2845,6 +2845,10 @@ async function fetchAllAttendanceRows(classIds){
 
 
 function persistLocalSchoolCache(){
+  if(user&&user.role==='teacher'){
+    try{localStorage.setItem(dastyarTeacherSnapshotKey(user),JSON.stringify(Object.assign({},cache,{_teacherScopeId:String(user.id||user.username||''),_savedAt:Date.now()})));}catch(e){console.warn('persist teacher snapshot',e);}
+    return;
+  }
   try{
     var payload={
       users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
@@ -3028,6 +3032,34 @@ flushPendingAttendanceToServer=async function(){
 window.flushPendingAttendanceToServer=flushPendingAttendanceToServer;
 
 
+function dastyarTeacherSnapshotKey(account){
+  var u=account||user||{};
+  var identity=String(u.id||u.username||'unknown').trim();
+  return 'dastyar_school_snapshot_teacher_v1_'+encodeURIComponent(identity);
+}
+function dastyarFilterTeacherRows(rows,classIds,studentIds){
+  if(!Array.isArray(rows))return [];
+  var classes=new Set((classIds||[]).map(function(x){return String(x).trim();}));
+  var students=new Set((studentIds||[]).map(String));
+  return rows.filter(function(row){
+    if(!row)return false;
+    if(row.class_id!=null)return classes.has(String(row.class_id).trim());
+    if(row.student_id!=null)return students.has(String(row.student_id));
+    return false;
+  });
+}
+function dastyarIsolateTeacherCache(account,classIds){
+  var ids=(classIds||[]).map(function(x){return String(x).trim();}).filter(Boolean);
+  var classRows=dastyarFilterTeacherRows((cache.classes||[]).map(function(c){return c&&{class_id:c.id,_row:c};}),ids,[]);
+  cache.classes=classRows.map(function(x){return x._row;});
+  cache.students=dastyarFilterTeacherRows(cache.students||[],ids,[]);
+  var studentIds=(cache.students||[]).map(function(x){return x&&x.id!=null?String(x.id):'';}).filter(Boolean);
+  ['attendance','scores','competencies','activities','evaluations','discipline','finance','documents','student_guidance','parent_contacts'].forEach(function(k){
+    cache[k]=dastyarFilterTeacherRows(cache[k]||[],ids,studentIds);
+  });
+  cache.users=account?[account]:[];
+  return studentIds;
+}
 async function reloadAll(){
   if(window.__dastyarFastNavigation)return Promise.resolve();
   var reloadEpoch=window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch;
@@ -3096,6 +3128,16 @@ async function reloadAll(){
   if(!reloadSessionCurrent())return;
   if(a&&!a.error&&Array.isArray(a.data)) window.__dastyarAttendanceAuthoritative=true;
   const previous={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
+  // هر نشست معلم فقط داده‌های کلاس‌ها و دانش‌آموزان خودش را به‌عنوان fallback نگه می‌دارد.
+  if(teacherScope){
+    previous.classes=dastyarFilterTeacherRows((previous.classes||[]).map(function(x){return x&&{class_id:x.id,_row:x};}),teacherClassIds,[]).map(function(x){return x._row;});
+    previous.students=dastyarFilterTeacherRows(previous.students||[],teacherClassIds,[]);
+    var previousStudentIds=(previous.students||[]).map(function(x){return x&&x.id!=null?String(x.id):'';}).filter(Boolean);
+    ['attendance','scores','competencies','activities','evaluations','discipline','finance','documents','student_guidance','parent_contacts'].forEach(function(k){
+      previous[k]=dastyarFilterTeacherRows(previous[k]||[],teacherClassIds,previousStudentIds);
+    });
+    previous.users=[user];
+  }
   const results=[u,c,s,a,sc,co,ac,ev,di,fi,sg];
   window.__dastyarLastFullReloadServerSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error);
   window.__dastyarDeltaBaselineTablesSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error&&sc&&!sc.error&&co&&!co.error&&ac&&!ac.error&&ev&&!ev.error&&di&&!di.error&&fi&&!fi.error&&sg&&!sg.error);
@@ -3118,6 +3160,8 @@ async function reloadAll(){
   cache.activities=applyQaTombstones(cache.activities);
   try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
+  // snapshot مشترک گوشی پس از ادغام نیز نباید داده معلم دیگر را وارد نشست جاری کند.
+  if(teacherScope)dastyarIsolateTeacherCache(user,teacherClassIds);
   try{ if(navigator.onLine){ await flushPendingAttendanceToServer(); if(!reloadSessionCurrent())return; try{ if(typeof refreshSyncStatusPanel==='function') refreshSyncStatusPanel(); }catch(e){} } }catch(e){ console.warn('همگام‌سازی حضور و غیاب در بارگذاری مجدد کامل نشد؛ صف محلی حفظ می‌شود.',e); }
   if(!reloadSessionCurrent())return;
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
@@ -3150,7 +3194,11 @@ async function reloadAll(){
     try{ if(typeof toast==='function') toast('تکراری حذف شد: دانش‌آموز '+beforeStu+' → '+afterStu); }catch(e){}
   }
   if((cache.students||[]).length>0 && results.some(r=>r&&!r.error&&r.data!==null&&r.data!==undefined)){
-    try{if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){console.warn('ذخیره نسخه محلی اطلاعات انجام نشد',e);}
+    if(teacherScope){
+      try{localStorage.setItem(dastyarTeacherSnapshotKey(user),JSON.stringify(Object.assign({},cache,{_teacherScopeId:String(user.id||user.username||''),_savedAt:Date.now()})));}catch(e){console.warn('ذخیره نسخه محلی اختصاصی معلم انجام نشد',e);}
+    }else{
+      try{if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){console.warn('ذخیره نسخه محلی اطلاعات انجام نشد',e);}
+    }
     if(!reloadSessionCurrent())return;
     try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
   } else if(!(cache.students||[]).length&&!studentsServerAuthoritative){
@@ -19104,7 +19152,12 @@ function readJson(key){try{return JSON.parse(localStorage.getItem(key)||'null')}
 async function loadLocalSnapshot(){
  if(snapshotLoaded)return snapshotValid;
  var snap=null,local=readJson('dastyar_school_snapshot_v1');
- try{if(window.DastyarOffline&&typeof DastyarOffline.loadSnapshot==='function')snap=await DastyarOffline.loadSnapshot()}catch(e){}
+ if(user&&user.role==='teacher'){
+  var scoped=readJson(dastyarTeacherSnapshotKey(user));
+  if(scoped&&String(scoped._teacherScopeId||'')===String(user.id||user.username||''))snap=scoped;
+ }else{
+  try{if(window.DastyarOffline&&typeof DastyarOffline.loadSnapshot==='function')snap=await DastyarOffline.loadSnapshot()}catch(e){}
+ }
  if(!snap||typeof snap!=='object'||!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))snap=local;
  if(!snap||typeof snap!=='object')return false;
  if(!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))return false;
