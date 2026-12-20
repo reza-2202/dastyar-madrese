@@ -23,7 +23,7 @@ assert.ok(delta.indexOf("if(user.role==='teacher'&&window.__dastyarTeacherForceF
 assert.match(delta, /applyDeltaPage\(events,deltaSessionCurrent\)/, 'delta apply must be session guarded');
 assert.match(delta, /if\(!deltaSessionCurrent\(\)\)return false/, 'late delta responses must be ignored');
 assert.match(html, /navigator\.onLine&&!window\.__dastyarTeacherForceFullBaseline/, 'offline queue flush must wait until required teacher baseline completes');
-assert.match(html, /__dastyarActiveTenantScope=window\\.__dastyarTenantScopeValue\\?window\\.__dastyarTenantScopeValue\\(u\\):''/, 'active session must be bound to the deployment tenant');
+assert.match(html, /__dastyarActiveTenantScope=window\.__dastyarTenantScopeValue\?window\.__dastyarTenantScopeValue\(u\):''/, 'active session must be bound to the deployment tenant');
 assert.match(sw, /dastyar-shell-v83-20261220-teacher-full-baseline/, 'PWA cache must be bumped for the new app shell');
 assert.doesNotMatch(logout, /localStorage\.clear|indexedDB\.deleteDatabase|DastyarOffline\.clear/i, 'logout must not clear school data or offline queues');
 
