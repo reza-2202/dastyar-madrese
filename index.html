@@ -3057,7 +3057,6 @@ function dastyarIsolateTeacherCache(account,classIds){
   ['attendance','scores','competencies','activities','evaluations','discipline','finance','documents','student_guidance','parent_contacts'].forEach(function(k){
     cache[k]=dastyarFilterTeacherRows(cache[k]||[],ids,studentIds);
   });
-  cache.users=account?[account]:[];
   return studentIds;
 }
 async function reloadAll(){
@@ -3136,7 +3135,6 @@ async function reloadAll(){
     ['attendance','scores','competencies','activities','evaluations','discipline','finance','documents','student_guidance','parent_contacts'].forEach(function(k){
       previous[k]=dastyarFilterTeacherRows(previous[k]||[],teacherClassIds,previousStudentIds);
     });
-    previous.users=[user];
   }
   const results=[u,c,s,a,sc,co,ac,ev,di,fi,sg];
   window.__dastyarLastFullReloadServerSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error);
