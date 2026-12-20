@@ -19238,6 +19238,8 @@ function hasPendingLocalStudentPhotoMigration(){
  }catch(e){return false;}
 }
 async function applyDeltaPage(events){
+ var applyGeneration=deltaRunGeneration,applyUserId=String(user&&(user.id||user.username)||'');
+ function applySessionCurrent(){return applyGeneration===deltaRunGeneration&&!!user&&String(user.id||user.username||'')===applyUserId;}
  var grouped=Object.create(null),special=Object.create(null),changed=false;
  (events||[]).forEach(function(e){
   if(!e||!e.table_name||e.record_id==null)return;
@@ -19255,8 +19257,10 @@ async function applyDeltaPage(events){
    var batch=ids.slice(off,off+100);
    var result=await sb.from(table).select('*').in(cfg.pk,batch);
    if(!result||result.error||!Array.isArray(result.data))throw new Error('Delta fetch failed for '+table+': '+(result&&result.error&&result.error.message||'invalid response'));
+   if(!applySessionCurrent())return;
    found=found.concat(result.data);
   }
+  if(!applySessionCurrent())return;
   var byId=Object.create(null);
   found.forEach(function(row){if(row&&row[cfg.pk]!=null)byId[String(row[cfg.pk])]=row});
   items.forEach(function(item){
@@ -19283,6 +19287,7 @@ async function applyDeltaPage(events){
   });
  });
  await Promise.all(work);
+ if(!applySessionCurrent())return {changed:false,special:Object.create(null),tables:[],stale:true};
  return {changed:changed,special:special,tables:Object.keys(grouped)};
 }
 var deltaUiTimer=null;
@@ -19370,7 +19375,7 @@ async function syncDelta(){
    var events=response.data;
    if(!events.length)break;
    var applied=await applyDeltaPage(events);
-   if(runGeneration!==deltaRunGeneration||!user||String(user.id||user.username||'')!==runUserId)return false;
+   if(runGeneration!==deltaRunGeneration||!user||String(user.id||user.username||'')!==runUserId||!applied||applied.stale)return false;
    Object.keys(applied.special||{}).forEach(function(k){if(k==='sa_student_photo_paths'&&Array.isArray(applied.special[k])){if(!Array.isArray(allSpecial[k]))allSpecial[k]=[];allSpecial[k].push.apply(allSpecial[k],applied.special[k]);}else allSpecial[k]=true;});
    (applied.tables||[]).forEach(function(k){allTables[k]=true});
    anyChanged=anyChanged||applied.changed;
