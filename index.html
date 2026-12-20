@@ -19592,7 +19592,42 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  var hasLocal=await loadLocalSnapshot();
  var isManager=!!(user&&(user.role==='admin'||user.role==='manager'));
  var circuitOpen=!!(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen());
- var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null&&cursorScopeMatches();  async function recoverManagerBaseline(){
+ var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null&&cursorScopeMatches();  async function refreshManagerVisibleSectionAfterBaseline(){
+   if(!user||!(user.role==='admin'||user.role==='manager'))return {ok:false,reason:'not_manager'};
+   var active=document.querySelector('.page.on');
+   var pageId=active?String(active.id||'').replace(/^page-/,''):'dashboard';
+   var selectIds=['at-class','ac-class','ac-export-class','ev-class','rp-class','sf-class','ch-class','di-class','fin-class'];
+   var selected={};
+   selectIds.forEach(function(id){var el=document.getElementById(id);if(el)selected[id]=String(el.value||'');});
+   try{if(typeof fillSelects==='function')fillSelects();}catch(e){console.warn('Manager selectors refresh failed after baseline.',e);}
+   selectIds.forEach(function(id){var el=document.getElementById(id),value=selected[id];if(el&&value&&Array.from(el.options||[]).some(function(o){return String(o.value)===value;}))el.value=value;});
+   try{
+    if(pageId==='dashboard'){refreshDash();}
+    else if(pageId==='students'||pageId==='studentdata'){renderStudents();}
+    else if(pageId==='studentfile'){searchStudentFile();}
+    else if(pageId==='attendance'){await loadAttendance(true);}
+    else if(pageId==='activity'){await loadActivities(true);}
+    else if(pageId==='evaluation'){await loadEvals(true);}
+    else if(pageId==='discipline'){fillDisciplineStudents();await loadDiscipline(true);}
+    else if(pageId==='finance'){fillFinanceStudents();await loadFinance(true);}
+    else if(pageId==='absentees'){fillAbsenteesClassSelect();await loadAbsenteesReport(true);}
+    else if(pageId==='report'){await loadReportStudents(true);}
+    else if(pageId==='charts'){loadChartStudents();renderChartView();}
+    else if(pageId==='documents'){fillDocumentClassSelect();await loadSchoolDocuments();}
+    else if(pageId==='teacheraccounts'){renderTeacherAdminList();}
+    else if(pageId==='teacherperformance'){fillTeacherPerformanceSelects();renderTeacherPerformance();}
+    else if(pageId==='teacherreport'&&typeof initTeacherReportPage==='function'){await initTeacherReportPage();}
+    else if(pageId==='monthlyreport'&&typeof initMonthlyReportPage==='function'){await initMonthlyReportPage();}
+    else if(pageId==='weekly'){fillWeeklyClasses();renderWeeklyEditor();await loadWeeklySchedules(true);}
+    else if(pageId==='parentmeet'){fillParentClasses();}
+    else if(pageId==='parentcontact'&&typeof initParentContactPage==='function'){await initParentContactPage();}
+    return {ok:true,page:pageId};
+   }catch(e){
+    console.warn('Manager visible section refresh after server baseline failed.',pageId,e);
+    return {ok:false,page:pageId,error:String(e&&e.message||e)};
+   }
+  }
+  async function recoverManagerBaseline(){
   if(!isManager)return {ok:false,local:hasLocal,deltaDeferred:true,circuitOpen:true};
   if(managerRecoveryAttempted)return {ok:hasLocal,local:hasLocal,recoveryAttempted:true,circuitOpen:true};
   if(baselinePromise)return baselinePromise;
@@ -19693,9 +19728,13 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     lastDiagnostics.finalCacheCounts={users:(cache.users||[]).length,classes:(cache.classes||[]).length,students:(cache.students||[]).length,attendance:(cache.attendance||[]).length,scores:(cache.scores||[]).length,activities:(cache.activities||[]).length,evaluations:(cache.evaluations||[]).length,discipline:(cache.discipline||[]).length,finance:(cache.finance||[]).length};
     lastDiagnostics.completedAt=Date.now();
     window.__dastyarLastManagerBaselineDiagnostics=lastDiagnostics;
+    var visibleRefresh=await refreshManagerVisibleSectionAfterBaseline();
+    lastDiagnostics.visibleSectionRefresh=visibleRefresh;
+    lastDiagnostics.completedAt=Date.now();
+    window.__dastyarLastManagerBaselineDiagnostics=lastDiagnostics;
     var counts=lastDiagnostics.finalCacheCounts;
     var countText='کلاس '+counts.classes+'، دانش‌آموز '+counts.students+'، حضور و غیاب '+counts.attendance;
-    try{if(typeof toast==='function')toast((deltaOk?'اطلاعات مدرسه دریافت شد':'اطلاعات اصلی دریافت شد')+'؛ '+countText+(dashboardRefreshOk?' و داشبورد تازه‌سازی شد.':'؛ تازه‌سازی داشبورد با خطا روبه‌رو شد.'));}catch(e){}
+    try{if(typeof toast==='function')toast((deltaOk?'اطلاعات مدرسه دریافت شد':'اطلاعات اصلی دریافت شد')+'؛ '+countText+(visibleRefresh.ok?'؛ بخش بازِ پنل به‌روز شد.':'؛ دریافت انجام شد اما تازه‌سازی بخش باز ناموفق بود.'));}catch(e){}
     return {ok:true,local:false,baseline:true,delta:!!deltaOk,syncedAt:window.__dastyarLastDeltaSyncAt||0,baselineResult:baseline,diagnostics:lastDiagnostics};
    }catch(e){
     managerRecoveryAttempted=false;
