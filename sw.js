@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v81-20261221-admin-baseline-retry';
+const CACHE = 'dastyar-shell-v82-20261221-manager-data-integrity';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
