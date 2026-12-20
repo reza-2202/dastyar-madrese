@@ -3404,6 +3404,7 @@ function normalizeLoginName(value){
 }
 async function doLogin(){
   var loginEpoch=++__dastyarSessionEpoch;
+  try{if(window.__dastyarResetSnapshotLoadForTeacher)window.__dastyarResetSnapshotLoadForTeacher();}catch(e){}
   const err=document.getElementById('login-error');
   if(err){ err.classList.add('hidden'); err.textContent=''; }
   let username='', password='';
@@ -19134,6 +19135,10 @@ window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(local
 window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(CIRCUIT_KEY,String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
 window.__dastyarIsDeltaCircuitOpen();
 var snapshotLoaded=false,snapshotValid=false,deltaPromise=null,baselinePromise=null;
+var deltaRunGeneration=0;
+window.__dastyarResetSnapshotLoadForTeacher=function(){
+  snapshotLoaded=false;snapshotValid=false;deltaRunGeneration++;deltaPromise=null;
+};
 var TABLES={
  sa_users:{key:'users',pk:'id'},
  sa_classes:{key:'classes',pk:'id'},
@@ -19336,16 +19341,19 @@ async function fetchAuthorizedDeltaPage(after){
 }
 async function syncDelta(){
  if(!user||!sb||!navigator.onLine||window.isOffline||typeof sb.rpc!=='function')return false;
+ var runGeneration=deltaRunGeneration,runUserId=String(user.id||user.username||'');
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return false;
  if(deltaPromise)return deltaPromise;
  deltaPromise=(async function(){
   var cursor=cursorValue(),total=0,anyChanged=false,allSpecial=Object.create(null),allTables=Object.create(null);
   for(var page=0;page<40;page++){
    var response=await fetchAuthorizedDeltaPage(cursor);
+   if(runGeneration!==deltaRunGeneration||!user||String(user.id||user.username||'')!==runUserId)return false;
    if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&response.error.message||'Incremental sync endpoint unavailable');
    var events=response.data;
    if(!events.length)break;
    var applied=await applyDeltaPage(events);
+   if(runGeneration!==deltaRunGeneration||!user||String(user.id||user.username||'')!==runUserId)return false;
    Object.keys(applied.special||{}).forEach(function(k){if(k==='sa_student_photo_paths'&&Array.isArray(applied.special[k])){if(!Array.isArray(allSpecial[k]))allSpecial[k]=[];allSpecial[k].push.apply(allSpecial[k],applied.special[k]);}else allSpecial[k]=true;});
    (applied.tables||[]).forEach(function(k){allTables[k]=true});
    anyChanged=anyChanged||applied.changed;
@@ -19368,7 +19376,7 @@ async function syncDelta(){
   console.warn('همگام‌سازی افزایشی ناموفق بود؛ برای جلوگیری از فشار مجدد، درخواست‌های افزایشی تا پنج دقیقه متوقف شدند و اطلاعات محلی حفظ شد.',e);
   return false;
  })
- .finally(function(){deltaPromise=null});
+ .finally(function(){if(runGeneration===deltaRunGeneration)deltaPromise=null});
  return deltaPromise;
 }
 window.__dastyarDeltaSyncNow=syncDelta;
