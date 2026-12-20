@@ -3761,6 +3761,7 @@ function applyAdminInvitationAccess(){
 function doLogout(){
   // بی‌اعتبارسازی فوری تمام ورودها و بارگذاری‌های در حال اجرای نشست قبلی.
   __dastyarSessionEpoch++;
+  try{if(window.__dastyarResetSnapshotLoadForTeacher)window.__dastyarResetSnapshotLoadForTeacher();}catch(e){}
   try{window.__dastyarActiveSessionEpoch=__dastyarSessionEpoch;window.__dastyarSessionPassword='';}catch(e){}
   user=null;
   try{window.user=null;}catch(e){}
