@@ -1373,7 +1373,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <button type="button" class="btn btn-o btn-sm" onclick="copyDastyarLoginDiagnostic()" style="font-size:.72rem;padding:6px 10px">گزارش عیب‌یابی ورود</button>
 <pre id="dastyar-login-diag-output" dir="ltr" style="display:none;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;max-height:180px;overflow:auto;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;font-size:10px;margin-top:6px"></pre>
 </div>
-<button class="btn btn-p" onclick="doLogin()">ورود</button>
+<button class="btn btn-p" id="dastyar-login-submit" type="button">ورود</button>
 <div class="demo">مدیر: نام کاربری admin — رمز را خودتان تعیین کرده‌اید<br/>معلم: نام خودش + رمز تعیین‌شده توسط مدیر<br/><span style="color:#059669">● رمز مدیر در صفحه ورود نمایش داده نمی‌شود</span></div>
 </div>
 <div class="creator">
@@ -2474,7 +2474,7 @@ window.addEventListener('unhandledrejection',function(event){
 window.copyDastyarLoginDiagnostic=async function(){
   var d=window.__dastyarLoginDiag||{};
   var teacherSelect=document.getElementById('sel-teacher');
-  var loginButton=document.querySelector('#login-screen button[onclick="doLogin()"]');
+  var loginButton=document.querySelector('#dastyar-login-submit');
   var report={
     build:d.build||'v86-login-diagnostic',
     generatedAt:new Date().toISOString(),
@@ -3515,7 +3515,7 @@ async function doLogin(){
   try{updateLoginConnStatus('در حال بررسی حساب ورود…',false);}catch(e){}
   var loginButton=null,loginButtonText='';
   try{
-    loginButton=document.querySelector('#login-screen button[onclick="doLogin()"]');
+    loginButton=document.querySelector('#dastyar-login-submit');
     if(loginButton){loginButton.disabled=true;loginButton.setAttribute('aria-busy','true');loginButtonText=loginButton.textContent;loginButton.textContent='در حال ورود…';}
     await doLoginInternal();
   }catch(loginError){
@@ -3529,6 +3529,18 @@ async function doLogin(){
     try{var d=window.__dastyarLoginDiag||{};d.loginMs=d.loginStartedAt?Date.now()-d.loginStartedAt:null;if(d.loginStage==='click-received')d.loginStage='returned-without-stage';dastyarLoginDiagStage('login-handler-returned',{loginStage:d.loginStage,loginMs:d.loginMs});}catch(e){}
   }
 }
+// Explicitly expose and bind the login action; do not rely on inline HTML handlers.
+window.doLogin=doLogin;
+(function(){
+  var button=document.getElementById('dastyar-login-submit');
+  if(button&&!button.__dastyarLoginBound){
+    button.__dastyarLoginBound=true;
+    button.addEventListener('click',function(event){
+      event.preventDefault();
+      doLogin();
+    },false);
+  }
+})();
 async function doLoginInternal(){
   dastyarLoginDiagStage('login-read-credentials',{loginStage:'reading-credentials'});
   var loginEpoch=++__dastyarSessionEpoch;
