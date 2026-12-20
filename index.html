@@ -19589,6 +19589,9 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   if(!isManager)return {ok:false,local:hasLocal,deltaDeferred:true,circuitOpen:true};
   if(managerRecoveryAttempted)return {ok:hasLocal,local:hasLocal,recoveryAttempted:true,circuitOpen:true};
   if(baselinePromise)return baselinePromise;
+  // هر نشست تازه مدیر باید یک baseline واقعی از سرور بگیرد؛ cursor خالی یا جلوتر از سرور
+  // به‌تنهایی اثبات نمی‌کند snapshot محلی کامل و تازه است.
+  managerRecoveryAttempted=true;
   window.__dastyarDeltaBaselinePending=true;
   baselinePromise=(async function(){
    try{
@@ -19621,6 +19624,8 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   })();
   return baselinePromise;
  }
+ // مدیر در هر ورود فقط یک بار baseline کامل می‌گیرد؛ سپس در همان نشست از Delta استفاده می‌کند.
+ if(isManager&&!managerRecoveryAttempted)return recoverManagerBaseline();
  if(isManager&&managerRecoveryAttempted&&circuitOpen)return {ok:hasLocal,local:hasLocal,recoveryAttempted:true,circuitOpen:true};
  if(!cursorPresent&&circuitOpen){
   if(isManager)return recoverManagerBaseline();
