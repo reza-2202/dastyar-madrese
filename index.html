@@ -3050,45 +3050,43 @@ async function reloadAll(){
     localUsers.push(currentUser);
     u={data:localUsers,error:null,local:true};
 
-    // ابتدا کلاس‌های صریح حساب معلم را با یک درخواست محدود بررسی کن.
-    // اگر شناسه‌ها خالی/قدیمی باشند یا در سرور دیگر وجود نداشته باشند،
-    // مانند myClasses() از انتساب دقیق teacher_user / teacher_name بازیابی کن.
-    var classResult=teacherClassIds.length
-      ? await sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade')
-      : {data:[],error:null};
+    // انتساب واقعی کلاس با هویت معلم از سرور تعیین می‌شود؛ class_ids فقط fallback کنترل‌شده است.
+    var teacherUsername=String(user&&user.username||'').trim();
+    var teacherFullName=String(user&&user.full_name||'').trim();
+    var identityQueries=[];
+    if(teacherUsername)identityQueries.push(sb.from('sa_classes').select('*').eq('teacher_user',teacherUsername).order('grade'));
+    if(teacherFullName)identityQueries.push(sb.from('sa_classes').select('*').eq('teacher_name',teacherFullName).order('grade'));
+    var identityResults=identityQueries.length?await Promise.all(identityQueries):[];
     if(!reloadSessionCurrent())return;
-    var resolvedClassRows=Array.isArray(classResult&&classResult.data)
-      ? classResult.data.filter(function(row){return row&&row.id!=null;})
-      : [];
-    if(!resolvedClassRows.length){
-      var identityQueries=[];
-      var teacherUsername=String(user&&user.username||'').trim();
-      var teacherFullName=String(user&&user.full_name||'').trim();
-      if(teacherUsername)identityQueries.push(sb.from('sa_classes').select('*').eq('teacher_user',teacherUsername).order('grade'));
-      if(teacherFullName)identityQueries.push(sb.from('sa_classes').select('*').eq('teacher_name',teacherFullName).order('grade'));
-      var identityResults=identityQueries.length?await Promise.all(identityQueries):[];
+    var identityRows=[],identityQuerySucceeded=false;
+    identityResults.forEach(function(result){
+      if(result&&!result.error&&Array.isArray(result.data)){identityQuerySucceeded=true;identityRows=identityRows.concat(result.data.filter(function(row){return row&&row.id!=null;}));}
+    });
+    var identityMap=new Map();
+    identityRows.forEach(function(row){identityMap.set(String(row.id),row);});
+    var resolvedClassRows=Array.from(identityMap.values());
+    var classResult={data:resolvedClassRows,error:null,scopedIdentity:true};
+    if(!resolvedClassRows.length&&teacherClassIds.length){
+      classResult=await sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade');
       if(!reloadSessionCurrent())return;
-      var identityRows=[],identityQuerySucceeded=false;
-      identityResults.forEach(function(result){
-        if(result&&!result.error&&Array.isArray(result.data)){
-          identityQuerySucceeded=true;
-          identityRows=identityRows.concat(result.data.filter(function(row){return row&&row.id!=null;}));
-        }
-      });
-      var identityMap=new Map();
-      identityRows.forEach(function(row){identityMap.set(String(row.id),row);});
-      resolvedClassRows=Array.from(identityMap.values());
-      if(resolvedClassRows.length){
-        classResult={data:resolvedClassRows,error:null,scopedFallback:true};
-      }else if(identityQuerySucceeded){
-        classResult={data:[],error:null,scopedFallback:true};
-      }else if(identityQueries.length){
-        classResult={data:null,error:(identityResults.find(function(result){return result&&result.error;})||{}).error||{message:'Teacher class assignment could not be resolved from the server.'}};
-      }else{
-        classResult={data:null,error:{message:'Teacher class scope is unavailable.'}};
-      }
+      var normalizedTeacher=typeof normalizeLoginName==='function'?normalizeLoginName(teacherUsername):teacherUsername.toLowerCase();
+      var normalizedTeacherName=typeof normalizeLoginName==='function'?normalizeLoginName(teacherFullName):teacherFullName.toLowerCase();
+      resolvedClassRows=Array.isArray(classResult&&classResult.data)?classResult.data.filter(function(row){
+        if(!row||row.id==null)return false;
+        var owner=typeof normalizeLoginName==='function'?normalizeLoginName(row.teacher_user||''):String(row.teacher_user||'').trim().toLowerCase();
+        var ownerName=typeof normalizeLoginName==='function'?normalizeLoginName(row.teacher_name||''):String(row.teacher_name||'').trim().toLowerCase();
+        var hasOwner=!!(owner||ownerName);
+        return !hasOwner||(!!normalizedTeacher&&owner===normalizedTeacher)||(!!normalizedTeacherName&&ownerName===normalizedTeacherName);
+      }):[];
+      classResult={data:resolvedClassRows,error:classResult&&classResult.error||null,scopedFallback:true};
+    }
+    if(!resolvedClassRows.length&&identityQueries.length&&!identityQuerySucceeded&&(!classResult||classResult.error)){
+      classResult={data:null,error:classResult&&classResult.error||{message:'Teacher class assignment could not be resolved from the server.'}};
     }
     c=classResult;
+    teacherClassIds=resolvedClassRows.map(function(row){return String(row.id).trim();}).filter(Boolean);
+    teacherClassIds=Array.from(new Set(teacherClassIds));
+    try{user.class_ids=teacherClassIds.slice();window.__dastyarTeacherServerClassIds=teacherClassIds.slice();window.__dastyarTeacherServerClassVerified=teacherClassIds.length>0;}catch(e){}
     teacherClassIds=resolvedClassRows.map(function(row){return String(row.id).trim();}).filter(Boolean);
     teacherClassIds=Array.from(new Set(teacherClassIds));
     var studentResult=teacherClassIds.length
@@ -3547,31 +3545,37 @@ async function doLoginInternal(){
     try{
       if(!sb)throw new Error('ارتباط با سرور آماده نیست.');
       var declaredClassIds=Array.isArray(u.class_ids)?u.class_ids.map(function(id){return String(id).trim();}).filter(Boolean):[];
-      var verifiedClassRows=[];
-      if(declaredClassIds.length){
+      var teacherLoginName=String(u.username||username||'').trim(),teacherLoginFullName=String(u.full_name||'').trim();
+      var identityQueries=[];
+      if(teacherLoginName)identityQueries.push(withTimeout(sb.from('sa_classes').select('*').eq('teacher_user',teacherLoginName).order('grade'),12000,'teacher-class-by-username'));
+      if(teacherLoginFullName)identityQueries.push(withTimeout(sb.from('sa_classes').select('*').eq('teacher_name',teacherLoginFullName).order('grade'),12000,'teacher-class-by-name'));
+      var identityResults=identityQueries.length?await Promise.all(identityQueries):[];
+      if(loginEpoch!==__dastyarSessionEpoch)return;
+      var identityRows=[],identityErrors=[],identityQuerySucceeded=false;
+      identityResults.forEach(function(result){
+        if(result&&!result.error&&Array.isArray(result.data)){identityQuerySucceeded=true;identityRows=identityRows.concat(result.data.filter(function(row){return row&&row.id!=null;}));}
+        else if(result&&result.error)identityErrors.push(result.error.message||'خطای دریافت کلاس');
+      });
+      var identityMap=new Map();
+      identityRows.forEach(function(row){identityMap.set(String(row.id),row);});
+      var verifiedClassRows=Array.from(identityMap.values());
+      // انتساب صریح teacher_user/teacher_name بر class_ids مقدم است؛ شناسهٔ قدیمیِ معتبر اما متعلق به معلم دیگر پذیرفته نمی‌شود.
+      if(!verifiedClassRows.length&&declaredClassIds.length){
         var declaredResult=await withTimeout(sb.from('sa_classes').select('*').in('id',declaredClassIds).order('grade'),12000,'teacher-class-verification');
         if(loginEpoch!==__dastyarSessionEpoch)return;
         if(declaredResult&&declaredResult.error)throw new Error('تأیید کلاس معلم از سرور ناموفق بود: '+(declaredResult.error.message||'خطای دریافت کلاس'));
-        verifiedClassRows=Array.isArray(declaredResult&&declaredResult.data)?declaredResult.data.filter(function(row){return row&&row.id!=null;}):[];
+        var normalizedLogin=normalizeLoginName(teacherLoginName),normalizedFullName=normalizeLoginName(teacherLoginFullName);
+        verifiedClassRows=Array.isArray(declaredResult&&declaredResult.data)?declaredResult.data.filter(function(row){
+          if(!row||row.id==null)return false;
+          var owner=normalizeLoginName(row.teacher_user||''),ownerName=normalizeLoginName(row.teacher_name||'');
+          var hasOwner=!!(owner||ownerName);
+          return !hasOwner||(!!normalizedLogin&&owner===normalizedLogin)||(!!normalizedFullName&&ownerName===normalizedFullName);
+        }):[];
       }
-      if(!verifiedClassRows.length){
-        var identityQueries=[],teacherLoginName=String(u.username||username||'').trim(),teacherLoginFullName=String(u.full_name||'').trim();
-        if(teacherLoginName)identityQueries.push(withTimeout(sb.from('sa_classes').select('*').eq('teacher_user',teacherLoginName).order('grade'),12000,'teacher-class-by-username'));
-        if(teacherLoginFullName)identityQueries.push(withTimeout(sb.from('sa_classes').select('*').eq('teacher_name',teacherLoginFullName).order('grade'),12000,'teacher-class-by-name'));
-        if(!identityQueries.length)throw new Error('مشخصات انتساب کلاس برای این حساب معلم ثبت نشده است.');
-        var identityResults=await Promise.all(identityQueries);
-        if(loginEpoch!==__dastyarSessionEpoch)return;
-        var successfulIdentityQuery=false,identityRows=[],identityErrors=[];
-        identityResults.forEach(function(result){
-          if(result&&!result.error&&Array.isArray(result.data)){successfulIdentityQuery=true;identityRows=identityRows.concat(result.data.filter(function(row){return row&&row.id!=null;}));}
-          else if(result&&result.error)identityErrors.push(result.error.message||'خطای دریافت کلاس');
-        });
-        if(!successfulIdentityQuery)throw new Error('سرور نتوانست انتساب کلاس معلم را بررسی کند: '+(identityErrors.join('؛ ')||'پاسخ معتبر دریافت نشد'));
-        var uniqueIdentityRows=new Map();
-        identityRows.forEach(function(row){uniqueIdentityRows.set(String(row.id),row);});
-        verifiedClassRows=Array.from(uniqueIdentityRows.values());
+      if(identityQueries.length&&!identityQuerySucceeded&&!verifiedClassRows.length&&identityErrors.length&&!declaredClassIds.length){
+        throw new Error('سرور نتوانست انتساب کلاس معلم را بررسی کند: '+identityErrors.join('؛ '));
       }
-      if(!verifiedClassRows.length)throw new Error('هیچ کلاسی در سرور برای این حساب معلم تأیید نشد. مدیر مدرسه باید انتساب کلاس را بررسی کند.');
+      if(!verifiedClassRows.length)throw new Error('هیچ کلاسی در سرور به این حساب معلم منتسب نشد. برای جلوگیری از نمایش اطلاعات معلم دیگر، ورود متوقف شد؛ مدیر مدرسه باید انتساب کلاس را بررسی کند.');
       var verifiedClassIds=Array.from(new Set(verifiedClassRows.map(function(row){return String(row.id).trim();}).filter(Boolean)));
       if(!verifiedClassIds.length)throw new Error('شناسه کلاس تأییدشده از سرور معتبر نیست.');
       var verifiedStudentsResult=await withTimeout(sb.from('sa_students').select('*').in('class_id',verifiedClassIds),12000,'teacher-class-students');
@@ -3905,12 +3909,32 @@ function applyAdminInvitationAccess(){
   if(user&&user.role==='teacher')renderTeacherNotices();
 }
 
+function resetTeacherSessionMemory(){
+  // فقط حافظه جاری مرورگر پاک‌سازی می‌شود؛ snapshot، IndexedDB، صف‌ها و داده‌های سرور دست‌نخورده‌اند.
+  try{
+    ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','parent_contacts'].forEach(function(key){
+      if(cache&&Array.isArray(cache[key]))cache[key]=[];
+    });
+    if(cache&&Array.isArray(cache.documents))cache.documents=[];
+  }catch(e){}
+  try{
+    window.__dastyarTeacherServerClassVerified=false;
+    window.__dastyarTeacherServerClassIds=[];
+    window.__dastyarTeacherServerStudentsVerifiedCount=0;
+    window.__dastyarAttendanceAuthoritative=false;
+    window.__dastyarDeltaBaselineTablesSuccess=false;
+    window.__dastyarAttendanceFetchWasRemote=false;
+    window.__dastyarFastNavigation=false;
+    ['st-s','st-c'].forEach(function(id){var el=document.getElementById(id);if(el)el.textContent='—';});
+  }catch(e){}
+}
 function doLogout(){
-  // خروج معلم باید ورود بعدی همان حساب/مدرسه را به baseline کامل سرور ملزم کند؛ داده‌های محلی دست‌نخورده می‌مانند.
+  // خروج معلم باید ورود بعدی همان حساب/مدرسه را به baseline کامل سرور ملزم کند؛ داده‌های پایدار حفظ می‌شوند.
   try{if(user&&user.role==='teacher'&&window.__dastyarMarkTeacherBaselineRequired)window.__dastyarMarkTeacherBaselineRequired(user);}catch(e){}
+  if(user&&user.role==='teacher')resetTeacherSessionMemory();
   // بی‌اعتبارسازی فوری تمام ورودها و بارگذاری‌های در حال اجرای نشست قبلی.
   __dastyarSessionEpoch++;
-  try{window.__dastyarActiveSessionEpoch=__dastyarSessionEpoch;window.__dastyarSessionPassword='';}catch(e){}
+  try{window.__dastyarActiveSessionEpoch=__dastyarSessionEpoch;window.__dastyarSessionPassword='';window.__dastyarActiveTenantScope='';}catch(e){}
   user=null;
   try{window.user=null;window.__dastyarFastNavigation=false;}catch(e){}
   try{document.body.classList.remove('app-ready');}catch(e){}
