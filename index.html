@@ -19665,6 +19665,7 @@ if(typeof originalPurge==='function')window.purgeNonBaselineStudents=async funct
 };
 var originalLogin=window.doLogin;
 if(typeof originalLogin==='function')window.doLogin=async function(){
+ managerRecoveryAttempted=false;
  await loadLocalSnapshot();
  return originalLogin.apply(this,arguments);
 };
