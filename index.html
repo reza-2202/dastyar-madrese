@@ -6522,7 +6522,10 @@ function fillFinanceStudents(){
  sel.innerHTML=students.map(s=>'<option value="'+s.id+'">'+escHtml((s.first_name||'')+' '+(s.last_name||''))+'</option>').join('')||'<option value="">دانش‌آموزی نیست</option>';
 }
 async function loadFinance(skipServerReload){
- if(!skipServerReload)await reloadAll();fillFinanceStudents();renderFinance();
+ var requestContext=beginDastyarClassViewRequest('finance','fin-class');
+ if(!skipServerReload)await reloadAll();
+ if(!isDastyarClassViewRequestCurrent(requestContext))return;
+ fillFinanceStudents();renderFinance();
 }
 async function saveFinance(){
  const classId=document.getElementById('fin-class').value;
@@ -6609,7 +6612,9 @@ function fillDisciplineStudents(){
  sel.innerHTML=list.map(s=>'<option value="'+s.id+'">'+escHtml((s.first_name||'')+' '+(s.last_name||''))+'</option>').join('')||'<option value="">دانش‌آموزی نیست</option>';
 }
 async function loadDiscipline(skipServerReload){
+ var requestContext=beginDastyarClassViewRequest('discipline','di-class');
  if(!skipServerReload)await reloadAll();
+ if(!isDastyarClassViewRequestCurrent(requestContext))return;
  fillDisciplineStudents();
  renderDisciplineList();
 }
@@ -6912,13 +6917,29 @@ async function deleteAttendanceRecord(id){
    else toast('رکورد از این دستگاه حذف شد'+(serverMsg?('؛ سرور: '+serverMsg):''));
  }catch(e){toast('حذف انجام نشد: '+(e&&e.message||e));}
 }
+
+ // جلوگیری از اعمال پاسخ دیررسِ کلاس قبلی روی کلاس انتخاب‌شده فعلی
+window.__dastyarClassViewRequestTokens=window.__dastyarClassViewRequestTokens||Object.create(null);
+function beginDastyarClassViewRequest(viewKey,selectId){
+  var tokens=window.__dastyarClassViewRequestTokens;
+  var token=(tokens[viewKey]||0)+1;tokens[viewKey]=token;
+  return {viewKey:viewKey,token:token,selectId:selectId,classId:String((document.getElementById(selectId)||{}).value||''),sessionEpoch:window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch,userId:String(user&&(user.id||user.username)||'')};
+}
+function isDastyarClassViewRequestCurrent(ctx){
+  if(!ctx||window.__dastyarClassViewRequestTokens[ctx.viewKey]!==ctx.token)return false;
+  if(String((document.getElementById(ctx.selectId)||{}).value||'')!==ctx.classId)return false;
+  return isDastyarSessionCurrent(ctx.sessionEpoch,ctx.userId);
+}
+
 async function loadAttendance(skipServerReload){
-  const classId=String(document.getElementById('at-class')?.value||'');
+  const requestContext=beginDastyarClassViewRequest('attendance','at-class');
+  const classId=requestContext.classId;
   const date=String(document.getElementById('at-date')?.value||today());
   const box=document.getElementById('alist');
   if(!classId){if(box)box.innerHTML='<div class="empty">ابتدا کلاس را انتخاب کنید</div>';return;}
   try{
     if(!skipServerReload)await reloadAll();
+    if(!isDastyarClassViewRequestCurrent(requestContext))return;
     const students=(cache.students||[]).filter(s=>String(s.class_id)===classId);
     attState={};
     // خانه‌ها خالی می‌مانند تا معلم «همه حاضر» بزند یا وضعیت را تک‌به‌تک انتخاب کند.
@@ -6941,6 +6962,7 @@ async function loadAttendance(skipServerReload){
     if(!students.length){if(box)box.innerHTML='<div class="empty">دانش‌آموزی در این کلاس نیست</div>';return;}
     loadAttendanceUI();
   }catch(error){
+    if(!isDastyarClassViewRequestCurrent(requestContext))return;
     console.error('loadAttendance failed',error);
     if(box)box.innerHTML='<div class="empty">بارگذاری حضور و غیاب ناموفق بود: '+escHtml(error&&error.message||String(error))+'</div>';
     toast('خطا در دریافت حضور و غیاب: '+(error&&error.message||String(error)));
@@ -7605,7 +7627,10 @@ function renderQaPerformance(list){
 }
 async function saveQaTeacherGroup(activityId,value){if(!['desired','progress','attention'].includes(value))return;var res=await sb.from('sa_activities').update({teacher_group:value}).eq('id',activityId);if(res.error){toast('ذخیره تغییر گروه ناموفق بود: '+res.error.message);return;}var row=cache.activities.find(function(a){return String(a.id)===String(activityId);});if(row)row.teacher_group=value;try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}toast('نظر معلم ذخیره شد');await loadActivities();}
 async function loadActivities(skipServerReload){
-  if(!skipServerReload&&!isAppOfflineNow())await reloadAll();cache.activities=applyQaTombstones(cache.activities);fillActivitySubjectFilter();
+  var requestContext=beginDastyarClassViewRequest('activity','ac-class');
+  if(!skipServerReload&&!isAppOfflineNow())await reloadAll();
+  if(!isDastyarClassViewRequestCurrent(requestContext))return;
+  cache.activities=applyQaTombstones(cache.activities);fillActivitySubjectFilter();
   var classId=document.getElementById('ac-class').value;
   fillQaExportStudents();
   var fDate=(document.getElementById('ac-filter-dt')&&document.getElementById('ac-filter-dt').value)||'';
@@ -7844,11 +7869,15 @@ async function buildClosedMonthQaEvaluations(){
 }
 
 async function loadEvals(skipServerReload){
+  var requestContext=beginDastyarClassViewRequest('evaluation','ev-class');
   if(!skipServerReload)await reloadAll();
+  if(!isDastyarClassViewRequestCurrent(requestContext))return;
   try{if(typeof applyParentLinkPermissionUI==='function')applyParentLinkPermissionUI();}catch(e){}
   if(!skipServerReload){try{ if(typeof loadTeacherParentLinkAllowed==='function') await loadTeacherParentLinkAllowed(); }catch(e){}}
+  if(!isDastyarClassViewRequestCurrent(requestContext))return;
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   if(!skipServerReload){try{await buildClosedMonthQaEvaluations();}catch(e){console.warn('خلاصه خودکار ماهانه پرسش‌وپاسخ ناموفق بود',e);}}
+  if(!isDastyarClassViewRequestCurrent(requestContext))return;
   const classId=document.getElementById('ev-class').value;
   const month=document.getElementById('ev-month').value;
   const box=document.getElementById('ev-list');
@@ -8577,7 +8606,10 @@ function renderReportStudentsList(){
  box.innerHTML=students.map(function(st){const filled=new Set(cache.scores.filter(function(x){return String(x.student_id)===String(st.id);}).map(function(x){return String(x.subject);})).size;return '<div class="card" style="padding:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><div style="flex:1" onclick="openScore(\''+st.id+'\')"><div class="name">'+st.first_name+' '+st.last_name+'</div><div class="meta">'+(filled?fa(filled)+' درس':'بدون نمره')+'</div></div><label style="font-size:.75rem"><input type="checkbox" onchange="togP(\''+st.id+'\',this.checked)"/> PDF</label><button class="btn btn-p btn-sm" onclick="openScore(\''+st.id+'\')">ثبت نمره</button></div></div>';}).join('');
 }
 async function loadReportStudents(skipServerReload){
- if(!skipServerReload){await reloadAll();try{await syncQaReportCardAverages();}catch(syncErr){console.warn('همگام‌سازی میانگین پرسش‌وپاسخ با کارنامه ناموفق بود',syncErr);}}renderReportStudentsList();
+ var requestContext=beginDastyarClassViewRequest('report','rp-class');
+ if(!skipServerReload){await reloadAll();if(!isDastyarClassViewRequestCurrent(requestContext))return;try{await syncQaReportCardAverages();}catch(syncErr){console.warn('همگام‌سازی میانگین پرسش‌وپاسخ با کارنامه ناموفق بود',syncErr);}}
+ if(!isDastyarClassViewRequestCurrent(requestContext))return;
+ renderReportStudentsList();
 }
 function togP(id,c){if(c)printSet.add(id);else printSet.delete(id);}
 function openScore(sid){
