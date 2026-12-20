@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v77-20261220-class-view-race-guard';
+const CACHE = 'dastyar-shell-v78-20261220-teacher-online-class-scope';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
