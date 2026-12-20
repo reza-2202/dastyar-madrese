@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v77-20261221-teacher-account-isolation';
+const CACHE = 'dastyar-shell-v78-20261221-manager-delta-recovery';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
