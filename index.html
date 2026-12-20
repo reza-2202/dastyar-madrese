@@ -19324,15 +19324,16 @@ function tenantScopeValue(account){
 }
 window.__dastyarTenantScopeValue=tenantScopeValue;
 function baselineAccountKey(account){var a=account||{};return String(a.id||a.username||a.full_name||'unknown');}
+function baselineMarkerStorageKey(account){return FORCE_BASELINE_KEY+':'+encodeURIComponent(tenantScopeValue(account))+':'+encodeURIComponent(baselineAccountKey(account));}
 window.__dastyarMarkTeacherBaselineRequired=function(account){
  if(!account||account.role!=='teacher')return false;
- try{localStorage.setItem(FORCE_BASELINE_KEY,JSON.stringify({tenant:tenantScopeValue(account),account:baselineAccountKey(account),role:'teacher',createdAt:Date.now()}));return true;}catch(e){return false;}
+ try{localStorage.setItem(baselineMarkerStorageKey(account),JSON.stringify({tenant:tenantScopeValue(account),account:baselineAccountKey(account),role:'teacher',createdAt:Date.now()}));return true;}catch(e){return false;}
 };
 window.__dastyarTeacherBaselineRequiredFor=function(account){
- try{var marker=JSON.parse(localStorage.getItem(FORCE_BASELINE_KEY)||'null');return !!(marker&&account&&account.role==='teacher'&&marker.role==='teacher'&&marker.tenant===tenantScopeValue(account)&&marker.account===baselineAccountKey(account));}catch(e){return false;}
+ try{var marker=JSON.parse(localStorage.getItem(baselineMarkerStorageKey(account))||'null');return !!(marker&&account&&account.role==='teacher'&&marker.role==='teacher'&&marker.tenant===tenantScopeValue(account)&&marker.account===baselineAccountKey(account));}catch(e){return false;}
 };
 window.__dastyarClearTeacherBaselineRequired=function(account){
- try{if(window.__dastyarTeacherBaselineRequiredFor(account))localStorage.removeItem(FORCE_BASELINE_KEY);}catch(e){}
+ try{if(window.__dastyarTeacherBaselineRequiredFor(account))localStorage.removeItem(baselineMarkerStorageKey(account));}catch(e){}
 };
 window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(localStorage.getItem(CIRCUIT_KEY))||0}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;return until>Date.now();};
 window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(CIRCUIT_KEY,String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
