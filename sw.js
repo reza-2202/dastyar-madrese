@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v82-20261220-teacher-server-class-gate';
+const CACHE = 'dastyar-shell-v83-20261220-teacher-baseline-session';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
