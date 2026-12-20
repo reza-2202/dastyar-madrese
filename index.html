@@ -19721,7 +19721,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   return {ok:true,local:true,offline:true};
  }
  var hasLocal=await loadLocalSnapshot();
- if(user.role==='teacher'&&navigator.onLine&&!window.isOffline&&!(window.DastyarOffline&&window.DastyarOffline.isLocalOnly&&window.DastyarOffline.isLocalOnly())&&true){
+ if(user.role==='teacher'&&navigator.onLine&&!window.isOffline&&!(window.DastyarOffline&&window.DastyarOffline.isLocalOnly&&window.DastyarOffline.isLocalOnly())){
   window.__dastyarTeacherForceFullBaseline=true;
   // هر ورود آنلاین معلم باید از داده تازه سرور شروع شود؛ snapshot فقط برای حفظ عملیات محلی است، نه منبع نمایش.
   ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','parent_contacts'].forEach(function(key){if(Array.isArray(cache[key]))cache[key]=[];});
