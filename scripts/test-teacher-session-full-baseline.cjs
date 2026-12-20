@@ -12,6 +12,8 @@ assert.match(logout, /__dastyarMarkTeacherBaselineRequired\(user\)/, 'teacher lo
 assert.ok(logout.indexOf('__dastyarMarkTeacherBaselineRequired(user)') < logout.indexOf('user=null'), 'marker must be written before clearing the account');
 assert.match(delta, /function tenantScopeValue\(account\)/, 'baseline marker must be tenant-scoped');
 assert.match(delta, /marker\.account===baselineAccountKey\(account\)/, 'baseline marker must be account-scoped');
+assert.match(delta, /function baselineMarkerStorageKey\(account\)/, 'each teacher account must have an independent logout marker');
+assert.match(delta, /localStorage\.setItem\(baselineMarkerStorageKey\(account\)/, 'one teacher logout must not overwrite another teacher marker');
 assert.match(delta, /u\.role==='teacher'\?tenantScopeValue\(u\):''/, 'teacher delta cursor must be tenant-scoped without changing manager cursor scope');
 assert.match(login, /__dastyarTeacherBaselineRequiredFor\(u\)/, 're-login must detect the matching teacher marker');
 assert.match(login, /await withTimeout\(window\.reloadAll\(\),45000,'teacher-full-server-baseline'\)/, 'teacher re-login must await full baseline');
