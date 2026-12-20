@@ -3565,9 +3565,23 @@ async function doLoginInternal(){
       try{ var mt=document.getElementById('monthly-report-tile'); if(mt) mt.style.display='flex'; }catch(e){}
       try{ if(typeof renderTeacherAdminList==='function') renderTeacherAdminList(); }catch(e){}
     }
-    if(typeof go==='function') go('dashboard'); try{if(window.refreshSharedInboxPanels)window.refreshSharedInboxPanels();}catch(e){}
-    try{ if(typeof loadSchoolDocuments==='function') loadSchoolDocuments(); }catch(e){}
-    try{ updateOfflineBadgeSafe(); }catch(e){}
+    if(typeof go==='function') go('dashboard');
+    if(user&&user.role==='teacher'){
+      /* کارهای جانبی ورود معلم پس از اولین فرصت تعامل اجرا شوند؛ این توابع ممکن است DOM و داده‌های محلی را پردازش کنند. */
+      var postLoginUserId=String(user.id||user.username||'');
+      var runTeacherPostLoginTasks=function(){
+        if(!isDastyarSessionCurrent(loginEpoch,postLoginUserId)||!document.getElementById('page-dashboard')||!document.getElementById('page-dashboard').classList.contains('on'))return;
+        try{if(window.refreshSharedInboxPanels)window.refreshSharedInboxPanels();}catch(e){console.warn('teacher inbox refresh',e);}
+        try{if(typeof loadSchoolDocuments==='function')loadSchoolDocuments();}catch(e){console.warn('teacher documents load',e);}
+        try{updateOfflineBadgeSafe();}catch(e){}
+      };
+      if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(runTeacherPostLoginTasks,{timeout:2200});
+      else setTimeout(runTeacherPostLoginTasks,900);
+    }else{
+      try{if(window.refreshSharedInboxPanels)window.refreshSharedInboxPanels();}catch(e){}
+      try{if(typeof loadSchoolDocuments==='function')loadSchoolDocuments();}catch(e){}
+      try{updateOfflineBadgeSafe();}catch(e){}
+    }
   }catch(e){
     console.error(e);
     if(err){ err.textContent='ورود انجام شد اما نمایش صفحه خطا داد: '+(e.message||e); err.classList.remove('hidden'); }
@@ -3580,6 +3594,14 @@ async function doLoginInternal(){
       var backgroundUserId=String(u.id||u.username||'');
       function sessionStillCurrent(){return isDastyarSessionCurrent(loginEpoch,backgroundUserId);}
       try{
+        /* به مرورگر فرصت نمایش و پاسخ‌گویی به داشبورد را بده؛ سپس baseline آنلاین معلم را آغاز کن. */
+        if(user&&user.role==='teacher'){
+          await new Promise(function(resolve){
+            if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(resolve,{timeout:2600});
+            else setTimeout(resolve,1100);
+          });
+          if(!sessionStillCurrent())return;
+        }
         await reloadAll();
         if(!sessionStillCurrent())return;
         try{ if(typeof mergeLocalSchoolCacheIntoMemory==='function') mergeLocalSchoolCacheIntoMemory(); }catch(e){}
