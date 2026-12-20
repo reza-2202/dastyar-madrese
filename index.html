@@ -19470,7 +19470,8 @@ async function applyDeltaPage(events,isCurrent){
  return {changed:changed,special:special,tables:Object.keys(grouped)};
 }
 var deltaUiTimer=null;
-async function refreshDeltaUi(result,isCurrent){
+async function refreshDeltaUi(result){
+ var isCurrent=arguments[1];
  if(isCurrent&&!isCurrent())return;
  var page=document.querySelector('.page.on'),pageId=page?String(page.id||'').replace(/^page-/,''):'';
  if(result.changed&&(window.__dastyarFastNavigation||(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850))){
