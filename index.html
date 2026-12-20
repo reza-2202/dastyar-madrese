@@ -19600,6 +19600,17 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   window.__dastyarDeltaBaselinePending=true;
   baselinePromise=(async function(){
    var baseline=null,baselineOk=false,lastDiagnostics=null,lastError=null;
+   // Keep the last known manager cache intact if the API answers with empty arrays.
+   var managerCacheKeys=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','student_guidance','parent_contacts','achievements','weekly_schedules','messages'];
+   var preservedManagerCache={};
+   managerCacheKeys.forEach(function(key){
+    try{preservedManagerCache[key]=JSON.parse(JSON.stringify(Array.isArray(cache[key])?cache[key]:[]));}
+    catch(e){preservedManagerCache[key]=Array.isArray(cache[key])?cache[key].slice():[];}
+   });
+   function restorePreservedManagerCache(){
+    managerCacheKeys.forEach(function(key){cache[key]=Array.isArray(preservedManagerCache[key])?preservedManagerCache[key].slice():[];});
+    try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
+   }
    try{
     // One bounded retry handles transient network failures without touching local pending writes.
     for(var attempt=1;attempt<=2;attempt++){
@@ -19613,11 +19624,23 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
        ['all_baseline_tables',window.__dastyarDeltaBaselineTablesSuccess===true],
        ['attendance_remote',window.__dastyarAttendanceFetchWasRemote===true]
       ];
+      var tableStatus=window.__dastyarLastFullReloadTableStatus||[];
+      function serverTableCount(name){
+       var row=tableStatus.find(function(x){return x&&x.table===name;});
+       return row&&Number.isFinite(Number(row.count))?Number(row.count):null;
+      }
+      var coreCounts={users:serverTableCount('sa_users'),classes:serverTableCount('sa_classes'),students:serverTableCount('sa_students'),attendance:serverTableCount('sa_attendance')};
+      // These core tables are known to contain school data. An HTTP 200 with [] is not a valid baseline.
+      var coreDataValid=coreCounts.users>0&&coreCounts.classes>0&&coreCounts.students>0&&coreCounts.attendance>0;
+      checks.push(['nonempty_school_core',coreDataValid]);
       baselineOk=checks.every(function(x){return x[1]});
-      lastDiagnostics={attempt:attempt,checks:checks,tables:window.__dastyarLastFullReloadTableStatus||[],online:!!navigator.onLine,offline:!!window.isOffline,role:String(user&&user.role||''),at:Date.now()};
+      lastDiagnostics={attempt:attempt,checks:checks,tables:tableStatus,coreCounts:coreCounts,cacheCounts:{users:(cache.users||[]).length,classes:(cache.classes||[]).length,students:(cache.students||[]).length,attendance:(cache.attendance||[]).length},online:!!navigator.onLine,offline:!!window.isOffline,role:String(user&&user.role||''),at:Date.now()};
       window.__dastyarLastManagerBaselineDiagnostics=lastDiagnostics;
       if(baselineOk)break;
-      var failedTables=(window.__dastyarLastFullReloadTableStatus||[]).filter(function(x){return !x.ok;});lastError=new Error('Baseline incomplete: '+checks.filter(function(x){return !x[1]}).map(function(x){return x[0]}).join(', ')+(failedTables.length?' | tables: '+failedTables.map(function(x){return x.table+' ('+x.error+')'}).join('; '):''));
+      restorePreservedManagerCache();
+      var failedTables=tableStatus.filter(function(x){return !x.ok;});
+      var emptyCore=Object.keys(coreCounts).filter(function(key){return !(coreCounts[key]>0);});
+      lastError=new Error('Baseline incomplete: '+checks.filter(function(x){return !x[1]}).map(function(x){return x[0]}).join(', ')+(emptyCore.length?' | empty core tables: '+emptyCore.join(', '):'')+(failedTables.length?' | tables: '+failedTables.map(function(x){return x.table+' ('+x.error+')'}).join('; '):''));
      }catch(attemptError){
       lastError=attemptError;
       lastDiagnostics={attempt:attempt,error:String(attemptError&&attemptError.message||attemptError),at:Date.now()};
@@ -19626,6 +19649,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      if(!baselineOk&&attempt<2)await new Promise(function(resolve){setTimeout(resolve,1500)});
     }
     if(!baselineOk){
+     restorePreservedManagerCache();
      managerRecoveryAttempted=false;
      if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
      console.warn('Manager server baseline incomplete; local data and offline pending writes retained.',lastDiagnostics,lastError);
@@ -19641,10 +19665,18 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      try{await originalDocsRefresh()}catch(docError){console.warn('Manager document refresh deferred; core data refreshed.',docError)}
     }
     var deltaOk=await syncDelta();
+    // Repaint manager summaries only after the verified server baseline has landed in cache.
+    var dashboardRefreshOk=true;
+    try{if(typeof refreshDash==='function')refreshDash();}catch(refreshError){dashboardRefreshOk=false;console.warn('Manager dashboard repaint after baseline failed.',refreshError);}
+    try{if(typeof fillSelects==='function')fillSelects();}catch(selectRefreshError){console.warn('Manager selectors refresh after baseline failed.',selectRefreshError);}
     lastDiagnostics.deltaOk=!!deltaOk;
+    lastDiagnostics.dashboardRefreshOk=dashboardRefreshOk;
+    lastDiagnostics.finalCacheCounts={users:(cache.users||[]).length,classes:(cache.classes||[]).length,students:(cache.students||[]).length,attendance:(cache.attendance||[]).length,scores:(cache.scores||[]).length,activities:(cache.activities||[]).length,evaluations:(cache.evaluations||[]).length,discipline:(cache.discipline||[]).length,finance:(cache.finance||[]).length};
     lastDiagnostics.completedAt=Date.now();
     window.__dastyarLastManagerBaselineDiagnostics=lastDiagnostics;
-    try{if(typeof toast==='function')toast(deltaOk?'اطلاعات مدرسه از سرور دریافت و به‌روز شد.':'اطلاعات اصلی دریافت شد؛ دریافت تغییرات اخیر نیازمند تلاش دوباره است.');}catch(e){}
+    var counts=lastDiagnostics.finalCacheCounts;
+    var countText='کلاس '+counts.classes+'، دانش‌آموز '+counts.students+'، حضور و غیاب '+counts.attendance;
+    try{if(typeof toast==='function')toast((deltaOk?'اطلاعات مدرسه دریافت شد':'اطلاعات اصلی دریافت شد')+'؛ '+countText+(dashboardRefreshOk?' و داشبورد تازه‌سازی شد.':'؛ تازه‌سازی داشبورد با خطا روبه‌رو شد.'));}catch(e){}
     return {ok:true,local:false,baseline:true,delta:!!deltaOk,syncedAt:window.__dastyarLastDeltaSyncAt||0,baselineResult:baseline,diagnostics:lastDiagnostics};
    }catch(e){
     managerRecoveryAttempted=false;
