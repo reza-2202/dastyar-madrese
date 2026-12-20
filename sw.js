@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v81-20261220-teacher-reload-yield';
+const CACHE = 'dastyar-shell-v82-20261220-teacher-server-class-gate';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
