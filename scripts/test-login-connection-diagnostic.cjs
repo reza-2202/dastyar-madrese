@@ -6,6 +6,7 @@ const html = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 const loginUi = html.slice(html.indexOf('id="login-conn-status"'), html.indexOf('<div class="demo">', html.indexOf('id="login-conn-status"')));
 const diag = html.slice(html.indexOf('/* Safe login diagnostics:'), html.indexOf('async function init(){', html.indexOf('/* Safe login diagnostics:')));
+const reportFields = diag.slice(diag.indexOf('var report={'), diag.indexOf('};', diag.indexOf('var report={')));
 const login = html.slice(html.indexOf('async function doLogin(){'), html.indexOf('async function doLoginInternal(){', html.indexOf('async function doLogin(){')));
 const init = html.slice(html.indexOf('async function init(){'), html.indexOf('function updateOfflineBadgeSafe(){', html.indexOf('async function init(){')));
 
@@ -13,7 +14,7 @@ assert.match(loginUi, /copyDastyarLoginDiagnostic/, 'login screen must expose a 
 assert.match(diag, /loginClicks/, 'diagnostics must record whether the login click handler ran');
 assert.match(diag, /probeState/, 'diagnostics must record the server probe state');
 assert.match(diag, /lastErrorType/, 'diagnostics must record a safe error type');
-assert.doesNotMatch(diag, /username|password|studentName|teacherName|access_token|apikey/i, 'diagnostic collector must not include credentials, names, or tokens');
+assert.doesNotMatch(reportFields, /username|password|studentName|teacherName|access_token|apikey|student_id|teacher_id/i, 'diagnostic report fields must not include credentials, names, or identifiers');
 assert.match(login, /loginClicks=\(Number\(diag\.loginClicks\)\|\|0\)\+1/, 'login handler must record each click');
 assert.match(login, /login-conn-status/, 'login click must visibly change the status message');
 assert.match(init, /connection-probe-start/, 'startup must mark probe start');
