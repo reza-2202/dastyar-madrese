@@ -3483,6 +3483,23 @@ async function doLogin(){
 
   var savedManualOffline=false,savedServerRestricted=false;
   try{savedManualOffline=localStorage.getItem('dastyar_manual_offline')==='1';savedServerRestricted=localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
+  // اگر قبلاً به‌علت محدودیت موقت سرور، حالت فقط-محلی فعال شده باشد،
+  // در ورود مدیر یک بررسی سبک و فقط‌خواندنی انجام بده. تنها در صورت پاسخ موفق
+  // سرور، قفل محدودیت قدیمی برداشته می‌شود؛ حالت آفلاین دستی هرگز خودکار لغو نمی‌شود.
+  if(savedServerRestricted&&!savedManualOffline&&loginRole==='admin'&&navigator.onLine&&sb){
+    try{
+      var recoveryProbe=await withTimeout(sb.from('sa_users').select('id').limit(1),10000,'admin-restricted-recovery');
+      if(loginEpoch!==__dastyarSessionEpoch)return;
+      if(recoveryProbe&&!recoveryProbe.error&&Array.isArray(recoveryProbe.data)){
+        savedServerRestricted=false;
+        try{localStorage.removeItem('dastyar_server_restricted_v1');}catch(storageError){}
+        try{if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(false);}catch(modeError){}
+        try{if(typeof globalStatus==='function')globalStatus(false);}catch(statusError){}
+      }
+    }catch(recoveryProbeError){
+      console.warn('بررسی بازیابی اتصال مدیر موفق نشد؛ حالت محلی و اطلاعات ذخیره‌شده حفظ شدند.',recoveryProbeError);
+    }
+  }
   var loginLocalOnly=savedManualOffline||savedServerRestricted;
   let networkFailed=!navigator.onLine||loginLocalOnly;
   try{
