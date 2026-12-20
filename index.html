@@ -2865,6 +2865,18 @@ function persistLocalSchoolCache(){
 }
 function mergeLocalSchoolCacheIntoMemory(){
   try{
+    var teacherServerView=!!(window.user&&window.user.role==='teacher'&&navigator.onLine&&!window.isOffline&&window.__dastyarTeacherForceFullBaseline);
+    var teacherClassIds=teacherServerView?new Set((Array.isArray(window.user.class_ids)?window.user.class_ids:[]).map(String)):null;
+    var serverStudentIds=teacherServerView?new Set((cache.students||[]).map(function(x){return x&&x.id!=null?String(x.id):'';}).filter(Boolean)):null;
+    function belongsToTeacher(row,table){
+      if(!teacherServerView)return true;
+      if(!row)return false;
+      var classId=row.class_id!=null?String(row.class_id):'';
+      if(classId&&teacherClassIds.has(classId))return true;
+      if(table==='students')return false;
+      var studentId=row.student_id!=null?String(row.student_id):'';
+      return !!(studentId&&serverStudentIds.has(studentId));
+    }
     var tables=['attendance','scores','competencies','activities','evaluations','discipline','finance','documents','students','parent_contacts'];
     var snap=null;
     try{ snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null'); }catch(e){ snap=null; }
@@ -2875,8 +2887,9 @@ function mergeLocalSchoolCacheIntoMemory(){
         snap[name].forEach(function(r){
           if(!r||r.id==null) return;
           var id=String(r.id);
-          // سوابق حضور قدیمیِ snapshot نباید رکورد حذف‌شده از سرور را دوباره زنده کنند.
-          // فقط رکوردهای صریحاً آفلاین/در انتظار همگام‌سازی از snapshot نگه داشته می‌شوند.
+          var pending=!!(r._offline||r._savedAt||r._local_import||r.local_only_import);
+          // در نشست آنلاین معلم، snapshot فقط برای عملیات محلیِ در انتظار و فقط در محدوده کلاس‌های تأییدشده قابل استفاده است.
+          if(teacherServerView&&(!pending||!belongsToTeacher(r,name)))return;
           if(name==='attendance'){
             if(r._offline || r._savedAt){
               if(!map[id] || r._offline || (r._savedAt && (!map[id]._savedAt || r._savedAt>=map[id]._savedAt))){
@@ -2890,13 +2903,13 @@ function mergeLocalSchoolCacheIntoMemory(){
       }
       cache[name]=Object.keys(map).map(function(k){return map[k];});
     });
-    // صف اختصاصی حضور و غیاب
     try{
       var q=JSON.parse(localStorage.getItem('dastyar_pending_attendance_v1')||'[]')||[];
       if(Array.isArray(q)){
         var amap={};
         (cache.attendance||[]).forEach(function(r){ if(r&&r.id!=null) amap[String(r.id)]=r; });
         q.forEach(function(item){
+          if(teacherServerView&&!teacherClassIds.has(String(item&&item.class_id||'')))return;
           var deleted=(item&&item.deleteStudentIds)||[];
           if(item&&item.deleteAll) Object.keys(amap).forEach(function(k){var x=amap[k];if(x&&String(x.class_id)===String(item.class_id)&&String(x.date)===String(item.date))delete amap[k];});
           else if(Array.isArray(deleted)&&deleted.length) Object.keys(amap).forEach(function(k){var x=amap[k];if(x&&String(x.class_id)===String(item.class_id)&&String(x.date)===String(item.date)&&deleted.map(String).includes(String(x.student_id)))delete amap[k];});
@@ -3173,7 +3186,7 @@ async function reloadAll(){
       const localOnly=await collectOfflineOnlyStudents(serverList);
       if(!reloadSessionCurrent())return;
       var deletedIds=new Set();try{deletedIds=new Set(JSON.parse(localStorage.getItem('dastyar_deleted_student_ids_v1')||'[]').map(String));}catch(e){}
-      if(localOnly.length) serverList=dedupeStudents(serverList.concat(localOnly.filter(function(x){return !deletedIds.has(String(x.id));})));
+      if(localOnly.length) serverList=dedupeStudents(serverList.concat(localOnly.filter(function(x){return !deletedIds.has(String(x.id))&&(!teacherScope||teacherClassIds.indexOf(String(x.class_id))>=0);})));
     }catch(e){}
     cache.students=serverList;
   }
@@ -3612,7 +3625,7 @@ async function doLoginInternal(){
   if(loginEpoch!==__dastyarSessionEpoch)return;
   user=u; try{ window.user=u; window.__dastyarSessionPassword=password; window.__dastyarActiveSessionEpoch=loginEpoch; window.__dastyarActiveTenantScope=window.__dastyarTenantScopeValue?window.__dastyarTenantScopeValue(u):''; }catch(e){}
   // پس از خروج معلم، کش و cursor محلی اجازه دور زدن baseline کامل را ندارند.
-  if(loginRole==='teacher'&&navigator.onLine&&!networkFailed&&!loginLocalOnly&&window.__dastyarTeacherBaselineRequiredFor&&window.__dastyarTeacherBaselineRequiredFor(u)){
+  if(loginRole==='teacher'&&navigator.onLine&&!networkFailed&&!loginLocalOnly){
     try{
       window.__dastyarTeacherForceFullBaseline=true;
       window.__dastyarFastNavigation=false;
@@ -19708,8 +19721,10 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   return {ok:true,local:true,offline:true};
  }
  var hasLocal=await loadLocalSnapshot();
- if(user.role==='teacher'&&navigator.onLine&&!window.isOffline&&!(window.DastyarOffline&&window.DastyarOffline.isLocalOnly&&window.DastyarOffline.isLocalOnly())&&(window.__dastyarTeacherForceFullBaseline||(window.__dastyarTeacherBaselineRequiredFor&&window.__dastyarTeacherBaselineRequiredFor(user)))){
+ if(user.role==='teacher'&&navigator.onLine&&!window.isOffline&&!(window.DastyarOffline&&window.DastyarOffline.isLocalOnly&&window.DastyarOffline.isLocalOnly())){
   window.__dastyarTeacherForceFullBaseline=true;
+  // هر ورود آنلاین معلم باید از داده تازه سرور شروع شود؛ snapshot فقط برای حفظ عملیات محلی است، نه منبع نمایش.
+  ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','parent_contacts'].forEach(function(key){if(Array.isArray(cache[key]))cache[key]=[];});
   var forcedEpoch=window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch;
   var forcedUserId=String(user.id||user.username||'');
   var forcedTenant=tenantScopeValue(user);
