@@ -19330,8 +19330,13 @@ async function applyDeltaPage(events){
 }
 var deltaUiTimer=null;
 async function refreshDeltaUi(result){
- var uiGeneration=deltaRunGeneration,uiUserId=String(user&&(user.id||user.username)||'');
- function uiSessionCurrent(){return uiGeneration===deltaRunGeneration&&!!user&&String(user.id||user.username||'')===uiUserId;}
+ var uiGeneration=typeof deltaRunGeneration==='number'?deltaRunGeneration:0;
+ var uiUserId=String(typeof user!=='undefined'&&user&&(user.id||user.username)||'');
+ function uiSessionCurrent(){
+  var currentUser=typeof user!=='undefined'?user:null;
+  var generationCurrent=typeof deltaRunGeneration!=='number'||uiGeneration===deltaRunGeneration;
+  return generationCurrent&&!!currentUser&&String(currentUser.id||currentUser.username||'')===uiUserId;
+ }
  if(!uiSessionCurrent())return;
  var page=document.querySelector('.page.on'),pageId=page?String(page.id||'').replace(/^page-/,''):'';
  if(result.changed&&(window.__dastyarFastNavigation||(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850))){
