@@ -3535,6 +3535,69 @@ async function doLoginInternal(){
     return;
   }
 
+  // معلم آنلاین فقط پس از تأیید کلاس و دریافت موفق فهرست پایه همان کلاس از سرور وارد پنل می‌شود.
+  if(loginRole==='teacher' && navigator.onLine && !networkFailed && !loginLocalOnly){
+    try{
+      if(!sb)throw new Error('ارتباط با سرور آماده نیست.');
+      var declaredClassIds=Array.isArray(u.class_ids)?u.class_ids.map(function(id){return String(id).trim();}).filter(Boolean):[];
+      var verifiedClassRows=[];
+      if(declaredClassIds.length){
+        var declaredResult=await withTimeout(sb.from('sa_classes').select('*').in('id',declaredClassIds).order('grade'),12000,'teacher-class-verification');
+        if(loginEpoch!==__dastyarSessionEpoch)return;
+        if(declaredResult&&declaredResult.error)throw new Error('تأیید کلاس معلم از سرور ناموفق بود: '+(declaredResult.error.message||'خطای دریافت کلاس'));
+        verifiedClassRows=Array.isArray(declaredResult&&declaredResult.data)?declaredResult.data.filter(function(row){return row&&row.id!=null;}):[];
+      }
+      if(!verifiedClassRows.length){
+        var identityQueries=[],teacherLoginName=String(u.username||username||'').trim(),teacherLoginFullName=String(u.full_name||'').trim();
+        if(teacherLoginName)identityQueries.push(withTimeout(sb.from('sa_classes').select('*').eq('teacher_user',teacherLoginName).order('grade'),12000,'teacher-class-by-username'));
+        if(teacherLoginFullName)identityQueries.push(withTimeout(sb.from('sa_classes').select('*').eq('teacher_name',teacherLoginFullName).order('grade'),12000,'teacher-class-by-name'));
+        if(!identityQueries.length)throw new Error('مشخصات انتساب کلاس برای این حساب معلم ثبت نشده است.');
+        var identityResults=await Promise.all(identityQueries);
+        if(loginEpoch!==__dastyarSessionEpoch)return;
+        var successfulIdentityQuery=false,identityRows=[],identityErrors=[];
+        identityResults.forEach(function(result){
+          if(result&&!result.error&&Array.isArray(result.data)){successfulIdentityQuery=true;identityRows=identityRows.concat(result.data.filter(function(row){return row&&row.id!=null;}));}
+          else if(result&&result.error)identityErrors.push(result.error.message||'خطای دریافت کلاس');
+        });
+        if(!successfulIdentityQuery)throw new Error('سرور نتوانست انتساب کلاس معلم را بررسی کند: '+(identityErrors.join('؛ ')||'پاسخ معتبر دریافت نشد'));
+        var uniqueIdentityRows=new Map();
+        identityRows.forEach(function(row){uniqueIdentityRows.set(String(row.id),row);});
+        verifiedClassRows=Array.from(uniqueIdentityRows.values());
+      }
+      if(!verifiedClassRows.length)throw new Error('هیچ کلاسی در سرور برای این حساب معلم تأیید نشد. مدیر مدرسه باید انتساب کلاس را بررسی کند.');
+      var verifiedClassIds=Array.from(new Set(verifiedClassRows.map(function(row){return String(row.id).trim();}).filter(Boolean)));
+      if(!verifiedClassIds.length)throw new Error('شناسه کلاس تأییدشده از سرور معتبر نیست.');
+      var verifiedStudentsResult=await withTimeout(sb.from('sa_students').select('*').in('class_id',verifiedClassIds),12000,'teacher-class-students');
+      if(loginEpoch!==__dastyarSessionEpoch)return;
+      if(!verifiedStudentsResult||verifiedStudentsResult.error||!Array.isArray(verifiedStudentsResult.data)){
+        throw new Error('کلاس از سرور شناسایی شد، اما دریافت فهرست دانش‌آموزان همان کلاس موفق نبود: '+(verifiedStudentsResult&&verifiedStudentsResult.error&&verifiedStudentsResult.error.message||'پاسخ معتبر دریافت نشد'));
+      }
+      // فقط پس از موفقیت هر دو درخواست، کلاس سروری در حافظه نمایشی قرار می‌گیرد.
+      var verifiedIdSet=new Set(verifiedClassIds);
+      var loginTeacherUsername=String(u.username||username||'').trim().toLowerCase();
+      var loginTeacherFullName=String(u.full_name||'').trim().toLowerCase();
+      var oldTeacherClasses=Array.isArray(cache.classes)?cache.classes:[];
+      cache.classes=oldTeacherClasses.filter(function(row){
+        if(!row)return false;
+        if(row.id!=null&&verifiedIdSet.has(String(row.id).trim()))return false;
+        var owner=String(row.teacher_user||'').trim().toLowerCase(),ownerName=String(row.teacher_name||'').trim().toLowerCase();
+        return !((loginTeacherUsername&&owner===loginTeacherUsername)||(loginTeacherFullName&&ownerName===loginTeacherFullName));
+      }).concat(verifiedClassRows);
+      u.class_ids=verifiedClassIds;
+      window.__dastyarTeacherServerClassVerified=true;
+      window.__dastyarTeacherServerClassIds=verifiedClassIds.slice();
+      window.__dastyarTeacherServerStudentsVerifiedCount=verifiedStudentsResult.data.length;
+    }catch(classVerificationError){
+      console.error('Teacher server class verification failed:',classVerificationError);
+      window.__dastyarTeacherServerClassVerified=false;
+      if(err){
+        err.textContent='ورود متوقف شد؛ کلاس معلم از سرور تأیید نشد یا فهرست دانش‌آموزان دریافت نشد. '+String(classVerificationError&&classVerificationError.message||'لطفاً اتصال سرور و انتساب کلاس را بررسی کنید.');
+        err.classList.remove('hidden');
+      }
+      return;
+    }
+  }
+
   if(loginEpoch!==__dastyarSessionEpoch)return;
   user=u; try{ window.user=u; window.__dastyarSessionPassword=password; window.__dastyarActiveSessionEpoch=loginEpoch; }catch(e){}
   try{ saveRememberedLogin(loginRole, username, password); }catch(e){}
