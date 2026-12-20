@@ -3164,6 +3164,7 @@ async function reloadAll(){
   if(teacherScope)dastyarIsolateTeacherCache(user,teacherClassIds);
   try{ if(navigator.onLine){ await flushPendingAttendanceToServer(); if(!reloadSessionCurrent())return; try{ if(typeof refreshSyncStatusPanel==='function') refreshSyncStatusPanel(); }catch(e){} } }catch(e){ console.warn('همگام‌سازی حضور و غیاب در بارگذاری مجدد کامل نشد؛ صف محلی حفظ می‌شود.',e); }
   if(!reloadSessionCurrent())return;
+  if(teacherScope)dastyarIsolateTeacherCache(user,teacherClassIds);
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   // اگر سرور دانش‌آموز داده، همان مبنا است (نه ادغام متورم محلی)
   const sRes=results[2];
@@ -3208,6 +3209,7 @@ async function reloadAll(){
     applyCacheDedupe();
     if(!(cache.students||[]).length && navigator.onLine) await ensureStudentsFromServer();
   }
+  if(teacherScope)dastyarIsolateTeacherCache(user,teacherClassIds);
   try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
   try{
     if(!reloadSessionCurrent())return;
@@ -19151,7 +19153,7 @@ var TABLES={
 function readJson(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
 async function loadLocalSnapshot(){
  if(snapshotLoaded)return snapshotValid;
- var snap=null,local=readJson('dastyar_school_snapshot_v1');
+ var snap=null,local=(user&&user.role==='teacher')?readJson(dastyarTeacherSnapshotKey(user)):readJson('dastyar_school_snapshot_v1');
  if(user&&user.role==='teacher'){
   var scoped=readJson(dastyarTeacherSnapshotKey(user));
   if(scoped&&String(scoped._teacherScopeId||'')===String(user.id||user.username||''))snap=scoped;
