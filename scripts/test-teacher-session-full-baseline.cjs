@@ -19,7 +19,7 @@ assert.ok(login.indexOf('await withTimeout(window.reloadAll()') < login.indexOf(
 assert.match(login, /__dastyarDeltaBaselineTablesSuccess!==true\|\|window\.__dastyarAttendanceFetchWasRemote!==true/, 'baseline must require successful related-table and remote attendance loads');
 assert.match(delta, /window\.__dastyarTeacherBaselineRequiredFor&&window\.__dastyarTeacherBaselineRequiredFor\(user\)/, 'a pending marker must force the full baseline on reconnect after an offline login');
 assert.match(delta, /if\(user\.role==='teacher'&&navigator\.onLine&&!window\.isOffline/, 'forced baseline must run only when online mode is active');
-assert.ok(delta.indexOf("if(user.role==='teacher'&&window.__dastyarTeacherForceFullBaseline)") < delta.indexOf('if(cursorPresent&&hasLocal)'), 'forced baseline must be checked before incremental-only shortcut');
+assert.ok(delta.indexOf("if(user.role==='teacher'&&navigator.onLine") < delta.indexOf('if(cursorPresent&&hasLocal)'), 'forced baseline must be checked before incremental-only shortcut');
 assert.match(delta, /applyDeltaPage\(events,deltaSessionCurrent\)/, 'delta apply must be session guarded');
 assert.match(delta, /if\(!deltaSessionCurrent\(\)\)return false/, 'late delta responses must be ignored');
 assert.match(html, /navigator\.onLine&&!window\.__dastyarTeacherForceFullBaseline/, 'offline queue flush must wait until required teacher baseline completes');
