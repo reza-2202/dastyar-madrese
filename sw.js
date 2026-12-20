@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v82-20261221-manager-data-integrity';
+const CACHE = 'dastyar-shell-v83-20261221-manager-visible-section-refresh';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
