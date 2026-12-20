@@ -30,5 +30,5 @@ const localMerge = html.slice(html.indexOf('function mergeLocalSchoolCacheIntoMe
 assert.match(localMerge, /teacherServerView=!!\(window\.user&&window\.user\.role==='teacher'/, 'online teacher merge must use server-authoritative mode');
 assert.match(localMerge, /if\(teacherServerView&&\(!pending\|\|!belongsToTeacher\(r,name\)\)\)return/, 'old snapshot rows must not be reintroduced into a teacher server baseline');
 assert.match(localMerge, /teacherClassIds\.has\(String\(item&&item\.class_id\|\|''\)\)/, 'offline attendance queue rows must remain restricted to the active teacher classes');
-assert.match(sw, /dastyar-shell-v85-20261220-teacher-always-server-baseline/, 'PWA shell cache must be bumped');
+assert.match(sw, /dastyar-shell-v86-20261220-login-diagnostic/, 'PWA shell cache must be bumped');
 console.log('Teacher context isolation, account-owned class resolution, and non-destructive logout checks passed.');

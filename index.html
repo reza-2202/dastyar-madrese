@@ -1369,6 +1369,10 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <label style="display:flex;align-items:center;gap:7px;font-size:.82rem;margin:0 0 12px"><input id="remember-teacher" style="width:auto" type="checkbox"/> ذخیره نام معلم و رمز در این گوشی</label>
 </div>
 <div id="login-conn-status" style="font-size:.8rem;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#f1f5f9;color:#334155;text-align:center">در حال بررسی اتصال…</div>
+<div id="dastyar-login-diag-tools" style="margin:-3px 0 10px;text-align:center">
+<button type="button" class="btn btn-o btn-sm" onclick="copyDastyarLoginDiagnostic()" style="font-size:.72rem;padding:6px 10px">گزارش عیب‌یابی ورود</button>
+<pre id="dastyar-login-diag-output" dir="ltr" style="display:none;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;max-height:180px;overflow:auto;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;font-size:10px;margin-top:6px"></pre>
+</div>
 <button class="btn btn-p" onclick="doLogin()">ورود</button>
 <div class="demo">مدیر: نام کاربری admin — رمز را خودتان تعیین کرده‌اید<br/>معلم: نام خودش + رمز تعیین‌شده توسط مدیر<br/><span style="color:#059669">● رمز مدیر در صفحه ورود نمایش داده نمی‌شود</span></div>
 </div>
@@ -2435,7 +2439,74 @@ function withTimeout(promise, ms, label){
   ]);
 }
 
+/* Safe login diagnostics: never records usernames, passwords, names, IDs, tokens, or student data. */
+var __dastyarLoginDiag=window.__dastyarLoginDiag||{
+  build:'v86-login-diagnostic',startedAt:Date.now(),stage:'script-ready',
+  initStage:'not-started',probeState:'not-started',probeMs:null,probeStatus:null,
+  loginClicks:0,loginStage:'idle',loginStartedAt:null,loginMs:null,
+  errorCount:0,lastErrorType:'',lastErrorCode:'',lastErrorStatus:null
+};
+function dastyarLoginDiagStage(stage,extra){
+  try{
+    var d=window.__dastyarLoginDiag||(__dastyarLoginDiag={});
+    d.stage=String(stage||'unknown');d.lastStageAt=Date.now();
+    if(extra&&typeof extra==='object')Object.keys(extra).forEach(function(k){
+      if(['probeMs','probeStatus','probeState','loginMs','loginStage','initStage','loginClicks','rowCount','classCount','studentCount','clientReady','offlineMode'].indexOf(k)>=0)d[k]=extra[k];
+    });
+  }catch(e){}
+}
+function dastyarLoginDiagError(stage,error){
+  try{
+    var d=window.__dastyarLoginDiag||(__dastyarLoginDiag={});
+    d.stage=String(stage||'error');d.errorCount=(Number(d.errorCount)||0)+1;
+    d.lastErrorType=String(error&&error.name||'Error').slice(0,40);
+    d.lastErrorCode=String(error&&error.code||'').slice(0,40);
+    d.lastErrorStatus=Number(error&&error.status)||null;
+    d.lastStageAt=Date.now();
+  }catch(e){}
+}
+window.addEventListener('error',function(event){
+  dastyarLoginDiagError('uncaught-js-error',event&&event.error);
+});
+window.addEventListener('unhandledrejection',function(event){
+  dastyarLoginDiagError('unhandled-promise-rejection',event&&event.reason);
+});
+window.copyDastyarLoginDiagnostic=async function(){
+  var d=window.__dastyarLoginDiag||{};
+  var teacherSelect=document.getElementById('sel-teacher');
+  var loginButton=document.querySelector('#login-screen button[onclick="doLogin()"]');
+  var report={
+    build:d.build||'v86-login-diagnostic',
+    generatedAt:new Date().toISOString(),
+    online:!!navigator.onLine,
+    supabaseClientReady:!!(window.sb&&typeof window.sb.from==='function'),
+    initStage:d.initStage||'unknown',
+    lastStage:d.stage||'unknown',
+    probeState:d.probeState||'unknown',
+    probeMs:Number.isFinite(d.probeMs)?d.probeMs:null,
+    probeHttpStatus:d.probeStatus||null,
+    loginClicks:Number(d.loginClicks)||0,
+    loginStage:d.loginStage||'idle',
+    loginMs:Number.isFinite(d.loginMs)?d.loginMs:null,
+    teacherOptionCount:teacherSelect?teacherSelect.options.length:null,
+    loginButtonEnabled:loginButton?!loginButton.disabled:null,
+    loginButtonText:loginButton?String(loginButton.textContent||'').slice(0,30):null,
+    jsErrorCount:Number(d.errorCount)||0,
+    lastErrorType:d.lastErrorType||'',
+    lastErrorCode:d.lastErrorCode||'',
+    lastErrorStatus:d.lastErrorStatus||null
+  };
+  var output=JSON.stringify(report,null,2),box=document.getElementById('dastyar-login-diag-output');
+  if(box){box.textContent=output;box.style.display='block';}
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(output);alert('گزارش عیب‌یابی کپی شد. آن را همین‌جا ارسال کنید.');return;}
+  }catch(e){}
+  if(box){try{var range=document.createRange();range.selectNodeContents(box);var selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}catch(e){}}
+  alert('گزارش نمایش داده شد؛ متن داخل کادر را انتخاب و کپی کنید.');
+};
+
 async function init(){
+  dastyarLoginDiagStage('init-start',{initStage:'started'});
   const boot=document.getElementById('boot');
   const login=document.getElementById('login-screen');
   // Never hold the app behind the database spinner: reveal the original login UI first.
@@ -2444,11 +2515,12 @@ async function init(){
   try{
     const SB=(typeof supabase!=='undefined')?supabase:(typeof window.supabase!=='undefined'?window.supabase:null);
     if(SB&&SB.createClient){ sb=SB.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{'x-client-info':'dastyar-madrese'}}}); window.sb=sb; }
+    dastyarLoginDiagStage('supabase-client-initialized',{initStage:'client-initialized',clientReady:!!sb});
   }catch(e){console.warn('راه‌اندازی محلی انجام شد؛ اتصال سرور بعداً بررسی می‌شود.',e);}
-  if(typeof fillTeacherSelect==='function')fillTeacherSelect();
-  try{ jdateInitAll(); }catch(e){}
+  try{if(typeof fillTeacherSelect==='function')fillTeacherSelect();}catch(e){dastyarLoginDiagError('teacher-select-init-failed',e);}
+  try{ jdateInitAll(); }catch(e){dastyarLoginDiagError('jalali-date-init-failed',e);}
 
-  if(typeof restoreRememberedLogin==='function')restoreRememberedLogin();
+  try{if(typeof restoreRememberedLogin==='function')restoreRememberedLogin();}catch(e){dastyarLoginDiagError('remembered-login-restore-failed',e);}
   updateOfflineBadgeSafe();
   updateLoginConnStatus('ورود در دسترس است؛ اتصال به سرور در پس‌زمینه بررسی می‌شود…', false);
 
@@ -2479,9 +2551,12 @@ async function init(){
         return;
       }
       if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(false);
+      var probeStarted=Date.now();
+      dastyarLoginDiagStage('connection-probe-start',{initStage:'connection-probe-start',probeState:'pending'});
       const probe=await withTimeout(sb.from('sa_users').select('id').limit(1),12000,'timeout');
       if(probe.error){var pe=probe.error;var wrappedProbeError=new Error(pe.message||'پایگاه‌داده پاسخ نداد');wrappedProbeError.status=pe.status;wrappedProbeError.code=pe.code;wrappedProbeError.details=pe.details;wrappedProbeError.hint=pe.hint;throw wrappedProbeError;}
 
+      dastyarLoginDiagStage('connection-probe-success',{initStage:'connection-probe-success',probeState:'success',probeMs:Date.now()-probeStarted,probeStatus:200});
       // نتیجه اتصال بلافاصله پس از probe اعلام می‌شود؛ عملیات سنگین در پس‌زمینه ادامه می‌یابد.
       globalStatus(false);
       updateLoginConnStatus('متصل به سرور — می‌توانید وارد شوید', true);
@@ -2501,6 +2576,8 @@ async function init(){
         }
       })();
     }catch(e){
+      dastyarLoginDiagError('connection-probe-failed',e);
+      try{window.__dastyarLoginDiag.probeState='failed';window.__dastyarLoginDiag.probeMs=typeof probeStarted==='number'?Date.now()-probeStarted:null;}catch(_){}
       console.warn('اتصال پس‌زمینه برقرار نشد؛ رابط کاربری باز می‌ماند.',e);
       if(isServerQuotaRestricted(e)){
         localStorage.setItem('dastyar_server_restricted_v1','1');
@@ -3432,21 +3509,28 @@ var __dastyarLoginInFlight=false;
 async function doLogin(){
   if(__dastyarLoginInFlight)return;
   __dastyarLoginInFlight=true;
+  var diag=window.__dastyarLoginDiag||{};
+  diag.loginClicks=(Number(diag.loginClicks)||0)+1;diag.loginStartedAt=Date.now();diag.loginStage='click-received';
+  dastyarLoginDiagStage('login-click-received',{loginStage:'click-received',loginClicks:diag.loginClicks});
+  try{updateLoginConnStatus('در حال بررسی حساب ورود…',false);}catch(e){}
   var loginButton=null,loginButtonText='';
   try{
     loginButton=document.querySelector('#login-screen button[onclick="doLogin()"]');
     if(loginButton){loginButton.disabled=true;loginButton.setAttribute('aria-busy','true');loginButtonText=loginButton.textContent;loginButton.textContent='در حال ورود…';}
     await doLoginInternal();
   }catch(loginError){
+    dastyarLoginDiagError('login-unhandled-error',loginError);
     console.error('Teacher login failed safely:',loginError);
     var errorBox=document.getElementById('login-error');
     if(errorBox){errorBox.textContent='ورود کامل نشد. اتصال را بررسی کنید و دوباره تلاش کنید.';errorBox.classList.remove('hidden');errorBox.style.background='';errorBox.style.color='';}
   }finally{
     __dastyarLoginInFlight=false;
     if(loginButton){loginButton.disabled=false;loginButton.removeAttribute('aria-busy');loginButton.textContent=loginButtonText||'ورود';}
+    try{var d=window.__dastyarLoginDiag||{};d.loginMs=d.loginStartedAt?Date.now()-d.loginStartedAt:null;if(d.loginStage==='click-received')d.loginStage='returned-without-stage';dastyarLoginDiagStage('login-handler-returned',{loginStage:d.loginStage,loginMs:d.loginMs});}catch(e){}
   }
 }
 async function doLoginInternal(){
+  dastyarLoginDiagStage('login-read-credentials',{loginStage:'reading-credentials'});
   var loginEpoch=++__dastyarSessionEpoch;
   const err=document.getElementById('login-error');
   if(err){ err.classList.add('hidden'); err.textContent=''; }
@@ -3464,9 +3548,11 @@ async function doLoginInternal(){
     }
   }catch(e){}
   if(!username||!password){
+    dastyarLoginDiagStage('login-missing-credentials',{loginStage:'missing-credentials'});
     if(err){ err.textContent='نام کاربری و رمز عبور را وارد کنید.'; err.classList.remove('hidden'); }
     return;
   }
+  dastyarLoginDiagStage('login-credentials-present',{loginStage:'credentials-present'});
 
   var savedManualOffline=false,savedServerRestricted=false;
   try{savedManualOffline=localStorage.getItem('dastyar_manual_offline')==='1';savedServerRestricted=localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
@@ -3484,6 +3570,7 @@ async function doLoginInternal(){
   // درخواست احراز هویت آنلاین تنها پس از فعال‌سازی صریح اتصال و رفع محدودیت انجام می‌شود.
   if(navigator.onLine && !loginLocalOnly && sb){
     try{
+      dastyarLoginDiagStage('account-query-start',{loginStage:'account-query-start'});
       let r=await withTimeout(sb.from('sa_users').select('*').eq('username',username).limit(1),12000,'users');
       if(loginEpoch!==__dastyarSessionEpoch)return;
       if(r&&!r.error&&Array.isArray(r.data)&&!r.data.length){
@@ -3498,14 +3585,17 @@ async function doLoginInternal(){
           : prior.filter(x=>String(x.id||'')!==incomingId).concat([incoming]);
         networkFailed=false;
         onlineAccountVerified=true;
+        dastyarLoginDiagStage('account-query-success',{loginStage:'account-query-success',rowCount:1});
         try{ globalStatus(false); }catch(e){}
       }else if(r&&!r.error&&Array.isArray(r.data)){
+        dastyarLoginDiagStage('account-query-empty',{loginStage:'account-query-empty',rowCount:0});
         const wantedLogin=normalizeLoginName(username);
         cache.users=(cache.users||[]).filter(x=>normalizeLoginName(x.username)!==wantedLogin&&normalizeLoginName(x.full_name)!==wantedLogin);
         networkFailed=false;
       }else if(r&&r.error){ networkFailed=true; }
     }catch(e){
       networkFailed=true;
+      dastyarLoginDiagError('account-query-failed',e);
       console.warn(e);
     }
     if(loginEpoch!==__dastyarSessionEpoch)return;
@@ -3556,6 +3646,7 @@ async function doLoginInternal(){
   // معلم آنلاین فقط پس از تأیید کلاس و دریافت موفق فهرست پایه همان کلاس از سرور وارد پنل می‌شود.
   if(loginRole==='teacher' && navigator.onLine && !networkFailed && !loginLocalOnly){
     try{
+      dastyarLoginDiagStage('teacher-class-verification-start',{loginStage:'teacher-class-verification-start'});
       if(!sb)throw new Error('ارتباط با سرور آماده نیست.');
       var declaredClassIds=Array.isArray(u.class_ids)?u.class_ids.map(function(id){return String(id).trim();}).filter(Boolean):[];
       var teacherLoginName=String(u.username||username||'').trim(),teacherLoginFullName=String(u.full_name||'').trim();
@@ -3611,7 +3702,9 @@ async function doLoginInternal(){
       window.__dastyarTeacherServerClassVerified=true;
       window.__dastyarTeacherServerClassIds=verifiedClassIds.slice();
       window.__dastyarTeacherServerStudentsVerifiedCount=verifiedStudentsResult.data.length;
+      dastyarLoginDiagStage('teacher-classes-and-students-verified',{loginStage:'teacher-classes-and-students-verified',classCount:verifiedClassIds.length,studentCount:verifiedStudentsResult.data.length});
     }catch(classVerificationError){
+      dastyarLoginDiagError('teacher-class-verification-failed',classVerificationError);
       console.error('Teacher server class verification failed:',classVerificationError);
       window.__dastyarTeacherServerClassVerified=false;
       if(err){
@@ -3627,6 +3720,7 @@ async function doLoginInternal(){
   // پس از خروج معلم، کش و cursor محلی اجازه دور زدن baseline کامل را ندارند.
   if(loginRole==='teacher'&&navigator.onLine&&!networkFailed&&!loginLocalOnly){
     try{
+      dastyarLoginDiagStage('teacher-full-baseline-start',{loginStage:'teacher-full-baseline-start'});
       window.__dastyarTeacherForceFullBaseline=true;
       window.__dastyarFastNavigation=false;
       window.__dastyarDeltaBaselineTablesSuccess=false;
@@ -3636,8 +3730,10 @@ async function doLoginInternal(){
       if(!forcedBaselineResult||forcedBaselineResult.ok!==true||window.__dastyarDeltaBaselineTablesSuccess!==true||window.__dastyarAttendanceFetchWasRemote!==true){
         throw new Error('دریافت کامل اطلاعات پایه کلاس و سوابق مرتبط از سرور کامل نشد.');
       }
+      dastyarLoginDiagStage('teacher-full-baseline-success',{loginStage:'teacher-full-baseline-success'});
       if(window.__dastyarClearTeacherBaselineRequired)window.__dastyarClearTeacherBaselineRequired(u);
     }catch(teacherBaselineError){
+      dastyarLoginDiagError('teacher-full-baseline-failed',teacherBaselineError);
       if(loginEpoch===__dastyarSessionEpoch){
         __dastyarSessionEpoch++;
         try{window.__dastyarActiveSessionEpoch=__dastyarSessionEpoch;window.__dastyarSessionPassword='';window.user=null;}catch(e){}
@@ -3648,12 +3744,14 @@ async function doLoginInternal(){
       return;
     }finally{window.__dastyarTeacherForceFullBaseline=false;}
   }
+  dastyarLoginDiagStage('login-validated',{loginStage:'login-validated'});
   try{ saveRememberedLogin(loginRole, username, password); }catch(e){}
   try{ if(typeof applyAdminInvitationAccess==='function') applyAdminInvitationAccess(); }catch(e){}
 
   try{
     const loginEl=document.getElementById('login-screen');
     const appEl=document.getElementById('app');
+    dastyarLoginDiagStage('login-dashboard-opening',{loginStage:'dashboard-opening'});
     if(loginEl) loginEl.classList.add('hidden');
     if(appEl) appEl.classList.remove('hidden');
     try{ document.body.classList.add('app-ready'); }catch(e){}
@@ -11960,7 +12058,7 @@ function printOneParentMeeting(id){const rec=localRead('dastyar_parent_meetings_
 function printParentMeetings(){const rows=localRead('dastyar_parent_meetings_v1').filter(r=>user?.role==='admin'||r.owner===currentOwner());if(!rows.length){toast('گزارشی برای چاپ وجود ندارد');return}document.getElementById('print-area').innerHTML=rows.map(parentMeetingMarkup).join('');window.print()}
 function deleteParentMeeting(id){if(!confirm('این گزارش حذف شود؟'))return;const rows=localRead('dastyar_parent_meetings_v1').filter(r=>r.id!==id||!(user?.role==='admin'||r.owner===currentOwner()));localWrite('dastyar_parent_meetings_v1',rows);renderParentMeetings();toast('گزارش حذف شد')}
 
-setupAllDateDropdowns();
+try{setupAllDateDropdowns();}catch(dateSetupError){dastyarLoginDiagError('date-dropdown-setup-failed',dateSetupError);}
 // init بعد از لود DOM
 if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){init();});}else{init();}
 async function refreshDastyarAfterReconnect(){
