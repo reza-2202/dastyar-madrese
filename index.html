@@ -19469,7 +19469,8 @@ async function applyDeltaPage(events,isCurrent){
  return {changed:changed,special:special,tables:Object.keys(grouped)};
 }
 var deltaUiTimer=null;
-async function refreshDeltaUi(result){
+async function refreshDeltaUi(result,isCurrent){
+ if(isCurrent&&!isCurrent())return;
  var page=document.querySelector('.page.on'),pageId=page?String(page.id||'').replace(/^page-/,''):'';
  if(result.changed&&(window.__dastyarFastNavigation||(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850))){
   if(!deltaUiTimer)deltaUiTimer=setTimeout(function(){deltaUiTimer=null;refreshDeltaUi(result)},900);
@@ -19483,13 +19484,16 @@ async function refreshDeltaUi(result){
   }
   try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache()}catch(e){}
   try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
+  if(isCurrent&&!isCurrent())return;
   try{if(typeof refreshDash==='function')refreshDash()}catch(e){}
   // اگر فعالیت آموزشی از دستگاه دیگری رسیده باشد، مشتقات ارزشیابی را از همان کش محلی بازسازی کن.
   // توابع مشتق‌ساز فقط ردیف‌های واقعاً تغییرکرده را upsert/delete می‌کنند؛ هیچ reloadAll یا خواندن کامل جدول انجام نمی‌شود.
   if(user&&(user.role==='admin'||user.role==='manager')&&changedTables.indexOf('sa_activities')>=0){
    try{
     if(typeof buildClosedMonthQaEvaluations==='function')await buildClosedMonthQaEvaluations();
+    if(isCurrent&&!isCurrent())return;
     if(typeof syncQaReportCardAverages==='function')await syncQaReportCardAverages();
+    if(isCurrent&&!isCurrent())return;
     if(typeof refreshDash==='function')refreshDash();
    }catch(assessmentDeltaError){console.warn('بازسازی مشتقات ارزشیابی پس از دریافت فعالیت آموزشی ناموفق بود؛ داده‌های اصلی محلی محفوظ ماندند.',assessmentDeltaError)}
   }
@@ -19503,9 +19507,11 @@ async function refreshDeltaUi(result){
    else if(pageId==='charts'){if(typeof loadChartStudents==='function')loadChartStudents();if(typeof renderChartView==='function')renderChartView()}
    else if(pageId==='documents'&&typeof loadSchoolDocuments==='function')await loadSchoolDocuments();
   }catch(e){console.warn('Delta UI refresh deferred; local cache is preserved',e)}
+  if(isCurrent&&!isCurrent())return;
  }
+ if(isCurrent&&!isCurrent())return;
  var s=result.special||{};
- if(s.sa_weekly_schedules&&typeof loadWeeklySchedules==='function'){try{await loadWeeklySchedules(true)}catch(e){}}
+ if(s.sa_weekly_schedules&&typeof loadWeeklySchedules==='function'){try{await loadWeeklySchedules(true)}catch(e){}if(isCurrent&&!isCurrent())return;}
  if((s.sa_homework_tasks||s.sa_homework_feedback||s.sa_class_homework||s.sa_class_homework_feedback)){
   window.__dastyarHomeworkCenterRefreshPending=true;
   window.__dastyarClasswideHomeworkRefreshPending=true;
@@ -19522,7 +19528,7 @@ async function refreshDeltaUi(result){
  }
  if(s.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements()}catch(e){}}
  if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function'){try{refreshSharedInboxPanels()}catch(e){}}
- if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{var changedPhotoIds=Array.isArray(s.sa_student_photo_paths)?Array.from(new Set(s.sa_student_photo_paths.map(String))):[];if(changedPhotoIds.length){for(var photoOffset=0;photoOffset<changedPhotoIds.length;photoOffset+=500)await refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500));}else await refreshStudentPhotosFromServer(false,true);}catch(e){}}
+ if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{var changedPhotoIds=Array.isArray(s.sa_student_photo_paths)?Array.from(new Set(s.sa_student_photo_paths.map(String))):[];if(changedPhotoIds.length){for(var photoOffset=0;photoOffset<changedPhotoIds.length;photoOffset+=500){if(isCurrent&&!isCurrent())return;await refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500));}}else await refreshStudentPhotosFromServer(false,true);}catch(e){}if(isCurrent&&!isCurrent())return;}
 }
 async function fetchAuthorizedDeltaPage(after){
  var token=await ensureStudentPhotoSession();
@@ -19568,7 +19574,7 @@ async function syncDelta(){
   }
   if(!deltaSessionCurrent())return false;
   var result={changed:anyChanged,special:allSpecial,tables:Object.keys(allTables),events:total,cursor:cursor};
-  await refreshDeltaUi(result);
+  await refreshDeltaUi(result,deltaSessionCurrent);
   if(!deltaSessionCurrent())return false;
   try{localStorage.removeItem(CIRCUIT_KEY)}catch(e){}
   window.__dastyarDeltaCircuitOpenUntil=0;
@@ -19577,6 +19583,7 @@ async function syncDelta(){
   if(!window.__dastyarPulseSyncActive&&typeof window.__dastyarSchedulePulseDeltaSync==='function')window.__dastyarSchedulePulseDeltaSync();
   return true;
  })().catch(function(e){
+  if(!deltaSessionCurrent())return false;
   if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
   console.warn('همگام‌سازی افزایشی ناموفق بود؛ برای جلوگیری از فشار مجدد، درخواست‌های افزایشی تا پنج دقیقه متوقف شدند و اطلاعات محلی حفظ شد.',e);
   return false;
