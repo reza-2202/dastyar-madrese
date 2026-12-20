@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v87-20261220-explicit-login-handler';
+const CACHE = 'dastyar-shell-v86-20261220-login-diagnostic';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
