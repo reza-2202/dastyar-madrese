@@ -19192,7 +19192,7 @@ window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(local
 window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(CIRCUIT_KEY,String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
 window.__dastyarIsDeltaCircuitOpen();
 var snapshotLoaded=false,snapshotValid=false,deltaPromise=null,baselinePromise=null;
-var deltaRunGeneration=0;
+var deltaRunGeneration=0,managerRecoveryAttempted=false;
 window.__dastyarResetSnapshotLoadForTeacher=function(){
   snapshotLoaded=false;snapshotValid=false;deltaRunGeneration++;deltaPromise=null;
 };
@@ -19565,13 +19565,56 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   return {ok:true,local:true,offline:true};
  }
  var hasLocal=await loadLocalSnapshot();
+ var isManager=!!(user&&(user.role==='admin'||user.role==='manager'));
+ var circuitOpen=!!(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen());
  var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null&&cursorScopeMatches();
- if(!cursorPresent&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return {ok:false,local:hasLocal,baselineDeferred:true,circuitOpen:true};
+ async function recoverManagerBaseline(){
+  if(!isManager)return {ok:false,local:hasLocal,deltaDeferred:true,circuitOpen:true};
+  if(managerRecoveryAttempted)return {ok:hasLocal,local:hasLocal,recoveryAttempted:true,circuitOpen:true};
+  if(baselinePromise)return baselinePromise;
+  window.__dastyarDeltaBaselinePending=true;
+  baselinePromise=(async function(){
+   try{
+    // مدیر پس از شکست/توقف Delta باید بتواند داده‌های مدرسه را مستقیماً از سرور دوباره دریافت کند.
+    // originalReload مستقیماً فراخوانی می‌شود تا وارد همین wrapper و حلقه Delta نشویم.
+    var baseline=await originalReload.apply(window,[]);
+    var baselineOk=window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true;
+    if(!baselineOk){
+     if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
+     return {ok:false,local:hasLocal,baselineFailed:true,circuitOpen:true,baseline:baseline};
+    }
+    managerRecoveryAttempted=true;
+    setCursor(0);
+    try{localStorage.removeItem(CIRCUIT_KEY)}catch(e){}
+    window.__dastyarDeltaCircuitOpenUntil=0;
+    window.__dastyarDeltaBaselinePending=false;
+    if(typeof originalDocsRefresh==='function'){
+     try{await originalDocsRefresh()}catch(docError){console.warn('بازیابی فهرست اسناد مدیر به تعویق افتاد؛ سایر داده‌های اصلی تازه‌سازی شدند.',docError)}
+    }
+    var deltaOk=await syncDelta();
+    return {ok:true,local:false,baseline:true,delta:!!deltaOk,syncedAt:window.__dastyarLastDeltaSyncAt||0,baselineResult:baseline};
+   }catch(e){
+    if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
+    console.warn('بازیابی کامل اطلاعات پنل مدیر از سرور ناموفق بود؛ نسخه محلی و صف‌های آفلاین حفظ شدند.',e);
+    return {ok:false,local:hasLocal,baselineFailed:true,circuitOpen:true};
+   }finally{
+    baselinePromise=null;
+    window.__dastyarDeltaBaselinePending=false;
+   }
+  })();
+  return baselinePromise;
+ }
+ if(isManager&&managerRecoveryAttempted&&circuitOpen)return {ok:hasLocal,local:hasLocal,recoveryAttempted:true,circuitOpen:true};
+ if(!cursorPresent&&circuitOpen){
+  if(isManager)return recoverManagerBaseline();
+  return {ok:false,local:hasLocal,baselineDeferred:true,circuitOpen:true};
+ }
  if(cursorPresent&&hasLocal){
   var ok=await syncDelta();
   if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
+  if(isManager)return recoverManagerBaseline();
   if(user&&user.role==='teacher')window.__dastyarTeacherHydratedUser='';
-  // شکست Delta هرگز مجوز بازخوانی کامل همه جدول‌ها نیست؛ snapshot محلی معتبر می‌ماند.
+  // در نشست معلم، پس از شکست Delta فقط داده محلی همان معلم حفظ می‌شود.
   return {ok:false,local:true,deltaDeferred:true,circuitOpen:true};
  }
  if(hasLocal){
