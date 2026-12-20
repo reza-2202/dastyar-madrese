@@ -575,7 +575,7 @@
     return removed;
   }
 
-async function syncQueue(){if(!global.navigator.onLine||typeof user==='undefined'||!user)return;if(forceLocal){scheduleServerRecoveryRetry(serverRecoveryDelay);return;}if(syncRunning){syncRequested=true;return;}syncRunning=true;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
+async function syncQueue(){if(!global.navigator.onLine)return;if(forceLocal){scheduleServerRecoveryRetry(serverRecoveryDelay);return;}if(typeof user==='undefined'||!user)return;if(syncRunning){syncRequested=true;return;}syncRunning=true;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
       // موفقیت هر write واقعی وضعیت سرور را تأیید می‌کند؛ probe جداگانه لازم نیست.
       /* فقط فشرده‌سازی محلی صف در مسیر سریع انجام می‌شود. پاک‌سازی قبلی برای تک‌تک ردیف‌ها GET ترتیبی می‌زد و ارسال را بسیار کند می‌کرد؛ تکراری‌های POST هنگام ارسال با شناسهٔ اصلی و پاسخ 23505 ایمن مدیریت می‌شوند. */
       try{await compactQueue();}catch(e){console.warn('فشرده‌سازی صف انجام نشد؛ ادامه با حفظ صف:',e);}
@@ -3424,8 +3424,6 @@ async function doLogin(){
   try{
     loginButton=document.querySelector('#login-screen button[onclick="doLogin()"]');
     if(loginButton){loginButton.disabled=true;loginButton.setAttribute('aria-busy','true');loginButtonText=loginButton.textContent;loginButton.textContent='در حال ورود…';}
-    var status=document.getElementById('login-error');
-    if(status){status.textContent='در حال بررسی حساب و ورود…';status.classList.remove('hidden');status.style.background='#eff6ff';status.style.color='#1d4ed8';}
     await doLoginInternal();
   }catch(loginError){
     console.error('Teacher login failed safely:',loginError);
@@ -3434,8 +3432,6 @@ async function doLogin(){
   }finally{
     __dastyarLoginInFlight=false;
     if(loginButton){loginButton.disabled=false;loginButton.removeAttribute('aria-busy');loginButton.textContent=loginButtonText||'ورود';}
-    var status=document.getElementById('login-error');
-    if(status&&status.textContent==='در حال بررسی حساب و ورود…'){status.classList.add('hidden');status.textContent='';status.style.background='';status.style.color='';}
   }
 }
 async function doLoginInternal(){
