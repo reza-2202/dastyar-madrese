@@ -15,7 +15,7 @@ const delta = section('<script id="dastyar-persistent-delta-sync-20261205">', '<
 const tableMap = section('var TABLES={', '\nfunction readJson');
 assert(tableMap.includes("sa_documents:{key:'documents',pk:'id'}"), 'manager documents must be part of the persistent delta table map');
 
-const apply = section('async function applyDeltaPage(events){', '\nvar deltaUiTimer=null;');
+const apply = section('async function applyDeltaPage(events', '\nvar deltaUiTimer=null;');
 assert(apply.includes("var cfg=TABLES[table]"), 'delta apply must resolve document table metadata');
 assert(apply.includes("var ids=items.filter(function(x){return x.op!=='DELETE'}).map(function(x){return x.id})"), 'delta fetch must include only changed non-delete document IDs');
 assert(apply.includes('for(var off=0;off<ids.length;off+=100)'), 'document delta reads must remain batched');
@@ -43,7 +43,7 @@ assert(realtime.includes('await refreshDashboardDocumentCache();'), 'manager doc
 assert(realtime.includes("if(activePage&&activePage.id==='page-documents'&&typeof loadSchoolDocuments==='function')await loadSchoolDocuments();"), 'open manager document page must re-render after the local delta is applied');
 
 const sync = section('async function syncDelta(){', '\nwindow.__dastyarDeltaSyncNow=syncDelta;');
-assert(sync.includes('var applied=await applyDeltaPage(events)'), 'delta cursor may advance only after changed document rows are fetched and applied');
+assert(sync.includes('var applied=await applyDeltaPage(events,deltaSessionCurrent)'), 'delta cursor may advance only after changed document rows are fetched and applied under the active session');
 assert(sync.includes('cursor=maxSeq;setCursor(cursor);'), 'delta cursor must advance only after successful page application');
 assert(sync.includes('var response=await fetchAuthorizedDeltaPage(cursor)'), 'manager delta refresh must use the authorized incremental endpoint');
 
