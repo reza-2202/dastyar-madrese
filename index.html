@@ -19601,7 +19601,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   baselinePromise=(async function(){
    var baseline=null,baselineOk=false,lastDiagnostics=null,lastError=null;
    try{
-    // One bounded retry handles transient network failures without touching local queues.
+    // One bounded retry handles transient network failures without touching local pending writes.
     for(var attempt=1;attempt<=2;attempt++){
      try{
       window.__dastyarLastFullReloadServerSuccess=false;
@@ -19628,7 +19628,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     if(!baselineOk){
      managerRecoveryAttempted=false;
      if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
-     console.warn('Manager server baseline incomplete; local data and offline queues retained.',lastDiagnostics,lastError);
+     console.warn('Manager server baseline incomplete; local data and offline pending writes retained.',lastDiagnostics,lastError);
      try{if(typeof toast==='function')toast('دریافت اطلاعات تازه کامل نشد؛ اطلاعات قبلی و صف‌های آفلاین حفظ شدند. '+(lastError&&lastError.message||''));}catch(e){}
      return {ok:false,local:hasLocal,baselineFailed:true,circuitOpen:true,diagnostics:lastDiagnostics};
     }
@@ -19650,7 +19650,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     managerRecoveryAttempted=false;
     if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
     window.__dastyarLastManagerBaselineDiagnostics={error:String(e&&e.message||e),at:Date.now()};
-    console.warn('Manager baseline failed; local snapshot and offline queues retained.',e);
+    console.warn('Manager baseline failed; local snapshot and offline pending writes retained.',e);
     try{if(typeof toast==='function')toast('دریافت تازه از سرور ناموفق بود؛ اطلاعات قبلی و صف‌های آفلاین حفظ شدند.');}catch(e2){}
     return {ok:false,local:hasLocal,baselineFailed:true,circuitOpen:true};
    }finally{
