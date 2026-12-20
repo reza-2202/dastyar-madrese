@@ -3193,6 +3193,14 @@ async function reloadAll(){
     });
   }
   const results=[u,c,s,a,sc,co,ac,ev,di,fi,sg];
+  window.__dastyarLastFullReloadTableStatus=[
+    ['sa_users',u],['sa_classes',c],['sa_students',s],['sa_attendance',a],['sa_scores',sc],
+    ['sa_competencies',co],['sa_activities',ac],['sa_evaluations',ev],['sa_discipline',di],
+    ['sa_finance',fi],['sa_student_guidance',sg]
+  ].map(function(pair){
+    var r=pair[1],ok=!!(r&&!r.error&&Array.isArray(r.data));
+    return {table:pair[0],ok:ok,count:ok?r.data.length:null,error:!ok?String(r&&r.error&&r.error.message||'no valid server response').slice(0,180):''};
+  });
   window.__dastyarLastFullReloadServerSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error);
   window.__dastyarDeltaBaselineTablesSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error&&sc&&!sc.error&&co&&!co.error&&ac&&!ac.error&&ev&&!ev.error&&di&&!di.error&&fi&&!fi.error&&sg&&!sg.error);
   cache.parent_contacts=Array.isArray(previous.parent_contacts)?previous.parent_contacts:[];
@@ -19606,10 +19614,10 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
        ['attendance_remote',window.__dastyarAttendanceFetchWasRemote===true]
       ];
       baselineOk=checks.every(function(x){return x[1]});
-      lastDiagnostics={attempt:attempt,checks:checks,online:!!navigator.onLine,offline:!!window.isOffline,role:String(user&&user.role||''),at:Date.now()};
+      lastDiagnostics={attempt:attempt,checks:checks,tables:window.__dastyarLastFullReloadTableStatus||[],online:!!navigator.onLine,offline:!!window.isOffline,role:String(user&&user.role||''),at:Date.now()};
       window.__dastyarLastManagerBaselineDiagnostics=lastDiagnostics;
       if(baselineOk)break;
-      lastError=new Error('Baseline incomplete: '+checks.filter(function(x){return !x[1]}).map(function(x){return x[0]}).join(', '));
+      var failedTables=(window.__dastyarLastFullReloadTableStatus||[]).filter(function(x){return !x.ok;});lastError=new Error('Baseline incomplete: '+checks.filter(function(x){return !x[1]}).map(function(x){return x[0]}).join(', ')+(failedTables.length?' | tables: '+failedTables.map(function(x){return x.table+' ('+x.error+')'}).join('; '):''));
      }catch(attemptError){
       lastError=attemptError;
       lastDiagnostics={attempt:attempt,error:String(attemptError&&attemptError.message||attemptError),at:Date.now()};
