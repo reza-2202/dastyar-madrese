@@ -24,6 +24,6 @@ const recoveryStart=html.indexOf('async function recoverManagerBaseline(){');
 const recoveryEnd=html.indexOf('if(isManager&&managerRecoveryAttempted&&circuitOpen)',recoveryStart);
 const recovery=recoveryStart>=0&&recoveryEnd>recoveryStart?html.slice(recoveryStart,recoveryEnd):'';
 assert(recoveryStart>=0&&recoveryEnd>recoveryStart, 'manager recovery helper must be present and bounded');
-assert(!/queue|sync_queue|clear\\s*\\(/i.test(recovery), 'manager recovery must not clear offline write queues or stores');
+assert(!recovery.includes('queue')&&!recovery.includes('sync_queue')&&!recovery.includes('.clear('), 'manager recovery must not clear offline write queues or stores');
 
 console.log('User delta and manager baseline recovery checks passed (15 assertions).');
