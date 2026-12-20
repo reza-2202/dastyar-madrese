@@ -575,7 +575,7 @@
     return removed;
   }
 
-async function syncQueue(){if(!global.navigator.onLine)return;if(forceLocal){scheduleServerRecoveryRetry(serverRecoveryDelay);return;}if(syncRunning){syncRequested=true;return;}syncRunning=true;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
+async function syncQueue(){if(!global.navigator.onLine||typeof user==='undefined'||!user)return;if(forceLocal){scheduleServerRecoveryRetry(serverRecoveryDelay);return;}if(syncRunning){syncRequested=true;return;}syncRunning=true;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
       // موفقیت هر write واقعی وضعیت سرور را تأیید می‌کند؛ probe جداگانه لازم نیست.
       /* فقط فشرده‌سازی محلی صف در مسیر سریع انجام می‌شود. پاک‌سازی قبلی برای تک‌تک ردیف‌ها GET ترتیبی می‌زد و ارسال را بسیار کند می‌کرد؛ تکراری‌های POST هنگام ارسال با شناسهٔ اصلی و پاسخ 23505 ایمن مدیریت می‌شوند. */
       try{await compactQueue();}catch(e){console.warn('فشرده‌سازی صف انجام نشد؛ ادامه با حفظ صف:',e);}
@@ -2492,11 +2492,9 @@ async function init(){
         try{
           await withTimeout(seedIfEmpty(),20000,'seed timeout');
           /* ensureClass4BStudents disabled — no auto student injection */
-          try{
-            if(window.DastyarOffline&&window.DastyarOffline.compactQueue) await window.DastyarOffline.compactQueue();
-            /* حذف بررسی GET جداگانه برای تک‌تک ردیف‌های صف؛ syncOne با شناسه ثابت و پاسخ 23505 تکراری‌ها را بدون GET اضافی ایمن می‌کند. */
-            if(window.DastyarOffline&&window.DastyarOffline.sync) await withTimeout(window.DastyarOffline.sync(),45000,'sync');
-          }catch(sq){ console.warn(sq); }
+          // صف پس از ورود کاربر و تکمیل baseline همگام می‌شود؛
+          // از اجرای هم‌زمان sync/compact در صفحه ورود جلوگیری می‌کنیم.
+
         }catch(e){
           // خطای آماده‌سازی داده نباید اتصال موفق را به وضعیت آفلاین برگرداند.
           console.warn('آماده‌سازی پس‌زمینه ادامه‌دار است؛ اتصال سرور برقرار است.',e);
@@ -2528,7 +2526,7 @@ function globalStatus(offline){
   window.isOffline=!!offline;
   if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(!!offline);
   else { try{ /* forceLocal inside offline module */ }catch(e){} }
-  try{ if(!offline && window.DastyarOffline && window.DastyarOffline.sync) window.DastyarOffline.sync(); }catch(e){}
+  try{ if(!offline && typeof user!=='undefined' && user && window.DastyarOffline && window.DastyarOffline.sync) window.DastyarOffline.sync(); }catch(e){}
   try{ updateOfflineBadgeSafe(); }catch(e){}
 }
 async function restoreOfflineSnapshot(){
@@ -3418,7 +3416,29 @@ function saveRememberedLogin(role, username, password){
 function normalizeLoginName(value){
   return String(value||'').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').toLowerCase();
 }
+var __dastyarLoginInFlight=false;
 async function doLogin(){
+  if(__dastyarLoginInFlight)return;
+  __dastyarLoginInFlight=true;
+  var loginButton=null,loginButtonText='';
+  try{
+    loginButton=document.querySelector('#login-screen button[onclick="doLogin()"]');
+    if(loginButton){loginButton.disabled=true;loginButton.setAttribute('aria-busy','true');loginButtonText=loginButton.textContent;loginButton.textContent='در حال ورود…';}
+    var status=document.getElementById('login-error');
+    if(status){status.textContent='در حال بررسی حساب و ورود…';status.classList.remove('hidden');status.style.background='#eff6ff';status.style.color='#1d4ed8';}
+    await doLoginInternal();
+  }catch(loginError){
+    console.error('Teacher login failed safely:',loginError);
+    var errorBox=document.getElementById('login-error');
+    if(errorBox){errorBox.textContent='ورود کامل نشد. اتصال را بررسی کنید و دوباره تلاش کنید.';errorBox.classList.remove('hidden');errorBox.style.background='';errorBox.style.color='';}
+  }finally{
+    __dastyarLoginInFlight=false;
+    if(loginButton){loginButton.disabled=false;loginButton.removeAttribute('aria-busy');loginButton.textContent=loginButtonText||'ورود';}
+    var status=document.getElementById('login-error');
+    if(status&&status.textContent==='در حال بررسی حساب و ورود…'){status.classList.add('hidden');status.textContent='';status.style.background='';status.style.color='';}
+  }
+}
+async function doLoginInternal(){
   var loginEpoch=++__dastyarSessionEpoch;
   const err=document.getElementById('login-error');
   if(err){ err.classList.add('hidden'); err.textContent=''; }
@@ -3481,7 +3501,7 @@ async function doLogin(){
     if(loginEpoch!==__dastyarSessionEpoch)return;
   }
   if(networkFailed||!navigator.onLine){
-    try{ await restoreOfflineSnapshot(); }catch(e){}
+    try{ await withTimeout(restoreOfflineSnapshot(),12000,'offline-snapshot'); }catch(e){ console.warn('بازیابی نسخه محلی برای ورود زمان‌بر شد؛ تلاش ورود ادامه می‌یابد.',e); }
     if(loginEpoch!==__dastyarSessionEpoch)return;
   }
 
