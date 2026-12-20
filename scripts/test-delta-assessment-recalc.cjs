@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('index.html', 'utf8');
-const start = html.indexOf('async function refreshDeltaUi(result){');
+const start = html.indexOf('async function refreshDeltaUi(result,isCurrent){');
 const end = html.indexOf('async function fetchAuthorizedDeltaPage(after){', start);
 assert(start >= 0 && end > start, 'refreshDeltaUi boundaries were not found');
 const source = html.slice(start, end);
