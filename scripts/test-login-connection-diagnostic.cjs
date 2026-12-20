@@ -16,7 +16,7 @@ assert.match(diag, /probeState/, 'diagnostics must record the server probe state
 assert.match(diag, /lastErrorType/, 'diagnostics must record a safe error type');
 assert.doesNotMatch(reportFields, /username|password|studentName|teacherName|access_token|apikey|student_id|teacher_id/i, 'diagnostic report fields must not include credentials, names, or identifiers');
 assert.match(login, /loginClicks=\(Number\(diag\.loginClicks\)\|\|0\)\+1/, 'login handler must record each click');
-assert.match(login, /updateLoginConnStatus\\(/, 'login click must visibly change the status message');
+assert.match(login, /updateLoginConnStatus\(/, 'login click must visibly change the status message');
 assert.match(init, /connection-probe-start/, 'startup must mark probe start');
 assert.match(init, /connection-probe-success/, 'startup must mark probe success');
 assert.match(init, /connection-probe-failed/, 'startup must mark probe failure');
