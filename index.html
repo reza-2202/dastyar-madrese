@@ -19227,7 +19227,7 @@ async function refreshDeltaUi(result){
    try{if(typeof fillTeacherSelect==='function')fillTeacherSelect()}catch(e){}
   }
   try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache()}catch(e){}
-  try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))}catch(e){}
+  // persistLocalSchoolCache در همین مسیر snapshot کامل را ذخیره می‌کند؛ ذخیره‌سازی دوم حذف شد.
   try{if(typeof refreshDash==='function')refreshDash()}catch(e){}
   // اگر فعالیت آموزشی از دستگاه دیگری رسیده باشد، مشتقات ارزشیابی را از همان کش محلی بازسازی کن.
   // توابع مشتق‌ساز فقط ردیف‌های واقعاً تغییرکرده را upsert/delete می‌کنند؛ هیچ reloadAll یا خواندن کامل جدول انجام نمی‌شود.
@@ -19286,8 +19286,9 @@ async function syncDelta(){
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return false;
  if(deltaPromise)return deltaPromise;
  deltaPromise=(async function(){
-  var cursor=cursorValue(),total=0,anyChanged=false,allSpecial=Object.create(null),allTables=Object.create(null);
-  for(var page=0;page<40;page++){
+  var cursor=cursorValue(),total=0,anyChanged=false,morePages=false,allSpecial=Object.create(null),allTables=Object.create(null);
+  // محدودیت هر نوبت برای جلوگیری از قفل‌شدن رابط؛ ادامه فقط پس از آزادشدن رشته اجرا.
+  for(var page=0;page<2;page++){
    var response=await fetchAuthorizedDeltaPage(cursor);
    if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&response.error.message||'Incremental sync endpoint unavailable');
    var events=response.data;
@@ -19300,10 +19301,12 @@ async function syncDelta(){
    if(maxSeq<=cursor)throw new Error('Incremental sync cursor did not advance');
    cursor=maxSeq;setCursor(cursor);total+=events.length;
    if(events.length<500)break;
-   if(page===39)throw new Error('Incremental sync backlog exceeds safe page limit');
+   if(page===1)morePages=true;
   }
   var result={changed:anyChanged,special:allSpecial,tables:Object.keys(allTables),events:total,cursor:cursor};
   await refreshDeltaUi(result);
+  // اگر هنوز صفحه کامل دریافت شده، ادامه را با فاصله اجرا کن تا صفحه فرصت پاسخ‌گویی داشته باشد.
+  if(morePages)setTimeout(function(){if(window.user&&window.sb&&navigator.onLine&&!window.isOffline)syncDelta();},1800);
   try{localStorage.removeItem(CIRCUIT_KEY)}catch(e){}
   window.__dastyarDeltaCircuitOpenUntil=0;
   window.__dastyarDeltaSyncReady=true;
