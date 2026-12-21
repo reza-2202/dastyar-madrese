@@ -1047,7 +1047,7 @@ function printStudentList(kind='full'){
   const select=document.getElementById('sf-class');
   const classId=select?select.value:'';
   let list=myStudents();
-  if(classId) list=list.filter(s=>String(s.class_id)===String(classId));
+  if(classId) list=list.filter(s=>s&&s.class_id!=null&&String(s.class_id).trim()===String(classId).trim());
   list=sortStudentsByLastName(list);
   if(!list.length){toast('برای چاپ، در کلاس انتخاب‌شده دانش‌آموزی پیدا نشد');return;}
   const cls=cache.classes.find(c=>String(c.id)===String(classId));
@@ -2954,6 +2954,30 @@ function persistLocalSchoolCache(){
     }
   }catch(e){}
 }
+function mergeLocalStudentSnapshotRows(currentRows,localRows){
+  var byId=new Map();
+  (Array.isArray(currentRows)?currentRows:[]).forEach(function(row){
+    if(row&&row.id!=null)byId.set(String(row.id),row);
+  });
+  (Array.isArray(localRows)?localRows:[]).forEach(function(localRow){
+    if(!localRow||localRow.id==null)return;
+    var id=String(localRow.id),current=byId.get(id);
+    var pending=!!(localRow._offline||localRow._savedAt||localRow._local_import||localRow.local_only_import);
+    if(current){
+      if(pending){
+        var merged=Object.assign({},current,localRow);
+        // Server class assignment is authoritative whenever the student exists in the current baseline.
+        if(Object.prototype.hasOwnProperty.call(current,'class_id'))merged.class_id=current.class_id;
+        byId.set(id,merged);
+      }
+    }else if(pending){
+      // Only genuinely pending local students may be restored when absent from the server.
+      byId.set(id,localRow);
+    }
+  });
+  return Array.from(byId.values());
+}
+
 function mergeLocalSchoolCacheIntoMemory(){
   try{
     var tables=['attendance','scores','competencies','activities','evaluations','discipline','finance','documents','students','parent_contacts'];
@@ -2962,6 +2986,10 @@ function mergeLocalSchoolCacheIntoMemory(){
     tables.forEach(function(name){
       var map={};
       (cache[name]||[]).forEach(function(r){ if(r&&r.id!=null) map[String(r.id)]=r; });
+      if(name==='students'&&snap&&Array.isArray(snap.students)){
+        cache.students=mergeLocalStudentSnapshotRows(cache.students,snap.students);
+        return;
+      }
       if(snap&&Array.isArray(snap[name])){
         snap[name].forEach(function(r){
           if(!r||r.id==null) return;
@@ -5308,7 +5336,7 @@ function renderStudents(){
   const searchInput=document.getElementById('sf-admin-search');
   const searchTerm=canSearchStudents&&searchInput?normalizeStudentAdminSearch(searchInput.value):'';
   let list=myStudents();
-  if(cf) list=list.filter(s=>String(s.class_id)===String(cf));
+  if(cf) list=list.filter(s=>s&&s.class_id!=null&&String(s.class_id).trim()===String(cf).trim());
   if(searchTerm){
     const classByIdForSearch=new Map((cache.classes||[]).map(function(c){return [String(c.id),c];}));
     list=list.filter(function(student){
@@ -12649,7 +12677,7 @@ var downloadFileSequence=0;
   };
   window.downloadStudentRosterWord=function(kind){
     var select=document.getElementById('sf-class'),classId=select?select.value:'',list=typeof myStudents==='function'?myStudents():[];
-    if(classId)list=list.filter(function(st){return String(st.class_id)===String(classId);});
+    if(classId)list=list.filter(function(st){return st&&st.class_id!=null&&String(st.class_id).trim()===String(classId).trim();});
     if(typeof sortStudentsByLastName==='function')list=sortStudentsByLastName(list);
     if(!list.length){if(typeof toast==='function')toast('برای کلاس انتخاب‌شده دانش‌آموزی پیدا نشد');return;}
     var cls=(typeof cache!=='undefined'&&cache.classes||[]).find(function(c){return String(c.id)===String(classId);});
