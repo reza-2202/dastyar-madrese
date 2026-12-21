@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v80-20261221-online-queue-timeout';
+const CACHE = 'dastyar-shell-v81-20261221-snapshot-recovery';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
