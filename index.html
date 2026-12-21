@@ -2932,6 +2932,13 @@ async function fetchAllAttendanceRows(classIds){
 
 function teacherScopedSnapshotKey(target){
   target=target||user||{};
+  var identity=String(target.id||target.username||'unknown').trim().toLowerCase();
+  // Keep the complete identity (including Persian letters); stripping non-ASCII
+  // characters caused distinct teachers such as c2الف and c2ب to share one key.
+  return 'dastyar_teacher_snapshot_v2_'+encodeURIComponent(identity);
+}
+function legacyTeacherScopedSnapshotKey(target){
+  target=target||user||{};
   var identity=String(target.id||target.username||'unknown').toLowerCase().replace(/[^a-z0-9_-]/g,'_');
   return 'dastyar_teacher_snapshot_v1_'+identity;
 }
@@ -2949,10 +2956,21 @@ function saveTeacherScopedSnapshot(snapshot){
 }
 function restoreTeacherScopedSnapshot(target){
   target=target||user||{};
-  var snap=null;
-  try{snap=JSON.parse(localStorage.getItem(teacherScopedSnapshotKey(target))||'null');}catch(e){}
   var owner=String(target.id||target.username||'');
+  var key=teacherScopedSnapshotKey(target),snap=null;
+  try{snap=JSON.parse(localStorage.getItem(key)||'null');}catch(e){}
   var valid=!!(snap&&String(snap.teacherOwner||'')===owner&&Array.isArray(snap.classes)&&Array.isArray(snap.students));
+  // Migrate a legacy snapshot only when its embedded owner exactly matches this
+  // account. Never delete or claim a colliding snapshot belonging to another teacher.
+  if(!valid){
+    var legacy=null;
+    try{legacy=JSON.parse(localStorage.getItem(legacyTeacherScopedSnapshotKey(target))||'null');}catch(e){}
+    var legacyValid=!!(legacy&&String(legacy.teacherOwner||'')===owner&&Array.isArray(legacy.classes)&&Array.isArray(legacy.students));
+    if(legacyValid){
+      snap=legacy;valid=true;
+      try{localStorage.setItem(key,JSON.stringify(legacy));}catch(e){}
+    }
+  }
   ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){
     cache[k]=valid&&Array.isArray(snap[k])?snap[k].slice():[];
   });
