@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v86-20261221-teacher-session-cache-isolation';
+const CACHE = 'dastyar-shell-v87-20261221-class-roster-fix';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
@@ -117,12 +117,12 @@ self.addEventListener('fetch', function (event) {
       var isParentPortal = requestUrl.pathname === BASE + 'parents.html';
       var pageKey = isAppShell ? BASE + 'index.html' : event.request;
 
-      // The app shell is cache-first for low-egress, instant startup. A new
-      // versioned cache is populated during install when the worker updates.
-      // Only the parent portal is network-first so parent-link fixes appear promptly;
-      // both pages retain their last successful cached copy for offline use.
-      if (isParentPortal) {
+      // The app shell and parent portal are network-first while online so deployed fixes
+      // reach devices that were previously pinned to an older cached shell. Both retain
+      // their last successful cached copy as an offline fallback.
+      if (isAppShell || isParentPortal) {
         try {
+          // Fetch the app shell from the network when online so every device receives the latest fix.
           var freshPage = await fetch(event.request, { cache: 'no-store' });
           if (freshPage && freshPage.ok) {
             await cacheSuccessfulResponse(cache, pageKey, freshPage);
