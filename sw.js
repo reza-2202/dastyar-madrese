@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v83-20261221-history-id-normalization';
+const CACHE = 'dastyar-shell-v84-20261221-delta-timeout-snapshot-freshness';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',

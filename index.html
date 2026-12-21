@@ -19133,18 +19133,31 @@ var TABLES={
 function readJson(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
 async function loadLocalSnapshot(){
  if(snapshotLoaded)return snapshotValid;
- var snap=null,local=readJson('dastyar_school_snapshot_v1');
- try{if(window.DastyarOffline&&typeof DastyarOffline.loadSnapshot==='function')snap=await DastyarOffline.loadSnapshot()}catch(e){}
- if(!snap||typeof snap!=='object'||!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))snap=local;
- if(!snap||typeof snap!=='object')return false;
- if(!Array.isArray(snap.users)||!Array.isArray(snap.classes)||!Array.isArray(snap.students)||!Array.isArray(snap.attendance))return false;
+ var local=readJson('dastyar_school_snapshot_v1'),idbRecord=null,idbSnap=null;
+ try{
+  if(window.DastyarOffline&&typeof DastyarOffline.loadSnapshotRecord==='function'){
+   idbRecord=await withTimeout(DastyarOffline.loadSnapshotRecord(),4500,'مهلت خواندن نسخه محلی IndexedDB تمام شد');
+   idbSnap=idbRecord&&idbRecord.value&&typeof idbRecord.value==='object'?idbRecord.value:null;
+  }else if(window.DastyarOffline&&typeof DastyarOffline.loadSnapshot==='function'){
+   idbSnap=await withTimeout(DastyarOffline.loadSnapshot(),4500,'مهلت خواندن نسخه محلی IndexedDB تمام شد');
+   if(idbSnap)idbRecord={value:idbSnap,updatedAt:Number(idbSnap.savedAt)||0};
+  }
+ }catch(e){console.warn('خواندن snapshot از IndexedDB ناموفق بود؛ نسخه localStorage بررسی می‌شود.',e);}
+ function validSnapshot(x){return !!(x&&typeof x==='object'&&Array.isArray(x.users)&&Array.isArray(x.classes)&&Array.isArray(x.students)&&Array.isArray(x.attendance));}
+ var idbValid=validSnapshot(idbSnap),localValid=validSnapshot(local);
+ if(!idbValid&&!localValid)return false;
+ var localAt=Number(local&&local.savedAt)||0;
+ var idbAt=Number(idbRecord&&idbRecord.updatedAt)||Number(idbSnap&&idbSnap.savedAt)||0;
+ var snap=idbValid&&(!localValid||idbAt>=localAt)?idbSnap:local;
+ var fallback=snap===idbSnap?local:idbSnap;
  window.__dastyarLocalSnapshotHasDocuments=Array.isArray(snap.documents);
  ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','parent_contacts','student_guidance'].forEach(function(k){
   if(Array.isArray(snap[k]))cache[k]=snap[k].slice();
+  else if(Array.isArray(fallback&&fallback[k]))cache[k]=fallback[k].slice();
   else if(!Array.isArray(cache[k]))cache[k]=[];
  });
- if(local&&Array.isArray(local.student_guidance)&&!Array.isArray(snap.student_guidance))cache.student_guidance=local.student_guidance.slice();
  if(snap.customStudentSpecs&&typeof snap.customStudentSpecs==='object')cache.customStudentSpecs=snap.customStudentSpecs;
+ else if(fallback&&fallback.customStudentSpecs&&typeof fallback.customStudentSpecs==='object')cache.customStudentSpecs=fallback.customStudentSpecs;
  try{if(typeof mergeLocalSchoolCacheIntoMemory==='function')mergeLocalSchoolCacheIntoMemory()}catch(e){}
  try{if(typeof applyQaTombstones==='function')cache.activities=applyQaTombstones(cache.activities||[])}catch(e){}
  snapshotLoaded=true;snapshotValid=true;
@@ -19211,7 +19224,7 @@ async function applyDeltaPage(events){
   var found=[];
   for(var off=0;off<ids.length;off+=100){
    var batch=ids.slice(off,off+100);
-   var result=await sb.from(table).select('*').in(cfg.pk,batch);
+   var result=await withTimeout(sb.from(table).select('*').in(cfg.pk,batch),12000,'مهلت دریافت تغییرات جدول '+table+' تمام شد');
    if(!result||result.error||!Array.isArray(result.data))throw new Error('Delta fetch failed for '+table+': '+(result&&result.error&&result.error.message||'invalid response'));
    found=found.concat(result.data);
   }
@@ -19300,14 +19313,14 @@ async function refreshDeltaUi(result){
  if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{var changedPhotoIds=Array.isArray(s.sa_student_photo_paths)?Array.from(new Set(s.sa_student_photo_paths.map(String))):[];if(changedPhotoIds.length){for(var photoOffset=0;photoOffset<changedPhotoIds.length;photoOffset+=500)await refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500));}else await refreshStudentPhotosFromServer(false,true);}catch(e){}}
 }
 async function fetchAuthorizedDeltaPage(after){
- var token=await ensureStudentPhotoSession();
+ var token=await withTimeout(ensureStudentPhotoSession(),10000,'مهلت دریافت نشست همگام‌سازی تمام شد');
  if(!token)throw new Error('دریافت نشست امن برای همگام‌سازی ممکن نشد');
- var response=await sb.rpc('get_sa_sync_changes',{p_token:token,p_after:after,p_limit:500});
+ var response=await withTimeout(sb.rpc('get_sa_sync_changes',{p_token:token,p_after:after,p_limit:500}),12000,'مهلت دریافت تغییرات افزایشی سرور تمام شد');
  if(response&&response.error&&((response.error.code==='28000')||/SYNC_AUTH_(REQUIRED|INVALID_OR_EXPIRED)/.test(String(response.error.message||'')))){
   studentPhotoSessionToken='';
-  token=await ensureStudentPhotoSession();
+  token=await withTimeout(ensureStudentPhotoSession(),10000,'مهلت تمدید نشست همگام‌سازی تمام شد');
   if(!token)throw new Error('تمدید نشست امن همگام‌سازی ناموفق بود');
-  response=await sb.rpc('get_sa_sync_changes',{p_token:token,p_after:after,p_limit:500});
+  response=await withTimeout(sb.rpc('get_sa_sync_changes',{p_token:token,p_after:after,p_limit:500}),12000,'مهلت دریافت دوباره تغییرات افزایشی سرور تمام شد');
  }
  return response;
 }
