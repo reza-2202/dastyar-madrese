@@ -3682,6 +3682,8 @@ async function doLogin(){
         window.__dastyarLoginBaselineWait=true;
         try{await reloadAll();}finally{window.__dastyarLoginBaselineWait=false;}
         if(!sessionStillCurrent())return;
+        // Paint the newly loaded role-scoped baseline immediately; secondary reconciliation continues below.
+        try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
         try{ if(typeof mergeLocalSchoolCacheIntoMemory==='function') mergeLocalSchoolCacheIntoMemory(); }catch(e){}
         try{ if(navigator.onLine&&typeof flushPendingAttendanceToServer==='function') await flushPendingAttendanceToServer(); }catch(e){}
         if(!sessionStillCurrent())return;
@@ -19722,6 +19724,9 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     try{localStorage.removeItem(deltaCircuitStorageKey())}catch(e){}
     window.__dastyarDeltaCircuitOpenUntil=0;
     window.__dastyarDeltaBaselinePending=false;
+    // The full manager baseline is now authoritative. Refresh the visible dashboard before optional document/delta follow-ups.
+    try{if(typeof fillSelects==='function')fillSelects();}catch(e){}
+    try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     if(typeof originalDocsRefresh==='function'){
      try{await originalDocsRefresh()}catch(docError){console.warn('Manager document baseline refreshed; document details will retry later.',docError)}
     }
