@@ -51,6 +51,6 @@ const reload = section("if(typeof originalReload==='function')window.reloadAll=a
 assert(reload.includes('if(cursorPresent&&hasLocal){'), 'manager with a valid snapshot and cursor must take the delta path');
 assert(reload.includes('var ok=await syncDelta();'), 'manager reconnect must fetch only changes after the saved cursor');
 assert(reload.includes('if(typeof originalDocsRefresh===\'function\')await originalDocsRefresh();'), 'full document hydration must remain only in the initial baseline branches');
-assert(reload.includes('setCursor(0);'), 'initial baseline must initialize the delta cursor only after the baseline tables succeed');
+assert(reload.includes('setCursor(baselineStartCursor);'), 'initial baseline must initialize the delta cursor to the pre-baseline pulse only after the baseline tables succeed');
 
 console.log('Manager document delta-first egress regression checks passed (23 assertions).');
