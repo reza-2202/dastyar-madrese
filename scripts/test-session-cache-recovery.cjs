@@ -8,7 +8,7 @@ has("function saveTeacherScopedSnapshot(snapshot)","per-teacher snapshot writer 
 has("function restoreTeacherScopedSnapshot(target)","per-teacher snapshot restore is missing");
 has("if(String(key)==='dastyar_school_snapshot_v1'&&window.user&&window.user.role==='teacher')","teacher writes to the canonical localStorage snapshot are not isolated");
 has("if(window.user&&window.user.role==='teacher'){\n          saveTeacherScopedSnapshot(snapshot);","teacher IndexedDB snapshot writes are not isolated");
-has("if(user&&user.role==='teacher'){saveTeacherScopedSnapshot(cache);return;}","teacher persistence still overwrites the school snapshot");
+has("if(typeof user!=='undefined'&&user&&user.role==='teacher'){saveTeacherScopedSnapshot(cache);return;}","teacher persistence still overwrites the school snapshot");
 has("if(!(typeof user!=='undefined'&&user&&user.role==='teacher'))try{localStorage.setItem('dastyar_school_snapshot_v1'","attendance flush still overwrites the school snapshot for teachers");
 has("restoreTeacherScopedSnapshot(user);","teacher baseline failure can retain a previous teacher's view");
 has("const prev=previous[name]||[];","per-table fallback no longer uses the active session's own snapshot");
