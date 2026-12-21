@@ -19351,6 +19351,15 @@ var originalTodayAttendance=window.refreshTodayAttendanceFromServer;
 var originalActiveRefresh=window.refreshDastyarActiveSection;
 var originalReconnect=window.refreshDastyarAfterReconnect;
 var originalReload=window.reloadAll;
+// گرفتن شمارهٔ تغییرات سرور پیش از baseline؛ رویدادهای قدیمی از قبل در snapshot کامل هستند.
+async function readDastyarBaselineStartCursor(){
+ try{
+  var pulse=await withTimeout(sb.from('sa_sync_pulse').select('seq').eq('id',1).maybeSingle(),8000,'sync-pulse');
+  var seq=pulse&&!pulse.error&&pulse.data?Number(pulse.data.seq):NaN;
+  if(Number.isSafeInteger(seq)&&seq>=0)return seq;
+ }catch(e){console.warn('خواندن نشانگر آغاز همگام‌سازی ناموفق بود؛ مسیر سازگار قبلی حفظ می‌شود.',e);}
+ return 0;
+}
 if(typeof originalEnsureStudents==='function')window.ensureStudentsFromServer=async function(){
  if(window.__dastyarDeltaBaselinePending||window.__dastyarDeltaSyncReady||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()))return (cache.students||[]).length;
  return originalEnsureStudents.apply(this,arguments);
@@ -19428,9 +19437,10 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
    window.__dastyarDeltaBaselinePending=true;
    baselinePromise=(async function(){
     try{
+     var baselineStartCursor=await readDastyarBaselineStartCursor();
      var baseline=await originalReload.apply(window,arguments);
      if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
-      setCursor(0);
+      setCursor(baselineStartCursor);
       if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
       window.__dastyarDeltaBaselinePending=false;
       await syncDelta();
@@ -19452,9 +19462,10 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   if(window.__dastyarLoginBaselineWait&&baselinePromise)return await baselinePromise;
   return {ok:true,local:true,baselinePending:true};
  }
+ var fullStartCursor=await readDastyarBaselineStartCursor();
  var full=await originalReload.apply(this,arguments);
  if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
-  setCursor(0);
+  setCursor(fullStartCursor);
   if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
   window.__dastyarDeltaBaselinePending=false;
   await syncDelta();
