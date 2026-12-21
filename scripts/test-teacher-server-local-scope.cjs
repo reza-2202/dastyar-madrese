@@ -1,0 +1,20 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const html = fs.readFileSync('index.html', 'utf8');
+const start = html.indexOf('async function ensureStudentsFromServer(){');
+const end = html.indexOf('function studentMatchKey(', start);
+assert(start >= 0 && end > start, 'ensureStudentsFromServer must exist');
+const fn = html.slice(start, end);
+assert(fn.includes("var teacherScope=!!(user&&user.role==='teacher')"), 'teacher scope must be detected');
+assert(fn.includes("query=query.in('class_id',classIds)"), 'teacher student fetch must be restricted by class_id');
+assert(fn.includes("if(!classIds.length)"), 'missing teacher class assignment must be handled');
+assert(fn.includes('never fall back to the unscoped school-wide student query'), 'teacher query must fail closed without a class');
+assert(fn.includes("else query=query.limit(2000)"), 'school-wide query must remain available to non-teachers');
+const reloadStart = html.indexOf('async function reloadAll(){');
+const reloadEnd = html.indexOf('\nfunction setRole(', reloadStart);
+assert(reloadStart >= 0 && reloadEnd > reloadStart, 'reloadAll must exist');
+const reload = html.slice(reloadStart, reloadEnd);
+assert(reload.includes('if(teacherScope)restoreTeacherScopedSnapshot(user);\n    else await restoreOfflineSnapshot();'),
+  'teacher fallback must restore only the teacher-owned snapshot');
+console.log('Teacher server query and local snapshot scope tests passed.');
