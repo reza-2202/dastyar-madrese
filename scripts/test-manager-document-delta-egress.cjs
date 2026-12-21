@@ -43,7 +43,7 @@ assert(realtime.includes('await refreshDashboardDocumentCache();'), 'manager doc
 assert(realtime.includes("if(activePage&&activePage.id==='page-documents'&&typeof loadSchoolDocuments==='function')await loadSchoolDocuments();"), 'open manager document page must re-render after the local delta is applied');
 
 const sync = section('async function syncDelta(){', '\nwindow.__dastyarDeltaSyncNow=syncDelta;');
-assert(sync.includes('var applied=await applyDeltaPage(events)'), 'delta cursor may advance only after changed document rows are fetched and applied');
+assert(sync.includes('var applied=await applyDeltaPage(events,sessionCurrent)'), 'delta page must be applied only while the initiating session remains current');
 assert(sync.includes('cursor=maxSeq;setCursor(cursor);'), 'delta cursor must advance only after successful page application');
 assert(sync.includes('var response=await fetchAuthorizedDeltaPage(cursor)'), 'manager delta refresh must use the authorized incremental endpoint');
 
