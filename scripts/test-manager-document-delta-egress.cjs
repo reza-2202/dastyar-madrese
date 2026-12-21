@@ -15,7 +15,7 @@ const delta = section('<script id="dastyar-persistent-delta-sync-20261205">', '<
 const tableMap = section('var TABLES={', '\nfunction readJson');
 assert(tableMap.includes("sa_documents:{key:'documents',pk:'id'}"), 'manager documents must be part of the persistent delta table map');
 
-const apply = section('async function applyDeltaPage(events){', '\nvar deltaUiTimer=null;');
+const apply = section('async function applyDeltaPage(events,isCurrent){', '\nvar deltaUiTimer=null;');
 assert(apply.includes("var cfg=TABLES[table]"), 'delta apply must resolve document table metadata');
 assert(apply.includes("var ids=items.filter(function(x){return x.op!=='DELETE'}).map(function(x){return x.id})"), 'delta fetch must include only changed non-delete document IDs');
 assert(apply.includes('for(var off=0;off<ids.length;off+=100)'), 'document delta reads must remain batched');
