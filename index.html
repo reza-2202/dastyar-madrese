@@ -3676,6 +3676,12 @@ async function doLogin(){
     (async function(){
       var backgroundUserId=String(u.id||u.username||'');
       function sessionStillCurrent(){return isDastyarSessionCurrent(loginEpoch,backgroundUserId);}
+      // صف پایدار عملیات آفلاین را بلافاصله پس از احراز نشست آغاز کن؛ آن را پشت baseline، ارزشیابی و عکس‌ها معطل نکن.
+      try{
+        if(navigator.onLine&&window.DastyarOffline&&typeof window.DastyarOffline.sync==='function'){
+          Promise.resolve(window.DastyarOffline.sync()).catch(function(queueSyncError){console.warn('ارسال اولیه صف آفلاین ناموفق بود؛ موارد در صف محفوظ می‌مانند.',queueSyncError);});
+        }
+      }catch(queueSyncStartError){console.warn('شروع ارسال صف آفلاین ناموفق بود؛ موارد در صف محفوظ می‌مانند.',queueSyncStartError);}
       try{
         // در حالت Local-first، reloadAll ممکن است baseline را در پس‌زمینه آغاز کند.
         // این پرچم باعث می‌شود ادامهٔ کارهای ورود تا پایان واقعی baseline منتظر بماند.
