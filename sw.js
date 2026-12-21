@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v81-20261221-snapshot-recovery';
+const CACHE = 'dastyar-shell-v82-20261221-dashboard-restore-refresh';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
