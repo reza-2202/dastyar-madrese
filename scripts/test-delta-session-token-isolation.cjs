@@ -22,6 +22,7 @@ assert(sync.includes('if(!sessionCurrent())return false;\n   var response=await 
 assert(sync.includes('var applied=await applyDeltaPage(events,sessionCurrent);'), 'rows must be staged/applied under the initiating session guard');
 assert(sync.includes('if(!sessionCurrent())return false;\n   cursor=maxSeq;setCursor(cursor);'), 'a stale session must not advance the shared cursor');
 assert(sync.includes('await refreshDeltaUi(result,sessionCurrent);'), 'UI refresh must be bound to the initiating session');
+assert(html.includes('if(!isCurrent||isCurrent())refreshDeltaUi(result,isCurrent)'), 'deferred UI refresh must retain the original session guard');
 assert(sync.includes("if(!sessionCurrent()||String(e&&e.message||e)==='__DASTYAR_STALE_SESSION__')return false;"), 'stale-session responses must not open the delta circuit');
 
 console.log('Session-bound delta synchronization regression checks passed (17 assertions).');
