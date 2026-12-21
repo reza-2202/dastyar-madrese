@@ -13,7 +13,7 @@ assert(loader.includes('Date.now()-Number(baselineMeta.fetchedAt||0)<300000'), '
 assert(loader.includes('baselineMeta.accepted===true'), 'An incomplete or timed-out baseline must never be reused.');
 assert(loader.includes('window.__dastyarAttendanceFetchWasRemote=true;'), 'An accepted cached server baseline must satisfy the baseline readiness check.');
 assert(loader.includes('if(response.status===416){'), 'A PostgREST out-of-range page must be treated as normal end-of-data only when Content-Range confirms it.');
-assert(loader.includes('Number(offset)>=Number(rangeMatch[1])'), 'Only a range starting beyond the reported total may be accepted as an empty page.');
+assert(loader.includes("contentRange.indexOf('*/')===0?Number(contentRange.slice(2)):NaN") && loader.includes('Number(offset)>=rangeTotal'), 'Only a range starting beyond the reported total may be accepted as an empty page.');
 assert(loader.includes('const firstPage=await fetchAttendancePage(offset);'), 'Small classes must finish after the first short page without requesting empty ranges.');
 assert(loader.includes('Promise.all([1,2].map(function(i){return fetchAttendancePage(offset+i*pageSize);}))'), 'Remaining attendance pages should stay bounded and parallel.');
 assert(loader.includes('activeControllers.forEach(function(controller){try{controller.abort();}catch(e){}})'), 'A failed page batch must cancel its remaining requests.');
