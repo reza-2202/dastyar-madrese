@@ -19594,6 +19594,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      else if(pageId==='parentmeet'&&typeof fillParentClasses==='function')fillParentClasses();
      else if(pageId==='parentcontact'&&typeof initParentContactPage==='function')await initParentContactPage();
     }catch(refreshError){if(managerSessionCurrent())console.warn('Manager view refresh after baseline was deferred.',refreshError)}
+    if(!managerSessionCurrent())return {ok:false,staleSession:true};
     window.__dastyarLastManagerBaselineDiagnostics={ok:true,managerBaselineStartCursor:managerBaselineStartCursor,deltaOk:!!deltaOk,at:Date.now()};
     try{if(typeof toast==='function')toast('اطلاعات کامل مدرسه از سرور دریافت شد؛ همگام‌سازی تغییرات اخیر '+(deltaOk?'هم انجام شد.':'در نوبت بعد ادامه می‌یابد.'));}catch(e){}
     return {ok:true,local:false,baseline:true,delta:!!deltaOk,baselineResult:baseline};
