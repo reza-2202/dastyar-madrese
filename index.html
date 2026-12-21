@@ -2619,6 +2619,14 @@ async function restoreOfflineSnapshot(){
     if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
     try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(_){}
   }catch(e){console.warn('نسخه محلی اطلاعات در دسترس نیست.',e);}
+  // اگر ورود کاربر پیش از پایان بازیابی محلی انجام شده باشد، داشبورد را پس از آماده‌شدن cache دوباره محاسبه کن.
+  try{
+    var restoredDashboard=document.getElementById('page-dashboard');
+    if(user&&restoredDashboard&&restoredDashboard.classList.contains('on')&&typeof refreshDash==='function'){
+      if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){try{if(user&&restoredDashboard.classList.contains('on'))refreshDash();}catch(refreshError){console.warn('به‌روزرسانی داشبورد پس از بازیابی محلی ناموفق بود.',refreshError);}});
+      else refreshDash();
+    }
+  }catch(dashboardRestoreError){console.warn('به‌روزرسانی داشبورد پس از بازیابی محلی انجام نشد.',dashboardRestoreError);}
 }
 
 async function seedIfEmpty(){
