@@ -2933,7 +2933,7 @@ function installTeacherSnapshotIsolation(){
 
 function persistLocalSchoolCache(){
   // Keep teacher data in a per-user snapshot; never overwrite the canonical school snapshot.
-  if(user&&user.role==='teacher'){saveTeacherScopedSnapshot(cache);return;}
+  if(typeof user!=='undefined'&&user&&user.role==='teacher'){saveTeacherScopedSnapshot(cache);return;}
   try{
     var payload={
       users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
