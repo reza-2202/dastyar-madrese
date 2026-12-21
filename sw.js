@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v87-20261221-class-roster-fix';
+const CACHE = 'dastyar-shell-v88-20261221-attendance-baseline-cache';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
