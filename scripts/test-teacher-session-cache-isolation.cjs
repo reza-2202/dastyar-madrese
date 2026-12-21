@@ -34,6 +34,10 @@ function makeContext() {
     teacherAssignedClassIds(target) { return target.class_id ? [target.class_id] : []; },
     teacherScopedSnapshotKey(target) { return 'teacher-snapshot-' + target.id; },
     mergeLocalStudentSnapshotRows(current, snapshot) { return (current || []).concat(snapshot || []); },
+    restoreTeacherScopedSnapshot() {
+      for (const key of ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts']) this.cache[key] = [];
+      return false;
+    },
     applyLocalImportTombstones() {},
   };
   context.window = context;
@@ -83,12 +87,41 @@ function makeContext() {
   assert.equal(context.cache.classes.length, 0);
 }
 
+{
+  const { context, teacher } = makeContext();
+  const fallback = {
+    classes: [{ id: 'c2الف' }, { id: 'c2ب' }],
+    students: [
+      { id: 'old-student', class_id: 'c2الف' },
+      { id: 'student-b', class_id: 'c2ب' }
+    ],
+    attendance: [
+      { id: 'old-attendance', class_id: 'c2الف', student_id: 'old-student' },
+      { id: 'attendance-b', class_id: 'c2ب', student_id: 'student-b' }
+    ],
+    scores: [{ id: 'old-score', student_id: 'old-student' }, { id: 'score-b', student_id: 'student-b' }],
+    competencies: [], activities: [], evaluations: [], discipline: [], finance: [],
+    student_guidance: [], documents: [], parent_contacts: []
+  };
+  assert.equal(context.restoreTeacherSessionSnapshot(teacher, fallback), true,
+    'missing per-teacher snapshot must preserve a verified local baseline');
+  assert.deepEqual(Array.from(context.cache.classes, x => x.id), ['c2ب']);
+  assert.deepEqual(Array.from(context.cache.students, x => x.id), ['student-b']);
+  assert.deepEqual(Array.from(context.cache.attendance, x => x.id), ['attendance-b']);
+  assert.deepEqual(Array.from(context.cache.scores, x => x.id), ['score-b']);
+  assert.deepEqual(Array.from(context.cache.users, x => x.id), ['u_c2ب']);
+  assert.equal(context.window.__dastyarTeacherUsingScopedFallback, true);
+}
+
 const loginStart = html.indexOf('async function doLogin(){');
 const loginEnd = html.indexOf('\nfunction renderTeacherAdminList()', loginStart);
 const login = html.slice(loginStart, loginEnd);
 assert(login.includes('clearSessionViewCache();\n      cache.documents=[];cache.parent_contacts=[];\n      restoreTeacherScopedSnapshot(user);'),
   'Teacher login must clear the previous role view before restoring its own snapshot.');
-assert(login.includes('enforceTeacherSessionCacheScope(user);'),
-  'Teacher login must enforce its assigned class scope.');
+assert(login.includes('var teacherFallback=captureTeacherSessionFallback();') &&
+  login.includes('restoreTeacherSessionSnapshot(user,teacherFallback);'),
+  'Teacher login must preserve and strictly scope the already-loaded offline baseline when its own snapshot is missing.');
+assert(source.includes('function restoreTeacherSessionSnapshot(target,fallback){'),
+  'Teacher session restore must support a class-scoped local fallback.');
 
 console.log('Teacher session cache isolation tests passed.');
