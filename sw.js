@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v94-20261222-teacher-data-scope';
+const CACHE = 'dastyar-shell-v95-20261222-single-class-id-scope';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
