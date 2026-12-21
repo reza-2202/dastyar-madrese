@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "sw.js"
+      - "scripts/test-class-roster-snapshot-isolation.cjs"
       - "parents.html"
       - "scripts/test-parent-file-mode.cjs"
       - "scripts/test-academic-year-rollover-policy.cjs"
@@ -35,6 +37,8 @@ on:
       - main
     paths:
       - "index.html"
+      - "sw.js"
+      - "scripts/test-class-roster-snapshot-isolation.cjs"
       - ".github/workflows/validate-index-syntax.yml"
 
 permissions:
@@ -131,6 +135,8 @@ jobs:
         run: node scripts/test-delta-session-token-isolation.cjs
       - name: Test teacher and manager snapshot isolation
         run: node scripts/test-session-cache-recovery.cjs
+      - name: Test class roster snapshot isolation
+        run: node scripts/test-class-roster-snapshot-isolation.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest
