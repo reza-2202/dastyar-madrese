@@ -3742,6 +3742,7 @@ function applyAdminInvitationAccess(){
 function doLogout(){
   // بی‌اعتبارسازی فوری تمام ورودها و بارگذاری‌های در حال اجرای نشست قبلی.
   __dastyarSessionEpoch++;
+  try{studentPhotoSessionToken='';studentPhotoSessionTokenContext='';}catch(tokenResetError){}
   try{window.__dastyarActiveSessionEpoch=__dastyarSessionEpoch;window.__dastyarSessionPassword='';}catch(e){}
   user=null;
   try{window.user=null;}catch(e){}
@@ -4954,8 +4955,28 @@ function toggleStudentRoster(){
 function loadStudentPhotosMap(){try{return JSON.parse(localStorage.getItem('dastyar_student_photos_v1')||'{}')||{};}catch(e){return {};}}
 function saveStudentPhotoLocal(id,dataUrl){var m=loadStudentPhotosMap();id=String(id||'');if(!id)return;if(dataUrl)m[id]=dataUrl;else delete m[id];try{localStorage.setItem('dastyar_student_photos_v1',JSON.stringify(m));}catch(e){console.warn('photo local save',e);}}
 function applyStudentPhotosFromLocal(){var m=loadStudentPhotosMap();(cache.students||[]).forEach(function(s){if(s&&!s.photo&&m[String(s.id)])s.photo=m[String(s.id)];});}
-var studentPhotoSessionToken='';
-async function ensureStudentPhotoSession(){if(studentPhotoSessionToken)return studentPhotoSessionToken;if(!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())||!sb||!user||!window.__dastyarSessionPassword)return '';var result=await sb.rpc('issue_sa_student_photo_token',{p_username:String(user.username||user.full_name||''),p_password:String(window.__dastyarSessionPassword||'')});if(result&&result.error)throw new Error(result.error.message||'دریافت دسترسی عکس ناموفق بود');studentPhotoSessionToken=String(result&&result.data||'');if(studentPhotoSessionToken.length<48)throw new Error('نشست عکس معتبر دریافت نشد');return studentPhotoSessionToken;}
+var studentPhotoSessionToken='',studentPhotoSessionTokenContext='';
+function currentStudentPhotoSessionContext(){
+ var u=window.user||user||{};
+ if(!u||!(u.id||u.username))return '';
+ var epoch=Number(window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch||0);
+ var classes=Array.isArray(u.class_ids)?u.class_ids.map(function(x){return String(x)}).sort().join(','):'';
+ return [epoch,String(u.id||u.username||''),String(u.role||''),String(u.username||u.full_name||''),classes].join('|');
+}
+async function ensureStudentPhotoSession(){
+ var context=currentStudentPhotoSessionContext();
+ if(studentPhotoSessionToken&&studentPhotoSessionTokenContext===context)return studentPhotoSessionToken;
+ studentPhotoSessionToken='';studentPhotoSessionTokenContext='';
+ if(!context||!navigator.onLine||window.isOffline||window.__dastyarDeltaBaselinePending||(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())||!sb||!user||!window.__dastyarSessionPassword)return '';
+ var issuedFor=context;
+ var result=await withTimeout(sb.rpc('issue_sa_student_photo_token',{p_username:String(user.username||user.full_name||''),p_password:String(window.__dastyarSessionPassword||'')}),10000,'مهلت دریافت نشست همگام‌سازی تمام شد');
+ if(currentStudentPhotoSessionContext()!==issuedFor)return '';
+ if(result&&result.error)throw new Error(result.error.message||'دریافت دسترسی عکس ناموفق بود');
+ var token=String(result&&result.data||'');
+ if(token.length<48)throw new Error('نشست عکس معتبر دریافت نشد');
+ studentPhotoSessionToken=token;studentPhotoSessionTokenContext=issuedFor;
+ return studentPhotoSessionToken;
+}
 async function studentPhotoJson(action,extra){var token=await ensureStudentPhotoSession();if(!token)throw new Error('برای همگام‌سازی عکس‌ها اتصال اینترنت لازم است');var res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action,token:token},extra||{}))});var data={};try{data=await res.json();}catch(e){}if(!res.ok||!data.ok)throw new Error(data.error||('خطای سرور عکس: '+res.status));return data;}
 async function studentPhotoUpload(studentId,blob){var token=await ensureStudentPhotoSession();if(!token)throw new Error('نشست عکس فعال نیست');var form=new FormData();form.append('token',token);form.append('student_id',String(studentId));form.append('file',blob,'student-photo.jpg');var res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY},body:form});var data={};try{data=await res.json();}catch(e){}if(!res.ok||!data.ok)throw new Error(data.error||('بارگذاری عکس ناموفق بود: '+res.status));return data;}
 function updateVisibleStudentPhotoNodes(){
@@ -19115,7 +19136,7 @@ var CIRCUIT_KEY='dastyar_delta_circuit_until_v1';
 window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(localStorage.getItem(CIRCUIT_KEY))||0}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;return until>Date.now();};
 window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(CIRCUIT_KEY,String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
 window.__dastyarIsDeltaCircuitOpen();
-var snapshotLoaded=false,snapshotValid=false,deltaPromise=null,baselinePromise=null;
+var snapshotLoaded=false,snapshotValid=false,deltaPromise=null,deltaPromiseContextKey='',baselinePromise=null;
 var TABLES={
  sa_users:{key:'users',pk:'id'},
  sa_classes:{key:'classes',pk:'id'},
@@ -19208,7 +19229,7 @@ function hasPendingLocalStudentPhotoMigration(){
   });
  }catch(e){return false;}
 }
-async function applyDeltaPage(events){
+async function applyDeltaPage(events,isCurrent){
  var grouped=Object.create(null),special=Object.create(null),changed=false;
  (events||[]).forEach(function(e){
   if(!e||!e.table_name||e.record_id==null)return;
@@ -19228,6 +19249,7 @@ async function applyDeltaPage(events){
    if(!result||result.error||!Array.isArray(result.data))throw new Error('Delta fetch failed for '+table+': '+(result&&result.error&&result.error.message||'invalid response'));
    found=found.concat(result.data);
   }
+  if(isCurrent&&!isCurrent())throw new Error('__DASTYAR_STALE_SESSION__');
   var byId=Object.create(null);
   found.forEach(function(row){if(row&&row[cfg.pk]!=null)byId[String(row[cfg.pk])]=row});
   items.forEach(function(item){
@@ -19257,7 +19279,8 @@ async function applyDeltaPage(events){
  return {changed:changed,special:special,tables:Object.keys(grouped)};
 }
 var deltaUiTimer=null;
-async function refreshDeltaUi(result){
+async function refreshDeltaUi(result,isCurrent){
+ if(isCurrent&&!isCurrent())return;
  var page=document.querySelector('.page.on'),pageId=page?String(page.id||'').replace(/^page-/,''):'';
  if(result.changed&&(window.__dastyarFastNavigation||(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850))){
   if(!deltaUiTimer)deltaUiTimer=setTimeout(function(){deltaUiTimer=null;refreshDeltaUi(result)},900);
@@ -19271,6 +19294,7 @@ async function refreshDeltaUi(result){
   }
   try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache()}catch(e){}
   // persistLocalSchoolCache در همین مسیر snapshot کامل را ذخیره می‌کند؛ ذخیره‌سازی دوم حذف شد.
+  if(isCurrent&&!isCurrent())return;
   try{if(typeof refreshDash==='function')refreshDash()}catch(e){}
   // اگر فعالیت آموزشی از دستگاه دیگری رسیده باشد، مشتقات ارزشیابی را از همان کش محلی بازسازی کن.
   // توابع مشتق‌ساز فقط ردیف‌های واقعاً تغییرکرده را upsert/delete می‌کنند؛ هیچ reloadAll یا خواندن کامل جدول انجام نمی‌شود.
@@ -19317,39 +19341,52 @@ async function fetchAuthorizedDeltaPage(after){
  if(!token)throw new Error('دریافت نشست امن برای همگام‌سازی ممکن نشد');
  var response=await withTimeout(sb.rpc('get_sa_sync_changes',{p_token:token,p_after:after,p_limit:500}),12000,'مهلت دریافت تغییرات افزایشی سرور تمام شد');
  if(response&&response.error&&((response.error.code==='28000')||/SYNC_AUTH_(REQUIRED|INVALID_OR_EXPIRED)/.test(String(response.error.message||'')))){
-  studentPhotoSessionToken='';
+  studentPhotoSessionToken='';studentPhotoSessionTokenContext='';
   token=await withTimeout(ensureStudentPhotoSession(),10000,'مهلت تمدید نشست همگام‌سازی تمام شد');
   if(!token)throw new Error('تمدید نشست امن همگام‌سازی ناموفق بود');
   response=await withTimeout(sb.rpc('get_sa_sync_changes',{p_token:token,p_after:after,p_limit:500}),12000,'مهلت دریافت دوباره تغییرات افزایشی سرور تمام شد');
  }
  return response;
 }
+function deltaSessionContextKey(){return currentStudentPhotoSessionContext();}
 async function syncDelta(){
  if(!user||!sb||!navigator.onLine||window.isOffline||typeof sb.rpc!=='function')return false;
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return false;
- if(deltaPromise)return deltaPromise;
+ var sessionKey=deltaSessionContextKey();
+ if(!sessionKey)return false;
+ function sessionCurrent(){return !!user&&deltaSessionContextKey()===sessionKey;}
+ if(deltaPromise){
+  if(deltaPromiseContextKey===sessionKey)return deltaPromise;
+  var previousPromise=deltaPromise;
+  return previousPromise.catch(function(){return false}).then(function(){return sessionCurrent()?syncDelta():false;});
+ }
+ deltaPromiseContextKey=sessionKey;
  deltaPromise=(async function(){
   var cursor=cursorValue(),total=0,anyChanged=false,morePages=false,allSpecial=Object.create(null),allTables=Object.create(null);
-  // محدودیت هر نوبت برای جلوگیری از قفل‌شدن رابط؛ ادامه فقط پس از آزادشدن رشته اجرا.
   for(var page=0;page<2;page++){
+   if(!sessionCurrent())return false;
    var response=await fetchAuthorizedDeltaPage(cursor);
+   if(!sessionCurrent())return false;
    if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&response.error.message||'Incremental sync endpoint unavailable');
    var events=response.data;
    if(!events.length)break;
-   var applied=await applyDeltaPage(events);
+   var applied=await applyDeltaPage(events,sessionCurrent);
+   if(!sessionCurrent())return false;
    Object.keys(applied.special||{}).forEach(function(k){if(k==='sa_student_photo_paths'&&Array.isArray(applied.special[k])){if(!Array.isArray(allSpecial[k]))allSpecial[k]=[];allSpecial[k].push.apply(allSpecial[k],applied.special[k]);}else allSpecial[k]=true;});
    (applied.tables||[]).forEach(function(k){allTables[k]=true});
    anyChanged=anyChanged||applied.changed;
    var maxSeq=events.reduce(function(m,e){return Math.max(m,Number(e.seq)||0)},cursor);
    if(maxSeq<=cursor)throw new Error('Incremental sync cursor did not advance');
+   if(!sessionCurrent())return false;
    cursor=maxSeq;setCursor(cursor);total+=events.length;
    if(events.length<500)break;
    if(page===1)morePages=true;
   }
   var result={changed:anyChanged,special:allSpecial,tables:Object.keys(allTables),events:total,cursor:cursor};
-  await refreshDeltaUi(result);
-  // اگر هنوز صفحه کامل دریافت شده، ادامه را با فاصله اجرا کن تا صفحه فرصت پاسخ‌گویی داشته باشد.
-  if(morePages)setTimeout(function(){if(window.user&&window.sb&&navigator.onLine&&!window.isOffline)syncDelta();},1800);
+  if(!sessionCurrent())return false;
+  await refreshDeltaUi(result,sessionCurrent);
+  if(!sessionCurrent())return false;
+  if(morePages)setTimeout(function(){if(sessionCurrent()&&window.user&&window.sb&&navigator.onLine&&!window.isOffline)syncDelta();},1800);
   try{localStorage.removeItem(CIRCUIT_KEY)}catch(e){}
   window.__dastyarDeltaCircuitOpenUntil=0;
   window.__dastyarDeltaSyncReady=true;
@@ -19357,11 +19394,12 @@ async function syncDelta(){
   if(!window.__dastyarPulseSyncActive&&typeof window.__dastyarSchedulePulseDeltaSync==='function')window.__dastyarSchedulePulseDeltaSync();
   return true;
  })().catch(function(e){
+  if(!sessionCurrent()||String(e&&e.message||e)==='__DASTYAR_STALE_SESSION__')return false;
   if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
   console.warn('همگام‌سازی افزایشی ناموفق بود؛ برای جلوگیری از فشار مجدد، درخواست‌های افزایشی تا پنج دقیقه متوقف شدند و اطلاعات محلی حفظ شد.',e);
   return false;
  })
- .finally(function(){deltaPromise=null});
+ .finally(function(){if(deltaPromiseContextKey===sessionKey){deltaPromise=null;deltaPromiseContextKey='';}});
  return deltaPromise;
 }
 window.__dastyarDeltaSyncNow=syncDelta;
@@ -19525,6 +19563,8 @@ if(typeof originalPurge==='function')window.purgeNonBaselineStudents=async funct
 };
 var originalLogin=window.doLogin;
 if(typeof originalLogin==='function')window.doLogin=async function(){
+ // هر ورود، حتی با همان نام کاربری، نشست توکن قبلی را بی‌اعتبار می‌کند.
+ studentPhotoSessionToken='';studentPhotoSessionTokenContext='';
  await loadLocalSnapshot();
  return originalLogin.apply(this,arguments);
 };
