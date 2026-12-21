@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v90-20261221-early-offline-queue-sync';
+const CACHE = 'dastyar-shell-v91-20261222-birthday-student-count-fix';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
