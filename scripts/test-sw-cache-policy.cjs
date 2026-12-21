@@ -75,7 +75,7 @@ async function dispatch(request, targetListeners = listeners) {
     method: "GET",
     mode: "navigate"
   });
-  assert.equal(await navigation.text(), "network:/dastyar-madrese/index.html");
+  assert.equal(await navigation.text(), "network:" + rootUrl);
   assert.equal(fetchCalls, beforeNavigation + 1, "app shell navigation must check the latest deployed HTML before using its offline cache");
 
   const beforeParent = fetchCalls;
