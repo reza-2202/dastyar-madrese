@@ -2759,15 +2759,37 @@ function applyCacheDedupe(){
 var __dastyarStudentsFetchAt=0,__dastyarStudentsFetchPromise=null;
 async function ensureStudentsFromServer(){
   if(!sb||!navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly())) return (cache.students||[]).length;
+  var teacherScope=!!(user&&user.role==='teacher');
+  var classIds=[];
+  if(teacherScope){
+    classIds=Array.isArray(user.class_ids)?user.class_ids.map(function(id){return String(id).trim();}).filter(Boolean):[];
+    if(!classIds.length){
+      try{classIds=(typeof myClasses==='function'?myClasses():[]).map(function(c){return c&&c.id!=null?String(c.id).trim():'';}).filter(Boolean);}catch(e){}
+    }
+    classIds=Array.from(new Set(classIds));
+    // A teacher must never fall back to the unscoped school-wide student query.
+    if(!classIds.length){
+      console.warn('دریافت دانش‌آموزان معلم متوقف شد؛ کلاس مجاز حساب مشخص نیست.');
+      return (cache.students||[]).length;
+    }
+  }
   if((cache.students||[]).length&&Date.now()-__dastyarStudentsFetchAt<300000)return cache.students.length;
   if(__dastyarStudentsFetchPromise)return __dastyarStudentsFetchPromise;
   __dastyarStudentsFetchPromise=(async function(){
     try{
-      const r=await withTimeout(sb.from('sa_students').select('*').limit(2000),20000,'students');
-      if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
+      var query=sb.from('sa_students').select('*');
+      if(teacherScope)query=query.in('class_id',classIds);
+      else query=query.limit(2000);
+      const r=await withTimeout(query,20000,'students');
+      if(r&&!r.error&&Array.isArray(r.data)){
         let serverList=dedupeStudents(r.data);
         const localOnly=await collectOfflineOnlyStudents(serverList);
-        if(localOnly.length)serverList=dedupeStudents(serverList.concat(localOnly));
+        if(localOnly.length){
+          const allowed=teacherScope?new Set(classIds):null;
+          serverList=dedupeStudents(serverList.concat(localOnly.filter(function(row){
+            return !allowed||allowed.has(String(row&&row.class_id||'').trim());
+          })));
+        }
         cache.students=serverList;
         __dastyarStudentsFetchAt=Date.now();
         try{ if(window.DastyarOffline&&window.DastyarOffline.saveSnapshot) await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))); }catch(e){}
@@ -3378,7 +3400,10 @@ async function reloadAll(){
     if(!reloadSessionCurrent())return;
     try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
   } else if(!(cache.students||[]).length&&!studentsServerAuthoritative){
-    await restoreOfflineSnapshot();
+    // Teachers may restore only their own role-scoped snapshot; the canonical
+    // school snapshot belongs to the manager and must never populate a teacher view.
+    if(teacherScope)restoreTeacherScopedSnapshot(user);
+    else await restoreOfflineSnapshot();
     if(!reloadSessionCurrent())return;
     try{mergeLocalImportedRows(previous);}catch(e){}
     applyCacheDedupe();

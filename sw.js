@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v93-20261222-teacher-snapshot-isolation';
+const CACHE = 'dastyar-shell-v94-20261222-teacher-data-scope';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
