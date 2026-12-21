@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v88-20261221-attendance-baseline-cache';
+const CACHE = 'dastyar-shell-v89-20261221-dashboard-navigation-responsiveness';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
