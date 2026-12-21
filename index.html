@@ -19567,19 +19567,33 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
     var deltaOk=await syncDelta();
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
+    var selectIds=['at-class','ac-class','ac-export-class','ev-class','rp-class','sf-class','ch-class','di-class','fin-class'];
+    var selected={};
+    selectIds.forEach(function(id){var el=document.getElementById(id);if(el)selected[id]=String(el.value||'');});
     try{if(typeof fillSelects==='function')fillSelects()}catch(e){}
+    selectIds.forEach(function(id){var el=document.getElementById(id),value=selected[id];if(el&&value&&Array.from(el.options||[]).some(function(o){return String(o.value)===value;}))el.value=value;});
     try{if(typeof refreshDash==='function')refreshDash()}catch(e){}
     var active=document.querySelector('.page.on'),pageId=active?String(active.id||'').replace(/^page-/,''):'';
     try{
      if(pageId==='students'||pageId==='studentdata'){if(typeof renderStudents==='function')renderStudents()}
+     else if(pageId==='studentfile'&&typeof searchStudentFile==='function')searchStudentFile();
      else if(pageId==='attendance'&&typeof loadAttendance==='function')await loadAttendance(true);
      else if(pageId==='activity'&&typeof loadActivities==='function')await loadActivities(true);
      else if(pageId==='evaluation'&&typeof loadEvals==='function')await loadEvals(true);
-     else if(pageId==='discipline'){if(typeof fillDisciplineStudents==='function')fillDisciplineStudents();if(typeof renderDisciplineList==='function')renderDisciplineList()}
-     else if(pageId==='finance'){if(typeof fillFinanceStudents==='function')fillFinanceStudents();if(typeof renderFinance==='function')renderFinance()}
+     else if(pageId==='discipline'){if(typeof fillDisciplineStudents==='function')fillDisciplineStudents();if(typeof loadDiscipline==='function')await loadDiscipline(true)}
+     else if(pageId==='finance'){if(typeof fillFinanceStudents==='function')fillFinanceStudents();if(typeof loadFinance==='function')await loadFinance(true)}
+     else if(pageId==='absentees'){if(typeof fillAbsenteesClassSelect==='function')fillAbsenteesClassSelect();if(typeof loadAbsenteesReport==='function')await loadAbsenteesReport(true)}
+     else if(pageId==='report'&&typeof loadReportStudents==='function')await loadReportStudents(true);
+     else if(pageId==='charts'){if(typeof loadChartStudents==='function')loadChartStudents();if(typeof renderChartView==='function')renderChartView()}
      else if(pageId==='documents'&&typeof loadSchoolDocuments==='function')await loadSchoolDocuments();
      else if(pageId==='teacheraccounts'&&typeof renderTeacherAdminList==='function')renderTeacherAdminList();
-    }catch(refreshError){console.warn('Manager view refresh after baseline was deferred.',refreshError)}
+     else if(pageId==='teacherperformance'){if(typeof fillTeacherPerformanceSelects==='function')fillTeacherPerformanceSelects();if(typeof renderTeacherPerformance==='function')renderTeacherPerformance()}
+     else if(pageId==='teacherreport'&&typeof initTeacherReportPage==='function')await initTeacherReportPage();
+     else if(pageId==='monthlyreport'&&typeof initMonthlyReportPage==='function')await initMonthlyReportPage();
+     else if(pageId==='weekly'){if(typeof fillWeeklyClasses==='function')fillWeeklyClasses();if(typeof renderWeeklyEditor==='function')renderWeeklyEditor();if(typeof loadWeeklySchedules==='function')await loadWeeklySchedules(true)}
+     else if(pageId==='parentmeet'&&typeof fillParentClasses==='function')fillParentClasses();
+     else if(pageId==='parentcontact'&&typeof initParentContactPage==='function')await initParentContactPage();
+    }catch(refreshError){if(managerSessionCurrent())console.warn('Manager view refresh after baseline was deferred.',refreshError)}
     window.__dastyarLastManagerBaselineDiagnostics={ok:true,managerBaselineStartCursor:managerBaselineStartCursor,deltaOk:!!deltaOk,at:Date.now()};
     try{if(typeof toast==='function')toast('اطلاعات کامل مدرسه از سرور دریافت شد؛ همگام‌سازی تغییرات اخیر '+(deltaOk?'هم انجام شد.':'در نوبت بعد ادامه می‌یابد.'));}catch(e){}
     return {ok:true,local:false,baseline:true,delta:!!deltaOk,baselineResult:baseline};
