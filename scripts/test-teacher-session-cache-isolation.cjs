@@ -45,7 +45,7 @@ function makeContext() {
 {
   const { context, store, teacher } = makeContext();
   store.set('dastyar_school_snapshot_v1', JSON.stringify({
-    finance: [{ id: 'manager-finance', class_id: 'c2الف' }]
+    finance: [{ id: 'manager-finance-same-class', class_id: 'c2ب' }]
   }));
   store.set('teacher-snapshot-u_c2ب', JSON.stringify({
     teacherOwner: 'u_c2ب',
@@ -68,7 +68,7 @@ function makeContext() {
       (x.student_id == null || ['student-b', 'snapshot-student-b'].includes(x.student_id))
     ), table + ' must contain only the active teacher class');
   }
-  assert.ok(!Array.from(context.cache.finance).some(x => x.id === 'manager-finance'));
+  assert.ok(!Array.from(context.cache.finance).some(x => x.id === 'manager-finance-same-class'));
   assert.ok(!Array.from(context.cache.attendance).some(x => x.id === 'queued-old'));
   assert.ok(Array.from(context.cache.attendance).some(x => x.id === 'queued-b'));
   assert.deepEqual(Array.from(context.cache.users, x => x.id), ['u_c2ب']);
