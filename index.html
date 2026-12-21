@@ -19283,7 +19283,7 @@ async function refreshDeltaUi(result,isCurrent){
  if(isCurrent&&!isCurrent())return;
  var page=document.querySelector('.page.on'),pageId=page?String(page.id||'').replace(/^page-/,''):'';
  if(result.changed&&(window.__dastyarFastNavigation||(window.__dastyarLastScrollAt&&Date.now()-window.__dastyarLastScrollAt<850))){
-  if(!deltaUiTimer)deltaUiTimer=setTimeout(function(){deltaUiTimer=null;refreshDeltaUi(result)},900);
+  if(deltaUiTimer)clearTimeout(deltaUiTimer);deltaUiTimer=setTimeout(function(){deltaUiTimer=null;if(!isCurrent||isCurrent())refreshDeltaUi(result,isCurrent)},900);
   return;
  }
  if(result.changed){
