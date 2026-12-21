@@ -12,7 +12,10 @@ assert(html.includes('async function fetchAllAttendanceRows(classIds){') && html
 assert(loader.includes('Date.now()-Number(baselineMeta.fetchedAt||0)<300000'), 'The five-minute baseline reuse window is missing.');
 assert(loader.includes('baselineMeta.accepted===true'), 'An incomplete or timed-out baseline must never be reused.');
 assert(loader.includes('window.__dastyarAttendanceFetchWasRemote=true;'), 'An accepted cached server baseline must satisfy the baseline readiness check.');
-assert(loader.includes('Promise.all([0,1,2].map(function(i){return fetchAttendancePage(offset+i*pageSize);}))'), 'Attendance pages should be fetched in bounded groups to avoid the 15-second serial timeout.');
+assert(loader.includes('if(response.status===416){'), 'A PostgREST out-of-range page must be treated as normal end-of-data only when Content-Range confirms it.');
+assert(loader.includes("contentRange.indexOf('*/')===0?Number(contentRange.slice(2)):NaN") && loader.includes('Number(offset)>=rangeTotal'), 'Only a range starting beyond the reported total may be accepted as an empty page.');
+assert(loader.includes('const firstPage=await fetchAttendancePage(offset);'), 'Small classes must finish after the first short page without requesting empty ranges.');
+assert(loader.includes('Promise.all([1,2].map(function(i){return fetchAttendancePage(offset+i*pageSize);}))'), 'Remaining attendance pages should stay bounded and parallel.');
 assert(loader.includes('activeControllers.forEach(function(controller){try{controller.abort();}catch(e){}})'), 'A failed page batch must cancel its remaining requests.');
 assert(loader.includes('baselineMeta.scope===baselineScope'), 'Attendance cache must be scoped by role, user, and teacher class IDs.');
 assert(loader.includes('return {data:cache.attendance.slice(),error:null,cached:true,baselineCache:true};'), 'A cache hit must return the latest in-memory attendance rows.');
