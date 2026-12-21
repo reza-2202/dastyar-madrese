@@ -2907,7 +2907,7 @@ function installTeacherSnapshotIsolation(){
       var originalSetItem=storageProto.setItem;
       storageProto.setItem=function(key,value){
         if(String(key)==='dastyar_school_snapshot_v1'&&window.user&&window.user.role==='teacher'){
-          try{localStorage.setItem(teacherScopedSnapshotKey(window.user),String(value));return;}
+          try{var parsed=JSON.parse(String(value));saveTeacherScopedSnapshot(parsed);return;}
           catch(e){console.warn('ذخیره نسخه اختصاصی معلم ناموفق بود.',e);return;}
         }
         return originalSetItem.call(this,key,value);
