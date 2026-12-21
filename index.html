@@ -2762,7 +2762,7 @@ async function ensureStudentsFromServer(){
   var teacherScope=!!(user&&user.role==='teacher');
   var classIds=[];
   if(teacherScope){
-    classIds=Array.isArray(user.class_ids)?user.class_ids.map(function(id){return String(id).trim();}).filter(Boolean):[];
+    classIds=teacherAssignedClassIds(user);
     if(!classIds.length){
       try{classIds=(typeof myClasses==='function'?myClasses():[]).map(function(c){return c&&c.id!=null?String(c.id).trim():'';}).filter(Boolean);}catch(e){}
     }
@@ -3260,7 +3260,7 @@ async function reloadAll(){
   var teacherScope=!!(user&&user.role==='teacher');
   var teacherClassIds=[];
   if(teacherScope){
-    teacherClassIds=Array.isArray(user.class_ids)?user.class_ids.map(function(id){return String(id).trim();}).filter(Boolean):[];
+    teacherClassIds=teacherAssignedClassIds(user);
     if(!teacherClassIds.length){
       try{teacherClassIds=(typeof myClasses==='function'?myClasses():[]).map(function(c){return c&&c.id!=null?String(c.id).trim():'';}).filter(Boolean);}catch(e){}
     }
@@ -3554,12 +3554,36 @@ async function ensureUsersFromServer(force){
   try{return await __dastyarUsersFetchPromise;}finally{__dastyarUsersFetchPromise=null;}
 }
 
+function teacherAssignedClassIds(target){
+  target=target||user||{};
+  var ids=[];
+  function add(value){
+    if(value==null)return;
+    if(Array.isArray(value)){value.forEach(add);return;}
+    if(typeof value==='object'){
+      if(value.id!=null)add(value.id);
+      return;
+    }
+    var raw=String(value).trim();
+    if(!raw)return;
+    // Some legacy teacher accounts store the single assignment in class_id,
+    // while newer accounts use class_ids. Accept both without widening scope.
+    if((raw.charAt(0)==='['||raw.charAt(0)==='"')&&raw.length<2000){
+      try{var parsed=JSON.parse(raw);if(parsed!==value){add(parsed);return;}}catch(e){}
+    }
+    raw.split(',').forEach(function(part){var id=String(part||'').trim();if(id)ids.push(id);});
+  }
+  add(target.class_ids);
+  add(target.class_id);
+  add(target.classId);
+  return Array.from(new Set(ids));
+}
 function myClasses(){
   if(!user) return [];
   const classes=Array.isArray(cache.classes)?cache.classes:[];
   if(user.role==='admin'||user.role==='manager') return classes;
-  // شناسه‌ها ممکن است در snapshot آفلاین و پاسخ سرور با نوع متفاوت (عدد/رشته) باشند.
-  const classIds=Array.isArray(user.class_ids)?user.class_ids.map(id=>String(id).trim()):[];
+  // شناسه کلاس می‌تواند در حساب قدیمی به‌صورت class_id تکی یا در class_ids آرایه‌ای باشد.
+  const classIds=teacherAssignedClassIds(user);
   const matched=classes.filter(c=>c&&c.id!=null&&classIds.includes(String(c.id).trim()));
   if(matched.length) return matched;
   // بازیابی محدود کلاس فقط با تطبیق دقیق هویت معلم؛ مانع نمایش کلاس سایر معلمان می‌شود.
@@ -4896,7 +4920,7 @@ function buildTeacherDocumentOrFilter(classIds,usernames,names){
 async function fetchTeacherScopedDocuments(){
   if(!user||user.role!=='teacher'||!sb)return {data:null,error:{message:'Teacher document scope is unavailable.'}};
   var classes=typeof myClasses==='function'?myClasses():[];
-  var classIds=(Array.isArray(user.class_ids)?user.class_ids:[]).concat((classes||[]).map(function(c){return c&&c.id!=null?c.id:null;})).map(function(id){return id==null?'':String(id).trim();}).filter(Boolean);
+  var classIds=teacherAssignedClassIds(user).concat((classes||[]).map(function(c){return c&&c.id!=null?c.id:null;})).map(function(id){return id==null?'':String(id).trim();}).filter(Boolean);
   classIds=Array.from(new Set(classIds));
   var usernames=[user.username].concat((classes||[]).map(function(c){return c&&c.teacher_user||'';})).map(function(x){return String(x||'').trim();}).filter(Boolean);
   var names=[user.full_name].concat((classes||[]).map(function(c){return c&&c.teacher_name||'';})).map(function(x){return String(x||'').trim();}).filter(Boolean);
