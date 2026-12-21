@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v78-20261221-login-baseline-serialized';
+const CACHE = 'dastyar-shell-v79-20261221-baseline-cursor';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
