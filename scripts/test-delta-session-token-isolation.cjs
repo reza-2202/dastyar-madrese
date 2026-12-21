@@ -11,6 +11,8 @@ assert(html.includes("studentPhotoSessionToken='';studentPhotoSessionTokenContex
 assert(html.includes('async function applyDeltaPage(events,isCurrent){'), 'delta application must accept a session-current guard');
 assert(html.includes("if(isCurrent&&!isCurrent())throw new Error('__DASTYAR_STALE_SESSION__');"), 'late row fetches must not mutate the new session cache');
 assert(html.includes('function deltaSessionContextKey(){return currentStudentPhotoSessionContext();}'), 'delta synchronization must use the current session identity');
+assert(html.includes("return CIRCUIT_KEY+'_'+encodeURIComponent(context||'anonymous');"), 'delta circuit breaker state must be isolated by user/session');
+assert(html.includes('localStorage.removeItem(deltaCircuitStorageKey())'), 'successful sync must clear only the current session circuit');
 const syncStart = html.indexOf('async function syncDelta(){');
 const syncEnd = html.indexOf('\nwindow.__dastyarDeltaSyncNow=syncDelta;', syncStart);
 assert(syncStart >= 0 && syncEnd > syncStart, 'syncDelta function was not found');
@@ -25,4 +27,4 @@ assert(sync.includes('await refreshDeltaUi(result,sessionCurrent);'), 'UI refres
 assert(html.includes('if(!isCurrent||isCurrent())refreshDeltaUi(result,isCurrent)'), 'deferred UI refresh must retain the original session guard');
 assert(sync.includes("if(!sessionCurrent()||String(e&&e.message||e)==='__DASTYAR_STALE_SESSION__')return false;"), 'stale-session responses must not open the delta circuit');
 
-console.log('Session-bound delta synchronization regression checks passed (17 assertions).');
+console.log('Session-bound delta synchronization regression checks passed (20 assertions).');
