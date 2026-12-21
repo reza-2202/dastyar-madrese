@@ -2795,9 +2795,25 @@ async function collectOfflineOnlyStudents(serverList){
 }
 
 // دریافت کامل سوابق حضور و غیاب با صفحه‌بندی؛ سقف پیش‌فرض REST نباید سوابق کلاس‌ها را پنهان کند.
+function attendanceBaselineScopeKey(classIds){
+  var current=user||{};
+  var classes=Array.isArray(classIds)?classIds.map(function(id){return String(id);}).sort():['__school__'];
+  return JSON.stringify([String(current.role||''),String(current.id||current.username||''),classes]);
+}
+function invalidateAttendanceBaselineCache(reason){
+  window.__dastyarAttendanceBaselineCache=null;
+  window.__dastyarAttendanceBaselineInvalidationReason=String(reason||'');
+}
 async function fetchAllAttendanceRows(classIds){
   window.__dastyarAttendanceFetchWasRemote=false;
   if(Array.isArray(classIds)&&classIds.length===0){return {data:null,error:{message:'Teacher class scope is unavailable; baseline must wait for a valid class assignment.'}};}
+  // The full attendance baseline is expensive. Reuse the current in-memory rows for five minutes;
+  // delta sync and local attendance writes keep cache.attendance current between baseline reads.
+  var baselineScope=attendanceBaselineScopeKey(classIds);
+  var baselineMeta=window.__dastyarAttendanceBaselineCache;
+  if(baselineMeta&&baselineMeta.scope===baselineScope&&Date.now()-Number(baselineMeta.fetchedAt||0)<300000&&Array.isArray(cache.attendance)){
+    return {data:cache.attendance.slice(),error:null,cached:true,baselineCache:true};
+  }
   // وقتی اینترنت ضعیف است، navigator.onLine ممکن است true بماند؛
   // بنابراین درخواست مستقیم REST باید مهلت مشخص داشته باشد و در شکست، از نسخه محلی استفاده کند.
   async function useLocalAttendanceSnapshot(reason){
@@ -2823,9 +2839,7 @@ async function fetchAllAttendanceRows(classIds){
   }
   try{
     if(!navigator.onLine || window.isOffline){
-      const cached=await sb.from('sa_attendance').select('*');
-      if(cached&&!cached.error&&Array.isArray(cached.data)) return cached;
-      return await useLocalAttendanceSnapshot((cached&&cached.error&&cached.error.message)||'نسخه محلی سوابق حضور و غیاب در دسترس نیست.');
+      return await useLocalAttendanceSnapshot('نسخه محلی سوابق حضور و غیاب در دسترس نیست.');
     }
     const classScope=Array.isArray(classIds)?('&class_id='+encodeURIComponent('in.('+classIds.map(function(id){return JSON.stringify(String(id));}).join(',')+')')):'';
     const base=String(SB_URL).replace(/\/$/,'')+'/rest/v1/sa_attendance?select=*'+classScope+'&order=id.asc';
@@ -2854,7 +2868,11 @@ async function fetchAllAttendanceRows(classIds){
       if(!response.ok)throw new Error((data&&(data.message||data.details||data.hint))||raw||('HTTP '+response.status));
       const page=Array.isArray(data)?data:[];
       all.push(...page);
-      if(page.length<pageSize){window.__dastyarAttendanceFetchWasRemote=true;return {data:all,error:null};}
+      if(page.length<pageSize){
+        window.__dastyarAttendanceFetchWasRemote=true;
+        window.__dastyarAttendanceBaselineCache={scope:baselineScope,fetchedAt:Date.now()};
+        return {data:all,error:null};
+      }
     }
     throw new Error('تعداد سوابق حضور و غیاب از حد امن بارگذاری بیشتر است');
   }catch(error){
@@ -2896,6 +2914,7 @@ function restoreTeacherScopedSnapshot(target){
   return valid;
 }
 function clearSessionViewCache(){
+  invalidateAttendanceBaselineCache('session-view-cleared');
   ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){cache[k]=[];});
 }
 function installTeacherSnapshotIsolation(){
@@ -6979,6 +6998,7 @@ async function toggleAttendanceApproval(studentId,date){
    notice_approved_at:approved?new Date().toISOString():null
  }).eq('id',rowId);
  if(error){toast('ثبت آنلاین تأیید انجام نشد؛ ستون‌های تأیید باید در دیتابیس اضافه شوند: '+error.message);return;}
+ invalidateAttendanceBaselineCache('attendance-approval-updated');
  await reloadAll();
  loadAttendanceUI();
  toast(approved?'تأیید مدیر آنلاین ثبت شد':'تأیید لغو شد');
