@@ -8693,6 +8693,7 @@ function checkUpcomingStudentBirthdays(){
   .filter(function(r){return r&&!r.dismissed_at&&allowed.has(String(r.class_id||'').trim());});
  window.__dastyarBirthdayReminderIds=records.map(function(r){return String(r.id);});
  if(!records.length){box.style.display='none';box.innerHTML='';return;}
+ box.style.display='block';
  var rows=records.map(function(rec){
   var st=(cache.students||[]).find(function(x){return String(x.id)===String(rec.student_id);})||{};
   var studentName=String((st.first_name||'')+' '+(st.last_name||'')).trim()||'دانش‌آموز';
