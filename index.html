@@ -19711,6 +19711,12 @@ function __dastyarIsolateTeacherCacheForSession(){
  window.__dastyarTeacherCacheScope={user:username,classIds:Array.from(ids),studentCount:studentIds.size,at:Date.now()};
  return true;
 }
+var originalReloadForTeacherScope=window.reloadAll;
+if(typeof originalReloadForTeacherScope==='function')window.reloadAll=async function(){
+ var result=await originalReloadForTeacherScope.apply(this,arguments);
+ if(user&&user.role==='teacher')__dastyarIsolateTeacherCacheForSession();
+ return result;
+};
 var originalMergeForTeacherScope=window.mergeLocalSchoolCacheIntoMemory;
 if(typeof originalMergeForTeacherScope==='function')window.mergeLocalSchoolCacheIntoMemory=function(){
  var result=originalMergeForTeacherScope.apply(this,arguments);
