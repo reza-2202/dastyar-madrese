@@ -713,7 +713,18 @@ async function syncQueue(){if(!global.navigator.onLine||!activeEndpoint||!active
   global.addEventListener('online',function(){
     if(networkOfflineTimer){clearTimeout(networkOfflineTimer);networkOfflineTimer=null;}
     networkOfflineConfirmed=false;global.isOffline=!!forceLocal;updateOfflineBadge();
-    setTimeout(async function(){try{await syncQueue();try{if(typeof global.flushPendingAttendanceToServer==='function')await global.flushPendingAttendanceToServer();else if(typeof flushPendingAttendanceToServer==='function')await flushPendingAttendanceToServer();}catch(e){}}catch(e){console.warn('همگام‌سازی پس از بازگشت اینترنت ناموفق بود؛ اطلاعات در صف محفوظ ماندند.',e);}updateOfflineBadge();try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}},700);
+    setTimeout(async function(){
+      /* بازگشت اینترنت باید صف را خودکار فعال کند؛ فقط حالت آفلاین دستی و محدودیت تأییدشده سرور مانع ارسال خودکار هستند. */
+      if(manualOfflineRequested()){forceLocal=true;global.isOffline=true;updateOfflineBadge();return;}
+      var restricted=false;try{restricted=global.localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
+      if(restricted){scheduleServerRecoveryRetry(serverRecoveryDelay);updateOfflineBadge();return;}
+      forceLocal=false;global.isOffline=false;updateOfflineBadge();
+      try{
+        await syncQueue();
+        try{if(typeof global.flushPendingAttendanceToServer==='function')await global.flushPendingAttendanceToServer();else if(typeof flushPendingAttendanceToServer==='function')await flushPendingAttendanceToServer();}catch(e){console.warn('ارسال صف حضور و غیاب پس از اتصال ناموفق بود؛ صف حفظ شد.',e);}
+      }catch(e){console.warn('همگام‌سازی پس از بازگشت اینترنت ناموفق بود؛ اطلاعات در صف محفوظ ماندند.',e);}
+      updateOfflineBadge();try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}
+    },700);
   });
   global.addEventListener('visibilitychange',function(){if(!document.hidden&&!forceLocal&&global.navigator.onLine){if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}syncQueue();}});
   global.addEventListener('offline',function(){
