@@ -8,6 +8,7 @@ const loaderEnd = html.indexOf('function teacherScopedSnapshotKey(target){', loa
 assert(loaderStart >= 0 && loaderEnd > loaderStart, 'Attendance baseline cache helpers were not found.');
 const loader = html.slice(loaderStart, loaderEnd);
 assert(loader.includes('window.__dastyarAttendanceBaselineCache'), 'The session baseline cache metadata is missing.');
+assert(html.includes('async function fetchAllAttendanceRows(classIds){') && html.includes('window.__dastyarAttendanceBaselinePromise={scope:scope,promise:task};'), 'Concurrent attendance baseline requests must share one in-flight request.');
 assert(loader.includes('Date.now()-Number(baselineMeta.fetchedAt||0)<300000'), 'The five-minute baseline reuse window is missing.');
 assert(loader.includes('baselineMeta.scope===baselineScope'), 'Attendance cache must be scoped by role, user, and teacher class IDs.');
 assert(loader.includes('return {data:cache.attendance.slice(),error:null,cached:true,baselineCache:true};'), 'A cache hit must return the latest in-memory attendance rows.');
