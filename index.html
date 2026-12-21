@@ -3093,12 +3093,12 @@ async function reloadAll(){
       sb.from('sa_finance').select('*').order('created_at',{ascending:false}),
       sb.from('sa_student_guidance').select('*').order('created_at',{ascending:false})
     ]),15000,'مهلت دریافت اطلاعات مدرسه تمام شد');
+  }
   }catch(reloadError){
     window.__dastyarBaselineFetchDeferred=true;
     console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
     return {ok:false,local:true,networkDeferred:true};
   }
-}
   if(!reloadSessionCurrent())return;
   if(a&&!a.error&&Array.isArray(a.data)) window.__dastyarAttendanceAuthoritative=true;
   const previous={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
