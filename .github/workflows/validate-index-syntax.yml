@@ -32,6 +32,7 @@ on:
       - "scripts/test-session-cache-recovery.cjs"
       - "scripts/test-queue-recovery-egress.cjs"
       - "scripts/test-attendance-baseline-cache.cjs"
+      - "scripts/test-authoritative-snapshot-history.cjs"
       - "scripts/test-dashboard-navigation-responsiveness.cjs"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
@@ -109,6 +110,8 @@ jobs:
         run: node scripts/test-queue-recovery-egress.cjs
       - name: Test attendance baseline cache and request deduplication
         run: node scripts/test-attendance-baseline-cache.cjs
+      - name: Test authoritative history snapshot merge
+        run: node scripts/test-authoritative-snapshot-history.cjs
       - name: Test dashboard role switch and navigation responsiveness
         run: node scripts/test-dashboard-navigation-responsiveness.cjs
       - name: Test homework egress class scoping
