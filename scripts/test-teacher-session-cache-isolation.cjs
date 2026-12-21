@@ -35,7 +35,8 @@ if(c.cache.students.length!==1||c.cache.students[0].id!=='sb')throw new Error('P
 for(const key of ['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','parent_contacts','achievements','weekly_schedules']){
  if(c.cache[key].some(row=>row.class_id==='A'||row.student_id==='sa'))throw new Error('Previous teacher data leaked in '+key);
 }
-if(c.cache.documents.some(row=>row.id==='doca'||row.id==='docb'))throw new Error('Other class documents leaked');
+if(c.cache.documents.some(row=>row.id==='doca'))throw new Error('Previous teacher documents leaked');
+if(!c.cache.documents.some(row=>row.id==='docb'))throw new Error('Current class document was dropped');
 if(!c.cache.documents.some(row=>row.id==='doct'))throw new Error('Current teacher document was dropped');
 const m=fixture('admin',[]);
 const before=JSON.stringify(m.cache);
