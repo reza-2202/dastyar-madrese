@@ -47,6 +47,7 @@ on:
       - "index.html"
       - "sw.js"
       - "scripts/test-class-roster-snapshot-isolation.cjs"
+      - "scripts/test-teacher-session-cache-isolation.cjs"
       - ".github/workflows/validate-index-syntax.yml"
 
 permissions:
