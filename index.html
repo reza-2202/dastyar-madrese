@@ -19514,7 +19514,12 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  var managerBaselineVersion='session-bound-delta-token-v1';
  var managerBaselineKey='dastyar_manager_baseline_v1_'+encodeURIComponent(String(user&&(user.id||user.username)||'unknown'));
  if(isManager&&baselinePromise){
-  if(window.__dastyarLoginBaselineWait)return await baselinePromise;
+  if(window.__dastyarLoginBaselineWait){
+   var pendingBaseline=baselinePromise,pendingResult=null;
+   try{pendingResult=await pendingBaseline}catch(e){}
+   if(user&&(user.role==='admin'||user.role==='manager')&&!window.__dastyarManagerBaselineAttempted)return window.reloadAll();
+   return pendingResult||{ok:true,local:hasLocal,baselinePending:true};
+  }
   return {ok:true,local:hasLocal,baselinePending:true};
  }
  if(isManager&&localStorage.getItem(managerBaselineKey)!==managerBaselineVersion&&!window.__dastyarManagerBaselineAttempted){
