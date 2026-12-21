@@ -3281,7 +3281,8 @@ async function reloadAll(){
   cache.activities=applyQaTombstones(cache.activities);
   try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
-  try{ if(navigator.onLine){ await flushPendingAttendanceToServer(); if(!reloadSessionCurrent())return; try{ if(typeof refreshSyncStatusPanel==='function') refreshSyncStatusPanel(); }catch(e){} } }catch(e){ console.warn('همگام‌سازی حضور و غیاب در بارگذاری مجدد کامل نشد؛ صف محلی حفظ می‌شود.',e); }
+  // Attendance writes are already present in the local cache and durable queue. Start delivery without blocking the manager dashboard; failures leave the queue intact for recovery.
+  try{ if(navigator.onLine){ Promise.resolve(flushPendingAttendanceToServer()).then(function(){if(reloadSessionCurrent())try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}}).catch(function(e){console.warn('همگام‌سازی پس‌زمینه حضور و غیاب کامل نشد؛ صف محلی حفظ می‌شود.',e);}); } }catch(e){ console.warn('شروع همگام‌سازی پس‌زمینه حضور و غیاب ناموفق بود؛ صف محلی حفظ می‌شود.',e); }
   if(!reloadSessionCurrent())return;
   try{ if(typeof applyStudentPhotosFromLocal==='function') applyStudentPhotosFromLocal(); }catch(e){}
   // اگر سرور دانش‌آموز داده، همان مبنا است (نه ادغام متورم محلی)
@@ -3681,6 +3682,8 @@ async function doLogin(){
         window.__dastyarLoginBaselineWait=true;
         try{await reloadAll();}finally{window.__dastyarLoginBaselineWait=false;}
         if(!sessionStillCurrent())return;
+        // Paint the newly loaded role-scoped baseline immediately; secondary reconciliation continues below.
+        try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
         try{ if(typeof mergeLocalSchoolCacheIntoMemory==='function') mergeLocalSchoolCacheIntoMemory(); }catch(e){}
         try{ if(navigator.onLine&&typeof flushPendingAttendanceToServer==='function') await flushPendingAttendanceToServer(); }catch(e){}
         if(!sessionStillCurrent())return;
@@ -3903,6 +3906,17 @@ function doLogout(){
   if(login)login.classList.remove('hidden');
 }
 
+function scheduleDastyarNavigationWork(token,pageId,task){
+  var run=function(){
+    if(token!==window.__dastyarNavPaintToken)return;
+    var active=document.querySelector('.page.on');
+    if(!active||active.id!=='page-'+pageId)return;
+    try{task();}catch(e){console.warn('آماده‌سازی بخش '+pageId+' ناموفق بود.',e);}
+  };
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:350});
+  else setTimeout(run,0);
+}
+
 function go(p){
   if(p==='monthlyreport'&&(!user||(user.role!=='admin'&&user.role!=='manager'))){toast('گزارش ماهانه فقط برای مدیر است');return;}
   // صدور و چاپ دعوتنامه فقط در اختیار مدیر است.
@@ -3927,20 +3941,20 @@ function go(p){
   if(navPaintToken!==window.__dastyarNavPaintToken)return;
   document.getElementById('ht').textContent=titles[p]||p;
   try{applyAdminInvitationAccess();}catch(e){}
-  if(p==='teacherreport'){try{if(typeof initTeacherReportPage==='function')initTeacherReportPage();}catch(e){}}
-  if(p==='parentcontact'){try{if(typeof initParentContactPage==='function')initParentContactPage();}catch(e){}}
-  if(p==='monthlyreport'){try{if(typeof initMonthlyReportPage==='function')initMonthlyReportPage();}catch(e){}}
+  if(p==='teacherreport'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{if(typeof initTeacherReportPage==='function')initTeacherReportPage();}catch(e){}});}
+  if(p==='parentcontact'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{if(typeof initParentContactPage==='function')initParentContactPage();}catch(e){}});}
+  if(p==='monthlyreport'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{if(typeof initMonthlyReportPage==='function')initMonthlyReportPage();}catch(e){}});}
   window.__dastyarFastNavigation=true;
-  if(p==='dashboard'){if(user){try{ensureSchoolDocumentRealtimeSync();}catch(e){}if(user.role!=='teacher'){try{if(typeof refreshDashboardDocumentCache==='function'){if(!__dastyarDashboardDocsRefreshPromise)__dastyarDashboardDocsRefreshAt=0;refreshDashboardDocumentCache();}}catch(e){}}}try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}refreshDash();if(user&&user.role==='teacher'){renderTeacherNotices();renderTeacherTodaySchedule();loadWeeklySchedules();if(typeof loadTeacherBirthdayReminders==='function')loadTeacherBirthdayReminders();setTimeout(function(){try{var ni=document.getElementById('teacher-notice-inbox');if(ni&&ni.style.display!=='none')ni.scrollIntoView({behavior:'auto',block:'start'});}catch(e){}},100);}else{var ts=document.getElementById('teacher-today-schedule');if(ts)ts.style.display='none';}}
-  if(p==='teacheraccounts'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}renderTeacherAdminList();}
-  if(p==='teacherperformance'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}fillTeacherPerformanceSelects();renderTeacherPerformance();}
-  if(p==='studentdata'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}try{initExportPrincipalName();}catch(e){}document.getElementById('student-import-preview').innerHTML='';document.getElementById('student-import-status').textContent='';document.getElementById('student-import-commit').classList.add('hidden');if(!navigator.onLine||window.isOffline){restoreOfflineSnapshot().then(()=>{renderStudents();refreshDash();}).catch(()=>{});}else{Promise.race([reloadAll(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))]).catch(async()=>{globalStatus(true);await restoreOfflineSnapshot();renderStudents();refreshDash();});}}
-  if(p==='students'){fillSelects();renderStudents();}
-  if(p==='studentfile'){searchStudentFile();}
-  if(p==='attendance'){fillSelects();loadAttendance(true);}
-  if(p==='finance'){fillSelects();if(!document.getElementById('fin-date').value)document.getElementById('fin-date').value=today();fillFinanceStudents();loadFinance(true);}
-  if(p==='discipline'){try{jdateInitAll();}catch(e){}fillSelects();fillDisciplineStudents();fillInviteClasses();if(!document.getElementById('di-date').value)document.getElementById('di-date').value=today();onDateChange('di-date','di-weekday');if(!document.getElementById('iv-date').value)document.getElementById('iv-date').value=today();loadDiscipline(true);if(openInvitation){setTimeout(()=>{const panel=document.getElementById('invite-maker');if(panel){panel.scrollIntoView({behavior:'auto',block:'start'});panel.style.outline='2px solid #f59e0b';setTimeout(()=>panel.style.outline='',1800);}},120);}}
-  if(p==='activity'){
+  if(p==='dashboard'){scheduleDastyarNavigationWork(navPaintToken,p,function(){if(user){try{ensureSchoolDocumentRealtimeSync();}catch(e){}if(user.role!=='teacher'){try{if(typeof refreshDashboardDocumentCache==='function'){if(!__dastyarDashboardDocsRefreshPromise)__dastyarDashboardDocsRefreshAt=0;refreshDashboardDocumentCache();}}catch(e){}}}try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}refreshDash();if(user&&user.role==='teacher'){renderTeacherNotices();renderTeacherTodaySchedule();loadWeeklySchedules();if(typeof loadTeacherBirthdayReminders==='function')loadTeacherBirthdayReminders();setTimeout(function(){try{var ni=document.getElementById('teacher-notice-inbox');if(ni&&ni.style.display!=='none')ni.scrollIntoView({behavior:'auto',block:'start'});}catch(e){}},100);}else{var ts=document.getElementById('teacher-today-schedule');if(ts)ts.style.display='none';}});}
+  if(p==='teacheraccounts'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}scheduleDastyarNavigationWork(navPaintToken,p,function(){renderTeacherAdminList();});}
+  if(p==='teacherperformance'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}scheduleDastyarNavigationWork(navPaintToken,p,function(){fillTeacherPerformanceSelects();renderTeacherPerformance();});}
+  if(p==='studentdata'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}scheduleDastyarNavigationWork(navPaintToken,p,function(){try{initExportPrincipalName();}catch(e){}document.getElementById('student-import-preview').innerHTML='';document.getElementById('student-import-status').textContent='';document.getElementById('student-import-commit').classList.add('hidden');if(!navigator.onLine||window.isOffline){restoreOfflineSnapshot().then(()=>{if(navPaintToken===window.__dastyarNavPaintToken){renderStudents();refreshDash();}}).catch(()=>{});}else{Promise.race([reloadAll(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))]).catch(async()=>{globalStatus(true);await restoreOfflineSnapshot();if(navPaintToken===window.__dastyarNavPaintToken){renderStudents();refreshDash();}});}});}
+  if(p==='students'){scheduleDastyarNavigationWork(navPaintToken,p,function(){fillSelects();renderStudents();});}
+  if(p==='studentfile'){scheduleDastyarNavigationWork(navPaintToken,p,function(){searchStudentFile();});}
+  if(p==='attendance'){scheduleDastyarNavigationWork(navPaintToken,p,function(){fillSelects();loadAttendance(true);});}
+  if(p==='finance'){scheduleDastyarNavigationWork(navPaintToken,p,function(){fillSelects();if(!document.getElementById('fin-date').value)document.getElementById('fin-date').value=today();fillFinanceStudents();loadFinance(true);});}
+  if(p==='discipline'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{jdateInitAll();}catch(e){}fillSelects();fillDisciplineStudents();fillInviteClasses();if(!document.getElementById('di-date').value)document.getElementById('di-date').value=today();onDateChange('di-date','di-weekday');if(!document.getElementById('iv-date').value)document.getElementById('iv-date').value=today();loadDiscipline(true);if(openInvitation){setTimeout(()=>{const panel=document.getElementById('invite-maker');if(panel){panel.scrollIntoView({behavior:'auto',block:'start'});panel.style.outline='2px solid #f59e0b';setTimeout(()=>panel.style.outline='',1800);}},120);}});}
+  if(p==='activity'){scheduleDastyarNavigationWork(navPaintToken,p,function(){
     fillSelects();
     const fd=document.getElementById('ac-filter-dt');
     const fw=document.getElementById('ac-filter-wd');
@@ -3949,15 +3963,15 @@ function go(p){
     onDateChange('ac-filter-dt','ac-filter-wd');
     loadActivities(true);
     document.getElementById('ac-form').innerHTML='';
-  }
-  if(p==='evaluation'){try{if(typeof applyParentLinkPermissionUI==='function')applyParentLinkPermissionUI();}catch(e){}setTimeout(function(){try{if(user&&user.role==='teacher'&&typeof window.startTeacherParentLinkPermissionPolling==='function')window.startTeacherParentLinkPermissionPolling();else if(typeof window.loadTeacherParentLinkAllowed==='function')window.loadTeacherParentLinkAllowed(true);else if(typeof applyParentLinkPermissionUI==='function')applyParentLinkPermissionUI();}catch(e){}},200);fillSelects();const ed=document.getElementById('ev-filter-date');if(ed&&!ed.value)ed.value=today();toggleEvDateFilter();loadEvals(true);document.getElementById('ev-form').innerHTML='';}
-  if(p==='absentees'){try{jdateInitAll();fillAbsenteesClassSelect();loadAbsenteesReport(true);if(typeof loadAbsenteesNeedsAttention==='function')loadAbsenteesNeedsAttention();}catch(e){}}
-  if(p==='charts'){fillSelects();loadChartStudents();renderChartView();}
-  if(p==='documents'){fillDocumentClassSelect();loadSchoolDocuments();}
-  if(p==='chat'){loadSchoolMessages();}
-  if(p==='weekly'){fillSelects();fillWeeklyClasses();renderWeeklyEditor();loadWeeklySchedules(true);}
-  if(p==='parentmeet'){fillParentClasses();if(!document.getElementById('pm-date').value)document.getElementById('pm-date').value=today();syncParentWeekday();if(!document.getElementById('pm-comments').children.length)addParentComment();renderParentMeetings();}
-  if(p==='report'){fillSelects();loadReportStudents(true);document.getElementById('rp-edit').innerHTML='';}
+  });}
+  if(p==='evaluation'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{if(typeof applyParentLinkPermissionUI==='function')applyParentLinkPermissionUI();}catch(e){}setTimeout(function(){try{if(user&&user.role==='teacher'&&typeof window.startTeacherParentLinkPermissionPolling==='function')window.startTeacherParentLinkPermissionPolling();else if(typeof window.loadTeacherParentLinkAllowed==='function')window.loadTeacherParentLinkAllowed(true);else if(typeof applyParentLinkPermissionUI==='function')applyParentLinkPermissionUI();}catch(e){}},200);fillSelects();const ed=document.getElementById('ev-filter-date');if(ed&&!ed.value)ed.value=today();toggleEvDateFilter();loadEvals(true);document.getElementById('ev-form').innerHTML='';});}
+  if(p==='absentees'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{jdateInitAll();fillAbsenteesClassSelect();loadAbsenteesReport(true);if(typeof loadAbsenteesNeedsAttention==='function')loadAbsenteesNeedsAttention();}catch(e){}});}
+  if(p==='charts'){scheduleDastyarNavigationWork(navPaintToken,p,function(){fillSelects();loadChartStudents();renderChartView();});}
+  if(p==='documents'){scheduleDastyarNavigationWork(navPaintToken,p,function(){fillDocumentClassSelect();loadSchoolDocuments();});}
+  if(p==='chat'){scheduleDastyarNavigationWork(navPaintToken,p,function(){loadSchoolMessages();});}
+  if(p==='weekly'){scheduleDastyarNavigationWork(navPaintToken,p,function(){fillSelects();fillWeeklyClasses();renderWeeklyEditor();loadWeeklySchedules(true);});}
+  if(p==='parentmeet'){scheduleDastyarNavigationWork(navPaintToken,p,function(){fillParentClasses();if(!document.getElementById('pm-date').value)document.getElementById('pm-date').value=today();syncParentWeekday();if(!document.getElementById('pm-comments').children.length)addParentComment();renderParentMeetings();});}
+  if(p==='report'){scheduleDastyarNavigationWork(navPaintToken,p,function(){fillSelects();loadReportStudents(true);document.getElementById('rp-edit').innerHTML='';});}
   window.__dastyarFastNavigation=false;
   /* بارگذاری هر بخش در خود go انجام می‌شود؛ از درخواست تکراری پس از هر لمس آیکون جلوگیری کن. */
   if(window.__dastyarBackgroundReloadTimer){clearTimeout(window.__dastyarBackgroundReloadTimer);window.__dastyarBackgroundReloadTimer=null;}
@@ -19710,6 +19724,9 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     try{localStorage.removeItem(deltaCircuitStorageKey())}catch(e){}
     window.__dastyarDeltaCircuitOpenUntil=0;
     window.__dastyarDeltaBaselinePending=false;
+    // The full manager baseline is now authoritative. Refresh the visible dashboard before optional document/delta follow-ups.
+    try{if(typeof fillSelects==='function')fillSelects();}catch(e){}
+    try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     if(typeof originalDocsRefresh==='function'){
      try{await originalDocsRefresh()}catch(docError){console.warn('Manager document baseline refreshed; document details will retry later.',docError)}
     }
