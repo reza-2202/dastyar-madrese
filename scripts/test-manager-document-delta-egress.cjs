@@ -48,6 +48,9 @@ assert(sync.includes('cursor=maxSeq;setCursor(cursor);'), 'delta cursor must adv
 assert(sync.includes('var response=await fetchAuthorizedDeltaPage(cursor)'), 'manager delta refresh must use the authorized incremental endpoint');
 
 const reload = section("if(typeof originalReload==='function')window.reloadAll=async function(){", '\nvar originalPurge=');
+assert(reload.includes("var managerBaselineVersion='session-bound-delta-token-v1';"), 'manager must run one full baseline after the token-scope repair');
+assert(reload.includes('setCursor(managerBaselineStartCursor);'), 'manager baseline must anchor the cursor to the pulse read before the baseline');
+assert(reload.indexOf('if(isManager&&localStorage.getItem(managerBaselineKey)!==managerBaselineVersion') < reload.indexOf('if(cursorPresent&&hasLocal){'), 'manager baseline reconciliation must run before the delta-only fast path');
 assert(reload.includes('if(cursorPresent&&hasLocal){'), 'manager with a valid snapshot and cursor must take the delta path');
 assert(reload.includes('var ok=await syncDelta();'), 'manager reconnect must fetch only changes after the saved cursor');
 assert(reload.includes('if(typeof originalDocsRefresh===\'function\')await originalDocsRefresh();'), 'full document hydration must remain only in the initial baseline branches');
