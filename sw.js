@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v91-20261222-birthday-student-count-fix';
+const CACHE = 'dastyar-shell-v92-20261222-egress-safe-baseline';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
