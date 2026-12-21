@@ -22,8 +22,12 @@ assert(scheduler.includes('requestIdleCallback(run,{timeout:350})'), 'Page rende
 const goStart = html.indexOf('function go(p){', navEnd);
 const goEnd = html.indexOf('\nvar __dastyarLiveSyncTimer', goStart);
 const go = html.slice(goStart, goEnd);
-for (const page of ['dashboard','students','attendance','activity','evaluation','charts','report']) {
-  assert(go.includes("scheduleDastyarNavigationWork(navPaintToken,p,function()"), 'Missing scheduled page rendering.');
+for (const page of ['dashboard','teacherreport','parentcontact','monthlyreport','teacheraccounts','teacherperformance','studentdata','students','studentfile','attendance','finance','discipline','activity','evaluation','absentees','charts','documents','chat','weekly','parentmeet','report']) {
+  const branchAt = go.indexOf("if(p==='" + page + "')");
+  assert(branchAt >= 0, 'Navigation branch is missing for ' + page + '.');
+  const nextBranch = go.indexOf("\\n  if(p===", branchAt + 1);
+  const branchText = go.slice(branchAt, nextBranch >= 0 ? nextBranch : go.length);
+  assert(branchText.includes('scheduleDastyarNavigationWork(navPaintToken,p,function()'), 'Navigation work is not deferred for ' + page + '.');
 }
 assert(go.includes("scheduleDastyarNavigationWork(navPaintToken,p,function(){fillSelects();renderStudents();});"), 'Student page render must be deferred.');
 assert(go.includes("scheduleDastyarNavigationWork(navPaintToken,p,function(){fillSelects();loadAttendance(true);});"), 'Attendance page render must be deferred.');
