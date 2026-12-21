@@ -2804,7 +2804,7 @@ function invalidateAttendanceBaselineCache(reason){
   window.__dastyarAttendanceBaselineCache=null;
   window.__dastyarAttendanceBaselineInvalidationReason=String(reason||'');
 }
-async function fetchAllAttendanceRows(classIds){
+async function fetchAllAttendanceRowsCore(classIds){
   window.__dastyarAttendanceFetchWasRemote=false;
   if(Array.isArray(classIds)&&classIds.length===0){return {data:null,error:{message:'Teacher class scope is unavailable; baseline must wait for a valid class assignment.'}};}
   // The full attendance baseline is expensive. Reuse the current in-memory rows for five minutes;
@@ -2880,6 +2880,22 @@ async function fetchAllAttendanceRows(classIds){
     if(fallback&&Array.isArray(fallback.data)) return fallback;
     console.warn('دریافت سوابق حضور و غیاب ناموفق بود و نسخه محلی هم در دسترس نبود:',error);
     return fallback;
+  }
+}
+
+async function fetchAllAttendanceRows(classIds){
+  var scope=attendanceBaselineScopeKey(classIds);
+  var pending=window.__dastyarAttendanceBaselinePromise;
+  if(pending&&pending.scope===scope&&pending.promise){
+    return await pending.promise;
+  }
+  var task=fetchAllAttendanceRowsCore(classIds);
+  window.__dastyarAttendanceBaselinePromise={scope:scope,promise:task};
+  try{return await task;}
+  finally{
+    if(window.__dastyarAttendanceBaselinePromise&&window.__dastyarAttendanceBaselinePromise.promise===task){
+      window.__dastyarAttendanceBaselinePromise=null;
+    }
   }
 }
 
