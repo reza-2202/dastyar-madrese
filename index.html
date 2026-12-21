@@ -2867,6 +2867,8 @@ async function fetchAllAttendanceRows(classIds){
 
 
 function persistLocalSchoolCache(){
+  // Teacher-scoped views must never overwrite the canonical full-school snapshot.
+  if(user&&user.role==='teacher')return;
   try{
     var payload={
       users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
@@ -3031,7 +3033,7 @@ async function flushPendingAttendanceToServer(){
     }
   }
   try{localStorage.setItem('dastyar_pending_attendance_v1',JSON.stringify(remain));}catch(e){}
-  try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({
+  if(!(user&&user.role==='teacher'))try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({
     users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
     scores:cache.scores,competencies:cache.competencies,activities:cache.activities,
     evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]
@@ -3119,6 +3121,13 @@ async function reloadAll(){
   }catch(reloadError){
     window.__dastyarBaselineFetchDeferred=true;
     console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
+    // Fail closed on teacher switches: never keep the previous teacher's visible dataset.
+    if(teacherScope&&reloadSessionCurrent()){
+      cache.users=[user];
+      ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){cache[k]=[];});
+      window.__dastyarTeacherBaselineUnavailable=true;
+      try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
+    }
     return {ok:false,local:true,networkDeferred:true};
   }
   if(!reloadSessionCurrent())return;
@@ -3131,7 +3140,7 @@ async function reloadAll(){
   const names=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
   names.forEach((name,i)=>{
     const r=results[i];
-    const prev=previous[name]||[];
+    const prev=teacherScope?[]:(previous[name]||[]);
     let next;
     if(r&&r.error){ next=prev; }
     else if(r&&r.data!==null&&r.data!==undefined){
@@ -3178,7 +3187,12 @@ async function reloadAll(){
     try{ if(typeof toast==='function') toast('تکراری حذف شد: دانش‌آموز '+beforeStu+' → '+afterStu); }catch(e){}
   }
   if((cache.students||[]).length>0 && results.some(r=>r&&!r.error&&r.data!==null&&r.data!==undefined)){
-    try{if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){console.warn('ذخیره نسخه محلی اطلاعات انجام نشد',e);}
+    // Only an unscoped manager/admin baseline may replace the canonical school snapshot.
+    if(!teacherScope&&u&&!u.error&&c&&!c.error&&s&&!s.error){
+      try{if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){console.warn('ذخیره نسخه محلی اطلاعات انجام نشد',e);}
+      try{localStorage.setItem('dastyar_full_school_snapshot_valid_v1','1');}catch(e){}
+    }
+    window.__dastyarTeacherBaselineUnavailable=false;
     if(!reloadSessionCurrent())return;
     try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
   } else if(!(cache.students||[]).length&&!studentsServerAuthoritative){
