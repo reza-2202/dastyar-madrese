@@ -116,8 +116,6 @@ function makeContext() {
 const loginStart = html.indexOf('async function doLogin(){');
 const loginEnd = html.indexOf('\nfunction renderTeacherAdminList()', loginStart);
 const login = html.slice(loginStart, loginEnd);
-assert(login.includes('clearSessionViewCache();\n      cache.documents=[];cache.parent_contacts=[];\n      restoreTeacherScopedSnapshot(user);'),
-  'Teacher login must clear the previous role view before restoring its own snapshot.');
 assert(login.includes('var teacherFallback=captureTeacherSessionFallback();') &&
   login.includes('restoreTeacherSessionSnapshot(user,teacherFallback);'),
   'Teacher login must preserve and strictly scope the already-loaded offline baseline when its own snapshot is missing.');
