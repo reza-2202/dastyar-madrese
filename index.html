@@ -4959,7 +4959,7 @@ var studentPhotoSessionToken='',studentPhotoSessionTokenContext='';
 function currentStudentPhotoSessionContext(){
  var u=window.user||user||{};
  if(!u||!(u.id||u.username))return '';
- var epoch=Number(window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch||0);
+ var epoch=Number(__dastyarSessionEpoch||window.__dastyarActiveSessionEpoch||0);
  var classes=Array.isArray(u.class_ids)?u.class_ids.map(function(x){return String(x)}).sort().join(','):'';
  return [epoch,String(u.id||u.username||''),String(u.role||''),String(u.username||u.full_name||''),classes].join('|');
 }
