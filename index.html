@@ -19655,16 +19655,31 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     // One bounded retry handles transient network failures without touching local pending writes.
     for(var attempt=1;attempt<=2;attempt++){
      try{
+      // A manager baseline is mandatory and must not be skipped by the UI navigation paint guard.
+      // reloadAll() otherwise returns immediately while __dastyarFastNavigation is true,
+      // leaving previous table diagnostics in place and making an old local snapshot look fresh.
+      var previousFastNavigation=window.__dastyarFastNavigation;
+      window.__dastyarFastNavigation=false;
       window.__dastyarLastFullReloadServerSuccess=false;
       window.__dastyarDeltaBaselineTablesSuccess=false;
       window.__dastyarAttendanceFetchWasRemote=false;
-      baseline=await originalReload.apply(window,[]);
+      window.__dastyarLastFullReloadTableStatus=[];
+      var baselineStartedAt=Date.now();
+      try{
+       baseline=await originalReload.apply(window,[]);
+      }finally{
+       window.__dastyarFastNavigation=previousFastNavigation;
+      }
+      var baselineFinishedAt=Date.now();
       var checks=[
        ['users',window.__dastyarLastFullReloadServerSuccess===true],
        ['all_baseline_tables',window.__dastyarDeltaBaselineTablesSuccess===true],
        ['attendance_remote',window.__dastyarAttendanceFetchWasRemote===true]
       ];
       var tableStatus=window.__dastyarLastFullReloadTableStatus||[];
+      // Require fresh per-run table diagnostics; never reuse counts from an earlier login.
+      var freshTableStatus=Array.isArray(tableStatus)&&tableStatus.length===11;
+      checks.push(['fresh_table_diagnostics',freshTableStatus]);
       function serverTableCount(name){
        var row=tableStatus.find(function(x){return x&&x.table===name;});
        return row&&Number.isFinite(Number(row.count))?Number(row.count):null;
@@ -19674,7 +19689,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
       var coreDataValid=coreCounts.users>0&&coreCounts.classes>0&&coreCounts.students>0&&coreCounts.attendance>0;
       checks.push(['nonempty_school_core',coreDataValid]);
       baselineOk=checks.every(function(x){return x[1]});
-      lastDiagnostics={attempt:attempt,checks:checks,tables:tableStatus,coreCounts:coreCounts,cacheCounts:{users:(cache.users||[]).length,classes:(cache.classes||[]).length,students:(cache.students||[]).length,attendance:(cache.attendance||[]).length},online:!!navigator.onLine,offline:!!window.isOffline,role:String(user&&user.role||''),at:Date.now()};
+      lastDiagnostics={attempt:attempt,checks:checks,tables:tableStatus,coreCounts:coreCounts,cacheCounts:{users:(cache.users||[]).length,classes:(cache.classes||[]).length,students:(cache.students||[]).length,attendance:(cache.attendance||[]).length},online:!!navigator.onLine,offline:!!window.isOffline,role:String(user&&user.role||''),baselineStartedAt:baselineStartedAt,baselineFinishedAt:baselineFinishedAt,at:Date.now()};
       window.__dastyarLastManagerBaselineDiagnostics=lastDiagnostics;
       if(baselineOk)break;
       restorePreservedManagerCache();
