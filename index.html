@@ -3486,7 +3486,7 @@ async function doLogin(){
       try{ if(typeof renderTeacherAdminList==='function') renderTeacherAdminList(); }catch(e){}
     }
     if(typeof go==='function') go('dashboard'); try{if(window.refreshSharedInboxPanels)window.refreshSharedInboxPanels();}catch(e){}
-    try{ if(typeof loadSchoolDocuments==='function') loadSchoolDocuments(); }catch(e){}
+    // اسناد پس از بارگذاری اولیه و در زمان ورود به بخش اسناد دریافت می‌شوند؛ از درخواست هم‌زمان هنگام ورود جلوگیری می‌شود.
     try{ updateOfflineBadgeSafe(); }catch(e){}
   }catch(e){
     console.error(e);
@@ -3500,13 +3500,15 @@ async function doLogin(){
       var backgroundUserId=String(u.id||u.username||'');
       function sessionStillCurrent(){return isDastyarSessionCurrent(loginEpoch,backgroundUserId);}
       try{
-        await reloadAll();
+        // در حالت Local-first، reloadAll ممکن است baseline را در پس‌زمینه آغاز کند.
+        // این پرچم باعث می‌شود ادامهٔ کارهای ورود تا پایان واقعی baseline منتظر بماند.
+        window.__dastyarLoginBaselineWait=true;
+        try{await reloadAll();}finally{window.__dastyarLoginBaselineWait=false;}
         if(!sessionStillCurrent())return;
         try{ if(typeof mergeLocalSchoolCacheIntoMemory==='function') mergeLocalSchoolCacheIntoMemory(); }catch(e){}
         try{ if(navigator.onLine&&typeof flushPendingAttendanceToServer==='function') await flushPendingAttendanceToServer(); }catch(e){}
         if(!sessionStillCurrent())return;
-        if(typeof loadSchoolDocuments==='function'&&user.role!=='teacher') await loadSchoolDocuments();
-        if(!sessionStillCurrent())return;
+        // فهرست اسناد در baseline/کش محلی آماده می‌شود؛ دریافت مجدد هنگام ورود لازم نیست.
         if(typeof ensureStudentsFromServer==='function') await ensureStudentsFromServer();
         if(!sessionStillCurrent())return;
         // پس از تکمیل بارگذاری فهرست دانش‌آموزان، سوابق قبلی پرسش‌وپاسخ و آزمون را نیز یکپارچه کن.
@@ -19446,6 +19448,8 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     }
    })();
   }
+  // فقط مسیر ورود باید منتظر تکمیل baseline بماند؛ سایر فراخوانی‌ها همچنان سریع و local-first می‌مانند.
+  if(window.__dastyarLoginBaselineWait&&baselinePromise)return await baselinePromise;
   return {ok:true,local:true,baselinePending:true};
  }
  var full=await originalReload.apply(this,arguments);
