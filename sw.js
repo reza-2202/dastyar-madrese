@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v77-20261221-delta-batched-ui';
+const CACHE = 'dastyar-shell-v78-20261221-login-baseline-serialized';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
