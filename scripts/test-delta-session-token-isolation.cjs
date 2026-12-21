@@ -31,4 +31,4 @@ assert(sync.includes('await refreshDeltaUi(result,sessionCurrent);'), 'UI refres
 assert(html.includes('if(!isCurrent||isCurrent())refreshDeltaUi(result,isCurrent)'), 'deferred UI refresh must retain the original session guard');
 assert(sync.includes("if(!sessionCurrent()||String(e&&e.message||e)==='__DASTYAR_STALE_SESSION__')return false;"), 'stale-session responses must not open the delta circuit');
 
-console.log('Session-bound delta synchronization regression checks passed (20 assertions).');
+console.log('Session-bound delta synchronization regression checks passed (24 assertions).');
