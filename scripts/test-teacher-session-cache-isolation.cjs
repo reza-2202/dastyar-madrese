@@ -35,7 +35,7 @@ function makeContext() {
     teacherScopedSnapshotKey(target) { return 'teacher-snapshot-' + target.id; },
     mergeLocalStudentSnapshotRows(current, snapshot) { return (current || []).concat(snapshot || []); },
     restoreTeacherScopedSnapshot() {
-      for (const key of ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts']) this.cache[key] = [];
+      for (const key of ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts']) context.cache[key] = [];
       return false;
     },
     applyLocalImportTombstones() {},
