@@ -2866,9 +2866,74 @@ async function fetchAllAttendanceRows(classIds){
 }
 
 
+function teacherScopedSnapshotKey(target){
+  target=target||user||{};
+  var identity=String(target.id||target.username||'unknown').toLowerCase().replace(/[^a-z0-9_-]/g,'_');
+  return 'dastyar_teacher_snapshot_v1_'+identity;
+}
+function saveTeacherScopedSnapshot(snapshot){
+  if(!user||user.role!=='teacher')return false;
+  try{
+    var source=snapshot&&typeof snapshot==='object'?snapshot:cache;
+    var payload={teacherOwner:String(user.id||user.username||''),savedAt:Date.now()};
+    ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){
+      payload[k]=Array.isArray(source[k])?source[k]:[];
+    });
+    localStorage.setItem(teacherScopedSnapshotKey(user),JSON.stringify(payload));
+    return true;
+  }catch(e){console.warn('ذخیره نسخه محلی اختصاصی معلم ناموفق بود.',e);return false;}
+}
+function restoreTeacherScopedSnapshot(target){
+  target=target||user||{};
+  var snap=null;
+  try{snap=JSON.parse(localStorage.getItem(teacherScopedSnapshotKey(target))||'null');}catch(e){}
+  var owner=String(target.id||target.username||'');
+  var valid=!!(snap&&String(snap.teacherOwner||'')===owner&&Array.isArray(snap.classes)&&Array.isArray(snap.students));
+  ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){
+    cache[k]=valid&&Array.isArray(snap[k])?snap[k].slice():[];
+  });
+  window.__dastyarTeacherBaselineUnavailable=!valid;
+  return valid;
+}
+function clearSessionViewCache(){
+  ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){cache[k]=[];});
+}
+function installTeacherSnapshotIsolation(){
+  if(window.__dastyarTeacherSnapshotIsolationInstalled)return;
+  window.__dastyarTeacherSnapshotIsolationInstalled=true;
+  try{
+    var storageProto=window.Storage&&Storage.prototype;
+    if(storageProto&&typeof storageProto.setItem==='function'){
+      var originalSetItem=storageProto.setItem;
+      storageProto.setItem=function(key,value){
+        if(String(key)==='dastyar_school_snapshot_v1'&&window.user&&window.user.role==='teacher'){
+          try{localStorage.setItem(teacherScopedSnapshotKey(window.user),String(value));return;}
+          catch(e){console.warn('ذخیره نسخه اختصاصی معلم ناموفق بود.',e);return;}
+        }
+        return originalSetItem.call(this,key,value);
+      };
+    }
+  }catch(e){console.warn('محافظ ذخیره snapshot فعال نشد.',e);}
+  try{
+    var offline=window.DastyarOffline;
+    if(offline&&typeof offline.saveSnapshot==='function'&&!offline.saveSnapshot.__teacherScoped){
+      var originalSave=offline.saveSnapshot;
+      var wrappedSave=function(snapshot){
+        if(window.user&&window.user.role==='teacher'){
+          saveTeacherScopedSnapshot(snapshot);
+          return Promise.resolve(true);
+        }
+        return originalSave.apply(this,arguments);
+      };
+      wrappedSave.__teacherScoped=true;
+      offline.saveSnapshot=wrappedSave;
+    }
+  }catch(e){console.warn('محافظ IndexedDB snapshot فعال نشد.',e);}
+}
+
 function persistLocalSchoolCache(){
-  // Teacher-scoped views must never overwrite the canonical full-school snapshot.
-  if(user&&user.role==='teacher')return;
+  // Keep teacher data in a per-user snapshot; never overwrite the canonical school snapshot.
+  if(user&&user.role==='teacher'){saveTeacherScopedSnapshot(cache);return;}
   try{
     var payload={
       users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
@@ -3121,11 +3186,9 @@ async function reloadAll(){
   }catch(reloadError){
     window.__dastyarBaselineFetchDeferred=true;
     console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
-    // Fail closed on teacher switches: never keep the previous teacher's visible dataset.
+    // Restore only this teacher's own offline view; never fall back to the previous teacher.
     if(teacherScope&&reloadSessionCurrent()){
-      cache.users=[user];
-      ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){cache[k]=[];});
-      window.__dastyarTeacherBaselineUnavailable=true;
+      restoreTeacherScopedSnapshot(user);
       try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     }
     return {ok:false,local:true,networkDeferred:true};
@@ -3140,7 +3203,7 @@ async function reloadAll(){
   const names=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
   names.forEach((name,i)=>{
     const r=results[i];
-    const prev=teacherScope?[]:(previous[name]||[]);
+    const prev=previous[name]||[];
     let next;
     if(r&&r.error){ next=prev; }
     else if(r&&r.data!==null&&r.data!==undefined){
@@ -3209,6 +3272,7 @@ async function reloadAll(){
     var activePageId=activePage?String(activePage.id||'').replace(/^page-/,''):'';
     if(user&&(activePageId==='dashboard'||activePageId==='weekly'))await loadWeeklySchedules(false);
   }catch(weeklySyncError){console.warn('همگام‌سازی برنامه هفتگی پس از بارگذاری داده‌ها انجام نشد',weeklySyncError);}
+  if(teacherScope&&reloadSessionCurrent())saveTeacherScopedSnapshot(cache);
 }
 
 function setRole(r){
@@ -3499,6 +3563,13 @@ async function doLogin(){
 
   if(loginEpoch!==__dastyarSessionEpoch)return;
   user=u; try{ window.user=u; window.__dastyarSessionPassword=password; window.__dastyarActiveSessionEpoch=loginEpoch; }catch(e){}
+  try{
+    installTeacherSnapshotIsolation();
+    if(user.role==='teacher')restoreTeacherScopedSnapshot(user);
+    else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v1')!=='1')clearSessionViewCache();
+    else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v1')==='1')await restoreOfflineSnapshot();
+  }catch(sessionCacheError){console.warn('جداسازی کش نشست کامل نشد؛ از نمایش کش قبلی جلوگیری می‌شود.',sessionCacheError);if(user.role==='teacher')clearSessionViewCache();}
+
   try{ saveRememberedLogin(loginRole, username, password); }catch(e){}
   try{ if(typeof applyAdminInvitationAccess==='function') applyAdminInvitationAccess(); }catch(e){}
 
