@@ -19133,8 +19133,9 @@ window.__dastyarPersistentDeltaInstalled=true;
 var CURSOR_KEY='dastyar_sync_cursor_v1';
 var CURSOR_SCOPE_KEY='dastyar_sync_cursor_scope_v1';
 var CIRCUIT_KEY='dastyar_delta_circuit_until_v1';
-window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(localStorage.getItem(CIRCUIT_KEY))||0}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;return until>Date.now();};
-window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(CIRCUIT_KEY,String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
+function deltaCircuitStorageKey(){var context=typeof currentStudentPhotoSessionContext==='function'?currentStudentPhotoSessionContext():'';return CIRCUIT_KEY+'_'+encodeURIComponent(context||'anonymous');}
+window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(localStorage.getItem(deltaCircuitStorageKey()))||0}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;return until>Date.now();};
+window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(deltaCircuitStorageKey(),String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
 window.__dastyarIsDeltaCircuitOpen();
 var snapshotLoaded=false,snapshotValid=false,deltaPromise=null,deltaPromiseContextKey='',baselinePromise=null;
 var TABLES={
@@ -19387,7 +19388,7 @@ async function syncDelta(){
   await refreshDeltaUi(result,sessionCurrent);
   if(!sessionCurrent())return false;
   if(morePages)setTimeout(function(){if(sessionCurrent()&&window.user&&window.sb&&navigator.onLine&&!window.isOffline)syncDelta();},1800);
-  try{localStorage.removeItem(CIRCUIT_KEY)}catch(e){}
+  try{localStorage.removeItem(deltaCircuitStorageKey())}catch(e){}
   window.__dastyarDeltaCircuitOpenUntil=0;
   window.__dastyarDeltaSyncReady=true;
   window.__dastyarLastDeltaSyncAt=Date.now();
