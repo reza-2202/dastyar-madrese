@@ -76,7 +76,7 @@ async function dispatch(request, targetListeners = listeners) {
     mode: "navigate"
   });
   assert.equal(await navigation.text(), "network:/dastyar-madrese/index.html");
-  assert.equal(fetchCalls, beforeNavigation, "cached app launch must not download HTML again");
+  assert.equal(fetchCalls, beforeNavigation + 1, "app shell navigation must check the latest deployed HTML before using its offline cache");
 
   const beforeParent = fetchCalls;
   const parentPage = await dispatch({
@@ -102,6 +102,7 @@ async function dispatch(request, targetListeners = listeners) {
 
   const offlineEntries = new Map();
   offlineEntries.set(parentUrl, new Response("cached-parent-portal", { status: 200 }));
+  offlineEntries.set(shellUrl, new Response("cached-app-shell", { status: 200 }));
   const offlineCache = {
     async match(key) {
       const response = offlineEntries.get(normalize(key));
@@ -134,7 +135,7 @@ async function dispatch(request, targetListeners = listeners) {
     method: "GET",
     mode: "navigate"
   }, failedListeners);
-  assert.equal(offlineResponse.status, 503, "uncached offline navigation should return a controlled fallback");
+  assert.equal(await offlineResponse.text(), "cached-app-shell", "cached app shell must remain available offline after network-first navigation");
 
   let activationPromise;
   listeners.activate({ waitUntil(promise) { activationPromise = Promise.resolve(promise); } });
@@ -146,7 +147,7 @@ async function dispatch(request, targetListeners = listeners) {
   assert.ok(source.includes("searchParams.has('share-target')"), "Share Target route must remain present");
   assert.ok(source.includes("key.indexOf('dastyar-shell-') === 0"), "activation cleanup must be limited to Dastyar cache names");
 
-  console.log("PWA cache-first egress tests passed (precache, cache hit, cache miss, offline fallback, safe cache cleanup, Share Target preservation).");
+  console.log("PWA network-first shell tests passed (precache, fresh app navigation, asset cache, offline fallback, safe cache cleanup, Share Target preservation).");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
