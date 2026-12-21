@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v97-20261222-teacher-session-isolation';
+const CACHE = 'dastyar-shell-v98-20261222-teacher-offline-fallback';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
