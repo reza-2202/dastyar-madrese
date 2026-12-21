@@ -8619,23 +8619,24 @@ window.loadTeacherBirthdayReminders=async function(){
    if(pendingResult.error)throw pendingResult.error;
    localStorage.removeItem(pendingKey);
   }
-  /* پیش از اجرای مستقل ساعت ۰۷ تهران، فقط نسخه محلی نمایش داده می‌شود.
-     از ساعت ۰۷:۰۵ به بعد، دریافت فهرست در هر روز حداکثر یک بار انجام می‌شود. */
-  if(tehranClock.hour<7||(tehranClock.hour===7&&tehranClock.minute<5)){loadLocal();return;}
+  /* یادآوری‌های قبلی باید در تمام ساعات قابل دریافت باشند؛ قفل روزانه فقط
+     پس از نوبت تولید خودکار ساعت ۰۷:۰۰ (از ۰۷:۰۵) اعمال می‌شود. */
+  var afterGenerationWindow=tehranClock.hour>7||(tehranClock.hour===7&&tehranClock.minute>=5);
   var alreadyChecked=false,cacheFetchedToday=false;
   try{
    alreadyChecked=localStorage.getItem(dailyCheckKey)===tehranDateKey;
    cacheFetchedToday=localStorage.getItem(cacheDateKey)===tehranDateKey;
   }catch(e){}
-  // A previous daily-check flag is not enough: only skip the RPC when this
-  // device also has a successfully saved cache from the same Tehran day.
-  if(alreadyChecked&&cacheFetchedToday){loadLocal();return;}
+  // Before 07:05, reuse a same-day cache to avoid repeated reads. After 07:05,
+  // refresh once even if an earlier pre-generation read populated that cache.
+  if(cacheFetchedToday&&(!afterGenerationWindow||alreadyChecked)){loadLocal();return;}
   var result=await sb.rpc('sa_birthday_reminders_list',{
    p_username:username,p_password:String(window.__dastyarSessionPassword||'')
   });
   if(result.error)throw result.error;
-  /* فقط پس از دریافت موفق، روز جاری ثبت می‌شود تا خطا مانع تلاش مجدد نشود. */
-  try{localStorage.setItem(dailyCheckKey,tehranDateKey);localStorage.removeItem(dailyFailureKey);}catch(e){}
+  /* فقط دریافت پس از ۰۷:۰۵، نوبت روزانه را کامل‌شده علامت می‌زند؛
+     خواندن قبل از تولید نباید دریافتِ یادآوری‌های تازهٔ همان روز را متوقف کند. */
+  if(afterGenerationWindow){try{localStorage.setItem(dailyCheckKey,tehranDateKey);localStorage.removeItem(dailyFailureKey);}catch(e){}}
   var hiddenPending=new Set((Array.isArray(pending)?pending:[]).map(String));
   window.__dastyarBirthdayReminderRecords=(Array.isArray(result.data)?result.data:[]).filter(function(r){return !hiddenPending.has(String(r.id));});
   try{
@@ -8646,7 +8647,7 @@ window.loadTeacherBirthdayReminders=async function(){
  }catch(e){
   var birthdayErrorText=String(e&&e.message||e||'');
   var birthdayErrorStatus=Number(e&&e.status||e&&e.statusCode||e&&e.code||0);
-  if(birthdayErrorStatus===402||/402|quota|egress|payment required|resource limit/i.test(birthdayErrorText)){
+  if(afterGenerationWindow&&(birthdayErrorStatus===402||/402|quota|egress|payment required|resource limit/i.test(birthdayErrorText))){
    try{localStorage.setItem(dailyFailureKey,tehranDateKey);}catch(ignore){}
   }
   console.warn('دریافت یادآوری‌های ذخیره‌شده تولد انجام نشد:',e);
