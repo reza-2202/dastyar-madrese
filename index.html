@@ -2585,9 +2585,10 @@ async function restoreOfflineSnapshot(){
     if(!Array.isArray(cache.students)) cache.students=[];
     var hasValidFullSchoolSnapshot=false;
     try{hasValidFullSchoolSnapshot=localStorage.getItem('dastyar_full_school_snapshot_valid_v1')==='1';}catch(e){}
-    // Bundled rosters are first-run/offline recovery only. Never add their stale rows
-    // on top of a previously verified full-school snapshot from the server.
-    if(!hasValidFullSchoolSnapshot){
+    var hasSavedStudentSnapshot=!!(snap&&Array.isArray(snap.students)&&snap.students.length>0);
+    // Bundled rosters are first-run recovery only. Never add stale bundled rows
+    // on top of an existing student snapshot, especially a verified server snapshot.
+    if(!hasValidFullSchoolSnapshot&&!hasSavedStudentSnapshot){
       const bundled=[
         ['اول الف',typeof FIRST_A_STUDENTS!=='undefined'?FIRST_A_STUDENTS:[]],
         ['دوم الف',typeof SECOND_A_STUDENTS!=='undefined'?SECOND_A_STUDENTS:[]],
