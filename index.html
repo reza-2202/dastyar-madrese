@@ -3120,6 +3120,29 @@ function enforceTeacherSessionCacheScope(target){
   window.__dastyarTeacherBaselineUnavailable=false;
   return true;
 }
+function captureTeacherSessionFallback(){
+  var snapshot={};
+  ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){
+    snapshot[k]=Array.isArray(cache[k])?cache[k].slice():[];
+  });
+  return snapshot;
+}
+function restoreTeacherSessionSnapshot(target,fallback){
+  var restored=restoreTeacherScopedSnapshot(target);
+  if(!restored&&fallback){
+    // The device may have a valid school/IndexedDB offline baseline but no per-teacher
+    // snapshot yet. Reuse it only after strict class/student scoping below.
+    ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){
+      cache[k]=Array.isArray(fallback[k])?fallback[k].slice():[];
+    });
+    cache.users=[target];
+    window.__dastyarTeacherUsingScopedFallback=true;
+  }else{
+    window.__dastyarTeacherUsingScopedFallback=false;
+  }
+  enforceTeacherSessionCacheScope(target);
+  return restored||!!fallback;
+}
 function mergeLocalSchoolCacheIntoMemory(){
   try{
     var isTeacher=!!(typeof user!=='undefined'&&user&&user.role==='teacher');
@@ -3369,8 +3392,8 @@ async function reloadAll(){
     console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
     // Restore only this teacher's own offline view; never fall back to the previous teacher.
     if(teacherScope&&reloadSessionCurrent()){
-      restoreTeacherScopedSnapshot(user);
-      enforceTeacherSessionCacheScope(user);
+      var teacherFallback=captureTeacherSessionFallback();
+      restoreTeacherSessionSnapshot(user,teacherFallback);
       try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     }
     return {ok:false,local:true,networkDeferred:true};
@@ -3783,11 +3806,12 @@ async function doLogin(){
   try{
     installTeacherSnapshotIsolation();
     if(user.role==='teacher'){
-      // A new teacher session must never inherit the manager or previous teacher's in-memory view.
+      // Keep the already-loaded offline baseline in memory, then restore this teacher's
+      // own snapshot when present. If absent, the fallback is strictly class-scoped.
+      var teacherFallback=captureTeacherSessionFallback();
       clearSessionViewCache();
       cache.documents=[];cache.parent_contacts=[];
-      restoreTeacherScopedSnapshot(user);
-      enforceTeacherSessionCacheScope(user);
+      restoreTeacherSessionSnapshot(user,teacherFallback);
     }
     else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v1')!=='1')clearSessionViewCache();
     else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v1')==='1')await restoreOfflineSnapshot();
