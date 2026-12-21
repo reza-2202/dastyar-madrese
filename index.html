@@ -3001,7 +3001,7 @@ function restoreTeacherScopedSnapshot(target){
 }
 function clearSessionViewCache(){
   invalidateAttendanceBaselineCache('session-view-cleared');
-  ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(k){cache[k]=[];});
+  ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){cache[k]=[];});
 }
 function installTeacherSnapshotIsolation(){
   if(window.__dastyarTeacherSnapshotIsolationInstalled)return;
@@ -3083,11 +3083,56 @@ function mergeLocalStudentSnapshotRows(currentRows,localRows){
   return Array.from(byId.values());
 }
 
+function teacherSessionClassIds(target){
+  target=target||user||{};
+  var ids=typeof teacherAssignedClassIds==='function'?teacherAssignedClassIds(target):[];
+  if(!ids.length){
+    var username=String(target.username||'').trim().toLowerCase();
+    var fullName=String(target.full_name||'').trim().toLowerCase();
+    ids=(Array.isArray(cache.classes)?cache.classes:[]).filter(function(c){
+      return c&&((username&&String(c.teacher_user||'').trim().toLowerCase()===username)||(fullName&&String(c.teacher_name||'').trim().toLowerCase()===fullName));
+    }).map(function(c){return String(c.id);});
+  }
+  return Array.from(new Set(ids.map(String)));
+}
+function enforceTeacherSessionCacheScope(target){
+  target=target||user||{};
+  if(!target||target.role!=='teacher')return true;
+  var classIds=teacherSessionClassIds(target),allowedClasses=new Set(classIds);
+  if(!classIds.length){
+    ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){cache[k]=[];});
+    cache.users=[target];window.__dastyarTeacherBaselineUnavailable=true;return false;
+  }
+  cache.classes=(cache.classes||[]).filter(function(r){return r&&r.id!=null&&allowedClasses.has(String(r.id));});
+  cache.students=(cache.students||[]).filter(function(r){return r&&r.class_id!=null&&allowedClasses.has(String(r.class_id));});
+  var allowedStudents=new Set(cache.students.map(function(r){return String(r.id);}));
+  ['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(name){
+    cache[name]=(cache[name]||[]).filter(function(r){
+      if(!r)return false;
+      var hasClass=r.class_id!=null&&String(r.class_id)!=='';
+      var hasStudent=r.student_id!=null&&String(r.student_id)!=='';
+      if(hasClass&&!allowedClasses.has(String(r.class_id)))return false;
+      if(hasStudent&&!allowedStudents.has(String(r.student_id)))return false;
+      return (hasClass&&allowedClasses.has(String(r.class_id)))||(hasStudent&&allowedStudents.has(String(r.student_id)));
+    });
+  });
+  cache.users=[target];
+  window.__dastyarTeacherBaselineUnavailable=false;
+  return true;
+}
 function mergeLocalSchoolCacheIntoMemory(){
   try{
+    var isTeacher=!!(user&&user.role==='teacher');
+    var allowedTeacherClasses=isTeacher?new Set(teacherSessionClassIds(user)):null;
     var tables=['attendance','scores','competencies','activities','evaluations','discipline','finance','documents','students','parent_contacts'];
     var snap=null;
-    try{ snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null'); }catch(e){ snap=null; }
+    if(isTeacher){
+      // Teachers may merge only their own owner-verified snapshot; the school-wide manager snapshot is forbidden here.
+      try{snap=JSON.parse(localStorage.getItem(teacherScopedSnapshotKey(user))||'null');}catch(e){snap=null;}
+      if(!snap||String(snap.teacherOwner||'')!==String(user.id||user.username||''))snap=null;
+    }else{
+      try{ snap=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null'); }catch(e){ snap=null; }
+    }
     tables.forEach(function(name){
       var map={};
       (cache[name]||[]).forEach(function(r){ if(r&&r.id!=null) map[String(r.id)]=r; });
@@ -3122,6 +3167,7 @@ function mergeLocalSchoolCacheIntoMemory(){
         var amap={};
         (cache.attendance||[]).forEach(function(r){ if(r&&r.id!=null) amap[String(r.id)]=r; });
         q.forEach(function(item){
+          if(isTeacher&&(!item||item.class_id==null||!allowedTeacherClasses.has(String(item.class_id))))return;
           var deleted=(item&&item.deleteStudentIds)||[];
           if(item&&item.deleteAll) Object.keys(amap).forEach(function(k){var x=amap[k];if(x&&String(x.class_id)===String(item.class_id)&&String(x.date)===String(item.date))delete amap[k];});
           else if(Array.isArray(deleted)&&deleted.length) Object.keys(amap).forEach(function(k){var x=amap[k];if(x&&String(x.class_id)===String(item.class_id)&&String(x.date)===String(item.date)&&deleted.map(String).includes(String(x.student_id)))delete amap[k];});
@@ -3135,6 +3181,7 @@ function mergeLocalSchoolCacheIntoMemory(){
     }catch(e){}
   }catch(e){ console.warn('mergeLocalSchoolCacheIntoMemory',e); }
   try{applyLocalImportTombstones();}catch(e){}
+  if(user&&user.role==='teacher')enforceTeacherSessionCacheScope(user);
 }
 var LOCAL_IMPORT_TOMBSTONE_KEY='dastyar_local_import_tombstones_v1';
 function readLocalImportTombstones(){try{var rows=JSON.parse(localStorage.getItem(LOCAL_IMPORT_TOMBSTONE_KEY)||'[]');return Array.isArray(rows)?rows.map(String):[];}catch(e){return [];}}
@@ -3323,6 +3370,7 @@ async function reloadAll(){
     // Restore only this teacher's own offline view; never fall back to the previous teacher.
     if(teacherScope&&reloadSessionCurrent()){
       restoreTeacherScopedSnapshot(user);
+      enforceTeacherSessionCacheScope(user);
       try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     }
     return {ok:false,local:true,networkDeferred:true};
@@ -3358,6 +3406,7 @@ async function reloadAll(){
   cache.activities=applyQaTombstones(cache.activities);
   try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
+  if(teacherScope)enforceTeacherSessionCacheScope(user);
   // Attendance writes are already present in the local cache and durable queue. Start delivery without blocking the manager dashboard; failures leave the queue intact for recovery.
   try{ if(navigator.onLine){ Promise.resolve(flushPendingAttendanceToServer()).then(function(){if(reloadSessionCurrent())try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}}).catch(function(e){console.warn('همگام‌سازی پس‌زمینه حضور و غیاب کامل نشد؛ صف محلی حفظ می‌شود.',e);}); } }catch(e){ console.warn('شروع همگام‌سازی پس‌زمینه حضور و غیاب ناموفق بود؛ صف محلی حفظ می‌شود.',e); }
   if(!reloadSessionCurrent())return;
@@ -3733,7 +3782,13 @@ async function doLogin(){
   user=u; try{ window.user=u; window.__dastyarSessionPassword=password; window.__dastyarActiveSessionEpoch=loginEpoch; }catch(e){}
   try{
     installTeacherSnapshotIsolation();
-    if(user.role==='teacher')restoreTeacherScopedSnapshot(user);
+    if(user.role==='teacher'){
+      // A new teacher session must never inherit the manager or previous teacher's in-memory view.
+      clearSessionViewCache();
+      cache.documents=[];cache.parent_contacts=[];
+      restoreTeacherScopedSnapshot(user);
+      enforceTeacherSessionCacheScope(user);
+    }
     else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v1')!=='1')clearSessionViewCache();
     else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v1')==='1')await restoreOfflineSnapshot();
   }catch(sessionCacheError){console.warn('جداسازی کش نشست کامل نشد؛ از نمایش کش قبلی جلوگیری می‌شود.',sessionCacheError);if(user.role==='teacher')clearSessionViewCache();}
