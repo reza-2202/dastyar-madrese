@@ -3122,7 +3122,7 @@ function enforceTeacherSessionCacheScope(target){
 }
 function mergeLocalSchoolCacheIntoMemory(){
   try{
-    var isTeacher=!!(user&&user.role==='teacher');
+    var isTeacher=!!(typeof user!=='undefined'&&user&&user.role==='teacher');
     var allowedTeacherClasses=isTeacher?new Set(teacherSessionClassIds(user)):null;
     var tables=['attendance','scores','competencies','activities','evaluations','discipline','finance','documents','students','parent_contacts'];
     var snap=null;
@@ -3181,7 +3181,7 @@ function mergeLocalSchoolCacheIntoMemory(){
     }catch(e){}
   }catch(e){ console.warn('mergeLocalSchoolCacheIntoMemory',e); }
   try{applyLocalImportTombstones();}catch(e){}
-  if(user&&user.role==='teacher')enforceTeacherSessionCacheScope(user);
+  if(typeof user!=='undefined'&&user&&user.role==='teacher')enforceTeacherSessionCacheScope(user);
 }
 var LOCAL_IMPORT_TOMBSTONE_KEY='dastyar_local_import_tombstones_v1';
 function readLocalImportTombstones(){try{var rows=JSON.parse(localStorage.getItem(LOCAL_IMPORT_TOMBSTONE_KEY)||'[]');return Array.isArray(rows)?rows.map(String):[];}catch(e){return [];}}
