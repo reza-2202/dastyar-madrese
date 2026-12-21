@@ -6,6 +6,7 @@ on:
       - "index.html"
       - "sw.js"
       - "scripts/test-class-roster-snapshot-isolation.cjs"
+      - "scripts/test-teacher-session-cache-isolation.cjs"
       - "parents.html"
       - "scripts/test-parent-file-mode.cjs"
       - "scripts/test-academic-year-rollover-policy.cjs"
@@ -36,6 +37,7 @@ on:
       - "scripts/test-teacher-snapshot-key-isolation.cjs"
       - "scripts/test-teacher-server-local-scope.cjs"
       - "scripts/test-teacher-single-class-id-scope.cjs"
+      - "scripts/test-teacher-session-cache-isolation.cjs"
       - "scripts/test-dashboard-navigation-responsiveness.cjs"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
@@ -121,6 +123,8 @@ jobs:
         run: node scripts/test-teacher-server-local-scope.cjs
       - name: Test legacy single class assignment scope
         run: node scripts/test-teacher-single-class-id-scope.cjs
+      - name: Test teacher session cache isolation
+        run: node scripts/test-teacher-session-cache-isolation.cjs
       - name: Test dashboard role switch and navigation responsiveness
         run: node scripts/test-dashboard-navigation-responsiveness.cjs
       - name: Test homework egress class scoping
