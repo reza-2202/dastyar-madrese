@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v82-20261221-dashboard-restore-refresh';
+const CACHE = 'dastyar-shell-v83-20261221-history-id-normalization';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
