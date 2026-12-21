@@ -575,12 +575,12 @@
     return removed;
   }
 
-async function syncQueue(){if(!global.navigator.onLine)return;if(forceLocal){scheduleServerRecoveryRetry(serverRecoveryDelay);return;}if(syncRunning){syncRequested=true;return;}syncRunning=true;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
+async function syncQueue(){if(!global.navigator.onLine||!activeEndpoint||!activeApiKey)return;if(forceLocal){scheduleServerRecoveryRetry(serverRecoveryDelay);return;}if(syncRunning){syncRequested=true;return;}syncRunning=true;try{var queuedBeforeProbe=await allQueue();if(!queuedBeforeProbe.length){updateOfflineBadge();return;}
       // موفقیت هر write واقعی وضعیت سرور را تأیید می‌کند؛ probe جداگانه لازم نیست.
       /* فقط فشرده‌سازی محلی صف در مسیر سریع انجام می‌شود. پاک‌سازی قبلی برای تک‌تک ردیف‌ها GET ترتیبی می‌زد و ارسال را بسیار کند می‌کرد؛ تکراری‌های POST هنگام ارسال با شناسهٔ اصلی و پاسخ 23505 ایمن مدیریت می‌شوند. */
       try{await compactQueue();}catch(e){console.warn('فشرده‌سازی صف انجام نشد؛ ادامه با حفظ صف:',e);}
       var items=await allQueue(), failedCount=0, firstFailure=null, sentCount=0, sentActivities=false, sentEvaluations=false, sentDiscipline=false, sentWeeklySchedules=false;
-      for(var i=0;i<items.length;i++){
+      for(var i=0;i<items.length&&i<10;i++){
         if(!global.navigator.onLine)break;
         var item=items[i];
         try{
@@ -606,7 +606,7 @@ async function syncQueue(){if(!global.navigator.onLine)return;if(forceLocal){sch
           }
         }
       }
-      var left=await allQueue();
+      var left=await allQueue();if(left.length>0&&sentCount>0&&failedCount===0)syncRetryDelay=2000;
       if((sentActivities||sentEvaluations||sentDiscipline)&&typeof refreshDash==='function'){try{refreshDash();}catch(e){}}
       // پس از ارسال پرسش‌وپاسخ‌های آفلاین، ارزشیابی‌های روزانه و میانگین ماهانه را از داده تأییدشده سرور بازسازی کن.
       if(sentActivities&&!left.some(function(item){return item&&String(item.table||'')==='sa_activities';})&&typeof user!=='undefined'&&user&&typeof reloadAll==='function'){
