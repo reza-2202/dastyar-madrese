@@ -7985,6 +7985,24 @@ async function syncOneDailyQaEvaluation(activity,remove,refreshUi){
   if(refreshUi!==false)refreshQaEvaluationDashboard();
   return true;
 }
+// PostgREST bulk upsert requires every object in one JSON array to have the same keys.
+// Keep rows with/without created_at in separate batches; do not drop timestamps or invent nulls.
+async function upsertUniformEvaluationRows(rows,batchSize){
+  var groups=new Map(),size=Math.max(1,Number(batchSize)||25);
+  (rows||[]).forEach(function(row){
+    if(!row||typeof row!=='object'||Array.isArray(row))return;
+    var keys=Object.keys(row).sort(),signature=JSON.stringify(keys);
+    if(!groups.has(signature))groups.set(signature,[]);
+    groups.get(signature).push(row);
+  });
+  for(var group of groups.values()){
+    for(var offset=0;offset<group.length;offset+=size){
+      var result=await sb.from('sa_evaluations').upsert(group.slice(offset,offset+size));
+      if(result&&result.error)return result;
+    }
+  }
+  return {error:null};
+}
 async function syncDailyQaEvaluations(){
   if(!sb)return false;
   var existing=(cache.evaluations||[]).filter(isDailyQaEvaluationRow);
@@ -8023,11 +8041,9 @@ async function syncDailyQaEvaluations(){
     synced.push(Object.assign({},old||{},row));
   });
   if(payload.length){
-    // دسته‌های کوچک‌تر مانع شکست یک‌جای همگام‌سازی تعداد زیادی پرسش‌وپاسخ می‌شود.
-    for(var batchStart=0;batchStart<payload.length;batchStart+=25){
-      var up=await sb.from('sa_evaluations').upsert(payload.slice(batchStart,batchStart+25));
-      if(up&&up.error){console.warn('همگام‌سازی پرسش‌وپاسخ با ارزشیابی ناموفق بود',up.error);return false;}
-    }
+    // ابتدا بر اساس مجموعه کلیدهای یکسان گروه‌بندی می‌کنیم؛ سپس هر گروه را در بسته‌های کوچک می‌فرستیم.
+    var up=await upsertUniformEvaluationRows(payload,25);
+    if(up&&up.error){console.warn('همگام‌سازی پرسش‌وپاسخ با ارزشیابی ناموفق بود',up.error);return false;}
   }
   var stale=existing.filter(function(e){return !currentIds.has(String(e.id));});
   if(!payload.length&&!stale.length)return true;
@@ -18736,6 +18752,24 @@ function isAutoSummary(row){
  return who.indexOf(SUMMARY_MARKER)>=0||who.indexOf('| خلاصه خودکار پرسش‌وپاسخ')>=0;
 }
 function isFinalSummary(row){return /\[قطعی\]/.test(String(row&&row.recorded_by||''))}
+// PostgREST rejects bulk JSON rows whose object keys differ (PGRST102).
+// Group identical row shapes before sending; preserve optional created_at values unchanged.
+async function upsertUniformMonthlyEvaluationRows(rows,batchSize,db){
+ var groups=new Map(),size=Math.max(1,Number(batchSize)||25);
+ (rows||[]).forEach(function(row){
+  if(!row||typeof row!=='object'||Array.isArray(row))return;
+  var signature=JSON.stringify(Object.keys(row).sort());
+  if(!groups.has(signature))groups.set(signature,[]);
+  groups.get(signature).push(row);
+ });
+ for(var group of groups.values()){
+  for(var offset=0;offset<group.length;offset+=size){
+   var result=await db.from('sa_evaluations').upsert(group.slice(offset,offset+size));
+   if(result&&result.error)return result;
+  }
+ }
+ return {error:null};
+}
 async function buildUnifiedMonthlySummaries(){
  var currentCache=getCache();if(!currentCache)return false;
  var requestedSignature=sourceSignature(currentCache);if(lastSourceSignature===requestedSignature)return true;
@@ -18794,7 +18828,7 @@ async function buildUnifiedMonthlySummaries(){
    if(!keptSummaryIds.has(id)&&!scheduledDeleteIds.has(id)){deletes.push(row);scheduledDeleteIds.add(id);}
   });
   if(upserts.length&&db){
-   var saved=await db.from('sa_evaluations').upsert(upserts);
+   var saved=await upsertUniformMonthlyEvaluationRows(upserts,25,db);
    if(saved&&saved.error)throw saved.error;
   }
   if(deletes.length&&db){
