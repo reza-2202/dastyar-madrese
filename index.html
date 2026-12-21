@@ -2906,8 +2906,8 @@ async function fetchAllAttendanceRowsCore(classIds){
         // PostgREST returns 416 when a requested Range starts beyond the final row.
         // Treat only an explicitly out-of-range page as the normal end of this baseline.
         var contentRange='';try{contentRange=String(response.headers&&response.headers.get('Content-Range')||'');}catch(e){}
-        var rangeMatch=contentRange.match(/^\\*\\/(\\d+)$/);
-        if(rangeMatch&&Number(offset)>=Number(rangeMatch[1]))return [];
+        var rangeTotal=contentRange.indexOf('*/')===0?Number(contentRange.slice(2)):NaN;
+        if(Number.isFinite(rangeTotal)&&Number(offset)>=rangeTotal)return [];
       }
       if(!response.ok)throw new Error((data&&(data.message||data.details||data.hint))||raw||('HTTP '+response.status));
       return Array.isArray(data)?data:[];
