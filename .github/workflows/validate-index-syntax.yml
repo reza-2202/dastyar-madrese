@@ -26,6 +26,7 @@ on:
       - "scripts/test-chat-message-cache-egress.cjs"
       - "scripts/test-users-delta-egress.cjs"
       - "scripts/test-realtime-minimal-signal.cjs"
+      - "scripts/test-delta-session-token-isolation.cjs"
       - "scripts/test-queue-recovery-egress.cjs"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
@@ -125,6 +126,8 @@ jobs:
         run: node scripts/test-chat-message-cache-egress.cjs
       - name: Test users delta egress
         run: node scripts/test-users-delta-egress.cjs
+      - name: Test session-bound delta token isolation
+        run: node scripts/test-delta-session-token-isolation.cjs
 
   postgres-token-scope:
     runs-on: ubuntu-latest

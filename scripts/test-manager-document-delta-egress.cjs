@@ -15,7 +15,7 @@ const delta = section('<script id="dastyar-persistent-delta-sync-20261205">', '<
 const tableMap = section('var TABLES={', '\nfunction readJson');
 assert(tableMap.includes("sa_documents:{key:'documents',pk:'id'}"), 'manager documents must be part of the persistent delta table map');
 
-const apply = section('async function applyDeltaPage(events){', '\nvar deltaUiTimer=null;');
+const apply = section('async function applyDeltaPage(events,isCurrent){', '\nvar deltaUiTimer=null;');
 assert(apply.includes("var cfg=TABLES[table]"), 'delta apply must resolve document table metadata');
 assert(apply.includes("var ids=items.filter(function(x){return x.op!=='DELETE'}).map(function(x){return x.id})"), 'delta fetch must include only changed non-delete document IDs');
 assert(apply.includes('for(var off=0;off<ids.length;off+=100)'), 'document delta reads must remain batched');
@@ -43,11 +43,14 @@ assert(realtime.includes('await refreshDashboardDocumentCache();'), 'manager doc
 assert(realtime.includes("if(activePage&&activePage.id==='page-documents'&&typeof loadSchoolDocuments==='function')await loadSchoolDocuments();"), 'open manager document page must re-render after the local delta is applied');
 
 const sync = section('async function syncDelta(){', '\nwindow.__dastyarDeltaSyncNow=syncDelta;');
-assert(sync.includes('var applied=await applyDeltaPage(events)'), 'delta cursor may advance only after changed document rows are fetched and applied');
+assert(sync.includes('var applied=await applyDeltaPage(events,sessionCurrent)'), 'delta page must be applied only while the initiating session remains current');
 assert(sync.includes('cursor=maxSeq;setCursor(cursor);'), 'delta cursor must advance only after successful page application');
 assert(sync.includes('var response=await fetchAuthorizedDeltaPage(cursor)'), 'manager delta refresh must use the authorized incremental endpoint');
 
 const reload = section("if(typeof originalReload==='function')window.reloadAll=async function(){", '\nvar originalPurge=');
+assert(reload.includes("var managerBaselineVersion='session-bound-delta-token-v1';"), 'manager must run one full baseline after the token-scope repair');
+assert(reload.includes('setCursor(managerBaselineStartCursor);'), 'manager baseline must anchor the cursor to the pulse read before the baseline');
+assert(reload.indexOf('if(isManager&&localStorage.getItem(managerBaselineKey)!==managerBaselineVersion') < reload.indexOf('if(cursorPresent&&hasLocal){'), 'manager baseline reconciliation must run before the delta-only fast path');
 assert(reload.includes('if(cursorPresent&&hasLocal){'), 'manager with a valid snapshot and cursor must take the delta path');
 assert(reload.includes('var ok=await syncDelta();'), 'manager reconnect must fetch only changes after the saved cursor');
 assert(reload.includes('if(typeof originalDocsRefresh===\'function\')await originalDocsRefresh();'), 'full document hydration must remain only in the initial baseline branches');
