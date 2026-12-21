@@ -19675,13 +19675,59 @@ if(typeof originalPurge==='function')window.purgeNonBaselineStudents=async funct
  window.__dastyarPurgeDeferred=false;
  return originalPurge.apply(this,arguments);
 };
+function __dastyarIsolateTeacherCacheForSession(){
+ if(!user||user.role!=='teacher'||!cache)return false;
+ var username=String(user.username||'').trim(),fullName=String(user.full_name||'').trim();
+ var ids=new Set((Array.isArray(user.class_ids)?user.class_ids:[]).map(function(x){return String(x).trim();}).filter(Boolean));
+ if(!ids.size){
+  (cache.classes||[]).forEach(function(c){
+   if(!c)return;
+   if((username&&String(c.teacher_user||'').trim().toLowerCase()===username.toLowerCase())||
+      (fullName&&String(c.teacher_name||'').trim().toLowerCase()===fullName.toLowerCase())){
+    if(c.id!=null)ids.add(String(c.id).trim());
+   }
+  });
+ }
+ cache.classes=(cache.classes||[]).filter(function(c){return c&&c.id!=null&&ids.has(String(c.id).trim());});
+ cache.students=(cache.students||[]).filter(function(st){return st&&st.class_id!=null&&ids.has(String(st.class_id).trim());});
+ var studentIds=new Set(cache.students.map(function(st){return String(st.id);}));
+ function ownRow(r){
+  if(!r)return false;
+  if(r.class_id!=null&&ids.has(String(r.class_id).trim()))return true;
+  if(r.student_id!=null&&studentIds.has(String(r.student_id)))return true;
+  return false;
+ }
+ ['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','parent_contacts','achievements','weekly_schedules'].forEach(function(k){
+  if(Array.isArray(cache[k]))cache[k]=cache[k].filter(ownRow);
+ });
+ if(Array.isArray(cache.documents)){
+  cache.documents=cache.documents.filter(function(d){
+   if(!d)return false;
+   if(d.class_id!=null)return ids.has(String(d.class_id).trim());
+   var owner=String(d.teacher_username||d.created_by_username||'').trim().toLowerCase();
+   return !!username&&owner===username.toLowerCase();
+  });
+ }
+ window.__dastyarTeacherCacheScope={user:username,classIds:Array.from(ids),studentCount:studentIds.size,at:Date.now()};
+ return true;
+}
+var originalMergeForTeacherScope=window.mergeLocalSchoolCacheIntoMemory;
+if(typeof originalMergeForTeacherScope==='function')window.mergeLocalSchoolCacheIntoMemory=function(){
+ var result=originalMergeForTeacherScope.apply(this,arguments);
+ __dastyarIsolateTeacherCacheForSession();
+ return result;
+};
 var originalLogin=window.doLogin;
 if(typeof originalLogin==='function')window.doLogin=async function(){
- // هر ورود، حتی با همان نام کاربری، نشست توکن قبلی و وضعیت baseline نشست قبل را بی‌اعتبار می‌کند.
+ // نشست توکن و وضعیت baseline قبلی را بی‌اعتبار کن؛ snapshot و صف‌های آفلاین حذف نمی‌شوند.
  studentPhotoSessionToken='';studentPhotoSessionTokenContext='';
  window.__dastyarManagerBaselineAttempted=false;window.__dastyarDeltaSyncReady=false;window.__dastyarDeltaBaselinePending=false;
  await loadLocalSnapshot();
- return originalLogin.apply(this,arguments);
+ var result=await originalLogin.apply(this,arguments);
+ // پس از احراز هویت، cache نمایشی معلم را فقط به کلاس‌های همان حساب محدود کن.
+ // این جداسازی حافظه موقت است؛ snapshot و صف پایدار مدرسه دست‌نخورده می‌مانند.
+ if(user&&user.role==='teacher')__dastyarIsolateTeacherCacheForSession();
+ return result;
 };
 if(!window.__dastyarDeltaRecoveryTimer&&typeof setInterval==='function'){
  window.__dastyarDeltaRecoveryTimer=setInterval(function(){
