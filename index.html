@@ -2825,7 +2825,9 @@ async function fetchAllAttendanceRowsCore(classIds){
   // delta sync and local attendance writes keep cache.attendance current between baseline reads.
   var baselineScope=attendanceBaselineScopeKey(classIds);
   var baselineMeta=window.__dastyarAttendanceBaselineCache;
-  if(baselineMeta&&baselineMeta.scope===baselineScope&&Date.now()-Number(baselineMeta.fetchedAt||0)<300000&&Array.isArray(cache.attendance)){
+  if(baselineMeta&&baselineMeta.scope===baselineScope&&baselineMeta.accepted===true&&Date.now()-Number(baselineMeta.fetchedAt||0)<300000&&Array.isArray(cache.attendance)){
+    // Only reuse a baseline after reloadAll has accepted it into the active role-scoped cache.
+    window.__dastyarAttendanceFetchWasRemote=true;
     return {data:cache.attendance.slice(),error:null,cached:true,baselineCache:true};
   }
   // وقتی اینترنت ضعیف است، navigator.onLine ممکن است true بماند؛
@@ -2858,11 +2860,12 @@ async function fetchAllAttendanceRowsCore(classIds){
     const classScope=Array.isArray(classIds)?('&class_id='+encodeURIComponent('in.('+classIds.map(function(id){return JSON.stringify(String(id));}).join(',')+')')):'';
     const base=String(SB_URL).replace(/\/$/,'')+'/rest/v1/sa_attendance?select=*'+classScope+'&order=id.asc';
     const headers={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Accept':'application/json'};
-    const all=[],pageSize=500,deadline=Date.now()+15000;
-    for(let offset=0;offset<100000;offset+=pageSize){
+    const all=[],pageSize=500,deadline=Date.now()+15000,activeControllers=[];
+    async function fetchAttendancePage(offset){
       const remaining=deadline-Date.now();
       if(remaining<=0) throw new Error('مهلت دریافت سوابق حضور و غیاب در اینترنت ضعیف تمام شد.');
       const controller=typeof AbortController!=='undefined'?new AbortController():null;
+      if(controller)activeControllers.push(controller);
       let timer=null;
       const request=fetch(base,{method:'GET',headers:Object.assign({},headers,{'Range':offset+'-'+(offset+pageSize-1),'Prefer':'count=exact'}),signal:controller?controller.signal:undefined});
       const result=await new Promise(function(resolve,reject){
@@ -2871,22 +2874,35 @@ async function fetchAllAttendanceRowsCore(classIds){
           reject(new Error('سرور برای دریافت سوابق حضور و غیاب به‌موقع پاسخ نداد.'));
         },Math.min(8000,remaining));
         request.then(async function(response){
-          try{
-            const raw=await response.text();
-            clearTimeout(timer);
-            resolve({response:response,raw:raw});
-          }catch(error){clearTimeout(timer);reject(error);}
+          try{const raw=await response.text();clearTimeout(timer);resolve({response:response,raw:raw});}
+          catch(error){clearTimeout(timer);reject(error);}
         },function(error){clearTimeout(timer);reject(error);});
       });
-      const response=result.response,raw=result.raw;let data=null;try{data=raw?JSON.parse(raw):[];}catch(e){throw new Error(raw||'پاسخ نامعتبر از سرور حضور و غیاب');}
+      const response=result.response,raw=result.raw;let data=null;
+      try{data=raw?JSON.parse(raw):[];}catch(e){throw new Error(raw||'پاسخ نامعتبر از سرور حضور و غیاب');}
       if(!response.ok)throw new Error((data&&(data.message||data.details||data.hint))||raw||('HTTP '+response.status));
-      const page=Array.isArray(data)?data:[];
-      all.push(...page);
-      if(page.length<pageSize){
+      return Array.isArray(data)?data:[];
+    }
+    try{
+      // Three bounded Range requests in parallel shorten the baseline window without
+      // increasing the number of rows fetched or blocking the dashboard with serial waits.
+      let finished=false;
+      for(let offset=0;offset<100000&&!finished;offset+=pageSize*3){
+        const pages=await Promise.all([0,1,2].map(function(i){return fetchAttendancePage(offset+i*pageSize);}));
+        for(let i=0;i<pages.length;i++){
+          const page=pages[i]||[];
+          all.push(...page);
+          if(page.length<pageSize){finished=true;break;}
+        }
+      }
+      if(finished){
         window.__dastyarAttendanceFetchWasRemote=true;
-        window.__dastyarAttendanceBaselineCache={scope:baselineScope,fetchedAt:Date.now()};
+        window.__dastyarAttendanceBaselineCache={scope:baselineScope,fetchedAt:Date.now(),accepted:false};
         return {data:all,error:null};
       }
+    }catch(pageError){
+      activeControllers.forEach(function(controller){try{controller.abort();}catch(e){}});
+      throw pageError;
     }
     throw new Error('تعداد سوابق حضور و غیاب از حد امن بارگذاری بیشتر است');
   }catch(error){
@@ -3045,14 +3061,15 @@ function mergeLocalSchoolCacheIntoMemory(){
           var id=String(r.id);
           // سوابق حضور قدیمیِ snapshot نباید رکورد حذف‌شده از سرور را دوباره زنده کنند.
           // فقط رکوردهای صریحاً آفلاین/در انتظار همگام‌سازی از snapshot نگه داشته می‌شوند.
-          if(name==='attendance'){
-            if(r._offline || r._savedAt){
-              if(!map[id] || r._offline || (r._savedAt && (!map[id]._savedAt || r._savedAt>=map[id]._savedAt))){
-                map[id]=Object.assign({}, map[id]||{}, r);
-              }
+          var pendingLocalRow=!!(r._offline||r._savedAt||r._local_import||r.local_only_import||r.pending_upload||r.sync_status==='local_import');
+          if(name==='attendance'||name==='activities'||name==='evaluations'){
+            // Server baselines are authoritative for these histories. Restore only explicit
+            // pending/imported rows; never resurrect an old snapshot row absent from the server.
+            if(pendingLocalRow&&(!map[id]||r._offline||(r._savedAt&&(!map[id]._savedAt||r._savedAt>=map[id]._savedAt))||r._local_import||r.local_only_import||r.pending_upload)){
+              map[id]=Object.assign({},map[id]||{},r);
             }
-          }else if(!map[id] || r._offline || (r._savedAt && (!map[id]._savedAt || r._savedAt>=map[id]._savedAt))){
-            map[id]=Object.assign({}, map[id]||{}, r);
+          }else if(!map[id]||r._offline||(r._savedAt&&(!map[id]._savedAt||r._savedAt>=map[id]._savedAt))){
+            map[id]=Object.assign({},map[id]||{},r);
           }
         });
       }
@@ -3288,6 +3305,12 @@ async function reloadAll(){
     } else next=prev;
     cache[name]=next;
   });
+  // A fetched baseline is reusable only after this reload has actually installed it.
+  if(a&&!a.error&&Array.isArray(a.data)&&window.__dastyarAttendanceFetchWasRemote===true){
+    var acceptedAttendanceScope=attendanceBaselineScopeKey(teacherScope?teacherClassIds:undefined);
+    var acceptedAttendanceMeta=window.__dastyarAttendanceBaselineCache;
+    if(acceptedAttendanceMeta&&acceptedAttendanceMeta.scope===acceptedAttendanceScope)acceptedAttendanceMeta.accepted=true;
+  }
   // بارگذاری کامل موفق، کش اطلاعات مرجع را تازه می‌کند تا ensure* درخواست تکراری نسازند.
   if(u&&!u.error&&Array.isArray(u.data))__dastyarUsersFetchAt=Date.now();
   if(s&&!s.error&&Array.isArray(s.data))__dastyarStudentsFetchAt=Date.now();
