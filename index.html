@@ -17732,11 +17732,32 @@ else{install();setTimeout(install,900)}
    group.removeAttribute('name');
    if(!group.__dastyarIndependentQuickGroup){group.addEventListener('toggle',updateAllButton);group.__dastyarIndependentQuickGroup=true;}
   });
+  /* باز کردن گروه‌ها مرحله‌ای است تا چند بازچینی سنگین DOM در یک فریم به گوشی تحمیل نشود. */
+  var quickGroupOpenGeneration=0;
+  var quickGroupOpenInProgress=false;
+  function openQuickGroupsInFrames(generation,index){
+   if(generation!==quickGroupOpenGeneration)return;
+   if(index>=quickGroups.length){
+    quickGroupOpenInProgress=false;
+    updateAllButton();
+    return;
+   }
+   quickGroups[index].open=true;
+   updateAllButton();
+   requestAnimationFrame(function(){openQuickGroupsInFrames(generation,index+1);});
+  }
   if(allButton&&!allButton.__dastyarAllGroupsAction){
    allButton.addEventListener('click',function(){
-    var openAll=!quickGroups.length||!quickGroups.every(function(g){return g.open;});
-    quickGroups.forEach(function(g){g.open=openAll;});
-    updateAllButton();
+    var openAll=quickGroupOpenInProgress?false:(!quickGroups.length||!quickGroups.every(function(g){return g.open;}));
+    var generation=++quickGroupOpenGeneration;
+    quickGroupOpenInProgress=false;
+    if(openAll){
+     quickGroupOpenInProgress=true;
+     requestAnimationFrame(function(){openQuickGroupsInFrames(generation,0);});
+    }else{
+     quickGroups.forEach(function(g){g.open=false;});
+     updateAllButton();
+    }
    });
    allButton.__dastyarAllGroupsAction=true;
   }
