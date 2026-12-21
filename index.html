@@ -6563,7 +6563,7 @@ async function saveFinance(){
  const notes=document.getElementById('fin-notes').value.trim();
  if(!classId||!studentId){toast('کلاس و دانش‌آموز را انتخاب کنید');return;}
  if(!Number.isFinite(amount)||amount<=0){toast('مبلغ معتبر را به تومان وارد کنید');return;}
- if(user.role!=='admin'&&!myClasses().some(c=>c.id===classId)){toast('فقط می‌توانید دریافت کلاس خود را ثبت کنید');return;}
+ if(user.role!=='admin'&&!myClasses().some(c=>String(c.id)===String(classId))){toast('فقط می‌توانید دریافت کلاس خود را ثبت کنید');return;}
  const row={id:uid(),student_id:studentId,class_id:classId,date,amount,topic,notes,created_by:user.full_name||user.username,created_role:user.role,status:'pending',approved_by:null,approved_at:null,approval_text:null};
  const {error}=await sb.from('sa_finance').insert(row);
  if(error){toast('ثبت انجام نشد. ابتدا دستور SQL بخش مالی را اجرا کنید: '+error.message);return;}
@@ -6718,8 +6718,8 @@ function renderDisciplineList(){
  const classId=document.getElementById('di-class')?.value||'';
  const filter=document.getElementById('di-filter')?.value||'all';
  // مدیر همه سوابق را می‌بیند؛ معلم کلاس خود را
- let list=cache.discipline.filter(r=>!classId||r.class_id===classId);
- if(user&&user.role!=='admin') list=list.filter(r=>r.class_id===classId);
+ let list=cache.discipline.filter(r=>!classId||String(r.class_id)===String(classId));
+ if(user&&user.role!=='admin') list=list.filter(r=>String(r.class_id)===String(classId));
  if(filter==='pending')list=list.filter(r=>r.status!=='approved');
  if(filter==='approved')list=list.filter(r=>r.status==='approved');
  const bulkToolbar=user&&user.role==='admin'?'<div class="card no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px"><label style="display:flex;align-items:center;gap:5px"><input type="checkbox" onchange="selectAllDisciplineInvites(this.checked)"> انتخاب همه درخواست‌های قابل چاپ</label><button class="btn btn-p btn-sm" onclick="printSelectedDisciplineInvites()">🖨️ چاپ دعوتنامه‌های انتخاب‌شده (۲ عدد در هر A4)</button><small>فقط درخواست‌های دارای بازخورد «دعوت اولیا» چاپ می‌شوند.</small></div>':'';
@@ -6825,7 +6825,7 @@ function attendanceNotice(studentId,status){
   if(!['late','unexcused','excused','absent'].includes(status))return '';
   const date=document.getElementById('at-date')?.value||today();
   const classId=document.getElementById('at-class')?.value||'';
-  const row=cache.attendance.find(a=>a.student_id===studentId&&a.date===date&&a.class_id===classId);
+  const row=cache.attendance.find(a=>a.student_id===studentId&&a.date===date&&String(a.class_id)===String(classId));
   const message='با احترام، حضور دانش‌آموز در کلاس بلامانع است.';
   const approved=!!(row&&row.notice_approved);
   const approvalInfo=approved&&row.notice_approved_by?'<small>تأییدکننده: '+escHtml(row.notice_approved_by)+'</small>':'';
@@ -6836,7 +6836,7 @@ async function toggleAttendanceApproval(studentId,date){
  const classId=document.getElementById('at-class')?.value||'';
  if(!classId){toast('ابتدا کلاس را انتخاب کنید');return;}
  const rowId=classId+'_'+date+'_'+studentId;
- const current=cache.attendance.find(a=>a.student_id===studentId&&a.date===date&&a.class_id===classId);
+ const current=cache.attendance.find(a=>a.student_id===studentId&&a.date===date&&String(a.class_id)===String(classId));
  if(!current){toast('ابتدا حضور و غیاب این روز را ذخیره آنلاین کنید');return;}
  const approved=!current.notice_approved;
  const {error}=await sb.from('sa_attendance').update({
@@ -7082,7 +7082,7 @@ async function loadAttHistory(){
   await reloadAll();
   const classId=document.getElementById('at-class').value;
   const q=(prompt('جستجو: تاریخ (مثلا 1405/07/27) یا نام روز (مثلا سه‌شنبه) یا خالی برای همه','')||'').trim();
-  let list=cache.attendance.filter(a=>a.class_id===classId);
+  let list=cache.attendance.filter(a=>String(a.class_id)===String(classId));
   if(q){
     list=list.filter(a=>
       (a.date&&a.date.includes(q))||
@@ -7510,7 +7510,7 @@ function showActForm(editId){
   var editing=editId?cache.activities.find(function(a){return String(a.id)===String(editId)&&a.type==='qa';}):null;
   if(editId&&!editing){toast('رکورد پرسش و پاسخ پیدا نشد');return;}
   var classId=document.getElementById('ac-class').value;
-  var students=sortStudentsByLastName(cache.students.filter(function(s){return s.class_id===classId;}));
+  var students=sortStudentsByLastName(cache.students.filter(function(s){return String(s.class_id)===String(classId);}));
   var subs=subjectsFor(classId);
   var prefDate=editing?.date||((document.getElementById('ac-filter-dt')&&document.getElementById('ac-filter-dt').value)||today());
   var prefWd=editing?.weekday||((document.getElementById('ac-filter-wd')&&document.getElementById('ac-filter-wd').value)||weekdayNow());
@@ -7641,9 +7641,9 @@ async function loadActivities(skipServerReload){
   var fDate=(document.getElementById('ac-filter-dt')&&document.getElementById('ac-filter-dt').value)||'';
   var fWd=(document.getElementById('ac-filter-wd')&&document.getElementById('ac-filter-wd').value)||'';
   var fSubject=(document.getElementById('ac-filter-subject')&&document.getElementById('ac-filter-subject').value)||'';
-  var list=cache.activities.filter(function(a){return a.class_id===classId&&a.type!=='exam'&&(!fDate||a.date===fDate)&&(!fSubject||a.subject===fSubject);});
+  var list=cache.activities.filter(function(a){return String(a.class_id)===String(classId)&&a.type!=='exam'&&(!fDate||a.date===fDate)&&(!fSubject||a.subject===fSubject);});
   var box=document.getElementById('ac-list');
-  var performanceRows=cache.activities.filter(function(a){return a.class_id===classId&&a.type==='qa'&&(!fSubject||a.subject===fSubject);});
+  var performanceRows=cache.activities.filter(function(a){return String(a.class_id)===String(classId)&&a.type==='qa'&&(!fSubject||a.subject===fSubject);});
   var html=renderQaPerformance(performanceRows);
   if(!list.length){box.innerHTML=html+'<div class="empty">برای این فیلتر موردی ثبت نشده</div>';return;}
   html+='<div class="card"><div class="ct">📋 '+(fWd||'')+' '+(fDate||'همه روزها')+' — '+fa(list.length)+' مورد</div></div>';
@@ -7654,8 +7654,8 @@ try{ if(typeof buildClosedMonthQaEvaluations==='function') buildClosedMonthQaEva
 
 function printActs(){
   const classId=document.getElementById('ac-class').value;
-  const list=cache.activities.filter(a=>a.class_id===classId);
-  const cl=cache.classes.find(c=>c.id===classId);
+  const list=cache.activities.filter(a=>String(a.class_id)===String(classId));
+  const cl=cache.classes.find(c=>String(c.id)===String(classId));
   let rows=list.map(a=>{
     const s=cache.students.find(x=>x.id===a.student_id);
     return '<tr><td>'+(s?s.first_name+' '+s.last_name:'')+'</td><td>'+a.weekday+'</td><td>'+a.date+'</td><td>'+a.subject+'</td><td>'+lvl(a.level)+'</td><td>'+(a.type==='qa'&&a.score!=null?a.score:'—')+'</td><td>'+(a.notes||'')+'</td></tr>';
@@ -8908,7 +8908,7 @@ function renderChartView(){
 function printChart(){
   const type=document.getElementById('ch-type').value;
   const classId=document.getElementById('ch-class').value;
-  const cl=cache.classes.find(c=>c.id===classId);
+  const cl=cache.classes.find(c=>String(c.id)===String(classId));
   const canvas=document.getElementById('progress-chart');
   const img=canvas.toDataURL('image/png');
   let title='نمودار پیشرفت کلاس '+(cl?cl.label:'');
