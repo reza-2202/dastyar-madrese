@@ -3044,16 +3044,17 @@ async function reloadAll(){
     teacherClassIds=Array.from(new Set(teacherClassIds));
   }
   var u,c,s,a,sc,co,ac,ev,di,fi,sg;
+  try{
   if(teacherScope){
     var localUsers=Array.isArray(cache.users)?cache.users.slice():[];
     var currentUser=user;
     localUsers=localUsers.filter(function(x){return x&&String(x.id||'')!==String(currentUser.id||'')&&String(x.username||'')!==String(currentUser.username||'');});
     localUsers.push(currentUser);
     u={data:localUsers,error:null,local:true};
-    const [classResult,studentResult]=await Promise.all([
+    const [classResult,studentResult]=await withTimeout(Promise.all([
       teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),
       teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}})
-    ]);
+    ]),12000,'مهلت دریافت کلاس و دانش‌آموزان تمام شد');
     c=classResult;s=studentResult;
     if(!reloadSessionCurrent())return;
     var studentIds=Array.isArray(s&&s.data)?s.data.map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean):[];
@@ -3068,7 +3069,7 @@ async function reloadAll(){
       if(!studentIds.length)return Promise.resolve({data:[],error:null});
       return sb.from(table).select('*').in('student_id',studentIds);
     }
-    [a,sc,co,ac,ev,di,fi,sg]=await Promise.all([
+    [a,sc,co,ac,ev,di,fi,sg]=await withTimeout(Promise.all([
       fetchAllAttendanceRows(teacherClassIds),
       studentRows('sa_scores'),
       studentRows('sa_competencies'),
@@ -3077,9 +3078,9 @@ async function reloadAll(){
       classRows('sa_discipline','created_at'),
       classRows('sa_finance','created_at'),
       classRows('sa_student_guidance','created_at')
-    ]);
+    ]),15000,'مهلت دریافت اطلاعات معلم تمام شد');
   }else{
-    [u,c,s,a,sc,co,ac,ev,di,fi,sg]=await Promise.all([
+    [u,c,s,a,sc,co,ac,ev,di,fi,sg]=await withTimeout(Promise.all([
       sb.from('sa_users').select('*'),
       sb.from('sa_classes').select('*').order('grade'),
       sb.from('sa_students').select('*'),
@@ -3091,8 +3092,13 @@ async function reloadAll(){
       sb.from('sa_discipline').select('*').order('created_at',{ascending:false}),
       sb.from('sa_finance').select('*').order('created_at',{ascending:false}),
       sb.from('sa_student_guidance').select('*').order('created_at',{ascending:false})
-    ]);
+    ]),15000,'مهلت دریافت اطلاعات مدرسه تمام شد');
+  }catch(reloadError){
+    window.__dastyarBaselineFetchDeferred=true;
+    console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
+    return {ok:false,local:true,networkDeferred:true};
   }
+}
   if(!reloadSessionCurrent())return;
   if(a&&!a.error&&Array.isArray(a.data)) window.__dastyarAttendanceAuthoritative=true;
   const previous={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
@@ -8706,7 +8712,7 @@ async function searchActs(){
   await reloadAll();cache.activities=applyQaTombstones(cache.activities);
   const classId=document.getElementById('ac-class').value;
   const q=(prompt('جستجو: تاریخ، روز هفته، نام دانش‌آموز یا درس','')||'').trim();
-  let list=cache.activities.filter(a=>a.class_id===classId);
+  let list=(cache.activities||[]).filter(a=>String(a.class_id)===String(classId));
   if(q)list=list.filter(a=>{const st=cache.students.find(x=>x.id===a.student_id);const name=st?(st.first_name+' '+st.last_name):'';return (a.date&&a.date.includes(q))||(a.weekday&&a.weekday.includes(q))||(a.subject&&a.subject.includes(q))||(a.notes&&a.notes.includes(q))||name.includes(q);});
   const box=document.getElementById('ac-list');if(!list.length){box.innerHTML='<div class="empty">موردی یافت نشد</div>';return;}
   box.innerHTML='<div class="card"><div class="ct">نتیجه جستجو ('+fa(list.length)+')</div></div>'+list.map(a=>{const st=cache.students.find(x=>x.id===a.student_id);var qa=a.type==='qa';return '<div class="card" style="padding:12px"><div class="name">'+escHtml(st?st.first_name+' '+st.last_name:'')+'</div><div class="meta">📅 '+escHtml(a.weekday||'')+' '+escHtml(a.date||'')+' | '+(qa?'پرسش و پاسخ':'فعالیت')+' | '+escHtml(a.subject||'')+(qa&&a.score!=null?' | نمره: '+escHtml(a.score)+'/۲۰':'')+'</div><div style="margin-top:4px">'+badge(a.level)+'</div>'+(a.notes?'<div class="meta" style="margin-top:4px">'+escHtml(a.notes)+'</div>':'')+(qa?'<div style="display:flex;gap:7px;margin-top:9px"><button class="btn btn-o btn-sm" onclick="showActForm(\''+String(a.id).replace(/'/g,'')+'\')">✏️ ویرایش</button><button class="btn btn-o btn-sm" onclick="deleteQaActivity(\''+String(a.id).replace(/'/g,'')+'\')">🗑️ حذف</button></div>':'')+'</div>';}).join('');
@@ -8717,7 +8723,7 @@ async function searchEvals(){
   await reloadAll();
   const classId=document.getElementById('ev-class').value;
   const q=(prompt('جستجو در همه ماه‌ها: تاریخ، روز، درس، نام دانش‌آموز یا ماه','')||'').trim();
-  let list=cache.evaluations.filter(e=>e.class_id===classId);
+  let list=(cache.evaluations||[]).filter(e=>String(e.class_id)===String(classId));
   if(q){
     list=list.filter(e=>{
       const s=cache.students.find(x=>x.id===e.student_id);
