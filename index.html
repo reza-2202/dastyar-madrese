@@ -2902,6 +2902,13 @@ async function fetchAllAttendanceRowsCore(classIds){
       });
       const response=result.response,raw=result.raw;let data=null;
       try{data=raw?JSON.parse(raw):[];}catch(e){throw new Error(raw||'پاسخ نامعتبر از سرور حضور و غیاب');}
+      if(response.status===416){
+        // PostgREST returns 416 when a requested Range starts beyond the final row.
+        // Treat only an explicitly out-of-range page as the normal end of this baseline.
+        var contentRange='';try{contentRange=String(response.headers&&response.headers.get('Content-Range')||'');}catch(e){}
+        var rangeMatch=contentRange.match(/^\\*\\/(\\d+)$/);
+        if(rangeMatch&&Number(offset)>=Number(rangeMatch[1]))return [];
+      }
       if(!response.ok)throw new Error((data&&(data.message||data.details||data.hint))||raw||('HTTP '+response.status));
       return Array.isArray(data)?data:[];
     }
@@ -2910,9 +2917,14 @@ async function fetchAllAttendanceRowsCore(classIds){
       // increasing the number of rows fetched or blocking the dashboard with serial waits.
       let finished=false;
       for(let offset=0;offset<100000&&!finished;offset+=pageSize*3){
-        const pages=await Promise.all([0,1,2].map(function(i){return fetchAttendancePage(offset+i*pageSize);}));
-        for(let i=0;i<pages.length;i++){
-          const page=pages[i]||[];
+        // Read the first page before scheduling later ranges. Small classes need only one
+        // request; the next two pages are fetched in parallel only when page one is full.
+        const firstPage=await fetchAttendancePage(offset);
+        all.push(...(firstPage||[]));
+        if((firstPage||[]).length<pageSize){finished=true;break;}
+        const laterPages=await Promise.all([1,2].map(function(i){return fetchAttendancePage(offset+i*pageSize);}));
+        for(let i=0;i<laterPages.length;i++){
+          const page=laterPages[i]||[];
           all.push(...page);
           if(page.length<pageSize){finished=true;break;}
         }
