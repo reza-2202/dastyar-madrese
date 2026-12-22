@@ -19155,6 +19155,9 @@ async function buildUnifiedMonthlySummaries(){
   });
   var existing=(c.evaluations||[]).filter(isAutoSummary),byId=new Map(existing.map(function(e){return [String(e.id),e]}));
   var upserts=[],deletes=[],keep=[];
+  // Teacher caches are class-scoped and may not represent the whole school's derived summary set.
+  // Teachers may calculate summaries locally, but only the school manager may publish/delete shared monthly summaries.
+  var canPublishMonthlySummaries=!!(typeof user!=='undefined'&&user&&(user.role==='admin'||user.role==='manager'));
   groups.forEach(function(arr,key){
    if(!arr.length)return;
    arr.sort(function(a,b){return a.date.jy-b.date.jy||a.date.jm-b.date.jm||a.date.jd-b.date.jd||String(a.row.created_at||'').localeCompare(String(b.row.created_at||''));});
@@ -19189,11 +19192,11 @@ async function buildUnifiedMonthlySummaries(){
    var id=String(row.id);
    if(!keptSummaryIds.has(id)&&!scheduledDeleteIds.has(id)){deletes.push(row);scheduledDeleteIds.add(id);}
   });
-  if(upserts.length&&db){
+  if(upserts.length&&db&&canPublishMonthlySummaries){
    var saved=await upsertUniformMonthlyEvaluationRows(upserts,25,db);
    if(saved&&saved.error)throw saved.error;
   }
-  if(deletes.length&&db){
+  if(deletes.length&&db&&canPublishMonthlySummaries){
    for(var i=0;i<deletes.length;i+=50){
     var ids=deletes.slice(i,i+50).map(function(row){return String(row.id)});
     var del=await db.from('sa_evaluations').delete().in('id',ids);
