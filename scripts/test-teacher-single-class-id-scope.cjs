@@ -26,7 +26,7 @@ const ensureStart = html.indexOf('async function ensureStudentsFromServer(){');
 const ensureEnd = html.indexOf('function studentMatchKey(', ensureStart);
 assert(html.slice(ensureStart,ensureEnd).includes('classIds=teacherAssignedClassIds(user)'),
   'student fetch must use normalized teacher assignment');
-const reloadStart = html.indexOf('async function reloadAll(){');
+const reloadStart = html.indexOf('async function reloadAll(');
 const reloadEnd = html.indexOf('\nfunction setRole(', reloadStart);
 assert(html.slice(reloadStart,reloadEnd).includes('teacherClassIds=teacherAssignedClassIds(user)'),
   'full teacher baseline must use normalized teacher assignment');
