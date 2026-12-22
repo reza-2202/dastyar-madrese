@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v113-20261223-delta-side-data-durable';
+const CACHE = 'dastyar-shell-v114-20261223-complete-manager-baseline';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
