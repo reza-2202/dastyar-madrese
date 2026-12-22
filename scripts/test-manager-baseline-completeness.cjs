@@ -47,7 +47,7 @@ for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_s
 }
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v116-20261223-readonly-local-diagnostic'),
+assert(sw.includes('dastyar-shell-v117-20261223-manager-delta-retry-diagnostics'),
   'service worker must publish the new shell version');
 
 assert(html.includes('dastyarBuildLocalDiagnosticReport') && html.includes('dastyarCopyLocalDiagnosticReport'),
