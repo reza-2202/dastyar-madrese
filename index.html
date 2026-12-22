@@ -19928,7 +19928,7 @@ async function syncDelta(){
   var cursor=cursorValue(),pendingCursor=cursor,total=0,anyChanged=false,morePages=false,allSpecial=Object.create(null),allTables=Object.create(null);
   for(var page=0;page<2;page++){
    if(!sessionCurrent())return false;
-   var response=await fetchAuthorizedDeltaPage(cursor);
+   var response=await fetchAuthorizedDeltaPage(pendingCursor);
    if(!sessionCurrent())return false;
    if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&response.error.message||'Incremental sync endpoint unavailable');
    var events=response.data;
@@ -19938,8 +19938,8 @@ async function syncDelta(){
    Object.keys(applied.special||{}).forEach(function(k){if(k==='sa_student_photo_paths'&&Array.isArray(applied.special[k])){if(!Array.isArray(allSpecial[k]))allSpecial[k]=[];allSpecial[k].push.apply(allSpecial[k],applied.special[k]);}else allSpecial[k]=true;});
    (applied.tables||[]).forEach(function(k){allTables[k]=true});
    anyChanged=anyChanged||applied.changed;
-   var maxSeq=events.reduce(function(m,e){return Math.max(m,Number(e.seq)||0)},cursor);
-   if(maxSeq<=cursor)throw new Error('Incremental sync cursor did not advance');
+   var maxSeq=events.reduce(function(m,e){return Math.max(m,Number(e.seq)||0)},pendingCursor);
+   if(maxSeq<=pendingCursor)throw new Error('Incremental sync cursor did not advance');
    if(!sessionCurrent())return false;
    // Commit the changed cache to durable device storage before acknowledging its server cursor.
    // If IndexedDB/local scoped persistence fails, leave the cursor unchanged so this page retries.
