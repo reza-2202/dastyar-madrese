@@ -15,8 +15,8 @@ assert(html.includes('results.length===11&&results.every(function(r){return !!(r
   'manager snapshot validity must require every core table to be fetched successfully');
 assert(html.includes('window.__dastyarDeltaBaselineTablesSuccess===true'),
   'manager snapshot validity must require all baseline table checks');
-assert(html.includes("if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}}"),
-  'complete marker must be written only after durable snapshot save succeeds');
+assert(html.includes("if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;}"),
+  'complete marker and in-memory completeness state must follow durable snapshot save');
 assert(html.includes("if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;}"),
   'manager completeness state must be updated only after the authoritative full snapshot is durably saved');
 
