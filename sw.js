@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v108-20261222-quota-recovery';
+const CACHE = 'dastyar-shell-v109-20261222-authoritative-manager-baseline';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
