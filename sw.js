@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v101-20261222-class-2b-server-first';
+const CACHE = 'dastyar-shell-v102-20261222-class-2b-diagnostic';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
