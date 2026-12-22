@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v110-20261223-login-directory-recovery';
+const CACHE = 'dastyar-shell-v111-20261223-durable-delta-sync';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
