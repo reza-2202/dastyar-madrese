@@ -3344,7 +3344,20 @@ flushPendingAttendanceToServer=async function(){
 window.flushPendingAttendanceToServer=flushPendingAttendanceToServer;
 
 
+
+// تشخیص موقت فریز کلاس دوم ب؛ فقط یک نشانگر فنی محلی ذخیره می‌کند و هیچ داده مدرسه‌ای را نمی‌خواند/ارسال نمی‌کند.
+function dastyarPhoneDiagMark(stage){
+  try{
+    var u=window.user||user||{};
+    var ids=typeof teacherSessionClassIds==='function'?teacherSessionClassIds(u):[];
+    var record={stage:String(stage||''),at:new Date().toISOString(),role:String(u.role||''),classIds:ids.map(String),page:(document.querySelector('.page.on')||{}).id||''};
+    window.__dastyarPhoneDiagTrace=record;
+    localStorage.setItem('dastyar_phone_diag_trace_v1',JSON.stringify(record));
+  }catch(e){}
+}
+
 async function reloadAll(){
+  dastyarPhoneDiagMark('reload:start');
   if(window.__dastyarFastNavigation)return Promise.resolve();
   var reloadEpoch=window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch;
   var reloadUserId=String(user&&(user.id||user.username)||'');
@@ -3372,6 +3385,7 @@ async function reloadAll(){
       teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}})
     ]),12000,'مهلت دریافت کلاس و دانش‌آموزان تمام شد');
     c=classResult;s=studentResult;
+    dastyarPhoneDiagMark('reload:classes-students:done');
     if(!reloadSessionCurrent())return;
     var studentIds=Array.isArray(s&&s.data)?s.data.map(function(row){return row&&row.id!=null?String(row.id):'';}).filter(Boolean):[];
     function classRows(table,order){
@@ -3411,6 +3425,7 @@ async function reloadAll(){
     ]),15000,'مهلت دریافت اطلاعات مدرسه تمام شد');
   }
   }catch(reloadError){
+    dastyarPhoneDiagMark('reload:fetch-error');
     window.__dastyarBaselineFetchDeferred=true;
     console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
     // Restore only this teacher's own offline view; never fall back to the previous teacher.
@@ -3453,6 +3468,7 @@ async function reloadAll(){
   try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
   if(teacherScope)enforceTeacherSessionCacheScope(user);
+  dastyarPhoneDiagMark('reload:after-local-merge');
   // Attendance writes are already present in the local cache and durable queue. Start delivery without blocking the manager dashboard; failures leave the queue intact for recovery.
   try{ if(navigator.onLine){ Promise.resolve(flushPendingAttendanceToServer()).then(function(){if(reloadSessionCurrent())try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}}).catch(function(e){console.warn('همگام‌سازی پس‌زمینه حضور و غیاب کامل نشد؛ صف محلی حفظ می‌شود.',e);}); } }catch(e){ console.warn('شروع همگام‌سازی پس‌زمینه حضور و غیاب ناموفق بود؛ صف محلی حفظ می‌شود.',e); }
   if(!reloadSessionCurrent())return;
@@ -3512,6 +3528,7 @@ async function reloadAll(){
     if(user&&(activePageId==='dashboard'||activePageId==='weekly'))await loadWeeklySchedules(false);
   }catch(weeklySyncError){console.warn('همگام‌سازی برنامه هفتگی پس از بارگذاری داده‌ها انجام نشد',weeklySyncError);}
   if(teacherScope&&reloadSessionCurrent())saveTeacherScopedSnapshot(cache);
+  dastyarPhoneDiagMark('reload:complete');
 }
 
 function setRole(r){
@@ -5131,14 +5148,18 @@ function scheduleDastyarDashboardBackgroundRefresh(){
 }
 
 function refreshDash(){
+  dastyarPhoneDiagMark('dashboard:start');
   var dashboardPage=document.getElementById('page-dashboard');
   if(dashboardPage&&!dashboardPage.classList.contains('on'))return;
 
   // Keep the dashboard refresh synchronous and data-authoritative, but walk each
   // large cache collection once and reuse role-scoped indexes throughout.
   try{checkUpcomingStudentBirthdays();}catch(birthdayError){console.warn('یادآوری تولد اجرا نشد',birthdayError);}
+  dastyarPhoneDiagMark('dashboard:after-birthday');
   if(!window.__dastyarLocalOfflineImportActive)scheduleDastyarDashboardBackgroundRefresh();
+  dastyarPhoneDiagMark('dashboard:before-smart-reminders');
   try{if(typeof renderSmartReminders==='function')renderSmartReminders();}catch(e){}
+  dastyarPhoneDiagMark('dashboard:after-smart-reminders');
   var students=typeof myStudents==='function'?myStudents():(cache.students||[]);
   var classes=typeof myClasses==='function'?myClasses():(cache.classes||[]);
   if(!window.__dastyarLocalOfflineImportActive&&navigator.onLine&&sb&&!students.length&&typeof ensureStudentsFromServer==='function'){
@@ -5226,6 +5247,7 @@ function refreshDash(){
   var docClassNames=Array.from(docClassNamesSet);
   var elFC=document.getElementById('st-f-classes');if(elFC)elFC.textContent=docClassNames.length?'کلاس‌ها: '+docClassNames.join('، '):'کلاسی در انتظار نیست';
   window.__dastyarPendingFileClasses=docClassNames.slice();
+  dastyarPhoneDiagMark('dashboard:before-final-panels');
 
   var elA=document.getElementById('st-a');
   var attN=hasTodayAttendance?attClassSet.size:((window.__dashAttStable&&window.__dashAttStable.attClasses)||0);
@@ -5250,6 +5272,7 @@ function refreshDash(){
     if(inviteSummary)inviteSummary.style.display=(user&&(user.role==='admin'||user.role==='teacher'))?'block':'none';
     if(user)renderParentInvitationSummary();
   }catch(e){}
+  dastyarPhoneDiagMark('dashboard:complete');
 }
 
 
