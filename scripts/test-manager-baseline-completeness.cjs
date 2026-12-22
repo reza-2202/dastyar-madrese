@@ -17,6 +17,8 @@ assert(html.includes('window.__dastyarDeltaBaselineTablesSuccess===true'),
   'manager snapshot validity must require all baseline table checks');
 assert(html.includes("if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}}"),
   'complete marker must be written only after durable snapshot save succeeds');
+assert(html.includes("if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;}"),
+  'manager completeness state must be updated only after the authoritative full snapshot is durably saved');
 
 assert(helper.includes("var STAGE_KEY='dastyar_manager_initial_hydration_v2';"),
   'new baseline must use a fresh staging generation');
