@@ -1,7 +1,8 @@
-const CACHE = 'dastyar-shell-v102-20261222-class-2b-diagnostic';
+const CACHE = 'dastyar-shell-v103-20261222-manager-first-device-hydration';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
+  BASE + 'manager-first-device-hydration.js',
   BASE + 'parents.html',
   BASE + 'manifest.webmanifest',
   BASE + 'icon-192.png',
