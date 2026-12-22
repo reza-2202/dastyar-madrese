@@ -135,7 +135,11 @@
       staged[key]=rows;
       if(bootstrap){
         stage.completed[table]=true;
-        await saveStageSnapshot(stage,staged);
+        try{await saveStageSnapshot(stage,staged);}
+        catch(saveError){
+          showStatus('دریافت '+label+' انجام شد اما ذخیره امن روی گوشی ناموفق بود. اطلاعات سرور دست‌نخورده است؛ فضای ذخیره‌سازی گوشی را بررسی کنید و دوباره تلاش کنید. جزئیات: '+String(saveError&&saveError.message||saveError),true);
+          throw saveError;
+        }
       }
       cache[key]=rows;
       completed++;
@@ -158,7 +162,11 @@
     if(typeof __dastyarStudentsFetchAt!=='undefined')__dastyarStudentsFetchAt=Date.now();
     if(bootstrap){
       var finalSnapshot=snapshotPayload(cache);
-      await global.DastyarOffline.saveSnapshot(finalSnapshot);
+      try{await global.DastyarOffline.saveSnapshot(finalSnapshot);}
+      catch(finalSaveError){
+        showStatus('دریافت اطلاعات از سرور کامل شد، اما ثبت نسخه کامل روی گوشی انجام نشد. دریافت‌های قبلی محفوظ‌اند؛ دوباره وارد شوید تا مرحله ذخیره تکرار شود. جزئیات: '+String(finalSaveError&&finalSaveError.message||finalSaveError),true);
+        throw finalSaveError;
+      }
       localStorage.setItem('dastyar_full_school_snapshot_valid_v1','1');
       try{localStorage.removeItem(STAGE_KEY);}catch(e){}
     }
