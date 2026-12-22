@@ -3167,7 +3167,7 @@ function restoreTeacherSessionSnapshot(target,fallback){
   return restored||!!fallback;
 }
 function mergeLocalSchoolCacheIntoMemory(serverFirst){
-  serverFirst=serverFirst===true;
+  serverFirst=serverFirst&&typeof serverFirst==='object'?serverFirst:{};
   try{
     var isTeacher=!!(typeof user!=='undefined'&&user&&user.role==='teacher');
     var allowedTeacherClasses=isTeacher?new Set(teacherSessionClassIds(user)):null;
@@ -3184,7 +3184,7 @@ function mergeLocalSchoolCacheIntoMemory(serverFirst){
       var map={};
       (cache[name]||[]).forEach(function(r){ if(r&&r.id!=null) map[String(r.id)]=r; });
       if(name==='students'&&snap&&Array.isArray(snap.students)){
-        cache.students=mergeLocalStudentSnapshotRows(cache.students,snap.students);
+        if(!serverFirst.students)cache.students=mergeLocalStudentSnapshotRows(cache.students,snap.students);
         return;
       }
       if(snap&&Array.isArray(snap[name])){
@@ -3196,7 +3196,7 @@ function mergeLocalSchoolCacheIntoMemory(serverFirst){
           var pendingLocalRow=!!(r._offline||r._savedAt||r._local_import||r.local_only_import||r.pending_upload||r.sync_status==='local_import');
           // In class 2B server-first mode, an old local baseline must not overwrite
           // successfully fetched server data. Explicit pending/offline/import rows remain eligible.
-          if(serverFirst&&!pendingLocalRow)return;
+          if(serverFirst[name]&&!pendingLocalRow)return;
           if(name==='attendance'||name==='activities'||name==='evaluations'){
             // Server baselines are authoritative for these histories. Restore only explicit
             // pending/imported rows; never resurrect an old snapshot row absent from the server.
@@ -3461,7 +3461,14 @@ async function reloadAll(){
   if(s&&!s.error&&Array.isArray(s.data))__dastyarStudentsFetchAt=Date.now();
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
-  try{ mergeLocalSchoolCacheIntoMemory(secondBServerFirst); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
+  var secondBServerTables={};
+  if(secondBServerFirst){
+    ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(name,i){
+      var result=results[i+1];
+      secondBServerTables[name]=!!(result&&!result.error&&Array.isArray(result.data));
+    });
+  }
+  try{ mergeLocalSchoolCacheIntoMemory(secondBServerTables); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
   if(teacherScope)enforceTeacherSessionCacheScope(user);
   // Attendance writes are already present in the local cache and durable queue. Start delivery without blocking the manager dashboard; failures leave the queue intact for recovery.
