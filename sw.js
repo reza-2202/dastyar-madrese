@@ -153,6 +153,25 @@ self.addEventListener('fetch', function (event) {
       }
     }
 
+    // The manager's first-device hydration helper must be checked against the network
+    // while online. A stale unversioned cache entry must never shadow the versioned
+    // loader in index.html. Keep the last good copy as an offline fallback.
+    if (requestUrl.pathname === BASE + 'manager-first-device-hydration.js') {
+      try {
+        var freshHydrationHelper = await fetch(event.request, { cache: 'no-store' });
+        if (freshHydrationHelper && freshHydrationHelper.ok) {
+          await cacheSuccessfulResponse(cache, event.request, freshHydrationHelper);
+          return freshHydrationHelper;
+        }
+        var cachedHydrationHelper = await cache.match(event.request) || await cache.match(BASE + 'manager-first-device-hydration.js');
+        return cachedHydrationHelper || freshHydrationHelper;
+      } catch (error) {
+        var offlineHydrationHelper = await cache.match(event.request) || await cache.match(BASE + 'manager-first-device-hydration.js');
+        if (offlineHydrationHelper) return offlineHydrationHelper;
+        throw error;
+      }
+    }
+
     // Same-origin static assets are also cache-first; successful misses are cached.
     var cached = await cache.match(event.request);
     if (cached) return cached;
