@@ -20,6 +20,11 @@ assert(sync.includes('Math.max(m,Number(e.seq)||0)},pendingCursor)'), 'each page
 assert(refreshAt >= 0 && advanceAt > refreshAt, 'delta cursor must advance only after durable side-table refreshes complete');
 assert(sync.includes("throw new Error('ذخیره‌ساز پایدار محلی در دسترس نیست')"), 'missing durable storage must fail closed');
 assert(sync.includes('نشانگر همگام‌سازی جلو نرفت'), 'failed persistence must clearly retain the cursor');
+assert(html.includes('scheduleDastyarDeltaRetry(Number(window.__dastyarDeltaCircuitOpenUntil)'), 'manager delta circuit must schedule a safe retry after the cooldown');
+assert(html.includes('window.__dastyarLastDeltaSyncErrorAt=Date.now()'), 'delta failures must record a diagnostic timestamp');
+assert(html.includes('مدار محافظ Delta در حال حاضر:'), 'read-only diagnostic must expose circuit state');
+assert(html.includes('زمان مجاز شدن تلاش بعدی:'), 'read-only diagnostic must expose the retry time');
+assert(html.includes('آخرین خطای Delta در این نشست:'), 'read-only diagnostic must expose the sanitized failure reason');
 
 assert(sql.includes('CREATE OR REPLACE FUNCTION public.capture_sa_sync_change()'), 'trigger function replacement is missing');
 assert(sql.includes("WHEN TG_OP = 'UPDATE' THEN jsonb_build_array(to_jsonb(OLD), to_jsonb(NEW))"), 'UPDATE must journal both OLD and NEW row scopes');
@@ -30,7 +35,7 @@ assert(sql.includes('scope_class_ids'), 'scope must be persisted in the journal'
 assert(sql.includes('PERFORM pg_advisory_xact_lock(731927, 20261205)'), 'commit-ordered journal lock must remain intact');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v116-20261223-readonly-local-diagnostic'), 'service worker cache version was not bumped');
+assert(sw.includes('dastyar-shell-v117-20261223-manager-delta-retry-diagnostics'), 'service worker cache version was not bumped');
 
 const refreshStart = html.indexOf('async function refreshDeltaUi(result,isCurrent){');
 const refreshEnd = html.indexOf('\nasync function fetchAuthorizedDeltaPage(after){', refreshStart);
