@@ -3533,15 +3533,18 @@ async function reloadAll(forceBaseline){
   if(s&&!s.error&&Array.isArray(s.data))__dastyarStudentsFetchAt=Date.now();
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
-  var secondBServerTables={};
-  if(secondBServerFirst){
+  var serverAuthoritativeTables={};
+  if(secondBServerFirst||!teacherScope){
+    // After a successful full-school manager baseline, fetched server tables replace stale
+    // device snapshot rows. mergeLocalSchoolCacheIntoMemory still restores explicit pending
+    // offline/import rows, so unsent work is not discarded.
     ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(name,i){
       var result=results[i+1];
-      secondBServerTables[name]=!!(result&&!result.error&&Array.isArray(result.data));
+      serverAuthoritativeTables[name]=!!(result&&!result.error&&Array.isArray(result.data));
     });
   }
   dastyarPhoneDiagMark('reload:before-local-merge');
-  try{ mergeLocalSchoolCacheIntoMemory(secondBServerTables); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
+  try{ mergeLocalSchoolCacheIntoMemory(serverAuthoritativeTables); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
   if(teacherScope)enforceTeacherSessionCacheScope(user);
   dastyarPhoneDiagMark('reload:after-local-merge');
