@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v106-20261222-manager-baseline-force';
+const CACHE = 'dastyar-shell-v107-20261222-hydration-refresh';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
