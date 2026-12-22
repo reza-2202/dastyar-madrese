@@ -88,6 +88,13 @@ async function dispatch(request, targetListeners = listeners) {
   assert.equal(fetchCalls, beforeParent + 1, "parent portal navigation must check the latest deployed HTML before using its offline cache");
   assert.ok(entries.has(parentUrl), "fresh parent portal HTML must replace the cached copy");
 
+  const helperUrl = origin + "/dastyar-madrese/manager-first-device-hydration.js?bootstrap=test-version";
+  const beforeHelper = fetchCalls;
+  const helper = await dispatch({ url: helperUrl, method: "GET", mode: "cors" });
+  assert.equal(await helper.text(), "network:" + helperUrl);
+  assert.equal(fetchCalls, beforeHelper + 1, "manager hydration helper must check the network even when an older unversioned helper is cached");
+  assert.ok(entries.has(helperUrl), "fresh versioned manager hydration helper should be cached for offline use");
+
   const assetUrl = origin + "/dastyar-madrese/icon-192.png";
   const beforeAsset = fetchCalls;
   const asset = await dispatch({ url: assetUrl, method: "GET", mode: "no-cors" });
@@ -103,6 +110,7 @@ async function dispatch(request, targetListeners = listeners) {
   const offlineEntries = new Map();
   offlineEntries.set(parentUrl, new Response("cached-parent-portal", { status: 200 }));
   offlineEntries.set(shellUrl, new Response("cached-app-shell", { status: 200 }));
+  offlineEntries.set(origin + "/dastyar-madrese/manager-first-device-hydration.js", new Response("cached-hydration-helper", { status: 200 }));
   const offlineCache = {
     async match(key) {
       const response = offlineEntries.get(normalize(key));
@@ -130,6 +138,12 @@ async function dispatch(request, targetListeners = listeners) {
     mode: "navigate"
   }, failedListeners);
   assert.equal(await offlineParent.text(), "cached-parent-portal", "cached parent portal must remain available offline");
+  const offlineHelper = await dispatch({
+    url: origin + "/dastyar-madrese/manager-first-device-hydration.js?bootstrap=offline-version",
+    method: "GET",
+    mode: "cors"
+  }, failedListeners);
+  assert.equal(await offlineHelper.text(), "cached-hydration-helper", "last cached manager hydration helper must remain available offline");
   const offlineResponse = await dispatch({
     url: rootUrl,
     method: "GET",

@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v106-20261222-manager-baseline-force';
+const CACHE = 'dastyar-shell-v107-20261222-hydration-refresh';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
@@ -150,6 +150,25 @@ self.addEventListener('fetch', function (event) {
           '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دستیار مدرسه</title><body style="font-family:tahoma;text-align:center;padding:24px">اتصال صفحه برقرار نشد. لطفاً اتصال اینترنت را بررسی و دوباره تلاش کنید.</body></html>',
           { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
         );
+      }
+    }
+
+    // The manager's first-device hydration helper must be checked against the network
+    // while online. A stale unversioned cache entry must never shadow the versioned
+    // loader in index.html. Keep the last good copy as an offline fallback.
+    if (requestUrl.pathname === BASE + 'manager-first-device-hydration.js') {
+      try {
+        var freshHydrationHelper = await fetch(event.request, { cache: 'no-store' });
+        if (freshHydrationHelper && freshHydrationHelper.ok) {
+          await cacheSuccessfulResponse(cache, event.request, freshHydrationHelper);
+          return freshHydrationHelper;
+        }
+        var cachedHydrationHelper = await cache.match(event.request) || await cache.match(BASE + 'manager-first-device-hydration.js');
+        return cachedHydrationHelper || freshHydrationHelper;
+      } catch (error) {
+        var offlineHydrationHelper = await cache.match(event.request) || await cache.match(BASE + 'manager-first-device-hydration.js');
+        if (offlineHydrationHelper) return offlineHydrationHelper;
+        throw error;
       }
     }
 
