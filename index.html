@@ -3360,9 +3360,11 @@ function dastyarPhoneDiagMark(stage){
   }catch(e){}
 }
 
-async function reloadAll(){
+async function reloadAll(forceBaseline){
   dastyarPhoneDiagMark('reload:start');
-  if(window.__dastyarFastNavigation)return Promise.resolve();
+  // Login must always start the full baseline even while the dashboard's first paint is navigating.
+  // The manager hydration helper independently waits for navigation to finish before paging data.
+  if(window.__dastyarFastNavigation&&!forceBaseline)return Promise.resolve();
   var reloadEpoch=window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch;
   var reloadUserId=String(user&&(user.id||user.username)||'');
   function reloadSessionCurrent(){return isDastyarSessionCurrent(reloadEpoch,reloadUserId);}
@@ -3966,7 +3968,7 @@ async function doLogin(){
         // در حالت Local-first، reloadAll ممکن است baseline را در پس‌زمینه آغاز کند.
         // این پرچم باعث می‌شود ادامهٔ کارهای ورود تا پایان واقعی baseline منتظر بماند.
         window.__dastyarLoginBaselineWait=true;
-        try{await reloadAll();}finally{window.__dastyarLoginBaselineWait=false;}
+        try{await reloadAll(true);}finally{window.__dastyarLoginBaselineWait=false;}
         if(!sessionStillCurrent())return;
         // Paint the newly loaded role-scoped baseline immediately; secondary reconciliation continues below.
         try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
