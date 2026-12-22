@@ -3167,6 +3167,7 @@ function restoreTeacherSessionSnapshot(target,fallback){
   return restored||!!fallback;
 }
 function mergeLocalSchoolCacheIntoMemory(){
+  var serverFirst=arguments[0]&&typeof arguments[0]==='object'?arguments[0]:{};
   try{
     var isTeacher=!!(typeof user!=='undefined'&&user&&user.role==='teacher');
     var allowedTeacherClasses=isTeacher?new Set(teacherSessionClassIds(user)):null;
@@ -3183,7 +3184,7 @@ function mergeLocalSchoolCacheIntoMemory(){
       var map={};
       (cache[name]||[]).forEach(function(r){ if(r&&r.id!=null) map[String(r.id)]=r; });
       if(name==='students'&&snap&&Array.isArray(snap.students)){
-        cache.students=mergeLocalStudentSnapshotRows(cache.students,snap.students);
+        if(!serverFirst.students)cache.students=mergeLocalStudentSnapshotRows(cache.students,snap.students);
         return;
       }
       if(snap&&Array.isArray(snap[name])){
@@ -3193,6 +3194,9 @@ function mergeLocalSchoolCacheIntoMemory(){
           // سوابق حضور قدیمیِ snapshot نباید رکورد حذف‌شده از سرور را دوباره زنده کنند.
           // فقط رکوردهای صریحاً آفلاین/در انتظار همگام‌سازی از snapshot نگه داشته می‌شوند.
           var pendingLocalRow=!!(r._offline||r._savedAt||r._local_import||r.local_only_import||r.pending_upload||r.sync_status==='local_import');
+          // In class 2B server-first mode, an old local baseline must not overwrite
+          // successfully fetched server data. Explicit pending/offline/import rows remain eligible.
+          if(serverFirst[name]&&!pendingLocalRow)return;
           if(name==='attendance'||name==='activities'||name==='evaluations'){
             // Server baselines are authoritative for these histories. Restore only explicit
             // pending/imported rows; never resurrect an old snapshot row absent from the server.
@@ -3359,6 +3363,13 @@ async function reloadAll(){
     }
     teacherClassIds=Array.from(new Set(teacherClassIds));
   }
+  var secondBServerFirst=!!(teacherScope&&teacherClassIds.length===1&&teacherClassIds[0]==='c2ب');
+  function scopedTeacherRequest(promise,label,ms){
+    if(!secondBServerFirst)return promise;
+    return withTimeout(promise,ms,label).catch(function(error){
+      return {data:null,error:{message:String(error&&error.message||error||label)}};
+    });
+  }
   var u,c,s,a,sc,co,ac,ev,di,fi,sg;
   try{
   if(teacherScope){
@@ -3368,8 +3379,8 @@ async function reloadAll(){
     localUsers.push(currentUser);
     u={data:localUsers,error:null,local:true};
     const [classResult,studentResult]=await withTimeout(Promise.all([
-      teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),
-      teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}})
+      scopedTeacherRequest(teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),'مهلت دریافت کلاس دوم ب از سرور تمام شد',11000),
+      scopedTeacherRequest(teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),'مهلت دریافت دانش‌آموزان دوم ب از سرور تمام شد',11000)
     ]),12000,'مهلت دریافت کلاس و دانش‌آموزان تمام شد');
     c=classResult;s=studentResult;
     if(!reloadSessionCurrent())return;
@@ -3386,15 +3397,15 @@ async function reloadAll(){
       return sb.from(table).select('*').in('student_id',studentIds);
     }
     [a,sc,co,ac,ev,di,fi,sg]=await withTimeout(Promise.all([
-      fetchAllAttendanceRows(teacherClassIds),
-      studentRows('sa_scores'),
-      studentRows('sa_competencies'),
-      classRows('sa_activities','created_at'),
-      classRows('sa_evaluations','created_at'),
-      classRows('sa_discipline','created_at'),
-      classRows('sa_finance','created_at'),
-      classRows('sa_student_guidance','created_at')
-    ]),15000,'مهلت دریافت اطلاعات معلم تمام شد');
+      scopedTeacherRequest(fetchAllAttendanceRows(teacherClassIds),'مهلت دریافت حضور و غیاب دوم ب از سرور تمام شد',14500),
+      scopedTeacherRequest(studentRows('sa_scores'),'مهلت دریافت نمره‌های دوم ب از سرور تمام شد',11000),
+      scopedTeacherRequest(studentRows('sa_competencies'),'مهلت دریافت شایستگی‌های دوم ب از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_activities','created_at'),'مهلت دریافت فعالیت‌های دوم ب از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_evaluations','created_at'),'مهلت دریافت ارزشیابی‌های دوم ب از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_discipline','created_at'),'مهلت دریافت انضباط دوم ب از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_finance','created_at'),'مهلت دریافت مالی دوم ب از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_student_guidance','created_at'),'مهلت دریافت راهنمایی دوم ب از سرور تمام شد',11000)
+    ]),15500,'مهلت دریافت اطلاعات معلم تمام شد');
   }else{
     [u,c,s,a,sc,co,ac,ev,di,fi,sg]=await withTimeout(Promise.all([
       sb.from('sa_users').select('*'),
@@ -3450,7 +3461,14 @@ async function reloadAll(){
   if(s&&!s.error&&Array.isArray(s.data))__dastyarStudentsFetchAt=Date.now();
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
-  try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
+  var secondBServerTables={};
+  if(secondBServerFirst){
+    ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(name,i){
+      var result=results[i+1];
+      secondBServerTables[name]=!!(result&&!result.error&&Array.isArray(result.data));
+    });
+  }
+  try{ mergeLocalSchoolCacheIntoMemory(secondBServerTables); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
   if(teacherScope)enforceTeacherSessionCacheScope(user);
   // Attendance writes are already present in the local cache and durable queue. Start delivery without blocking the manager dashboard; failures leave the queue intact for recovery.

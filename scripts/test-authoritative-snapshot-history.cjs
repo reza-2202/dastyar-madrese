@@ -53,4 +53,30 @@ for (const [table, server] of [
   ['evaluations', 'evaluation-server']
 ]) assert(ids(table).has(server), server + ' server row must remain present.');
 assert.deepEqual(Object.keys(storage).sort(), ['getItem'], 'The merge must not mutate or clear local storage.');
-console.log('PASS authoritative server history wins while pending and imported local rows remain preserved');
+
+// Class-2B server-first mode is per table: a successful server table rejects
+// stale snapshot baseline rows, while a failed table keeps its local fallback.
+const perTableCache = {
+  attendance: [], scores: [{ id: 'score-server' }], competencies: [{ id: 'competency-server' }],
+  activities: [], evaluations: [], discipline: [], finance: [], documents: [],
+  students: [], parent_contacts: []
+};
+const perTableSnapshot = {
+  scores: [{ id: 'score-stale' }, { id: 'score-pending', _offline: true }],
+  competencies: [{ id: 'competency-local-fallback' }]
+};
+const perTableSandbox = {
+  cache: perTableCache,
+  localStorage: { getItem(key) { return key === 'dastyar_school_snapshot_v1' ? JSON.stringify(perTableSnapshot) : null; } },
+  applyLocalImportTombstones() {},
+  Map, Set, Object, Array, String, JSON, console: { warn() {} }
+};
+vm.runInNewContext(source + '\nmergeLocalSchoolCacheIntoMemory({ scores: true, competencies: false });', perTableSandbox);
+const scoreIds = new Set(perTableCache.scores.map(row => String(row.id)));
+const competencyIds = new Set(perTableCache.competencies.map(row => String(row.id)));
+assert(!scoreIds.has('score-stale'), 'A successful server table must not be overwritten by a stale snapshot baseline.');
+assert(scoreIds.has('score-server'), 'The successful server row must remain present.');
+assert(scoreIds.has('score-pending'), 'Explicit offline rows must remain eligible even when server fetch succeeds.');
+assert(competencyIds.has('competency-server'), 'Existing server rows must remain present when another table is using fallback.');
+assert(competencyIds.has('competency-local-fallback'), 'A failed server table must retain its local snapshot fallback.');
+console.log('PASS authoritative history merge and per-table class-2B server-first fallback checks');
