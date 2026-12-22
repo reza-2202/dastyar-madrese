@@ -11,7 +11,7 @@ assert(html.includes("studentPhotoSessionToken='';studentPhotoSessionTokenContex
 assert(html.includes('async function applyDeltaPage(events,isCurrent){'), 'delta application must accept a session-current guard');
 assert(html.includes("if(isCurrent&&!isCurrent())throw new Error('__DASTYAR_STALE_SESSION__');"), 'late row fetches must not mutate the new session cache');
 assert(html.includes('function deltaSessionContextKey(){return currentStudentPhotoSessionContext();}'), 'delta synchronization must use the current session identity');
-assert(html.includes("var managerBaselineVersion='session-bound-delta-token-v1';"), 'manager cache must be reconciled once after the token-scope repair');
+assert(html.includes("var managerBaselineVersion='session-bound-delta-token-v2-complete-baseline';"), 'manager cache must be reconciled once after the token-scope repair');
 assert(html.includes('if(isManager&&localStorage.getItem(managerBaselineKey)!==managerBaselineVersion&&!window.__dastyarManagerBaselineAttempted)'), 'manager must run a full baseline before trusting a previously advanced cursor');
 assert(html.includes('setCursor(baselineStartCursor);'), 'manager baseline must resume delta from the pulse captured before the baseline');
 assert(html.includes('if(!managerSessionCurrent())return {ok:false,staleSession:true};'), 'manager baseline responses must be ignored after a session change');
