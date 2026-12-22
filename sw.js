@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v107-20261222-hydration-refresh';
+const CACHE = 'dastyar-shell-v108-20261222-quota-recovery';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
