@@ -26,5 +26,5 @@ assert(sql.includes('scope_class_ids'), 'scope must be persisted in the journal'
 assert(sql.includes('PERFORM pg_advisory_xact_lock(731927, 20261205)'), 'commit-ordered journal lock must remain intact');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v111-20261223-durable-delta-sync'), 'service worker cache version was not bumped');
+assert(sw.includes('dastyar-shell-v112-20261223-monthly-summary-role-isolation'), 'service worker cache version was not bumped');
 console.log('PASS durable delta cursor ordering, old/new class-scope migration, and shell cache version checks');
