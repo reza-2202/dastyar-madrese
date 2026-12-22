@@ -3166,7 +3166,8 @@ function restoreTeacherSessionSnapshot(target,fallback){
   enforceTeacherSessionCacheScope(target);
   return restored||!!fallback;
 }
-function mergeLocalSchoolCacheIntoMemory(){
+function mergeLocalSchoolCacheIntoMemory(serverFirst){
+  serverFirst=serverFirst===true;
   try{
     var isTeacher=!!(typeof user!=='undefined'&&user&&user.role==='teacher');
     var allowedTeacherClasses=isTeacher?new Set(teacherSessionClassIds(user)):null;
@@ -3193,6 +3194,9 @@ function mergeLocalSchoolCacheIntoMemory(){
           // سوابق حضور قدیمیِ snapshot نباید رکورد حذف‌شده از سرور را دوباره زنده کنند.
           // فقط رکوردهای صریحاً آفلاین/در انتظار همگام‌سازی از snapshot نگه داشته می‌شوند.
           var pendingLocalRow=!!(r._offline||r._savedAt||r._local_import||r.local_only_import||r.pending_upload||r.sync_status==='local_import');
+          // In class 2B server-first mode, an old local baseline must not overwrite
+          // successfully fetched server data. Explicit pending/offline/import rows remain eligible.
+          if(serverFirst&&!pendingLocalRow)return;
           if(name==='attendance'||name==='activities'||name==='evaluations'){
             // Server baselines are authoritative for these histories. Restore only explicit
             // pending/imported rows; never resurrect an old snapshot row absent from the server.
@@ -3457,7 +3461,7 @@ async function reloadAll(){
   if(s&&!s.error&&Array.isArray(s.data))__dastyarStudentsFetchAt=Date.now();
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
-  try{ mergeLocalSchoolCacheIntoMemory(); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
+  try{ mergeLocalSchoolCacheIntoMemory(secondBServerFirst); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
   if(teacherScope)enforceTeacherSessionCacheScope(user);
   // Attendance writes are already present in the local cache and durable queue. Start delivery without blocking the manager dashboard; failures leave the queue intact for recovery.
