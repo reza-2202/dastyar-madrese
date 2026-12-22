@@ -2599,7 +2599,7 @@ async function restoreOfflineSnapshot(){
     }
     if(!Array.isArray(cache.students)) cache.students=[];
     var hasValidFullSchoolSnapshot=false;
-    try{hasValidFullSchoolSnapshot=localStorage.getItem('dastyar_full_school_snapshot_valid_v1')==='1';}catch(e){}
+    try{hasValidFullSchoolSnapshot=localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1';}catch(e){}
     var hasSavedStudentSnapshot=!!(snap&&Array.isArray(snap.students)&&snap.students.length>0);
     // Bundled rosters are first-run recovery only. Never add stale bundled rows
     // on top of an existing student snapshot, especially a verified server snapshot.
@@ -3592,9 +3592,11 @@ async function reloadAll(forceBaseline){
   }
   if((cache.students||[]).length>0 && results.some(r=>r&&!r.error&&r.data!==null&&r.data!==undefined)){
     // Only an unscoped manager/admin baseline may replace the canonical school snapshot.
-    if(!teacherScope&&u&&!u.error&&c&&!c.error&&s&&!s.error){
-      try{if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){console.warn('ذخیره نسخه محلی اطلاعات انجام نشد',e);}
-      try{localStorage.setItem('dastyar_full_school_snapshot_valid_v1','1');}catch(e){}
+    var fullManagerBaselineComplete=!!(!teacherScope&&window.__dastyarLastFullReloadServerSuccess===true&&window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true&&results.length===11&&results.every(function(r){return !!(r&&!r.error&&Array.isArray(r.data));}));
+    if(fullManagerBaselineComplete){
+      var fullManagerSnapshotSaved=false;
+      try{if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function'){await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));fullManagerSnapshotSaved=true;}}catch(e){console.warn('ذخیره نسخه کامل محلی اطلاعات انجام نشد؛ نشانگر کامل بودن ثبت نشد.',e);}
+      if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}}
     }
     window.__dastyarTeacherBaselineUnavailable=false;
     if(!reloadSessionCurrent())return;
@@ -3963,8 +3965,8 @@ async function doLogin(){
       cache.documents=[];cache.parent_contacts=[];
       restoreTeacherSessionSnapshot(user,teacherFallback);
     }
-    else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v1')!=='1')clearSessionViewCache();
-    else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v1')==='1')await restoreOfflineSnapshot();
+    else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1')clearSessionViewCache();
+    else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1')await restoreOfflineSnapshot();
   }catch(sessionCacheError){console.warn('جداسازی کش نشست کامل نشد؛ از نمایش کش قبلی جلوگیری می‌شود.',sessionCacheError);if(user.role==='teacher')clearSessionViewCache();}
 
   try{ saveRememberedLogin(loginRole, username, password); }catch(e){}
@@ -20084,7 +20086,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  }
  var hasLocal=await loadLocalSnapshot();
  var isManager=!!(user&&(user.role==='admin'||user.role==='manager'));
- var managerBaselineVersion='session-bound-delta-token-v1';
+ var managerBaselineVersion='session-bound-delta-token-v2-complete-baseline';
  var managerBaselineKey='dastyar_manager_baseline_v1_'+encodeURIComponent(String(user&&(user.id||user.username)||'unknown'));
  if(isManager&&baselinePromise){
   if(window.__dastyarLoginBaselineWait){
