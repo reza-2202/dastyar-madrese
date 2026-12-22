@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v109-20261222-authoritative-manager-baseline';
+const CACHE = 'dastyar-shell-v110-20261223-login-directory-recovery';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
