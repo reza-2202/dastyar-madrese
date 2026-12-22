@@ -3596,7 +3596,7 @@ async function reloadAll(forceBaseline){
     if(fullManagerBaselineComplete){
       var fullManagerSnapshotSaved=false;
       try{if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function'){await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));fullManagerSnapshotSaved=true;}}catch(e){console.warn('ذخیره نسخه کامل محلی اطلاعات انجام نشد؛ نشانگر کامل بودن ثبت نشد.',e);}
-      if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}}
+      if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;}
     }
     window.__dastyarTeacherBaselineUnavailable=false;
     if(!reloadSessionCurrent())return;
