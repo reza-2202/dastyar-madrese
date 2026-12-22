@@ -20,7 +20,7 @@ assert(sync.includes('نشانگر همگام‌سازی جلو نرفت'), 'fai
 assert(sql.includes('CREATE OR REPLACE FUNCTION public.capture_sa_sync_change()'), 'trigger function replacement is missing');
 assert(sql.includes("WHEN TG_OP = 'UPDATE' THEN jsonb_build_array(to_jsonb(OLD), to_jsonb(NEW))"), 'UPDATE must journal both OLD and NEW row scopes');
 assert(sql.includes("WHEN TG_OP = 'DELETE' THEN jsonb_build_array(to_jsonb(OLD))"), 'DELETE must retain OLD row scope');
-assert(sql.includes("WHEN TG_OP = 'UPDATE' AND to_jsonb(OLD) IS NOT DISTINCT FROM to_jsonb(NEW)"), 'no-op updates must not create change journal entries');
+assert(sql.includes("IF TG_OP = 'UPDATE' AND to_jsonb(OLD) IS NOT DISTINCT FROM to_jsonb(NEW) THEN"), 'no-op updates must not create change journal entries');
 assert(sql.includes('v_scope_class_ids'), 'class scope must be derived from row metadata');
 assert(sql.includes('scope_class_ids'), 'scope must be persisted in the journal');
 assert(sql.includes('PERFORM pg_advisory_xact_lock(731927, 20261205)'), 'commit-ordered journal lock must remain intact');
