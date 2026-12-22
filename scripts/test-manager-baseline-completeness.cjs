@@ -1,0 +1,39 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+
+const html = fs.readFileSync('index.html', 'utf8');
+const helper = fs.readFileSync('manager-first-device-hydration.js', 'utf8');
+
+assert(html.includes("var managerBaselineVersion='session-bound-delta-token-v2-complete-baseline';"),
+  'existing manager devices must run one new complete baseline after the previous partial-baseline policy');
+assert(html.includes("localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1'"),
+  'login must not treat a legacy v1 snapshot marker as proof of a complete school snapshot');
+assert(!html.includes('dastyar_full_school_snapshot_valid_v1'),
+  'legacy v1 snapshot marker must no longer authorize manager local-only startup');
+assert(html.includes('results.length===11&&results.every(function(r){return !!(r&&!r.error&&Array.isArray(r.data));})'),
+  'manager snapshot validity must require every core table to be fetched successfully');
+assert(html.includes('window.__dastyarDeltaBaselineTablesSuccess===true'),
+  'manager snapshot validity must require all baseline table checks');
+assert(html.includes("if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}}"),
+  'complete marker must be written only after durable snapshot save succeeds');
+
+assert(helper.includes("var STAGE_KEY='dastyar_manager_initial_hydration_v2';"),
+  'new baseline must use a fresh staging generation');
+assert(helper.includes("x.version===2&&x.owner===currentOwner()"),
+  'resumable staging must reject stale generation metadata');
+assert(helper.includes("var bootstrap=localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1';"),
+  'legacy marker must force one complete paged bootstrap');
+assert(helper.includes("var out=source&&typeof source==='object'?Object.assign({},source):{};"),
+  'staged snapshot updates must preserve unrelated cached datasets');
+assert(helper.indexOf('await global.DastyarOffline.saveSnapshot(finalSnapshot)') <
+       helper.indexOf("localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1')"),
+  'complete marker must follow final durable snapshot write');
+for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations','sa_discipline','sa_finance','sa_student_guidance']) {
+  assert(helper.includes("['"+table+"'"), 'first-device baseline must include '+table);
+}
+
+const sw = fs.readFileSync('sw.js', 'utf8');
+assert(sw.includes('dastyar-shell-v114-20261223-complete-manager-baseline'),
+  'service worker must publish the new shell version');
+console.log('PASS complete manager baseline marker, resumable v2 staging, snapshot field preservation, and all 11 core tables');
