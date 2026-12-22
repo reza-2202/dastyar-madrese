@@ -3424,27 +3424,56 @@ async function reloadAll(){
   }else{
     // مدیر: دریافت مرحله‌ای و صفحه‌بندی‌شده؛ روی گوشی تازه پس از هر جدول در IndexedDB ذخیره می‌شود.
     // اگر دریافت قطع شود، ورود بعدی از آخرین جدول کامل‌شده ادامه می‌یابد.
-    if(typeof window.dastyarFetchManagerBaselinePaged==='function'){
-      var managerPagedResults=await window.dastyarFetchManagerBaselinePaged();
-      [u,c,s,a,sc,co,ac,ev,di,fi,sg]=managerPagedResults;
-    }else{
-      [u,c,s,a,sc,co,ac,ev,di,fi,sg]=await withTimeout(Promise.all([
-        sb.from('sa_users').select('*'),
-        sb.from('sa_classes').select('*').order('grade'),
-        sb.from('sa_students').select('*'),
-        fetchAllAttendanceRows(),
-        sb.from('sa_scores').select('*'),
-        sb.from('sa_competencies').select('*'),
-        sb.from('sa_activities').select('*').order('created_at',{ascending:false}),
-        sb.from('sa_evaluations').select('*').order('created_at',{ascending:false}),
-        sb.from('sa_discipline').select('*').order('created_at',{ascending:false}),
-        sb.from('sa_finance').select('*').order('created_at',{ascending:false}),
-        sb.from('sa_student_guidance').select('*').order('created_at',{ascending:false})
-      ]),15000,'مهلت دریافت اطلاعات مدرسه تمام شد');
+    // اگر فایل کمکی به هر دلیل در بارگذاری اولیه صفحه اجرا نشده باشد، همین‌جا آن را
+    // دوباره و با کنترل خطا بارگذاری کن؛ مسیر قدیمیِ دریافت هم‌زمان و بدون صفحه‌بندی اجرا نشود.
+    if(typeof window.dastyarFetchManagerBaselinePaged!=='function'){
+      var hydrationNotice=document.getElementById('dastyar-first-device-hydration');
+      if(!hydrationNotice){
+        var hydrationPage=document.getElementById('page-dashboard');
+        if(hydrationPage){
+          hydrationNotice=document.createElement('div');
+          hydrationNotice.id='dastyar-first-device-hydration';
+          hydrationNotice.style.cssText='margin:10px 0;padding:10px 12px;border:1px solid #93c5fd;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-size:.82rem;line-height:1.9;text-align:center';
+          hydrationPage.insertBefore(hydrationNotice,hydrationPage.firstChild);
+        }
+      }
+      if(hydrationNotice)hydrationNotice.textContent='در حال آماده‌سازی دریافت اولیه اطلاعات مدرسه از سرور…';
+      await new Promise(function(resolve,reject){
+        var script=document.createElement('script'),settled=false;
+        var timer=setTimeout(function(){if(settled)return;settled=true;reject(new Error('بارگذاری فایل دریافت اولیه پس از ۱۵ ثانیه کامل نشد.'))},15000);
+        script.src='./manager-first-device-hydration.js?bootstrap=20261222';
+        script.async=true;
+        script.onload=function(){
+          if(settled)return;settled=true;clearTimeout(timer);
+          if(typeof window.dastyarFetchManagerBaselinePaged==='function')resolve();
+          else reject(new Error('فایل دریافت اولیه بارگذاری شد اما تابع اصلی آن در دسترس نیست.'));
+        };
+        script.onerror=function(){
+          if(settled)return;settled=true;clearTimeout(timer);
+          reject(new Error('فایل دریافت اولیه از سرور دریافت نشد؛ اتصال یا انتشار فایل را بررسی کنید.'));
+        };
+        document.head.appendChild(script);
+      });
     }
+    if(typeof window.dastyarFetchManagerBaselinePaged!=='function')throw new Error('تابع دریافت مرحله‌ای اطلاعات مدیر در دسترس نیست؛ از دریافت قدیمی و ناایمن صرف‌نظر شد.');
+    var managerPagedResults=await window.dastyarFetchManagerBaselinePaged();
+    [u,c,s,a,sc,co,ac,ev,di,fi,sg]=managerPagedResults;
   }
   }catch(reloadError){
     dastyarPhoneDiagMark('reload:fetch-error');
+    if(!teacherScope){
+      var failedHydrationNotice=document.getElementById('dastyar-first-device-hydration');
+      if(!failedHydrationNotice){
+        var failedHydrationPage=document.getElementById('page-dashboard');
+        if(failedHydrationPage){
+          failedHydrationNotice=document.createElement('div');
+          failedHydrationNotice.id='dastyar-first-device-hydration';
+          failedHydrationNotice.style.cssText='margin:10px 0;padding:10px 12px;border:1px solid #fdba74;border-radius:10px;background:#fff7ed;color:#9a3412;font-size:.82rem;line-height:1.9;text-align:center';
+          failedHydrationPage.insertBefore(failedHydrationNotice,failedHydrationPage.firstChild);
+        }
+      }
+      if(failedHydrationNotice){failedHydrationNotice.textContent='دریافت اولیه اطلاعات مدیر انجام نشد؛ هیچ داده‌ای پاک نشده است. جزئیات: '+String(reloadError&&reloadError.message||reloadError);failedHydrationNotice.style.background='#fff7ed';failedHydrationNotice.style.borderColor='#fdba74';failedHydrationNotice.style.color='#9a3412';}
+    }
     window.__dastyarBaselineFetchDeferred=true;
     console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
     // Restore only this teacher's own offline view; never fall back to the previous teacher.
