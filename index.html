@@ -2544,6 +2544,14 @@ function globalStatus(offline){
   try{ updateOfflineBadgeSafe(); }catch(e){}
 }
 async function restoreOfflineSnapshot(){
+  // A startup/offline restore may finish after a user has logged in. Never let
+  // that older asynchronous restore replace the newly authenticated session cache.
+  var restoreEpoch=__dastyarSessionEpoch;
+  var restoreUserId=String(user&&(user.id||user.username)||'');
+  function restoreSessionCurrent(){
+    return restoreEpoch===__dastyarSessionEpoch &&
+      restoreUserId===String(user&&(user.id||user.username)||'');
+  }
   try{
     // IndexedDB و localStorage هر دو منبع معتبرند؛ خرابی/قفل یکی نباید منبع دیگر را از دسترس خارج کند.
     var localSnap=null,idbRecord=null,idbSnap=null;
@@ -2560,6 +2568,7 @@ async function restoreOfflineSnapshot(){
       ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','parent_contacts'].forEach(function(key){if(!Array.isArray(snap[key]))snap[key]=[];});
       if(!snap.savedAt)snap.savedAt=Math.max(localAt,idbAt,Date.now());
     }
+    if(!restoreSessionCurrent())return;
     if(snap&&typeof snap==='object'){
       cache.users=snap.users||[];cache.classes=snap.classes||[];cache.students=snap.students||[];cache.attendance=snap.attendance||[];cache.scores=snap.scores||[];cache.competencies=snap.competencies||[];cache.activities=snap.activities||[];cache.evaluations=snap.evaluations||[];cache.discipline=snap.discipline||[];cache.finance=snap.finance||[];cache.documents=Array.isArray(snap.documents)?snap.documents:[];cache.parent_contacts=Array.isArray(snap.parent_contacts)?snap.parent_contacts:[];cache.customStudentSpecs=snap.customStudentSpecs&&typeof snap.customStudentSpecs==='object'?snap.customStudentSpecs:{};
       if(typeof fillTeacherSelect=='function') fillTeacherSelect();
@@ -2630,7 +2639,9 @@ async function restoreOfflineSnapshot(){
     if(!principalAccount){principalAccount={id:'u_admin',username:'admin',password:'Admin@1404',full_name:PRINCIPAL,role:'admin',class_ids:[]};cache.users.push(principalAccount);}
     principalAccount.full_name=PRINCIPAL;
     if(typeof fillTeacherSelect==='function')fillTeacherSelect();
+    if(!restoreSessionCurrent())return;
     if(window.DastyarOffline)await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));
+    if(!restoreSessionCurrent())return;
     try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify(cache));}catch(_){}
   }catch(e){console.warn('نسخه محلی اطلاعات در دسترس نیست.',e);}
   // اگر ورود کاربر پیش از پایان بازیابی محلی انجام شده باشد، داشبورد را پس از آماده‌شدن cache دوباره محاسبه کن.
