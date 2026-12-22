@@ -3422,19 +3422,26 @@ async function reloadAll(){
     ]),15500,'مهلت دریافت اطلاعات معلم تمام شد');
     dastyarPhoneDiagMark('reload:teacher-tables:done');
   }else{
-    [u,c,s,a,sc,co,ac,ev,di,fi,sg]=await withTimeout(Promise.all([
-      sb.from('sa_users').select('*'),
-      sb.from('sa_classes').select('*').order('grade'),
-      sb.from('sa_students').select('*'),
-      fetchAllAttendanceRows(),
-      sb.from('sa_scores').select('*'),
-      sb.from('sa_competencies').select('*'),
-      sb.from('sa_activities').select('*').order('created_at',{ascending:false}),
-      sb.from('sa_evaluations').select('*').order('created_at',{ascending:false}),
-      sb.from('sa_discipline').select('*').order('created_at',{ascending:false}),
-      sb.from('sa_finance').select('*').order('created_at',{ascending:false}),
-      sb.from('sa_student_guidance').select('*').order('created_at',{ascending:false})
-    ]),15000,'مهلت دریافت اطلاعات مدرسه تمام شد');
+    // مدیر: دریافت مرحله‌ای و صفحه‌بندی‌شده؛ روی گوشی تازه پس از هر جدول در IndexedDB ذخیره می‌شود.
+    // اگر دریافت قطع شود، ورود بعدی از آخرین جدول کامل‌شده ادامه می‌یابد.
+    if(typeof window.dastyarFetchManagerBaselinePaged==='function'){
+      var managerPagedResults=await window.dastyarFetchManagerBaselinePaged();
+      [u,c,s,a,sc,co,ac,ev,di,fi,sg]=managerPagedResults;
+    }else{
+      [u,c,s,a,sc,co,ac,ev,di,fi,sg]=await withTimeout(Promise.all([
+        sb.from('sa_users').select('*'),
+        sb.from('sa_classes').select('*').order('grade'),
+        sb.from('sa_students').select('*'),
+        fetchAllAttendanceRows(),
+        sb.from('sa_scores').select('*'),
+        sb.from('sa_competencies').select('*'),
+        sb.from('sa_activities').select('*').order('created_at',{ascending:false}),
+        sb.from('sa_evaluations').select('*').order('created_at',{ascending:false}),
+        sb.from('sa_discipline').select('*').order('created_at',{ascending:false}),
+        sb.from('sa_finance').select('*').order('created_at',{ascending:false}),
+        sb.from('sa_student_guidance').select('*').order('created_at',{ascending:false})
+      ]),15000,'مهلت دریافت اطلاعات مدرسه تمام شد');
+    }
   }
   }catch(reloadError){
     dastyarPhoneDiagMark('reload:fetch-error');
@@ -3450,7 +3457,8 @@ async function reloadAll(){
   }
   if(!reloadSessionCurrent())return;
   if(a&&!a.error&&Array.isArray(a.data)) window.__dastyarAttendanceAuthoritative=true;
-  const previous={users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
+  const previous=window.__dastyarManagerHydrationPrevious||{users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,parent_contacts:cache.parent_contacts,student_guidance:cache.student_guidance};
+  window.__dastyarManagerHydrationPrevious=null;
   const results=[u,c,s,a,sc,co,ac,ev,di,fi,sg];
   window.__dastyarLastFullReloadServerSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error);
   window.__dastyarDeltaBaselineTablesSuccess=!!(u&&!u.error&&c&&!c.error&&s&&!s.error&&a&&!a.error&&sc&&!sc.error&&co&&!co.error&&ac&&!ac.error&&ev&&!ev.error&&di&&!di.error&&fi&&!fi.error&&sg&&!sg.error);
@@ -18693,6 +18701,7 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
 
 
 
+<script defer src="./manager-first-device-hydration.js?v=1"></script>
 </body>
 </html>
 
