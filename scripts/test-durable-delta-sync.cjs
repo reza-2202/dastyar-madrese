@@ -11,9 +11,13 @@ const sync = html.slice(syncStart, syncEnd);
 
 const applyAt = sync.indexOf('var applied=await applyDeltaPage(events,sessionCurrent)');
 const persistAt = sync.indexOf('await withTimeout(window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)))');
-const advanceAt = sync.indexOf('cursor=maxSeq;setCursor(cursor);');
+const refreshAt = sync.indexOf('await refreshDeltaUi(result,sessionCurrent)');
+const advanceAt = sync.indexOf('cursor=pendingCursor;setCursor(cursor);');
 assert(applyAt >= 0 && persistAt > applyAt, 'delta cache must be durably saved after applying rows');
-assert(advanceAt > persistAt, 'delta cursor must advance only after durable snapshot completion');
+assert(sync.includes('pendingCursor=maxSeq;'), 'page cursor must be staged without acknowledging it early');
+assert(sync.includes('fetchAuthorizedDeltaPage(pendingCursor)'), 'subsequent pages must continue from the staged cursor without acknowledging it durably');
+assert(sync.includes('Math.max(m,Number(e.seq)||0)},pendingCursor)'), 'each page must advance from the prior staged cursor');
+assert(refreshAt >= 0 && advanceAt > refreshAt, 'delta cursor must advance only after durable side-table refreshes complete');
 assert(sync.includes("throw new Error('ذخیره‌ساز پایدار محلی در دسترس نیست')"), 'missing durable storage must fail closed');
 assert(sync.includes('نشانگر همگام‌سازی جلو نرفت'), 'failed persistence must clearly retain the cursor');
 
@@ -26,5 +30,15 @@ assert(sql.includes('scope_class_ids'), 'scope must be persisted in the journal'
 assert(sql.includes('PERFORM pg_advisory_xact_lock(731927, 20261205)'), 'commit-ordered journal lock must remain intact');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v112-20261223-monthly-summary-role-isolation'), 'service worker cache version was not bumped');
-console.log('PASS durable delta cursor ordering, old/new class-scope migration, and shell cache version checks');
+assert(sw.includes('dastyar-shell-v113-20261223-delta-side-data-durable'), 'service worker cache version was not bumped');
+
+const refreshStart = html.indexOf('async function refreshDeltaUi(result,isCurrent){');
+const refreshEnd = html.indexOf('\nasync function fetchAuthorizedDeltaPage(after){', refreshStart);
+assert(refreshStart >= 0 && refreshEnd > refreshStart, 'delta UI/side-table refresh boundaries were not found');
+const refresh = html.slice(refreshStart, refreshEnd);
+for (const required of ['await loadWeeklySchedules(true)', 'await window.dastyarLoadHomeworkCenter(true)', 'await window.dastyarLoadClasswideHomework(true)', "await loadSchoolMessages('event')", 'await window.refreshStudentAchievements()', 'await refreshSharedInboxPanels()', 'await refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500))']) {
+  assert(refresh.includes(required), 'side-table refresh must be awaited before cursor acknowledgement: ' + required);
+}
+assert(!/await loadWeeklySchedules\(true\)\}catch/.test(refresh), 'weekly schedule refresh must not swallow failures');
+
+console.log('PASS durable delta cursor and side-table ordering, old/new class-scope migration, and shell cache version checks');

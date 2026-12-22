@@ -19880,24 +19880,24 @@ async function refreshDeltaUi(result,isCurrent){
   }catch(e){console.warn('Delta UI refresh deferred; local cache is preserved',e)}
  }
  var s=result.special||{};
- if(s.sa_weekly_schedules&&typeof loadWeeklySchedules==='function'){try{await loadWeeklySchedules(true)}catch(e){}}
+ if(s.sa_weekly_schedules&&typeof loadWeeklySchedules==='function')await loadWeeklySchedules(true);
  if((s.sa_homework_tasks||s.sa_homework_feedback||s.sa_class_homework||s.sa_class_homework_feedback)){
   window.__dastyarHomeworkCenterRefreshPending=true;
   window.__dastyarClasswideHomeworkRefreshPending=true;
   if(pageId==='homework'){
-   try{if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true)}catch(e){}
-   try{if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true)}catch(e){}
+   if(typeof window.dastyarLoadHomeworkCenter==='function')await window.dastyarLoadHomeworkCenter(true);
+   if(typeof window.dastyarLoadClasswideHomework==='function')await window.dastyarLoadClasswideHomework(true);
   }
  }
  if(s.sa_messages){
   // Invalidate the longer-lived inbox cache on an actual server change.
   try{if(window.__urgentServerCache)window.__urgentServerCache.at=0}catch(e){}
   try{if(typeof renderTeacherNotices==='function')renderTeacherNotices()}catch(e){}
-  if(pageId==='chat'&&typeof loadSchoolMessages==='function'){try{await loadSchoolMessages('event')}catch(e){}}
+  if(pageId==='chat'&&typeof loadSchoolMessages==='function')await loadSchoolMessages('event');
  }
- if(s.sa_achievements&&typeof window.refreshStudentAchievements==='function'){try{await window.refreshStudentAchievements()}catch(e){}}
- if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function'){try{refreshSharedInboxPanels()}catch(e){}}
- if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){try{var changedPhotoIds=Array.isArray(s.sa_student_photo_paths)?Array.from(new Set(s.sa_student_photo_paths.map(String))):[];if(changedPhotoIds.length){for(var photoOffset=0;photoOffset<changedPhotoIds.length;photoOffset+=500)await refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500));}else await refreshStudentPhotosFromServer(false,true);}catch(e){}}
+ if(s.sa_achievements&&typeof window.refreshStudentAchievements==='function')await window.refreshStudentAchievements();
+ if(s.sa_shared_inbox_files&&typeof refreshSharedInboxPanels==='function')await refreshSharedInboxPanels();
+ if(s.sa_student_photo_paths&&typeof refreshStudentPhotosFromServer==='function'){var changedPhotoIds=Array.isArray(s.sa_student_photo_paths)?Array.from(new Set(s.sa_student_photo_paths.map(String))):[];if(changedPhotoIds.length){for(var photoOffset=0;photoOffset<changedPhotoIds.length;photoOffset+=500)await refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500));}else await refreshStudentPhotosFromServer(false,true);}
 }
 async function fetchAuthorizedDeltaPage(after){
  var token=await withTimeout(ensureStudentPhotoSession(),10000,'مهلت دریافت نشست همگام‌سازی تمام شد');
@@ -19925,10 +19925,10 @@ async function syncDelta(){
  }
  deltaPromiseContextKey=sessionKey;
  deltaPromise=(async function(){
-  var cursor=cursorValue(),total=0,anyChanged=false,morePages=false,allSpecial=Object.create(null),allTables=Object.create(null);
+  var cursor=cursorValue(),pendingCursor=cursor,total=0,anyChanged=false,morePages=false,allSpecial=Object.create(null),allTables=Object.create(null);
   for(var page=0;page<2;page++){
    if(!sessionCurrent())return false;
-   var response=await fetchAuthorizedDeltaPage(cursor);
+   var response=await fetchAuthorizedDeltaPage(pendingCursor);
    if(!sessionCurrent())return false;
    if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&response.error.message||'Incremental sync endpoint unavailable');
    var events=response.data;
@@ -19938,8 +19938,8 @@ async function syncDelta(){
    Object.keys(applied.special||{}).forEach(function(k){if(k==='sa_student_photo_paths'&&Array.isArray(applied.special[k])){if(!Array.isArray(allSpecial[k]))allSpecial[k]=[];allSpecial[k].push.apply(allSpecial[k],applied.special[k]);}else allSpecial[k]=true;});
    (applied.tables||[]).forEach(function(k){allTables[k]=true});
    anyChanged=anyChanged||applied.changed;
-   var maxSeq=events.reduce(function(m,e){return Math.max(m,Number(e.seq)||0)},cursor);
-   if(maxSeq<=cursor)throw new Error('Incremental sync cursor did not advance');
+   var maxSeq=events.reduce(function(m,e){return Math.max(m,Number(e.seq)||0)},pendingCursor);
+   if(maxSeq<=pendingCursor)throw new Error('Incremental sync cursor did not advance');
    if(!sessionCurrent())return false;
    // Commit the changed cache to durable device storage before acknowledging its server cursor.
    // If IndexedDB/local scoped persistence fails, leave the cursor unchanged so this page retries.
@@ -19949,14 +19949,17 @@ async function syncDelta(){
     await withTimeout(window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))),12000,'مهلت ذخیره پایدار تغییرات افزایشی تمام شد');
    }catch(snapshotError){throw new Error('تغییرات سرور دریافت شد اما ذخیره پایدار محلی تأیید نشد؛ نشانگر همگام‌سازی جلو نرفت: '+String(snapshotError&&snapshotError.message||snapshotError));}
    if(!sessionCurrent())return false;
-   cursor=maxSeq;setCursor(cursor);total+=events.length;
+   pendingCursor=maxSeq;total+=events.length;
    if(events.length<500)break;
    if(page===1)morePages=true;
   }
-  var result={changed:anyChanged,special:allSpecial,tables:Object.keys(allTables),events:total,cursor:cursor};
+  var result={changed:anyChanged,special:allSpecial,tables:Object.keys(allTables),events:total,cursor:pendingCursor};
   if(!sessionCurrent())return false;
   await refreshDeltaUi(result,sessionCurrent);
   if(!sessionCurrent())return false;
+  // Side-table refreshes must finish before the durable server cursor is acknowledged.
+  // If one fails, the same delta page is replayed safely on the next attempt.
+  cursor=pendingCursor;setCursor(cursor);
   if(morePages)setTimeout(function(){if(sessionCurrent()&&window.user&&window.sb&&navigator.onLine&&!window.isOffline)syncDelta();},1800);
   try{localStorage.removeItem(deltaCircuitStorageKey())}catch(e){}
   window.__dastyarDeltaCircuitOpenUntil=0;

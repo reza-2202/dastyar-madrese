@@ -44,8 +44,9 @@ assert(realtime.includes("if(activePage&&activePage.id==='page-documents'&&typeo
 
 const sync = section('async function syncDelta(){', '\nwindow.__dastyarDeltaSyncNow=syncDelta;');
 assert(sync.includes('var applied=await applyDeltaPage(events,sessionCurrent)'), 'delta page must be applied only while the initiating session remains current');
-assert(sync.includes('cursor=maxSeq;setCursor(cursor);'), 'delta cursor must advance only after successful page application');
-assert(sync.includes('var response=await fetchAuthorizedDeltaPage(cursor)'), 'manager delta refresh must use the authorized incremental endpoint');
+assert(sync.includes('pendingCursor=maxSeq;'), 'delta page cursor must be staged after successful page application');
+assert(sync.includes('var response=await fetchAuthorizedDeltaPage(pendingCursor)'), 'manager delta refresh must use the authorized incremental endpoint from the staged page cursor');
+assert(sync.indexOf('await refreshDeltaUi(result,sessionCurrent)') < sync.indexOf('cursor=pendingCursor;setCursor(cursor);'), 'durable cursor must wait until delta side-table refresh completes');
 
 const reload = section("if(typeof originalReload==='function')window.reloadAll=async function(){", '\nvar originalPurge=');
 assert(reload.includes("var managerBaselineVersion='session-bound-delta-token-v1';"), 'manager must run one full baseline after the token-scope repair');
