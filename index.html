@@ -19925,6 +19925,23 @@ async function fetchAuthorizedDeltaPage(after){
  return response;
 }
 function deltaSessionContextKey(){return currentStudentPhotoSessionContext();}
+var deltaRetryTimer=null,deltaRetryContextKey='',deltaRetryAttempts=0;
+function scheduleDastyarDeltaRetry(until,sessionKey){
+ if(!sessionKey||deltaRetryAttempts>=2)return;
+ if(deltaRetryTimer&&deltaRetryContextKey===sessionKey)return;
+ if(deltaRetryTimer)clearTimeout(deltaRetryTimer);
+ var delay=Math.max(1000,Math.min(300000,(Number(until)||Date.now()+300000)-Date.now()+300));
+ deltaRetryAttempts++;deltaRetryContextKey=sessionKey;
+ deltaRetryTimer=setTimeout(function(){
+  deltaRetryTimer=null;deltaRetryContextKey='';
+  if(!user||deltaSessionContextKey()!==sessionKey||!sb||!navigator.onLine||window.isOffline)return;
+  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()){
+   scheduleDastyarDeltaRetry(Number(window.__dastyarDeltaCircuitOpenUntil)||Date.now()+300000,sessionKey);
+   return;
+  }
+  syncDelta();
+ },delay);
+}
 async function syncDelta(){
  if(!user||!sb||!navigator.onLine||window.isOffline||typeof sb.rpc!=='function')return false;
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return false;
@@ -19978,11 +19995,18 @@ async function syncDelta(){
   window.__dastyarDeltaCircuitOpenUntil=0;
   window.__dastyarDeltaSyncReady=true;
   window.__dastyarLastDeltaSyncAt=Date.now();
+  window.__dastyarLastDeltaSyncError='';
+  window.__dastyarLastDeltaSyncErrorAt=0;
+  deltaRetryAttempts=0;
+  if(deltaRetryTimer){clearTimeout(deltaRetryTimer);deltaRetryTimer=null;deltaRetryContextKey='';}
   if(!window.__dastyarPulseSyncActive&&typeof window.__dastyarSchedulePulseDeltaSync==='function')window.__dastyarSchedulePulseDeltaSync();
   return true;
  })().catch(function(e){
   if(!sessionCurrent()||String(e&&e.message||e)==='__DASTYAR_STALE_SESSION__')return false;
+  window.__dastyarLastDeltaSyncError=String(e&&e.message||e||'خطای نامشخص').replace(/for\s+(sa_[a-z_]+)\/[^;\s]+/g,'for $1/[شناسه پنهان]').replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/ig,'[شناسه پنهان]').slice(0,220);
+  window.__dastyarLastDeltaSyncErrorAt=Date.now();
   if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
+  scheduleDastyarDeltaRetry(Number(window.__dastyarDeltaCircuitOpenUntil)||Date.now()+300000,sessionKey);
   console.warn('همگام‌سازی افزایشی ناموفق بود؛ برای جلوگیری از فشار مجدد، درخواست‌های افزایشی تا پنج دقیقه متوقف شدند و اطلاعات محلی حفظ شد.',e);
   return false;
  })
@@ -20209,6 +20233,10 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null&&cursorScopeMatches();
  if(!cursorPresent&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return {ok:false,local:hasLocal,baselineDeferred:true,circuitOpen:true};
  if(cursorPresent&&hasLocal){
+  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()){
+   scheduleDastyarDeltaRetry(Number(window.__dastyarDeltaCircuitOpenUntil)||Date.now()+300000,deltaSessionContextKey());
+   return {ok:false,local:true,deltaDeferred:true,circuitOpen:true};
+  }
   var ok=await syncDelta();
   if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
   if(user&&user.role==='teacher')window.__dastyarTeacherHydratedUser='';
@@ -20277,6 +20305,8 @@ var originalLogin=window.doLogin;
 if(typeof originalLogin==='function')window.doLogin=async function(){
  // هر ورود، حتی با همان نام کاربری، نشست توکن قبلی و وضعیت baseline نشست قبل را بی‌اعتبار می‌کند.
  studentPhotoSessionToken='';studentPhotoSessionTokenContext='';
+ if(deltaRetryTimer){clearTimeout(deltaRetryTimer);deltaRetryTimer=null;deltaRetryContextKey='';}
+ deltaRetryAttempts=0;
  window.__dastyarManagerBaselineAttempted=false;window.__dastyarDeltaSyncReady=false;window.__dastyarDeltaBaselinePending=false;
  await loadLocalSnapshot();
  return originalLogin.apply(this,arguments);
@@ -20867,6 +20897,12 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    lines.push('cursor معتبر برای همین محدوده: '+(cursor===null?'ندارد/نامعتبر':String(cursor)));
    lines.push('آماده بودن delta در نشست فعلی: '+yesNo(window.__dastyarDeltaSyncReady===true));
    lines.push('زمان آخرین delta در نشست فعلی: '+(window.__dastyarLastDeltaSyncAt?new Date(window.__dastyarLastDeltaSyncAt).toLocaleString('fa-IR'):'در این نشست ثبت نشده'));
+   var circuitOpen=!!(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen());
+   var circuitUntil=Number(window.__dastyarDeltaCircuitOpenUntil)||0;
+   lines.push('مدار محافظ Delta در حال حاضر: '+(circuitOpen?'فعال؛ درخواست‌ها موقتاً متوقف‌اند':'بسته'));
+   lines.push('زمان مجاز شدن تلاش بعدی: '+(circuitOpen&&circuitUntil?new Date(circuitUntil).toLocaleString('fa-IR'):'اکنون / زمان‌بندی نشده'));
+   lines.push('آخرین خطای Delta در این نشست: '+(window.__dastyarLastDeltaSyncError||'ثبت نشده'));
+   lines.push('زمان آخرین خطای Delta: '+(window.__dastyarLastDeltaSyncErrorAt?new Date(window.__dastyarLastDeltaSyncErrorAt).toLocaleString('fa-IR'):'ثبت نشده'));
    lines.push('تلاش برای baseline کامل در نشست فعلی: '+yesNo(window.__dastyarManagerBaselineAttempted===true));
    lines.push('');
    lines.push('۴) صف‌های محلی');
