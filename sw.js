@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v116-20261223-readonly-local-diagnostic';
+const CACHE = 'dastyar-shell-v117-20261223-manager-delta-retry-diagnostics';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
