@@ -49,7 +49,7 @@ assert(sync.includes('var response=await fetchAuthorizedDeltaPage(pendingCursor)
 assert(sync.indexOf('await refreshDeltaUi(result,sessionCurrent)') < sync.indexOf('cursor=pendingCursor;setCursor(cursor);'), 'durable cursor must wait until delta side-table refresh completes');
 
 const reload = section("if(typeof originalReload==='function')window.reloadAll=async function(){", '\nvar originalPurge=');
-assert(reload.includes("var managerBaselineVersion='session-bound-delta-token-v1';"), 'manager must run one full baseline after the token-scope repair');
+assert(reload.includes("var managerBaselineVersion='session-bound-delta-token-v2-complete-baseline';"), 'manager must run one full baseline after the token-scope repair');
 assert(reload.includes('setCursor(managerBaselineStartCursor);'), 'manager baseline must anchor the cursor to the pulse read before the baseline');
 assert(reload.indexOf('if(isManager&&localStorage.getItem(managerBaselineKey)!==managerBaselineVersion') < reload.indexOf('if(cursorPresent&&hasLocal){'), 'manager baseline reconciliation must run before the delta-only fast path');
 assert(reload.includes('if(cursorPresent&&hasLocal){'), 'manager with a valid snapshot and cursor must take the delta path');

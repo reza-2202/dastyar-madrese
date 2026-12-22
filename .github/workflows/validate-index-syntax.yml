@@ -114,6 +114,8 @@ jobs:
         run: node scripts/test-academic-year-rollover-policy.cjs
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
+      - name: Test complete manager baseline and resumable hydration
+        run: node scripts/test-manager-baseline-completeness.cjs
       - name: Test durable delta cursor persistence ordering
         run: node scripts/test-durable-delta-sync.cjs
       - name: Test monthly summary role isolation
