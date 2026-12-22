@@ -39,6 +39,9 @@ on:
       - "scripts/test-teacher-single-class-id-scope.cjs"
       - "scripts/test-teacher-session-cache-isolation.cjs"
       - "scripts/test-dashboard-navigation-responsiveness.cjs"
+      - "scripts/test-durable-delta-sync.cjs"
+      - "scripts/test-delta-old-new-class-scope.cjs"
+      - "supabase/migrations/20261223190000_preserve_old_and_new_delta_class_scope.sql"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
     branches:
@@ -110,6 +113,8 @@ jobs:
         run: node scripts/test-academic-year-rollover-policy.cjs
       - name: Test offline queue coalescing
         run: node scripts/test-offline-queue-coalescing.cjs
+      - name: Test durable delta cursor persistence ordering
+        run: node scripts/test-durable-delta-sync.cjs
       - name: Test delta assessment recalculation
         run: node scripts/test-delta-assessment-recalc.cjs
       - name: Test queue recovery and attendance egress
@@ -191,3 +196,5 @@ jobs:
         run: node scripts/test-delta-token-teacher-scope.cjs
       - name: Test minimal Realtime pulse security and monotonicity
         run: node scripts/test-realtime-minimal-signal.cjs
+      - name: Test delta journal old and new class scopes
+        run: node scripts/test-delta-old-new-class-scope.cjs
