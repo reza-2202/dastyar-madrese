@@ -7,7 +7,7 @@
   'use strict';
   if(global.__dastyarManagerPagedHydrationV1)return;
   global.__dastyarManagerPagedHydrationV1=true;
-  var STAGE_KEY='dastyar_manager_initial_hydration_v1';
+  var STAGE_KEY='dastyar_manager_initial_hydration_v2';
   var PAGE_SIZE=400, MAX_ROWS=200000, PAGE_TIMEOUT=30000;
   var TABLES=[
     ['sa_users','users','حساب‌های کاربری'],
@@ -29,9 +29,9 @@
   function readStage(){
     try{
       var x=JSON.parse(localStorage.getItem(STAGE_KEY)||'null');
-      if(x&&x.version===1&&x.owner===currentOwner()&&x.completed&&typeof x.completed==='object')return x;
+      if(x&&x.version===2&&x.owner===currentOwner()&&x.completed&&typeof x.completed==='object')return x;
     }catch(e){}
-    return {version:1,owner:currentOwner(),completed:{},startedAt:Date.now()};
+    return {version:2,owner:currentOwner(),completed:{},startedAt:Date.now()};
   }
   function writeStage(stage){
     try{localStorage.setItem(STAGE_KEY,JSON.stringify(stage));return true;}
@@ -54,7 +54,8 @@
     if(n){n.textContent=message;n.style.background=isError?'#fff7ed':'#eff6ff';n.style.borderColor=isError?'#fdba74':'#93c5fd';n.style.color=isError?'#9a3412':'#1e3a8a';n.style.display='block';}
   }
   function snapshotPayload(source){
-    var out={savedAt:Date.now()};
+    var out=source&&typeof source==='object'?Object.assign({},source):{};
+    out.savedAt=Date.now();
     ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){
       out[k]=Array.isArray(source&&source[k])?source[k]:[];
     });
@@ -99,7 +100,7 @@
       throw new Error('برای دریافت اولیه اطلاعات مدرسه، اتصال آنلاین به سرور لازم است.');
     }
     var stage=readStage();
-    var bootstrap=localStorage.getItem('dastyar_full_school_snapshot_valid_v1')!=='1';
+    var bootstrap=localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1';
     var staged=bootstrap?await loadStagedSnapshot(stage):{};
     var previous={
       users:Array.isArray(cache.users)?cache.users.slice():[],
@@ -167,7 +168,7 @@
         showStatus('دریافت اطلاعات از سرور کامل شد، اما ثبت نسخه کامل روی گوشی انجام نشد. دریافت‌های قبلی محفوظ‌اند؛ دوباره وارد شوید تا مرحله ذخیره تکرار شود. جزئیات: '+String(finalSaveError&&finalSaveError.message||finalSaveError),true);
         throw finalSaveError;
       }
-      localStorage.setItem('dastyar_full_school_snapshot_valid_v1','1');
+      localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');
       try{localStorage.removeItem(STAGE_KEY);}catch(e){}
     }
     showStatus('اطلاعات اصلی مدرسه با موفقیت از سرور دریافت و روی این گوشی ذخیره شد. تعداد بخش‌ها: '+completed+' از '+TABLES.length+'.');
