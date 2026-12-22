@@ -15,6 +15,8 @@ const refreshAt = sync.indexOf('await refreshDeltaUi(result,sessionCurrent)');
 const advanceAt = sync.indexOf('cursor=pendingCursor;setCursor(cursor);');
 assert(applyAt >= 0 && persistAt > applyAt, 'delta cache must be durably saved after applying rows');
 assert(sync.includes('pendingCursor=maxSeq;'), 'page cursor must be staged without acknowledging it early');
+assert(sync.includes('fetchAuthorizedDeltaPage(pendingCursor)'), 'subsequent pages must continue from the staged cursor without acknowledging it durably');
+assert(sync.includes('Math.max(m,Number(e.seq)||0)},pendingCursor)'), 'each page must advance from the prior staged cursor');
 assert(refreshAt >= 0 && advanceAt > refreshAt, 'delta cursor must advance only after durable side-table refreshes complete');
 assert(sync.includes("throw new Error('ذخیره‌ساز پایدار محلی در دسترس نیست')"), 'missing durable storage must fail closed');
 assert(sync.includes('نشانگر همگام‌سازی جلو نرفت'), 'failed persistence must clearly retain the cursor');
