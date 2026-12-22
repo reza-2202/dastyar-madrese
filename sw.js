@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v114-20261223-complete-manager-baseline';
+const CACHE = 'dastyar-shell-v115-20261223-validate-local-core-snapshot';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
