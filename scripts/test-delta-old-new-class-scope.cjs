@@ -41,15 +41,16 @@ function assertHasScope(row, expected, message) {
     assertHasScope(moved.rows[0], ['class-a','class-b'], 'class move must notify old and new teachers');
 
     await client.query('DELETE FROM public.sa_sync_changes');
-    await client.query("DELETE FROM public.sa_scores WHERE id='score-1'");
-    const deleted = await client.query("SELECT operation,scope_class_ids FROM public.sa_sync_changes WHERE table_name='sa_scores' AND record_id='score-1' ORDER BY seq DESC LIMIT 1");
-    assert.equal(deleted.rows[0].operation, 'DELETE');
-    assertHasScope(deleted.rows[0], ['class-b'], 'delete must retain the old class scope');
-
-    await client.query('DELETE FROM public.sa_sync_changes');
     await client.query("UPDATE public.sa_scores SET class_id='class-b' WHERE id='score-1'");
     assert.equal((await client.query('SELECT count(*)::int AS n FROM public.sa_sync_changes')).rows[0].n, 0,
       'a no-op UPDATE must not create a change event');
+
+    await client.query("UPDATE public.sa_scores SET class_id='class-c' WHERE id='score-1'");
+    await client.query('DELETE FROM public.sa_sync_changes');
+    await client.query("DELETE FROM public.sa_scores WHERE id='score-1'");
+    const deleted = await client.query("SELECT operation,scope_class_ids FROM public.sa_sync_changes WHERE table_name='sa_scores' AND record_id='score-1' ORDER BY seq DESC LIMIT 1");
+    assert.equal(deleted.rows[0].operation, 'DELETE');
+    assertHasScope(deleted.rows[0], ['class-c'], 'delete must retain the old class scope');
     console.log('PASS PostgreSQL delta journal captures OLD and NEW class scopes');
   } finally {
     await client.end();
