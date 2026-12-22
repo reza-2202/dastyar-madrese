@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v112-20261223-monthly-summary-role-isolation';
+const CACHE = 'dastyar-shell-v113-20261223-delta-side-data-durable';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
