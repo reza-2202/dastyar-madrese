@@ -23,7 +23,7 @@ assert(core.includes('quota?3600000:900000'), 'recovery backoff is not bounded')
 assert(core.includes("if(isServerLimitFailure({status:res.status,message:String(msg)}))activateServerLimitMode()"), 'GET quota responses do not activate local-only protection');
 
 const attendanceStart = html.indexOf('async function flushPendingAttendanceToServer(){');
-const attendanceEnd = html.indexOf('async function reloadAll(){', attendanceStart);
+const attendanceEnd = html.indexOf('async function reloadAll(', attendanceStart);
 assert(attendanceStart >= 0 && attendanceEnd > attendanceStart, 'attendance flush function was not found');
 const attendanceSource = html.slice(attendanceStart, attendanceEnd);
 
