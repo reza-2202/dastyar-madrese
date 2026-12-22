@@ -11,7 +11,7 @@ assert(fn.includes("query=query.in('class_id',classIds)"), 'teacher student fetc
 assert(fn.includes("if(!classIds.length)"), 'missing teacher class assignment must be handled');
 assert(fn.includes('never fall back to the unscoped school-wide student query'), 'teacher query must fail closed without a class');
 assert(fn.includes("else query=query.limit(2000)"), 'school-wide query must remain available to non-teachers');
-const reloadStart = html.indexOf('async function reloadAll(){');
+const reloadStart = html.indexOf('async function reloadAll(');
 const reloadEnd = html.indexOf('\nfunction setRole(', reloadStart);
 assert(reloadStart >= 0 && reloadEnd > reloadStart, 'reloadAll must exist');
 const reload = html.slice(reloadStart, reloadEnd);
