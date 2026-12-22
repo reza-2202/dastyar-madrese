@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v99-20261222-attendance-range-416-fix';
+const CACHE = 'dastyar-shell-v100-20261222-session-snapshot-363';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
