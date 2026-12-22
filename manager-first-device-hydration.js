@@ -124,7 +124,14 @@
         continue;
       }
       showStatus('دریافت اطلاعات اولیه مدرسه از سرور — '+label+' ('+(i+1)+' از '+TABLES.length+')');
-      var rows=await fetchTable(table,label);
+      var rows;
+      try{rows=await fetchTable(table,label);}
+      catch(tableError){
+        showStatus('دریافت '+label+' کامل نشد. اطلاعات بخش‌های قبلاً دریافت‌شده محفوظ است؛ با ورود دوباره، دریافت از آخرین بخش کامل ادامه پیدا می‌کند. جزئیات: '+String(tableError&&tableError.message||tableError),true);
+        throw tableError;
+      }
+      if(table==='sa_classes')rows.sort(function(a,b){return String(a.grade||'').localeCompare(String(b.grade||''),'fa');});
+      if(['sa_activities','sa_evaluations','sa_discipline','sa_finance','sa_student_guidance'].indexOf(table)>=0)rows.sort(function(a,b){return String(b.created_at||'').localeCompare(String(a.created_at||''));});
       staged[key]=rows;
       if(bootstrap){
         stage.completed[table]=true;
