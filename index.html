@@ -2427,6 +2427,16 @@ const TEACHERS = {
 };
 
 let sb, user=null, loginRole='admin', attState={}, printSet=new Set(), editSid=null;
+// Keep the full login directory separate from the teacher-scoped session cache.
+var __dastyarLoginUsersBaseline=[];
+function rememberFullLoginUsers(rows){
+  if(Array.isArray(rows)&&rows.some(function(x){return x&&x.role==='teacher';}))
+    __dastyarLoginUsersBaseline=rows.map(function(x){return Object.assign({},x);});
+}
+function restoreFullLoginUsers(){
+  if(__dastyarLoginUsersBaseline.length){cache.users=__dastyarLoginUsersBaseline.map(function(x){return Object.assign({},x);});return true;}
+  return false;
+}
 // هر ورود/خروج یک نسل نشست تازه می‌سازد تا پاسخ درخواست‌های نشست قبلی بی‌اثر بماند.
 var __dastyarSessionEpoch=0;
 function isDastyarSessionCurrent(epoch, userId){return epoch===__dastyarSessionEpoch && !!user && String(user.id||user.username||'')===String(userId||'');}
@@ -3641,7 +3651,10 @@ function fillTeacherSelect(){
   if(!sel) return;
   // حفظ انتخاب فعلی تا با به‌روزرسانی سرور/آفلاین عوض نشود
   const prev=String(sel.value||'');
+  // While on the login screen, never let a teacher-scoped cache replace the full directory.
+  if(!user && __dastyarLoginUsersBaseline.length && (cache.users||[]).filter(function(x){return x&&x.role==='teacher';}).length<__dastyarLoginUsersBaseline.filter(function(x){return x&&x.role==='teacher';}).length) restoreFullLoginUsers();
   let ts=(cache.users||[]).filter(u=>u && u.role==='teacher');
+  if(!user) rememberFullLoginUsers(ts.length?(cache.users||[]):[]);
   // اگر هنوز معلمی در حافظه نیست، از فهرست ثابت مدرسه بساز (برای فایل محلی / آفلاین)
   if(!ts.length && typeof TEACHERS==='object' && TEACHERS){
     const built=[];
@@ -3742,6 +3755,7 @@ async function ensureUsersFromServer(force){
       // An empty successful result is authoritative too: it must remove deleted users from the local list.
       if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
         cache.users = typeof dedupeUsers==='function' ? dedupeUsers(r.data) : r.data;
+        if(!user||user.role!=='teacher') rememberFullLoginUsers(cache.users);
         try{ cache.users=applyTeacherPasswordOverrides(cache.users); }catch(e){}
         __dastyarUsersFetchAt=Date.now();
         try{fillTeacherSelect();}catch(e){}
@@ -3832,6 +3846,8 @@ function normalizeLoginName(value){
   return String(value||'').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').toLowerCase();
 }
 async function doLogin(){
+  // Snapshot the complete directory before teacher isolation narrows cache.users.
+  if(!user) rememberFullLoginUsers(cache.users||[]);
   var loginEpoch=++__dastyarSessionEpoch;
   const err=document.getElementById('login-error');
   if(err){ err.classList.add('hidden'); err.textContent=''; }
@@ -4220,6 +4236,12 @@ function doLogout(){
   try{window.__dastyarActiveSessionEpoch=__dastyarSessionEpoch;window.__dastyarSessionPassword='';}catch(e){}
   user=null;
   try{window.user=null;}catch(e){}
+  // Restore the complete teacher directory immediately after leaving the scoped session.
+  if(!restoreFullLoginUsers() && navigator.onLine && sb){
+    ensureUsersFromServer(true).then(function(){fillTeacherSelect();restoreRememberedLogin();}).catch(function(){});
+  }else{
+    try{fillTeacherSelect();restoreRememberedLogin();}catch(e){}
+  }
   try{document.body.classList.remove('app-ready');}catch(e){}
   try{var hu=document.getElementById('hu');if(hu)hu.textContent='';var wn=document.getElementById('wn');if(wn)wn.textContent='';var ws=document.getElementById('ws');if(ws)ws.textContent='';}catch(e){}
   try{document.querySelectorAll('.page').forEach(function(x){x.classList.remove('on');});document.querySelectorAll('.ni').forEach(function(x){x.classList.remove('on');});}catch(e){}
