@@ -47,6 +47,15 @@ for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_s
 }
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v115-20261223-validate-local-core-snapshot'),
+assert(sw.includes('dastyar-shell-v116-20261223-readonly-local-diagnostic'),
   'service worker must publish the new shell version');
+
+assert(html.includes('dastyarBuildLocalDiagnosticReport') && html.includes('dastyarCopyLocalDiagnosticReport'),
+  'manager must have an on-device local diagnostic report and copy action');
+assert(html.includes('var pending=await Promise.resolve(q&&q.pending);queueCount=Array.isArray(pending)?pending.length:null;'),
+  'diagnostic must await the existing read-only queue inspection before reporting its count');
+assert(html.includes('window.__dastyarLocalSnapshotCompleteCore===true') &&
+       html.includes('dastyar_sync_cursor_scope_v1') &&
+       html.includes('dastyar_full_school_snapshot_valid_v2'),
+  'diagnostic must report core snapshot, durable baseline marker, and scoped delta cursor status');
 console.log('PASS complete manager baseline marker, resumable v2 staging, snapshot field preservation, and all 11 core tables');

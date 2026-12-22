@@ -1404,6 +1404,14 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
  <button type="button" class="btn btn-o btn-sm" onclick="document.getElementById('dastyar-manager-restore-file').click()">♻️ بازیابی از فایل پشتیبان</button>
  <input id="dastyar-manager-restore-file" type="file" accept=".json,application/json" style="display:none" onchange="dastyarImportFullBackup(this)">
  <div id="dastyar-manager-backup-status" role="status" style="font-size:.78rem;line-height:1.8;margin-top:9px;color:#334155">فایل پشتیبان شامل اطلاعات حساس دانش‌آموزان و سوابق مدرسه است؛ رمزهای ورود و توکن‌های محرمانه حذف می‌شوند. فقط در محل امن نگهداری کنید.</div>
+ <div style="border-top:1px solid #dbeafe;margin-top:12px;padding-top:10px">
+  <div class="ct">🔎 گزارش فنی حافظهٔ محلی (فقط‌خواندنی)</div>
+  <p style="font-size:.78rem;line-height:1.8;color:#475569;margin:4px 0 8px">فقط وضعیت فنی و تعداد رکوردها را می‌خواند؛ نام‌ها، محتوای اطلاعات، شناسه‌ها و رمزها نمایش داده یا ارسال نمی‌شوند.</p>
+  <button type="button" class="btn btn-o btn-sm" onclick="dastyarBuildLocalDiagnosticReport()">ساخت گزارش همین گوشی</button>
+  <button type="button" class="btn btn-p btn-sm" id="dastyar-diagnostic-copy" onclick="dastyarCopyLocalDiagnosticReport()" style="display:none">کپی گزارش</button>
+  <textarea id="dastyar-local-diagnostic-report" readonly rows="15" aria-label="گزارش فنی حافظه محلی" style="display:none;width:100%;box-sizing:border-box;margin-top:9px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:12px;line-height:1.7;direction:rtl;white-space:pre-wrap"></textarea>
+  <div id="dastyar-local-diagnostic-status" role="status" style="font-size:.76rem;line-height:1.8;margin-top:6px;color:#475569"></div>
+ </div>
 </div>
 <div class="wel">
 <div class="wel-topline">
@@ -20794,6 +20802,94 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  var previous=window.applyAdminInvitationAccess;
  if(typeof previous==='function'){window.applyAdminInvitationAccess=function(){var result=previous.apply(this,arguments);access();return result;};}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',access);else access();
+})();
+</script>
+<script>
+/* Read-only local diagnostics. Never serializes or exports school row contents. */
+(function(){
+ 'use strict';
+ var CORE=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
+ var BASELINE_VERSION='session-bound-delta-token-v2-complete-baseline';
+ function safeGet(key){try{return localStorage.getItem(key)}catch(e){return null}}
+ function parseSnapshot(raw){try{var v=JSON.parse(raw||'null');return v&&typeof v==='object'?v:null}catch(e){return null}}
+ function countArray(snapshot,key){return snapshot&&Array.isArray(snapshot[key])?snapshot[key].length:null}
+ function fa(value){return value===null||typeof value==='undefined'?'نامشخص':String(value)}
+ function yesNo(value){return value?'بله':'خیر'}
+ window.dastyarBuildLocalDiagnosticReport=async function(){
+  var status=document.getElementById('dastyar-local-diagnostic-status');
+  var output=document.getElementById('dastyar-local-diagnostic-report');
+  var copy=document.getElementById('dastyar-diagnostic-copy');
+  var u=window.user||null;
+  if(!u||(u.role!=='admin'&&u.role!=='manager')){if(status)status.textContent='این گزارش فقط پس از ورود مدیر قابل تهیه است.';return;}
+  if(status)status.textContent='در حال خواندن فقط‌خواندنی اطلاعات فنی همین دستگاه…';
+  if(output){output.style.display='none';output.value='';}
+  if(copy)copy.style.display='none';
+  try{
+   var localSnap=parseSnapshot(safeGet('dastyar_school_snapshot_v1'));
+   var idbRecord=null,queueCount=null,documentCount=null,idbError='';
+   if(window.DastyarOffline){
+    try{if(typeof DastyarOffline.loadSnapshotRecord==='function')idbRecord=await DastyarOffline.loadSnapshotRecord();}catch(e){idbError='خواندن snapshot از IndexedDB ناموفق';}
+    try{if(typeof DastyarOffline.status==='function'){var q=await DastyarOffline.status();var pending=await Promise.resolve(q&&q.pending);queueCount=Array.isArray(pending)?pending.length:null;}}catch(e){idbError+=(idbError?'؛ ':'')+'خواندن شمار صف ناموفق';}
+    try{if(typeof DastyarOffline.pendingDocuments==='function'){var d=await DastyarOffline.pendingDocuments();documentCount=Array.isArray(d)?d.length:null;}}catch(e){idbError+=(idbError?'؛ ':'')+'خواندن شمار فایل‌های در انتظار ناموفق';}
+   }
+   var idbSnap=idbRecord&&idbRecord.value&&typeof idbRecord.value==='object'?idbRecord.value:null;
+   var localAt=Number(localSnap&&localSnap.savedAt)||0;
+   var idbAt=Number(idbRecord&&idbRecord.updatedAt)||Number(idbSnap&&idbSnap.savedAt)||0;
+   var chosen=idbSnap&&(!localSnap||idbAt>=localAt)?idbSnap:localSnap;
+   var chosenSource=chosen===idbSnap&&idbSnap?'IndexedDB':(localSnap?'localStorage':'هیچ‌کدام');
+   var marker=safeGet('dastyar_full_school_snapshot_valid_v2')==='1';
+   var managerKey='dastyar_manager_baseline_v1_'+encodeURIComponent(String(u.id||u.username||'unknown'));
+   var baselineMatch=safeGet(managerKey)===BASELINE_VERSION;
+   var scope=[String(u.id||u.username||u.full_name||'unknown'),String(u.role||''),Array.isArray(u.class_ids)?u.class_ids.map(String).sort().join(','):''].join('|');
+   var scopeMatch=safeGet('dastyar_sync_cursor_scope_v1')===scope;
+   var cursorRaw=scopeMatch?safeGet('dastyar_sync_cursor_v1'):null;
+   var cursor=cursorRaw!==null&&Number.isFinite(Number(cursorRaw))?Number(cursorRaw):null;
+   var lines=[];
+   lines.push('گزارش فنی حافظهٔ محلی دستیار مدرسه');
+   lines.push('زمان تهیه: '+new Date().toLocaleString('fa-IR'));
+   lines.push('حالت گزارش: فقط‌خواندنی؛ هیچ داده‌ای تغییر یا ارسال نشده است.');
+   lines.push('');
+   lines.push('۱) نسخهٔ محلی');
+   lines.push('وجود snapshot در localStorage: '+yesNo(!!localSnap));
+   lines.push('وجود snapshot در IndexedDB: '+yesNo(!!idbSnap));
+   lines.push('منبع snapshot انتخاب‌شده: '+chosenSource);
+   lines.push('کامل بودن ۱۱ جدول در snapshot انتخاب‌شده: '+yesNo(!!(chosen&&CORE.every(function(k){return Array.isArray(chosen[k]);}))));
+   lines.push('پرچم کامل بودن در حافظهٔ نشست فعلی: '+yesNo(window.__dastyarLocalSnapshotCompleteCore===true));
+   lines.push('پرچم پایدار baseline کامل: '+yesNo(marker));
+   lines.push('نسخهٔ baseline مدیر برای همین نشست کاربری: '+yesNo(baselineMatch));
+   lines.push('');
+   lines.push('۲) تعداد رکوردهای محلی (بدون نمایش محتوا)');
+   CORE.forEach(function(k){lines.push(k+': '+fa(countArray(chosen,k)));});
+   lines.push('زمان به‌روزرسانی snapshot در IndexedDB: '+(idbAt?new Date(idbAt).toLocaleString('fa-IR'):'نامشخص'));
+   lines.push('');
+   lines.push('۳) همگام‌سازی افزایشی');
+   lines.push('تطابق محدودهٔ cursor با کاربر/نقش فعلی: '+yesNo(scopeMatch));
+   lines.push('cursor معتبر برای همین محدوده: '+(cursor===null?'ندارد/نامعتبر':String(cursor)));
+   lines.push('آماده بودن delta در نشست فعلی: '+yesNo(window.__dastyarDeltaSyncReady===true));
+   lines.push('زمان آخرین delta در نشست فعلی: '+(window.__dastyarLastDeltaSyncAt?new Date(window.__dastyarLastDeltaSyncAt).toLocaleString('fa-IR'):'در این نشست ثبت نشده'));
+   lines.push('تلاش برای baseline کامل در نشست فعلی: '+yesNo(window.__dastyarManagerBaselineAttempted===true));
+   lines.push('');
+   lines.push('۴) صف‌های محلی');
+   lines.push('عملیات در صف همگام‌سازی: '+fa(queueCount));
+   lines.push('فایل‌های در انتظار ارسال: '+fa(documentCount));
+   if(idbError)lines.push('یادداشت خواندن: '+idbError);
+   lines.push('');
+   lines.push('نکته: گزارش فقط وضعیت و شمارنده‌ها را نشان می‌دهد؛ برای اثبات قطعی درخواست‌های شبکهٔ نشست‌های قبلی، به لاگ شبکه نیاز است.');
+   if(output){output.value=lines.join('\n');output.style.display='block';}
+   if(copy)copy.style.display='inline-block';
+   if(status)status.textContent='گزارش آماده شد. متن را کپی کن و همین‌جا بفرست.';
+  }catch(error){if(status)status.textContent='تهیهٔ گزارش کامل نشد: '+String(error&&error.message||error);}
+ };
+ window.dastyarCopyLocalDiagnosticReport=async function(){
+  var output=document.getElementById('dastyar-local-diagnostic-report');
+  var status=document.getElementById('dastyar-local-diagnostic-status');
+  if(!output||!output.value)return;
+  try{
+   if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(output.value);}
+   else{output.focus();output.select();if(!document.execCommand('copy'))throw new Error('کپی خودکار پشتیبانی نشد');}
+   if(status)status.textContent='گزارش کپی شد؛ آن را در همین گفت‌وگو جای‌گذاری کن.';
+  }catch(e){output.focus();output.select();if(status)status.textContent='کپی خودکار ممکن نشد؛ متن انتخاب شده است. گزینهٔ کپی مرورگر را بزن.';}
+ };
 })();
 </script>
 <!-- Hydration helper is loaded only by reloadAll with a versioned URL. -->
