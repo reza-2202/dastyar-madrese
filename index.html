@@ -3166,8 +3166,8 @@ function restoreTeacherSessionSnapshot(target,fallback){
   enforceTeacherSessionCacheScope(target);
   return restored||!!fallback;
 }
-function mergeLocalSchoolCacheIntoMemory(serverFirst){
-  serverFirst=serverFirst&&typeof serverFirst==='object'?serverFirst:{};
+function mergeLocalSchoolCacheIntoMemory(){
+  var serverFirst=arguments[0]&&typeof arguments[0]==='object'?arguments[0]:{};
   try{
     var isTeacher=!!(typeof user!=='undefined'&&user&&user.role==='teacher');
     var allowedTeacherClasses=isTeacher?new Set(teacherSessionClassIds(user)):null;
