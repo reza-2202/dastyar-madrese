@@ -71,7 +71,7 @@ const perTableSandbox = {
   applyLocalImportTombstones() {},
   Map, Set, Object, Array, String, JSON, console: { warn() {} }
 };
-vm.runInNewContext(source + '\\nmergeLocalSchoolCacheIntoMemory({ scores: true, competencies: false });', perTableSandbox);
+vm.runInNewContext(source + '\nmergeLocalSchoolCacheIntoMemory({ scores: true, competencies: false });', perTableSandbox);
 const scoreIds = new Set(perTableCache.scores.map(row => String(row.id)));
 const competencyIds = new Set(perTableCache.competencies.map(row => String(row.id)));
 assert(!scoreIds.has('score-stale'), 'A successful server table must not be overwritten by a stale snapshot baseline.');
