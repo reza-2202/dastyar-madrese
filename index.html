@@ -2475,26 +2475,22 @@ async function init(){
       return;
     }
     if(!navigator.onLine){
+      if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly)window.DastyarOffline.setLocalOnly(true);
       globalStatus(true);
-      updateLoginConnStatus('سرور در دسترس نیست — کار آفلاین فعال است', false);
+      updateLoginConnStatus('سرور در دسترس نیست — کار آفلاین فعال است؛ اطلاعات محلی حفظ شده‌اند', false);
       await restoreOfflineSnapshot();
       if(typeof fillTeacherSelect==='function')fillTeacherSelect();
       return;
     }
     try{
-      if(localStorage.getItem('dastyar_server_restricted_v1')==='1'){
-        if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(true);
-        globalStatus(true);
-        updateLoginConnStatus('سرور پاسخ می‌دهد، اما سرویس به‌دلیل محدودیت سهمیه فقط در حالت ذخیره محلی است', false);
-        await restoreOfflineSnapshot();
-        if(typeof fillTeacherSelect==='function')fillTeacherSelect();
-        return;
-      }
+      // نشانگر محدودیت سهمیه ممکن است از یک قطعی قدیمی روی همین مرورگر باقی مانده باشد.
+      // هر بار آنلاین‌شدن، یک probe سبک و واقعی انجام بده؛ موفقیت، نشانگر کهنه را پاک می‌کند.
       if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly) window.DastyarOffline.setLocalOnly(false);
       const probe=await withTimeout(sb.from('sa_users').select('id').limit(1),12000,'timeout');
       if(probe.error){var pe=probe.error;var wrappedProbeError=new Error(pe.message||'پایگاه‌داده پاسخ نداد');wrappedProbeError.status=pe.status;wrappedProbeError.code=pe.code;wrappedProbeError.details=pe.details;wrappedProbeError.hint=pe.hint;throw wrappedProbeError;}
 
       // نتیجه اتصال بلافاصله پس از probe اعلام می‌شود؛ عملیات سنگین در پس‌زمینه ادامه می‌یابد.
+      try{if(window.DastyarOffline&&typeof window.DastyarOffline.noteServerProbeSuccess==='function')window.DastyarOffline.noteServerProbeSuccess();else localStorage.removeItem('dastyar_server_restricted_v1');}catch(e){}
       globalStatus(false);
       updateLoginConnStatus('متصل به سرور — می‌توانید وارد شوید', true);
 
@@ -3368,6 +3364,26 @@ async function reloadAll(forceBaseline){
   var reloadEpoch=window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch;
   var reloadUserId=String(user&&(user.id||user.username)||'');
   function reloadSessionCurrent(){return isDastyarSessionCurrent(reloadEpoch,reloadUserId);}
+  // نوار وضعیت دریافت برای مدیر و معلم؛ خطا نیز به‌جای سکوت روی همان گوشی نمایش داده می‌شود.
+  function setBaselineNotice(message,failed){
+    try{
+      var notice=document.getElementById('dastyar-first-device-hydration');
+      if(!notice){
+        var page=document.getElementById('page-dashboard');
+        if(!page)return;
+        notice=document.createElement('div');
+        notice.id='dastyar-first-device-hydration';
+        notice.style.cssText='margin:10px 0;padding:10px 12px;border:1px solid #93c5fd;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-size:.82rem;line-height:1.9;text-align:center';
+        page.insertBefore(notice,page.firstChild);
+      }
+      notice.textContent=message;
+      notice.style.background=failed?'#fff7ed':'#eff6ff';
+      notice.style.borderColor=failed?'#fdba74':'#93c5fd';
+      notice.style.color=failed?'#9a3412':'#1e3a8a';
+      notice.style.display='';
+    }catch(e){}
+  }
+  setBaselineNotice('در حال دریافت اطلاعات '+(user&&user.role==='teacher'?'کلاس معلم':'مدیر مدرسه')+' از سرور…',false);
   // Teacher baseline is restricted at the database request itself; manager/admin retain the full-school baseline.
   var teacherScope=!!(user&&user.role==='teacher');
   var teacherClassIds=[];
@@ -3463,6 +3479,7 @@ async function reloadAll(forceBaseline){
   }
   }catch(reloadError){
     dastyarPhoneDiagMark('reload:fetch-error');
+    setBaselineNotice('دریافت اطلاعات از سرور کامل نشد؛ اطلاعات محلی و صف آفلاین حفظ شدند. علت: '+String(reloadError&&reloadError.message||reloadError),true);
     if(!teacherScope){
       var failedHydrationNotice=document.getElementById('dastyar-first-device-hydration');
       if(!failedHydrationNotice){
@@ -3587,6 +3604,7 @@ async function reloadAll(forceBaseline){
     if(user&&(activePageId==='dashboard'||activePageId==='weekly'))await loadWeeklySchedules(false);
   }catch(weeklySyncError){console.warn('همگام‌سازی برنامه هفتگی پس از بارگذاری داده‌ها انجام نشد',weeklySyncError);}
   if(teacherScope&&reloadSessionCurrent())saveTeacherScopedSnapshot(cache);
+  setBaselineNotice('دریافت اطلاعات از سرور پایان یافت؛ اطلاعات این نشست به‌روزرسانی شد.',false);
   dastyarPhoneDiagMark('reload:complete');
 }
 
@@ -3823,7 +3841,9 @@ async function doLogin(){
 
   var savedManualOffline=false,savedServerRestricted=false;
   try{savedManualOffline=localStorage.getItem('dastyar_manual_offline')==='1';savedServerRestricted=localStorage.getItem('dastyar_server_restricted_v1')==='1';}catch(e){}
-  var loginLocalOnly=savedManualOffline||savedServerRestricted;
+  // نشانگر سهمیهٔ قدیمی نباید مانع آزمون دوبارهٔ سرور در گوشی آنلاین شود.
+  // فقط انتخاب صریح کاربر برای حالت آفلاین، ورود آنلاین را متوقف می‌کند.
+  var loginLocalOnly=savedManualOffline;
   let networkFailed=!navigator.onLine||loginLocalOnly;
   try{
     if(window.DastyarOffline&&window.DastyarOffline.setLocalOnly){
@@ -3849,6 +3869,7 @@ async function doLogin(){
           ? dedupeUsers(prior.filter(x=>String(x.id||'')!==incomingId).concat([incoming]))
           : prior.filter(x=>String(x.id||'')!==incomingId).concat([incoming]);
         networkFailed=false;
+        try{if(window.DastyarOffline&&typeof window.DastyarOffline.noteServerProbeSuccess==='function')window.DastyarOffline.noteServerProbeSuccess();else localStorage.removeItem('dastyar_server_restricted_v1');}catch(e){}
         try{ globalStatus(false); }catch(e){}
       }else if(r&&!r.error&&Array.isArray(r.data)){
         const wantedLogin=normalizeLoginName(username);
