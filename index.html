@@ -20829,7 +20829,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    var idbRecord=null,queueCount=null,documentCount=null,idbError='';
    if(window.DastyarOffline){
     try{if(typeof DastyarOffline.loadSnapshotRecord==='function')idbRecord=await DastyarOffline.loadSnapshotRecord();}catch(e){idbError='خواندن snapshot از IndexedDB ناموفق';}
-    try{if(typeof DastyarOffline.status==='function'){var q=await DastyarOffline.status();queueCount=Array.isArray(q&&q.pending)?q.pending.length:null;}}catch(e){idbError+=(idbError?'؛ ':'')+'خواندن شمار صف ناموفق';}
+    try{if(typeof DastyarOffline.status==='function'){var q=await DastyarOffline.status();var pending=await Promise.resolve(q&&q.pending);queueCount=Array.isArray(pending)?pending.length:null;}}catch(e){idbError+=(idbError?'؛ ':'')+'خواندن شمار صف ناموفق';}
     try{if(typeof DastyarOffline.pendingDocuments==='function'){var d=await DastyarOffline.pendingDocuments();documentCount=Array.isArray(d)?d.length:null;}}catch(e){idbError+=(idbError?'؛ ':'')+'خواندن شمار فایل‌های در انتظار ناموفق';}
    }
    var idbSnap=idbRecord&&idbRecord.value&&typeof idbRecord.value==='object'?idbRecord.value:null;
