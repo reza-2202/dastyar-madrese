@@ -3596,7 +3596,7 @@ async function reloadAll(forceBaseline){
     if(fullManagerBaselineComplete){
       var fullManagerSnapshotSaved=false;
       try{if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function'){await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));fullManagerSnapshotSaved=true;}}catch(e){console.warn('ذخیره نسخه کامل محلی اطلاعات انجام نشد؛ نشانگر کامل بودن ثبت نشد.',e);}
-      if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}}
+      if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;}
     }
     window.__dastyarTeacherBaselineUnavailable=false;
     if(!reloadSessionCurrent())return;
@@ -19702,6 +19702,7 @@ window.__dastyarIsDeltaCircuitOpen=function(){var until=0;try{until=Number(local
 window.__dastyarOpenDeltaCircuit=function(){var until=Date.now()+300000;try{localStorage.setItem(deltaCircuitStorageKey(),String(until))}catch(e){}window.__dastyarDeltaCircuitOpenUntil=until;};
 window.__dastyarIsDeltaCircuitOpen();
 var snapshotLoaded=false,snapshotValid=false,deltaPromise=null,deltaPromiseContextKey='',baselinePromise=null;
+window.__dastyarLocalSnapshotCompleteCore=false;
 var TABLES={
  sa_users:{key:'users',pk:'id'},
  sa_classes:{key:'classes',pk:'id'},
@@ -19736,6 +19737,8 @@ async function loadLocalSnapshot(){
  var idbAt=Number(idbRecord&&idbRecord.updatedAt)||Number(idbSnap&&idbSnap.savedAt)||0;
  var snap=idbValid&&(!localValid||idbAt>=localAt)?idbSnap:local;
  var fallback=snap===idbSnap?local:idbSnap;
+ var managerCoreSnapshotKeys=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
+ window.__dastyarLocalSnapshotCompleteCore=managerCoreSnapshotKeys.every(function(k){return Array.isArray(snap&&snap[k]);});
  window.__dastyarLocalSnapshotHasDocuments=Array.isArray(snap.documents);
  ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','parent_contacts','student_guidance'].forEach(function(k){
   if(Array.isArray(snap[k]))cache[k]=snap[k].slice();
@@ -20097,7 +20100,8 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   }
   return {ok:true,local:hasLocal,baselinePending:true};
  }
- if(isManager&&localStorage.getItem(managerBaselineKey)!==managerBaselineVersion&&!window.__dastyarManagerBaselineAttempted){
+ var managerSnapshotComplete=!!(window.__dastyarLocalSnapshotCompleteCore===true&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1');
+ if(isManager&&(localStorage.getItem(managerBaselineKey)!==managerBaselineVersion||!managerSnapshotComplete)&&!window.__dastyarManagerBaselineAttempted){
   window.__dastyarManagerBaselineAttempted=true;
   window.__dastyarDeltaBaselinePending=true;
   baselinePromise=(async function(){

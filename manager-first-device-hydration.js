@@ -163,7 +163,7 @@
     if(typeof __dastyarStudentsFetchAt!=='undefined')__dastyarStudentsFetchAt=Date.now();
     if(bootstrap){
       var finalSnapshot=snapshotPayload(cache);
-      try{await global.DastyarOffline.saveSnapshot(finalSnapshot);}
+      try{await global.DastyarOffline.saveSnapshot(finalSnapshot);global.__dastyarLocalSnapshotCompleteCore=true;}
       catch(finalSaveError){
         showStatus('دریافت اطلاعات از سرور کامل شد، اما ثبت نسخه کامل روی گوشی انجام نشد. دریافت‌های قبلی محفوظ‌اند؛ دوباره وارد شوید تا مرحله ذخیره تکرار شود. جزئیات: '+String(finalSaveError&&finalSaveError.message||finalSaveError),true);
         throw finalSaveError;
