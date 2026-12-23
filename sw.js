@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v120-20261223-manager-teacher-snapshot-handoff';
+const CACHE = 'dastyar-shell-v121-20261223-no-post-logout-snapshot-writes';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
