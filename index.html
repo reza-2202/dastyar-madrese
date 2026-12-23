@@ -19956,7 +19956,13 @@ async function applyDeltaPage(events,isCurrent){
   items.forEach(function(item){
    var row=byId[item.id];
    if(item.op==='DELETE'){
-    if(removeCacheRow(cfg.key,cfg.pk,item.id))changed=true;
+    if(removeCacheRow(cfg.key,cfg.pk,item.id)){
+     changed=true;
+     // A Delta-applied attendance deletion is authoritative too. When it removes
+     // the last row for today, refreshDash must show zero instead of retaining
+     // its previous stable count from the now-empty cache.
+     if(table==='sa_attendance')window.__dastyarAttendanceAuthoritative=true;
+    }
     if(table==='sa_students')removeStudentDependents(item.id);
     return;
    }
@@ -19974,6 +19980,7 @@ async function applyDeltaPage(events,isCurrent){
     if(String(oldStudent&&oldStudent.photo_path||'')!==String(row.photo_path||'')){if(!Array.isArray(special.sa_student_photo_paths))special.sa_student_photo_paths=[];special.sa_student_photo_paths.push(String(item.id));}
    }
    upsertCacheRow(cfg.key,cfg.pk,row);changed=true;
+   if(table==='sa_attendance')window.__dastyarAttendanceAuthoritative=true;
   });
  });
  await Promise.all(work);
