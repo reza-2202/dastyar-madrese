@@ -14,4 +14,7 @@ has("restoreTeacherScopedSnapshot(user);","teacher baseline failure can retain a
 has("const prev=previous[name]||[];","per-table fallback no longer uses the active session's own snapshot");
 has("var fullManagerBaselineComplete=!!(!teacherScope&&window.__dastyarLastFullReloadServerSuccess===true&&window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true&&results.length===11&&results.every(function(r){return !!(r&&!r.error&&Array.isArray(r.data));}))","teacher-scoped data can still replace the canonical school snapshot");
 has("else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1')clearSessionViewCache();","manager login does not fail closed when a verified full-school snapshot is unavailable");
+has("else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1'){\n      // Never paint a teacher-scoped in-memory cache as the manager dashboard.","verified manager restore must clear the previous teacher's transient view before restoring the school snapshot");
+has("clearSessionViewCache();\n      await restoreOfflineSnapshot();","manager snapshot must be restored only after the transient role cache is cleared");
+has("window.__dashAttStable={present:0,absent:0,attClasses:0,day:''};window.__dastyarAttendanceAuthoritative=false;","dashboard attendance aggregates must not leak across role changes");
 console.log('Teacher/manager snapshot isolation assertions passed.');
