@@ -34,3 +34,14 @@ assert(html.includes('if(!isCurrent||isCurrent())refreshDeltaUi(result,isCurrent
 assert(sync.includes("if(!sessionCurrent()||String(e&&e.message||e)==='__DASTYAR_STALE_SESSION__')return false;"), 'stale-session responses must not open the delta circuit');
 
 console.log('Session-bound delta synchronization regression checks passed (24 assertions).');
+
+assert(html.includes("function cursorStorageKey(scope){"), 'delta cursors must use a deterministic role/user-scoped storage key');
+assert(html.includes("return 'dastyar_sync_cursor_v2_'+(hash>>>0).toString(16);"), 'scoped cursor keys must not expose raw user/session identity');
+assert(html.includes("if(raw!==null&&storedScope===scope)"), 'a v2 cursor may only be read when its stored scope matches exactly');
+assert(html.includes("legacyScope===scope"), 'legacy cursor migration must require an exact scope match');
+assert(html.includes("if(record.source==='legacy-matching-scope')writeScopedCursor(scope,record.value);"), 'a matching legacy cursor must migrate without being discarded');
+assert(html.includes("function setCursor(n){writeScopedCursor(cursorScopeValue(),n)}"), 'advancing one role cursor must not overwrite the shared legacy cursor or another role cursor');
+assert(html.includes('window.__dastyarGetDeltaCursorDiagnostics'), 'diagnostics must report the active role-scoped cursor');
+assert(html.includes('var cursorPresent=!!readCursorRecord(cursorScopeValue());'), 'delta-only startup must require a cursor belonging to the current exact scope');
+assert(!html.includes("localStorage.setItem(CURSOR_KEY,String("), 'the legacy shared cursor must never be overwritten by new sessions');
+console.log('Role-isolated delta cursor regression checks passed.');
