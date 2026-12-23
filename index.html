@@ -4396,7 +4396,7 @@ function go(p){
   if(p==='parentcontact'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{if(typeof initParentContactPage==='function')initParentContactPage();}catch(e){}});}
   if(p==='monthlyreport'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{if(typeof initMonthlyReportPage==='function')initMonthlyReportPage();}catch(e){}});}
   window.__dastyarFastNavigation=true;
-  if(p==='dashboard'){scheduleDastyarNavigationWork(navPaintToken,p,function(){if(user){try{ensureSchoolDocumentRealtimeSync();}catch(e){}if(user.role!=='teacher'){try{if(typeof refreshDashboardDocumentCache==='function'){if(!__dastyarDashboardDocsRefreshPromise)__dastyarDashboardDocsRefreshAt=0;refreshDashboardDocumentCache();}}catch(e){}}}try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}refreshDash();if(user&&user.role==='teacher'){renderTeacherNotices();renderTeacherTodaySchedule();loadWeeklySchedules();if(typeof loadTeacherBirthdayReminders==='function')loadTeacherBirthdayReminders();setTimeout(function(){try{var ni=document.getElementById('teacher-notice-inbox');if(ni&&ni.style.display!=='none')ni.scrollIntoView({behavior:'auto',block:'start'});}catch(e){}},100);}else{var ts=document.getElementById('teacher-today-schedule');if(ts)ts.style.display='none';}});}
+  if(p==='dashboard'){scheduleDastyarNavigationWork(navPaintToken,p,function(){if(user){try{ensureSchoolDocumentRealtimeSync();}catch(e){}if(user.role!=='teacher'){try{if(typeof refreshDashboardDocumentCache==='function'){if(!__dastyarDashboardDocsRefreshPromise)__dastyarDashboardDocsRefreshAt=0;refreshDashboardDocumentCache();}}catch(e){}}}try{if(typeof refreshSyncStatusPanel==='function')refreshSyncStatusPanel();}catch(e){}refreshDash();try{if(typeof window.__dastyarRefreshDashboardAttendanceNow==='function')window.__dastyarRefreshDashboardAttendanceNow();}catch(attendanceRefreshError){}if(user&&user.role==='teacher'){renderTeacherNotices();renderTeacherTodaySchedule();loadWeeklySchedules();if(typeof loadTeacherBirthdayReminders==='function')loadTeacherBirthdayReminders();setTimeout(function(){try{var ni=document.getElementById('teacher-notice-inbox');if(ni&&ni.style.display!=='none')ni.scrollIntoView({behavior:'auto',block:'start'});}catch(e){}},100);}else{var ts=document.getElementById('teacher-today-schedule');if(ts)ts.style.display='none';}});}
   if(p==='teacheraccounts'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}scheduleDastyarNavigationWork(navPaintToken,p,function(){renderTeacherAdminList();});}
   if(p==='teacherperformance'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}scheduleDastyarNavigationWork(navPaintToken,p,function(){fillTeacherPerformanceSelects();renderTeacherPerformance();});}
   if(p==='studentdata'){if(!user||user.role!=='admin'){go('dashboard');toast('این بخش فقط برای مدیر است');return;}scheduleDastyarNavigationWork(navPaintToken,p,function(){try{initExportPrincipalName();}catch(e){}document.getElementById('student-import-preview').innerHTML='';document.getElementById('student-import-status').textContent='';document.getElementById('student-import-commit').classList.add('hidden');if(!navigator.onLine||window.isOffline){restoreOfflineSnapshot().then(()=>{if(navPaintToken===window.__dastyarNavPaintToken){renderStudents();refreshDash();}}).catch(()=>{});}else{Promise.race([reloadAll(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))]).catch(async()=>{globalStatus(true);await restoreOfflineSnapshot();if(navPaintToken===window.__dastyarNavPaintToken){renderStudents();refreshDash();}});}});}
@@ -5505,7 +5505,8 @@ async function refreshTodayAttendanceFromServer(){
   if(!navigator.onLine||window.isOffline||!SB_URL||!SB_KEY)return false;
   var day=String(today());
   var url=String(SB_URL).replace(/\/$/,'')+'/rest/v1/sa_attendance?select=*&date=eq.'+encodeURIComponent(day);
-  var response=await fetch(url,{method:'GET',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Accept':'application/json'}});
+  var requestController=typeof AbortController==='function'?new AbortController():null,requestTimer=null,response;
+  try{response=await Promise.race([fetch(url,{method:'GET',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Accept':'application/json'},signal:requestController?requestController.signal:undefined}),new Promise(function(_,reject){requestTimer=setTimeout(function(){try{if(requestController)requestController.abort();}catch(e){}reject(new Error('مهلت دریافت آمار حضور و غیاب داشبورد تمام شد'));},10000);})]);}finally{if(requestTimer)clearTimeout(requestTimer);}
   var raw=await response.text(),data=null;
   try{data=raw?JSON.parse(raw):[];}catch(e){throw new Error(raw||'پاسخ نامعتبر حضور و غیاب');}
   if(!response.ok)throw new Error((data&&(data.message||data.details||data.hint))||raw||('HTTP '+response.status));
@@ -5556,7 +5557,9 @@ async function refreshTodayAttendanceFromServer(){
     finally{busy=false;}
   }
   // Realtime و بازگشت به صفحه مسیرهای فوری‌اند؛ این فقط بررسی پشتیبان کم‌تواتر است.
-  setInterval(tick,300000);
+  // Realtime is the immediate path; a small today-only read is the bounded safety net.
+  window.__dastyarRefreshDashboardAttendanceNow=tick;
+  setInterval(tick,45000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)tick();});
 })();
 
@@ -7583,6 +7586,51 @@ async function deleteAttendanceRecord(id){
    else toast('رکورد از این دستگاه حذف شد'+(serverMsg?('؛ سرور: '+serverMsg):''));
  }catch(e){toast('حذف انجام نشد: '+(e&&e.message||e));}
 }
+var __dastyarManagerAttendanceRefreshes=Object.create(null);
+async function refreshManagerAttendanceSectionFromServer(classId,date){
+ var activeUser=window.user||user;
+ if(!activeUser||(activeUser.role!=='admin'&&activeUser.role!=='manager')||!navigator.onLine||window.isOffline||!window.sb||typeof window.sb.from!=='function')return false;
+ classId=String(classId||'');date=String(date||today());if(!classId||!date)return false;
+ var requestKey=classId+'|'+date;if(__dastyarManagerAttendanceRefreshes[requestKey])return __dastyarManagerAttendanceRefreshes[requestKey];
+ var ownerId=String(activeUser.id||activeUser.username||''),sessionEpoch=window.__dastyarActiveSessionEpoch||__dastyarSessionEpoch;
+ var task=(async function(){
+  var response=await withTimeout(window.sb.from('sa_attendance').select('*').eq('class_id',classId).eq('date',date),10000,'مهلت دریافت حضور و غیاب مدیر تمام شد');
+  if(!isDastyarSessionCurrent(sessionEpoch,ownerId))return false;
+  if(!response||response.error||!Array.isArray(response.data))throw new Error(response&&response.error&&(response.error.message||response.error.details)||'پاسخ حضور و غیاب مدیر معتبر نیست');
+  var oldRows=(cache.attendance||[]).filter(function(row){return row&&String(row.class_id||'')===classId&&String(row.date||'')===date;}),byId=new Map();
+  (cache.attendance||[]).forEach(function(row){if(!row||(String(row.class_id||'')===classId&&String(row.date||'')===date))return;byId.set(String(row.id!=null?row.id:'legacy:'+String(row.class_id||'')+'|'+String(row.date||'')+'|'+String(row.student_id||'')),row);});
+  response.data.forEach(function(row){if(row)byId.set(String(row.id!=null?row.id:'legacy:'+String(row.class_id||'')+'|'+String(row.date||'')+'|'+String(row.student_id||'')),row);});
+  // Merge only same-scope offline attendance edits; unrelated queue entries never block this read.
+  try{
+   var pending=JSON.parse(localStorage.getItem('dastyar_pending_attendance_v1')||'[]');
+   if(Array.isArray(pending))pending.forEach(function(item){
+    if(!item||String(item.class_id||'')!==classId||String(item.date||'')!==date)return;
+    if(item.deleteAll)Array.from(byId.entries()).forEach(function(entry){var row=entry[1];if(row&&String(row.class_id||'')===classId&&String(row.date||'')===date)byId.delete(entry[0]);});
+    else{var deleted=(item.deleteStudentIds||[]).map(String);if(deleted.length)Array.from(byId.entries()).forEach(function(entry){var row=entry[1];if(row&&String(row.class_id||'')===classId&&String(row.date||'')===date&&deleted.indexOf(String(row.student_id))>=0)byId.delete(entry[0]);});}
+    (item.rows||[]).forEach(function(row){if(row)byId.set(String(row.id!=null?row.id:'legacy:'+classId+'|'+date+'|'+String(row.student_id||'')),Object.assign({},row,{_offline:true}));});
+   });
+  }catch(queueError){console.warn('خواندن صف محلی همین کلاس و تاریخ ممکن نشد؛ کش فعلی حفظ شد.',queueError);return false;}
+  if(!isDastyarSessionCurrent(sessionEpoch,ownerId))return false;
+  var next=Array.from(byId.values()),oldSignature=oldRows.map(function(row){return JSON.stringify(row);}).sort().join('\n');
+  var nextRows=next.filter(function(row){return row&&String(row.class_id||'')===classId&&String(row.date||'')===date;});
+  var nextSignature=nextRows.map(function(row){return JSON.stringify(row);}).sort().join('\n');
+  cache.attendance=next;window.__dastyarAttendanceAuthoritative=true;
+  if(oldSignature!==nextSignature){
+   try{persistLocalSchoolCache();}catch(storageError){console.warn('ذخیره محلی حضور و غیاب مدیر ناموفق بود؛ داده در حافظه جاری باقی ماند.',storageError);}
+   try{if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function')await withTimeout(window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))),10000,'مهلت ذخیره حضور و غیاب مدیر در حافظه محلی تمام شد');}
+   catch(snapshotError){console.warn('ذخیره پایدار حضور و غیاب مدیر ناموفق بود؛ داده سرور در حافظه جاری حفظ شد.',snapshotError);}
+  }
+  var page=document.querySelector('.page.on'),selectedClass=String((document.getElementById('at-class')||{}).value||''),selectedDate=String((document.getElementById('at-date')||{}).value||today());
+  if(page&&page.id==='page-attendance'&&selectedClass===classId&&selectedDate===date){
+   attState={};nextRows.forEach(function(row){if(!row||row.student_id==null)return;var status=String(row.status||'').trim().toLowerCase();if(status==='absent'||status==='غایب'||status==='غیرموجه')status='unexcused';else if(status==='موجه')status='excused';else if(status==='حاضر')status='present';else if(status==='تاخیر'||status==='تأخیر')status='late';if(['present','unexcused','excused','late'].indexOf(status)>=0)attState[String(row.student_id)]=status;});
+   try{loadAttendanceUI();}catch(renderError){console.warn('نمایش مجدد حضور و غیاب مدیر ناموفق بود.',renderError);}
+  }
+  if(page&&page.id==='page-dashboard')try{refreshDash();}catch(dashError){}
+  return true;
+ })();
+ __dastyarManagerAttendanceRefreshes[requestKey]=task;
+ try{return await task;}finally{if(__dastyarManagerAttendanceRefreshes[requestKey]===task)delete __dastyarManagerAttendanceRefreshes[requestKey];}
+}
 async function loadAttendance(skipServerReload){
   const classId=String(document.getElementById('at-class')?.value||'');
   const date=String(document.getElementById('at-date')?.value||today());
@@ -7611,6 +7659,10 @@ async function loadAttendance(skipServerReload){
       });
     if(!students.length){if(box)box.innerHTML='<div class="empty">دانش‌آموزی در این کلاس نیست</div>';return;}
     loadAttendanceUI();
+    // Manager cache is a fast first paint, not the authority for the selected class/date.
+    if(skipServerReload&&user&&(user.role==='admin'||user.role==='manager')){
+      try{await refreshManagerAttendanceSectionFromServer(classId,date);}catch(refreshError){console.warn('به‌روزرسانی محدود حضور و غیاب مدیر انجام نشد؛ کش محلی حفظ شد.',refreshError);}
+    }
   }catch(error){
     console.error('loadAttendance failed',error);
     if(box)box.innerHTML='<div class="empty">بارگذاری حضور و غیاب ناموفق بود: '+escHtml(error&&error.message||String(error))+'</div>';
@@ -20224,8 +20276,14 @@ if(typeof window.refreshDashboardEvaluationDisciplineCache==='function')window.r
 };
 if(typeof window.refreshTodayAttendanceFromServer==='function')window.refreshTodayAttendanceFromServer=async function(){
  if(window.__dastyarDeltaBaselinePending)return true;
- if(window.__dastyarDeltaSyncReady){await syncDelta();try{if(typeof refreshDash==='function')refreshDash()}catch(e){}return true}
- if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return true;
+ var deltaOk=false;
+ if(window.__dastyarDeltaSyncReady){try{deltaOk=await syncDelta();}catch(deltaError){console.warn('Delta داشبورد کامل نشد؛ دریافت محدود مستقیم حضور و غیاب اجرا می‌شود.',deltaError);}}
+ // Reconcile today's manager statistics directly even when a Realtime pulse was missed or Delta is in cooldown.
+ if(user&&(user.role==='admin'||user.role==='manager')){
+  try{await originalTodayAttendance.apply(this,arguments);if(typeof refreshDash==='function')refreshDash();return true;}
+  catch(directError){if(deltaOk)return true;throw directError;}
+ }
+ if(deltaOk){try{if(typeof refreshDash==='function')refreshDash()}catch(e){}return true;}
  return originalTodayAttendance.apply(this,arguments);
 };
 if(typeof window.refreshDastyarActiveSection==='function')window.refreshDastyarActiveSection=async function(){
