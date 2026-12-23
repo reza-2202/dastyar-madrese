@@ -1318,17 +1318,44 @@ button[onclick*="search" i]:before{font-family:"Font Awesome 6 Free";font-weight
 @media print{body{background:#fff!important}#app .hdr,#app .bnav{display:none!important}.card{box-shadow:none!important;border:1px solid #ddd!important}}
 </style>
 <script>
-// Cache the app shell after the first online visit; no changes to the app appearance.
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+// Revalidate the installed worker on every app launch. Recover stale Chrome profiles
+// without touching cookies, localStorage school data, IndexedDB, or offline queues.
+(function(){
+  if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.hostname === 'localhost')) return;
   var swUrl = (location.pathname.indexOf('/dastyar-madrese') === 0) ? '/dastyar-madrese/sw.js' : './sw.js';
   var scope = (location.pathname.indexOf('/dastyar-madrese') === 0) ? '/dastyar-madrese/' : './';
+  var reloadKey = 'dastyar_sw_controller_reload_at_v1';
+  var recentlyReloaded = false;
+  try {
+    var previousReload = Number(sessionStorage.getItem(reloadKey) || 0);
+    recentlyReloaded = !!(previousReload && Date.now() - previousReload < 15000);
+    if (recentlyReloaded) sessionStorage.removeItem(reloadKey);
+  } catch(e) {}
+  function handleControllerChange(){
+    if (recentlyReloaded) return;
+    // Never interrupt an authenticated teacher/manager session; the fresh shell
+    // will be loaded on the next launch instead.
+    if (window.user) { window.__dastyarSwUpdatePending = true; return; }
+    try { sessionStorage.setItem(reloadKey, String(Date.now())); } catch(e) {}
+    location.reload();
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
   navigator.serviceWorker.register(swUrl, { scope: scope, updateViaCache: 'none' }).then(function(reg){
-    try{ console.info('[PWA] service worker ok', reg.scope); }catch(e){}
+    try {
+      console.info('[PWA] service worker ok', reg.scope);
+      window.__dastyarSwRegistration = reg;
+      // register() can resolve an existing registration without waiting for its
+      // next scheduled check; update() explicitly revalidates sw.js now.
+      var updateCheck = reg.update();
+      if (updateCheck && typeof updateCheck.catch === 'function') {
+        updateCheck.catch(function(error){ console.warn('[PWA] service worker update check deferred', error); });
+      }
+    } catch(e) { console.warn('[PWA] service worker update check unavailable', e); }
     return navigator.serviceWorker.ready;
   }).then(function(){
-    try{ window.__dastyarSwReady = true; }catch(e){}
-  }).catch(function(e){ console.warn('ثبت حالت آفلاین/نصب انجام نشد', e); });
-}
+    try { window.__dastyarSwReady = true; } catch(e){}
+  }).catch(function(e){ console.warn('ثبت یا به‌روزرسانی حالت آفلاین انجام نشد', e); });
+})();
 </script>
 
 <style id="dastyar-login-clean-ui">
