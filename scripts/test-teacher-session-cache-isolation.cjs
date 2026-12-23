@@ -155,4 +155,15 @@ assert(html.includes('cache.students=mergeLocalStudentSnapshotRows(cache.student
 assert(source.includes('function restoreTeacherSessionSnapshot(target,fallback){'),
   'Teacher session restore must support a class-scoped local fallback.');
 
+const teacherReloadStart = html.indexOf('async function reloadAll(forceBaseline){');
+const teacherReloadEnd = html.indexOf('\nfunction setRole(', teacherReloadStart);
+const teacherReload = html.slice(teacherReloadStart, teacherReloadEnd);
+assert(teacherReloadStart >= 0 && teacherReloadEnd > teacherReloadStart, 'teacher reload path must exist');
+assert(!teacherReload.includes('secondBServerFirst'),
+  'per-table timeout protection must not be restricted to class 2B; class 5B and every other teacher class must use it');
+assert(teacherReload.includes('return withTimeout(promise,ms,label).catch(function(error){'),
+  'each teacher table request must convert its own timeout/error into an isolated result so one slow table cannot abort all class data');
+assert(teacherReload.includes('مهلت دریافت اطلاعات کلاس معلم از سرور تمام شد'),
+  'teacher timeout messages must not incorrectly identify every class as class 2B');
+
 console.log('Teacher session cache isolation tests passed.');
