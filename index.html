@@ -3562,7 +3562,7 @@ async function reloadAll(forceBaseline){
     console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
     // Restore only this teacher's own offline view; never fall back to the previous teacher.
     if(teacherScope&&reloadSessionCurrent()){
-      var teacherFallback=captureTeacherSessionFallback();
+      var teacherFallback=captureTeacherSessionFallback(user);
       restoreTeacherSessionSnapshot(user,teacherFallback);
       try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     }
@@ -4024,7 +4024,7 @@ async function doLogin(){
     if(user.role==='teacher'){
       // Keep the already-loaded offline baseline in memory, then restore this teacher's
       // own snapshot when present. If absent, the fallback is strictly class-scoped.
-      var teacherFallback=captureTeacherSessionFallback();
+      var teacherFallback=captureTeacherSessionFallback(user);
       clearSessionViewCache();
       cache.documents=[];cache.parent_contacts=[];
       restoreTeacherSessionSnapshot(user,teacherFallback);
