@@ -3551,7 +3551,7 @@ async function reloadAll(forceBaseline){
       await new Promise(function(resolve,reject){
         var script=document.createElement('script'),settled=false;
         var timer=setTimeout(function(){if(settled)return;settled=true;reject(new Error('بارگذاری فایل دریافت اولیه پس از ۱۵ ثانیه کامل نشد.'))},15000);
-        script.src='./manager-first-device-hydration.js?bootstrap=20261222';
+        script.src='./manager-first-device-hydration.js?bootstrap=20261223-self-recovery-v126';
         script.async=true;
         script.onload=function(){
           if(settled)return;settled=true;clearTimeout(timer);
@@ -20342,6 +20342,8 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     }catch(refreshError){if(managerSessionCurrent())console.warn('Manager view refresh after baseline was deferred.',refreshError)}
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
     window.__dastyarLastManagerBaselineDiagnostics={ok:true,managerBaselineStartCursor:managerBaselineStartCursor,deltaOk:!!deltaOk,at:Date.now()};
+    window.__dastyarManagerBaselineRetryCount=0;
+    window.__dastyarManagerBaselineRetryPending=false;
     try{if(typeof toast==='function')toast('اطلاعات کامل مدرسه از سرور دریافت شد؛ همگام‌سازی تغییرات اخیر '+(deltaOk?'هم انجام شد.':'در نوبت بعد ادامه می‌یابد.'));}catch(e){}
     return {ok:true,local:false,baseline:true,delta:!!deltaOk,baselineResult:baseline};
    }catch(e){
@@ -20350,11 +20352,28 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     window.__dastyarLastManagerBaselineDiagnostics={ok:false,error:String(e&&e.message||e),at:Date.now()};
     if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
     console.warn('Manager baseline recovery failed; local snapshot and pending queues are preserved.',e);
+    var baselineErrorText=String(e&&e.message||e||'');
+    var baselineQuotaFailure=/(?:\\b402\\b|\\b429\\b|\\b507\\b|\\b509\\b|quota|rate.?limit|billing|سهمیه|محدودیت مصرف|سقف مصرف)/i.test(baselineErrorText);
+    if(!navigator.onLine){window.__dastyarManagerBaselineAttempted=false;}
+    else if(!baselineQuotaFailure&&Number(window.__dastyarManagerBaselineRetryCount||0)<1){
+     window.__dastyarManagerBaselineRetryCount=Number(window.__dastyarManagerBaselineRetryCount||0)+1;
+     window.__dastyarManagerBaselineRetryPending=true;
+    }
     try{if(typeof toast==='function')toast('دریافت کامل اطلاعات سرور ناموفق بود؛ اطلاعات قبلی و صف‌های آفلاین حفظ شدند.');}catch(e2){}
     return {ok:false,local:hasLocal,baselineFailed:true};
    }finally{
     var sessionChanged=!managerSessionCurrent();
     baselinePromise=null;
+    if(!sessionChanged&&window.__dastyarManagerBaselineRetryPending){
+     window.__dastyarManagerBaselineRetryPending=false;
+     window.__dastyarManagerBaselineAttempted=false;
+     if(window.__dastyarManagerBaselineRetryTimer)clearTimeout(window.__dastyarManagerBaselineRetryTimer);
+     window.__dastyarManagerBaselineRetryTimer=setTimeout(function(){
+      window.__dastyarManagerBaselineRetryTimer=null;
+      if(!managerSessionCurrent()||!navigator.onLine||window.isOffline)return;
+      window.reloadAll();
+     },15000);
+    }
     if(!sessionChanged)window.__dastyarDeltaBaselinePending=false;
     else if(user&&(user.role==='admin'||user.role==='manager'))setTimeout(function(){if(user&&(user.role==='admin'||user.role==='manager')&&!window.__dastyarManagerBaselineAttempted)window.reloadAll();},100);
    }
