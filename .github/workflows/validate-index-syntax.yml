@@ -7,6 +7,8 @@ on:
       - "sw.js"
       - "scripts/test-class-roster-snapshot-isolation.cjs"
       - "scripts/test-teacher-session-cache-isolation.cjs"
+      - "manager-first-device-hydration.js"
+      - "scripts/test-manager-baseline-completeness.cjs"
       - "parents.html"
       - "scripts/test-parent-file-mode.cjs"
       - "scripts/test-academic-year-rollover-policy.cjs"
@@ -42,6 +44,8 @@ on:
       - "scripts/test-durable-delta-sync.cjs"
       - "scripts/test-delta-old-new-class-scope.cjs"
       - "scripts/test-monthly-summary-role-isolation.cjs"
+      - "manager-first-device-hydration.js"
+      - "scripts/test-manager-baseline-completeness.cjs"
       - "supabase/migrations/20261223190000_preserve_old_and_new_delta_class_scope.sql"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
