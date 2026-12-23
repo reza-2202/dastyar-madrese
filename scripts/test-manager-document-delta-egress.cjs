@@ -24,7 +24,7 @@ assert(apply.includes("table==='sa_documents'&&String(row.file_name||'').indexOf
 assert(apply.includes("if(table==='sa_documents'&&String(row.file_name||'').indexOf('__DASTYAR_DELETED__:')===0)"), 'document tombstone handling must remain explicit');
 
 const refreshWrapper = section("if(typeof window.refreshDashboardDocumentCache==='function')window.refreshDashboardDocumentCache=async function(){", "if(typeof window.refreshDashboardEvaluationDisciplineCache==='function')");
-assert(refreshWrapper.includes("window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'"), 'valid manager local snapshot and cursor must bypass full document hydration');
+assert(refreshWrapper.includes("window.__dastyarLocalSnapshotHasDocuments&&window.__dastyarHasScopedDeltaCursor&&window.__dastyarHasScopedDeltaCursor()&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'"), 'valid manager local snapshot and cursor must bypass full document hydration');
 assert(refreshWrapper.includes("window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'"), 'ready manager delta sync must replace full document refresh');
 assert(refreshWrapper.includes('await syncDelta();return (cache.documents||[]).length'), 'manager refresh must apply deltas and return the local document count');
 assert(refreshWrapper.includes('if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return (cache.documents||[]).length'), 'open delta circuit must preserve local documents rather than trigger a full-table retry');
@@ -33,7 +33,7 @@ assert(refreshWrapper.includes('return originalDocsRefresh.apply(this,arguments)
 const loader = section('async function loadSchoolDocuments(){', '\nfunction schoolMessagesCacheKey(){');
 assert(loader.includes("window.__dastyarDeltaBaselinePending ||"), 'document list must stay local while the first baseline is in progress');
 assert(loader.includes("(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')"), 'manager document list must use local data after delta becomes ready');
-assert(loader.includes("(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')"), 'manager document list must use a restored snapshot with a valid delta cursor');
+assert(loader.includes("(window.__dastyarLocalSnapshotHasDocuments&&window.__dastyarHasScopedDeltaCursor&&window.__dastyarHasScopedDeltaCursor()&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')"), 'manager document list must use a restored snapshot with a valid delta cursor');
 assert(loader.includes("else{\n        var allRows=[], from=0, pageSize=200"), 'full manager document fetch must remain as the baseline path for a device without a valid local baseline');
 assert(loader.includes('data=(cache.documents||[]).slice();serverLoaded=true;'), 'local-first manager list must render the cached records without another REST read');
 
