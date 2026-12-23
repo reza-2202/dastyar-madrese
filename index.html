@@ -4347,6 +4347,13 @@ function doLogout(){
   var app=document.getElementById('app'),login=document.getElementById('login-screen');
   if(app)app.classList.add('hidden');
   if(login)login.classList.remove('hidden');
+  // If a worker update arrived during the authenticated session, apply it now
+  // that the user has safely exited. This closes the deferred-update gap in v124.
+  if(window.__dastyarSwUpdatePending && navigator.serviceWorker && navigator.serviceWorker.controller){
+    window.__dastyarSwUpdatePending=false;
+    try{sessionStorage.setItem('dastyar_sw_controller_reload_at_v1',String(Date.now()));}catch(reloadGuardError){}
+    setTimeout(function(){location.reload();},0);
+  }
 }
 
 function scheduleDastyarNavigationWork(token,pageId,task){

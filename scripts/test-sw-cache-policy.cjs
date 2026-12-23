@@ -161,6 +161,13 @@ async function dispatch(request, targetListeners = listeners) {
   assert.ok(html.includes("var updateCheck = reg.update();"), "each app launch must explicitly revalidate the installed service worker script");
   assert.ok(html.includes("addEventListener('controllerchange', handleControllerChange)"), "a newly activated worker must trigger a guarded shell reload");
   assert.ok(html.includes("if (window.user) { window.__dastyarSwUpdatePending = true; return; }"), "worker activation must not interrupt an authenticated school session");
+  const logoutStart = html.indexOf("function doLogout(){");
+  const logoutEnd = html.indexOf("\n}\n\nfunction scheduleDastyarNavigationWork", logoutStart);
+  assert.ok(logoutStart >= 0 && logoutEnd > logoutStart, "logout handler must remain discoverable for deferred worker update test");
+  const logoutHandler = html.slice(logoutStart, logoutEnd);
+  assert.ok(logoutHandler.includes("if(window.__dastyarSwUpdatePending && navigator.serviceWorker && navigator.serviceWorker.controller)"), "deferred worker update must be applied after logout");
+  assert.ok(logoutHandler.includes("location.reload();"), "logout must reload the fresh app shell after a deferred worker update");
+  assert.ok(logoutHandler.includes("dastyar_sw_controller_reload_at_v1"), "deferred update reload must use the loop guard");
   assert.ok(html.includes("updateViaCache: 'none'"), "service worker script checks must bypass HTTP cache");
   assert.ok(source.includes("handleSharedInboxPost"), "Share Target handler must remain present");
   assert.ok(source.includes("dastyar_shared_inbox_pending"), "Share Target IndexedDB store must remain present");
