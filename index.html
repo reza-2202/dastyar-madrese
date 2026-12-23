@@ -20124,7 +20124,7 @@ if(typeof originalAdminQaRefresh==='function')window.refreshAdminQaAfterTeacherS
 };
 if(typeof window.refreshDashboardDocumentCache==='function')window.refreshDashboardDocumentCache=async function(){
  if(window.__dastyarDeltaBaselinePending)return (cache.documents||[]).length;
- if(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')return (cache.documents||[]).length;
+ if(window.__dastyarLocalSnapshotHasDocuments&&window.__dastyarHasScopedDeltaCursor&&window.__dastyarHasScopedDeltaCursor()&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')return (cache.documents||[]).length;
  if(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'){await syncDelta();return (cache.documents||[]).length}
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return (cache.documents||[]).length;
  return originalDocsRefresh.apply(this,arguments);
