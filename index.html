@@ -3066,9 +3066,13 @@ function installTeacherSnapshotIsolation(){
     if(storageProto&&typeof storageProto.setItem==='function'){
       var originalSetItem=storageProto.setItem;
       storageProto.setItem=function(key,value){
-        if(String(key)==='dastyar_school_snapshot_v1'&&window.user&&window.user.role==='teacher'){
-          try{var parsed=JSON.parse(String(value));saveTeacherScopedSnapshot(parsed);return;}
-          catch(e){console.warn('ذخیره نسخه اختصاصی معلم ناموفق بود.',e);return;}
+        if(String(key)==='dastyar_school_snapshot_v1'&&(!window.user||window.user.role==='teacher')){
+          if(window.user&&window.user.role==='teacher'){
+            try{var parsed=JSON.parse(String(value));saveTeacherScopedSnapshot(parsed);}
+            catch(e){console.warn('ذخیره نسخه اختصاصی معلم ناموفق بود.',e);}
+          }
+          // No authenticated role may write the canonical school snapshot after logout.
+          return;
         }
         return originalSetItem.call(this,key,value);
       };
@@ -3079,10 +3083,12 @@ function installTeacherSnapshotIsolation(){
     if(offline&&typeof offline.saveSnapshot==='function'&&!offline.saveSnapshot.__teacherScoped){
       var originalSave=offline.saveSnapshot;
       var wrappedSave=function(snapshot){
-        if(window.user&&window.user.role==='teacher'){
+        if(!window.user)return Promise.resolve(false);
+        if(window.user.role==='teacher'){
           saveTeacherScopedSnapshot(snapshot);
           return Promise.resolve(true);
         }
+        if(window.user.role!=='admin'&&window.user.role!=='manager')return Promise.resolve(false);
         return originalSave.apply(this,arguments);
       };
       wrappedSave.__teacherScoped=true;
@@ -3092,8 +3098,11 @@ function installTeacherSnapshotIsolation(){
 }
 
 function persistLocalSchoolCache(){
+  // A completed or late callback from a logged-out session must never persist its old view.
+  if(typeof user==='undefined'||!user)return false;
   // Keep teacher data in a per-user snapshot; never overwrite the canonical school snapshot.
-  if(typeof user!=='undefined'&&user&&user.role==='teacher'){saveTeacherScopedSnapshot(cache);return;}
+  if(user.role==='teacher'){saveTeacherScopedSnapshot(cache);return true;}
+  if(user.role!=='admin'&&user.role!=='manager')return false;
   try{
     var payload={
       users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,

@@ -6,9 +6,9 @@ function has(fragment,message){assert.ok(html.includes(fragment),message);}
 has("function teacherScopedSnapshotKey(target)","per-teacher snapshot key is missing");
 has("function saveTeacherScopedSnapshot(snapshot)","per-teacher snapshot writer is missing");
 has("function restoreTeacherScopedSnapshot(target)","per-teacher snapshot restore is missing");
-has("if(String(key)==='dastyar_school_snapshot_v1'&&window.user&&window.user.role==='teacher')","teacher writes to the canonical localStorage snapshot are not isolated");
-has("if(window.user&&window.user.role==='teacher'){\n          saveTeacherScopedSnapshot(snapshot);","teacher IndexedDB snapshot writes are not isolated");
-has("if(typeof user!=='undefined'&&user&&user.role==='teacher'){saveTeacherScopedSnapshot(cache);return;}","teacher persistence still overwrites the school snapshot");
+has("if(String(key)==='dastyar_school_snapshot_v1'&&(!window.user||window.user.role==='teacher'))","logged-out and teacher sessions must not write the canonical localStorage snapshot");
+has("if(!window.user)return Promise.resolve(false);\n        if(window.user.role==='teacher'){\n          saveTeacherScopedSnapshot(snapshot);","logged-out callbacks must not write IndexedDB snapshots and teacher writes must stay scoped");
+has("if(typeof user==='undefined'||!user)return false;\n  // Keep teacher data in a per-user snapshot; never overwrite the canonical school snapshot.\n  if(user.role==='teacher'){saveTeacherScopedSnapshot(cache);return true;}\n  if(user.role!=='admin'&&user.role!=='manager')return false;","only an active teacher or manager may persist a session snapshot");
 has("if(!(typeof user!=='undefined'&&user&&user.role==='teacher'))try{localStorage.setItem('dastyar_school_snapshot_v1'","attendance flush still overwrites the school snapshot for teachers");
 has("restoreTeacherScopedSnapshot(user);","teacher baseline failure can retain a previous teacher's view");
 has("const prev=previous[name]||[];","per-table fallback no longer uses the active session's own snapshot");
@@ -17,4 +17,6 @@ has("else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snap
 has("else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1'){\n      // Never paint a teacher-scoped in-memory cache as the manager dashboard.","verified manager restore must clear the previous teacher's transient view before restoring the school snapshot");
 has("clearSessionViewCache();\n      await restoreOfflineSnapshot();","manager snapshot must be restored only after the transient role cache is cleared");
 has("window.__dashAttStable={present:0,absent:0,attClasses:0,day:''};window.__dastyarAttendanceAuthoritative=false;","dashboard attendance aggregates must not leak across role changes");
+has("if(!window.user)return Promise.resolve(false);","late IndexedDB snapshot callbacks after logout must be rejected");
+has("if(typeof user==='undefined'||!user)return false;","late local snapshot persistence callbacks after logout must be rejected");
 console.log('Teacher/manager snapshot isolation assertions passed.');
