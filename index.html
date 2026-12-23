@@ -3055,6 +3055,8 @@ function restoreTeacherScopedSnapshot(target){
 function clearSessionViewCache(){
   invalidateAttendanceBaselineCache('session-view-cleared');
   ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){cache[k]=[];});
+  // Role changes must not reuse dashboard aggregates computed from the previous user's cache.
+  try{window.__dashAttStable={present:0,absent:0,attClasses:0,day:''};window.__dastyarAttendanceAuthoritative=false;}catch(e){}
 }
 function installTeacherSnapshotIsolation(){
   if(window.__dastyarTeacherSnapshotIsolationInstalled)return;
@@ -3775,9 +3777,16 @@ async function ensureUsersFromServer(force){
   if(!sb || !navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof DastyarOffline.isLocalOnly==='function'&&DastyarOffline.isLocalOnly())) return (cache.users||[]).length;
   if(!force&&__dastyarUsersFetchAt&&Date.now()-__dastyarUsersFetchAt<600000)return (cache.users||[]).length;
   if(__dastyarUsersFetchPromise)return __dastyarUsersFetchPromise;
+  // A logout-triggered directory refresh must not mutate or persist data into a later user's session.
+  var requestEpoch=__dastyarSessionEpoch;
+  var requestUserId=String(user&&(user.id||user.username)||'');
+  function requestStillCurrent(){
+    return requestEpoch===__dastyarSessionEpoch&&requestUserId===String(user&&(user.id||user.username)||'');
+  }
   __dastyarUsersFetchPromise=(async function(){
     try{
       const r=await withTimeout(sb.from('sa_users').select('*').limit(500),12000,'users');
+      if(!requestStillCurrent())return (cache.users||[]).length;
       // An empty successful result is authoritative too: it must remove deleted users from the local list.
       if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
         cache.users = typeof dedupeUsers==='function' ? dedupeUsers(r.data) : r.data;
@@ -3786,11 +3795,15 @@ async function ensureUsersFromServer(force){
         __dastyarUsersFetchAt=Date.now();
         try{fillTeacherSelect();}catch(e){}
         try{if(typeof renderTeacherAdminList==='function')renderTeacherAdminList();}catch(e){}
-        try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
-        try{if(window.DastyarOffline&&typeof DastyarOffline.saveSnapshot==='function')await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
+        // This endpoint refreshes only the login directory. Persist the full school cache
+        // only for an active manager session; never persist a teacher view after logout.
+        if(user&&(user.role==='admin'||user.role==='manager')){
+          try{if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();}catch(e){}
+        }
         return cache.users.length;
       }
     }catch(e){ console.warn(e); }
+    if(!requestStillCurrent())return (cache.users||[]).length;
     try{ cache.users=applyTeacherPasswordOverrides(cache.users||[]); }catch(e){}
     return (cache.users||[]).length;
   })();
@@ -3990,7 +4003,12 @@ async function doLogin(){
       restoreTeacherSessionSnapshot(user,teacherFallback);
     }
     else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1')clearSessionViewCache();
-    else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1')await restoreOfflineSnapshot();
+    else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1'){
+      // Never paint a teacher-scoped in-memory cache as the manager dashboard.
+      // Clear only the transient view cache; the durable school snapshot and offline queues remain untouched.
+      clearSessionViewCache();
+      await restoreOfflineSnapshot();
+    }
   }catch(sessionCacheError){console.warn('جداسازی کش نشست کامل نشد؛ از نمایش کش قبلی جلوگیری می‌شود.',sessionCacheError);if(user.role==='teacher')clearSessionViewCache();}
 
   try{ saveRememberedLogin(loginRole, username, password); }catch(e){}

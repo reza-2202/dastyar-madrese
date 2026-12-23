@@ -11,8 +11,15 @@ const users = html.slice(usersStart, usersEnd);
 assert(users.includes('if(!force&&__dastyarUsersFetchAt'), 'normal calls must retain the users cache TTL while forced refresh bypasses it');
 assert(users.includes("sb.from('sa_users').select('*').limit(500)"), 'user refresh must remain scoped to the users table');
 assert(users.includes('r.data.length'), 'an unexpected empty server response must not erase the local user cache');
-assert(users.includes('persistLocalSchoolCache'), 'refreshed users must persist to the local snapshot');
-assert(users.includes('DastyarOffline.saveSnapshot'), 'refreshed users must persist to the offline snapshot');
+assert(users.includes("var requestEpoch=__dastyarSessionEpoch;") &&
+       users.includes("return requestEpoch===__dastyarSessionEpoch&&requestUserId===String(user&&(user.id||user.username)||'');") &&
+       users.includes("if(!requestStillCurrent())return (cache.users||[]).length;"),
+  'a users-directory request started in a previous session must not mutate a later role cache');
+assert(users.includes("if(user&&(user.role==='admin'||user.role==='manager')){") &&
+       users.includes("if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();"),
+  'only an active manager session may persist the school snapshot after a users refresh');
+assert(!users.includes('DastyarOffline.saveSnapshot'),
+  'users-only refresh must not bypass the role-aware snapshot persistence path');
 
 const flushStart = html.indexOf('async function flushDastyarDashboardRealtimeChanges(){');
 const flushEnd = html.indexOf('// اتصال Realtime', flushStart);

@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v119-20261223-role-isolated-delta-cursors';
+const CACHE = 'dastyar-shell-v120-20261223-manager-teacher-snapshot-handoff';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
