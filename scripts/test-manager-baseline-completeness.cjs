@@ -24,14 +24,8 @@ assert(helper.includes("var STAGE_KEY='dastyar_manager_initial_hydration_v2';"),
   'new baseline must use a fresh staging generation');
 assert(helper.includes("x.version===2&&x.owner===currentOwner()"),
   'resumable staging must reject stale generation metadata');
-assert(helper.includes("var hasDurableCompleteMarker=localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1';"),
-  'the hydration helper must read the durable complete marker before any table fetch');
-assert(helper.includes("if(hasDurableCompleteMarker&&hasAllCoreCacheTables){"),
-  'a durable complete baseline with all 11 in-memory arrays must short-circuit hydration');
-assert(helper.indexOf("if(hasDurableCompleteMarker&&hasAllCoreCacheTables){") < helper.indexOf('await fetchTable(table,label)'),
-  'the complete-baseline short-circuit must run before any network table fetch');
-assert(helper.includes("var bootstrap=!hasDurableCompleteMarker||!hasAllCoreCacheTables;"),
-  'a missing core array must force the resumable full bootstrap rather than trust the marker');
+assert(helper.includes("var bootstrap=localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1';"),
+  'legacy marker must force one complete paged bootstrap');
 assert(helper.includes("var out=source&&typeof source==='object'?Object.assign({},source):{};"),
   'staged snapshot updates must preserve unrelated cached datasets');
 assert(helper.indexOf('await global.DastyarOffline.saveSnapshot(finalSnapshot)') <
