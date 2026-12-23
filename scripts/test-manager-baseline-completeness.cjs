@@ -47,7 +47,7 @@ for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_s
 }
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v123-20261223-teacher-session-cache-isolation'),
+assert(sw.includes('dastyar-shell-v124-20261223-profile-auto-recovery'),
   'service worker must publish the new shell version');
 
 assert(html.includes('__dastyarRecordNetworkRead') && html.includes('__dastyarNetworkReadTrace'), 'read-only request tracing must capture actual REST table requests in memory');

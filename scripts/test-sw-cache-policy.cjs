@@ -10,6 +10,7 @@ const cacheNames = ["dastyar-shell-old", "other-app-cache"];
 const origin = "https://reza-2202.github.io";
 const normalize = key => new URL(typeof key === "string" ? key : key.url, origin).href;
 let fetchCalls = 0;
+let skipWaitingCalls = 0;
 const cache = {
   async match(key) {
     const response = entries.get(normalize(key));
@@ -18,11 +19,7 @@ const cache = {
   async put(key, response) {
     entries.set(normalize(key), response.clone());
   },
-  async add(key) {
-    const response = await context.fetch(key);
-    if (!response.ok) throw new Error("precache failed");
-    await this.put(key, response);
-  }
+
 };
 const context = {
   URL, Response, Request, Promise, Date, Math, console,
@@ -38,7 +35,7 @@ const context = {
   self: {
     location: { origin },
     addEventListener(name, fn) { listeners[name] = fn; },
-    async skipWaiting() {},
+    async skipWaiting() { skipWaitingCalls++; },
     clients: { async claim() {} }
   },
   indexedDB: {}
@@ -67,7 +64,8 @@ async function dispatch(request, targetListeners = listeners) {
   const parentUrl = origin + "/dastyar-madrese/parents.html";
   assert.ok(entries.has(parentUrl), "install should precache the distinct parent portal page");
   assert.ok(!entries.has(rootUrl), "install should not download the same HTML shell twice");
-  assert.equal(fetchCalls, 7, "install should fetch the seven distinct shell resources");
+  assert.equal(fetchCalls, 7, "install should fetch the seven distinct shell resources directly from the network");
+  assert.equal(skipWaitingCalls, 1, "new worker may activate only after the canonical shell is cached");
 
   const beforeNavigation = fetchCalls;
   const navigation = await dispatch({
@@ -118,14 +116,14 @@ async function dispatch(request, targetListeners = listeners) {
     },
     async put(key, response) { offlineEntries.set(normalize(key), response.clone()); }
   };
-  const failedListeners = {};
+  const failedOfflineListeners = {};
   const failedContext = {
     URL, Response, Request, Promise, Date, Math, console,
     fetch: async () => { throw new Error("offline"); },
     caches: { async open() { return offlineCache; } },
     self: {
       location: { origin },
-      addEventListener(name, fn) { failedListeners[name] = fn; },
+      addEventListener(name, fn) { failedOfflineListeners[name] = fn; },
       async skipWaiting() {},
       clients: { async claim() {} }
     },
@@ -136,19 +134,19 @@ async function dispatch(request, targetListeners = listeners) {
     url: parentUrl,
     method: "GET",
     mode: "navigate"
-  }, failedListeners);
+  }, failedOfflineListeners);
   assert.equal(await offlineParent.text(), "cached-parent-portal", "cached parent portal must remain available offline");
   const offlineHelper = await dispatch({
     url: origin + "/dastyar-madrese/manager-first-device-hydration.js?bootstrap=offline-version",
     method: "GET",
     mode: "cors"
-  }, failedListeners);
+  }, failedOfflineListeners);
   assert.equal(await offlineHelper.text(), "cached-hydration-helper", "last cached manager hydration helper must remain available offline");
   const offlineResponse = await dispatch({
     url: rootUrl,
     method: "GET",
     mode: "navigate"
-  }, failedListeners);
+  }, failedOfflineListeners);
   assert.equal(await offlineResponse.text(), "cached-app-shell", "cached app shell must remain available offline after network-first navigation");
 
   let activationPromise;
@@ -156,12 +154,42 @@ async function dispatch(request, targetListeners = listeners) {
   await activationPromise;
   assert.deepEqual(deletedCaches, ["dastyar-shell-old"], "activation must preserve caches owned by other apps");
 
+  assert.ok(source.includes("fetch(url, { cache: 'reload' })"), "new worker must bypass the browser HTTP cache while precaching the shell");
+  assert.ok(source.includes("if (!appShell) throw new Error"), "new worker must not activate without a cached canonical app shell");
+  assert.ok(source.includes("key.indexOf('dastyar-shell-') === 0"), "activation cleanup must be limited to Dastyar cache names");
+  const html = fs.readFileSync("index.html", "utf8");
+  assert.ok(html.includes("var updateCheck = reg.update();"), "each app launch must explicitly revalidate the installed service worker script");
+  assert.ok(html.includes("addEventListener('controllerchange', handleControllerChange)"), "a newly activated worker must trigger a guarded shell reload");
+  assert.ok(html.includes("if (window.user) { window.__dastyarSwUpdatePending = true; return; }"), "worker activation must not interrupt an authenticated school session");
+  assert.ok(html.includes("updateViaCache: 'none'"), "service worker script checks must bypass HTTP cache");
   assert.ok(source.includes("handleSharedInboxPost"), "Share Target handler must remain present");
   assert.ok(source.includes("dastyar_shared_inbox_pending"), "Share Target IndexedDB store must remain present");
   assert.ok(source.includes("searchParams.has('share-target')"), "Share Target route must remain present");
   assert.ok(source.includes("key.indexOf('dastyar-shell-') === 0"), "activation cleanup must be limited to Dastyar cache names");
 
-  console.log("PWA network-first shell tests passed (precache, fresh app navigation, asset cache, offline fallback, safe cache cleanup, Share Target preservation).");
+  assert.equal(skipWaitingCalls, 1, "normal install must activate exactly once after precache");
+
+  // A failed canonical-shell download must reject installation and leave the old worker active.
+  let failedSkipWaiting = 0;
+  const failedInstallListeners = {};
+  const failedInstallContext = {
+    URL, Response, Request, Promise, Date, Math, console,
+    fetch: async (request) => {
+      const url = String(request.url || request);
+      if (url.endsWith("/index.html")) return new Response("unavailable", { status: 503 });
+      return new Response("optional:" + url, { status: 200 });
+    },
+    caches: { async open() { return { async put() {}, async match() { return undefined; } }; } },
+    self: { location: { origin }, addEventListener(name, fn) { failedInstallListeners[name] = fn; }, async skipWaiting() { failedSkipWaiting++; }, clients: { async claim() {} } },
+    indexedDB: {}
+  };
+  vm.runInNewContext(source, failedInstallContext, { filename: "sw-install-failure-test.js" });
+  let failedInstallPromise;
+  failedInstallListeners.install({ waitUntil(promise) { failedInstallPromise = Promise.resolve(promise); } });
+  await assert.rejects(failedInstallPromise, /Shell resource fetch failed/);
+  assert.equal(failedSkipWaiting, 0, "failed shell precache must not replace the previously working worker");
+
+  console.log("PWA profile-recovery tests passed (fresh worker precache, explicit update check, guarded controller reload, offline fallback, safe cache cleanup, Share Target preservation).");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
