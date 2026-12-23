@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v117-20261223-manager-delta-retry-diagnostics';
+const CACHE = 'dastyar-shell-v118-20261223-manager-network-read-trace';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
