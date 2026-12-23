@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v123-20261223-teacher-session-cache-isolation';
+const CACHE = 'dastyar-shell-v124-20261223-profile-auto-recovery';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
@@ -13,12 +13,22 @@ const SHELL = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      // index.html is the canonical shell; avoid downloading BASE and index.html twice.
+      // Download the new shell directly from the network, bypassing the browser HTTP cache.
+      // A new worker must not activate unless the canonical app shell is safely cached.
       return Promise.all(SHELL.map(function (url) {
-        return cache.add(url).catch(function () {});
-      }));
-    }).then(function () {
-      return self.skipWaiting();
+        return fetch(url, { cache: 'reload' }).then(function (response) {
+          if (!response || !response.ok) throw new Error('Shell resource fetch failed: ' + url);
+          return cache.put(url, response);
+        }).catch(function (error) {
+          if (url === BASE + 'index.html') throw error;
+          console.warn('[PWA] optional shell resource was not precached', url, error);
+        });
+      })).then(function () {
+        return cache.match(BASE + 'index.html');
+      }).then(function (appShell) {
+        if (!appShell) throw new Error('Canonical app shell was not cached; keeping the previous worker active.');
+        return self.skipWaiting();
+      });
     })
   );
 });
