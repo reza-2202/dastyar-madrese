@@ -16,7 +16,8 @@ has("var fullManagerBaselineComplete=!!(!teacherScope&&window.__dastyarLastFullR
 has("else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1')clearSessionViewCache();","manager login does not fail closed when a verified full-school snapshot is unavailable");
 has("else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1'){\n      // Never paint a teacher-scoped in-memory cache as the manager dashboard.","verified manager restore must clear the previous teacher's transient view before restoring the school snapshot");
 has("clearSessionViewCache();\n      await restoreOfflineSnapshot();","manager snapshot must be restored only after the transient role cache is cleared");
-has("window.__dashAttStable={present:0,absent:0,attClasses:0,day:''};window.__dastyarAttendanceAuthoritative=false;","dashboard attendance aggregates must not leak across role changes");
+has("window.__dashAttStable={present:0,absent:0,attClasses:0,day:''};","dashboard attendance aggregates must not leak across role changes");
+has("window.__dastyarAttendanceAuthoritative=false;","dashboard attendance authority must reset across role changes");
 has("['st-s','st-c','st-p','st-e','st-qa','st-f','st-f-classes','st-a','st-d','st-abs'].forEach(function(id){","visible dashboard metrics from the previous role must be cleared synchronously during session cache isolation");
 has("if(node)node.textContent='—';","dashboard metric reset must use a neutral placeholder until the new role is rendered");
 has("if(!window.user)return Promise.resolve(false);","late IndexedDB snapshot callbacks after logout must be rejected");
