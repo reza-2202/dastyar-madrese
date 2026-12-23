@@ -10256,7 +10256,7 @@ async function loadSchoolDocuments(){
       (
         window.__dastyarDeltaBaselinePending ||
         (window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1') ||
-        (window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1') ||
+        (window.__dastyarLocalSnapshotHasDocuments&&window.__dastyarHasScopedDeltaCursor&&window.__dastyarHasScopedDeltaCursor()&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1') ||
         (window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())
       ) && Array.isArray(cache.documents)
     )
@@ -19782,9 +19782,38 @@ function cursorScopeValue(){
  var classes=Array.isArray(u.class_ids)?u.class_ids.map(String).sort().join(','):'';
  return [String(u.id||u.username||u.full_name||'unknown'),String(u.role||''),classes].join('|');
 }
-function cursorScopeMatches(){try{return localStorage.getItem(CURSOR_SCOPE_KEY)===cursorScopeValue()}catch(e){return false}}
-function cursorValue(){if(!cursorScopeMatches())return 0;var n=Number(localStorage.getItem(CURSOR_KEY));return Number.isFinite(n)&&n>=0?n:0}
-function setCursor(n){try{localStorage.setItem(CURSOR_KEY,String(Math.max(0,Number(n)||0)));localStorage.setItem(CURSOR_SCOPE_KEY,cursorScopeValue())}catch(e){}}
+function cursorStorageKey(scope){
+ var value=String(scope||''),hash=2166136261;
+ for(var i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+ return 'dastyar_sync_cursor_v2_'+(hash>>>0).toString(16);
+}
+function readCursorRecord(scope){
+ try{
+  var key=cursorStorageKey(scope),raw=localStorage.getItem(key),storedScope=localStorage.getItem(key+'_scope');
+  if(raw!==null&&storedScope===scope){var value=Number(raw);if(Number.isFinite(value)&&value>=0)return {value:value,source:'role-scoped-v2'};}
+  // Backward compatibility: import the old single cursor only for the exact scope
+  // that originally wrote it. Never reuse another role/user's legacy cursor.
+  var legacyScope=localStorage.getItem(CURSOR_SCOPE_KEY),legacyRaw=localStorage.getItem(CURSOR_KEY);
+  if(legacyRaw!==null&&legacyScope===scope){var legacyValue=Number(legacyRaw);if(Number.isFinite(legacyValue)&&legacyValue>=0)return {value:legacyValue,source:'legacy-matching-scope'};}
+ }catch(e){}
+ return null;
+}
+function cursorScopeMatches(){return !!readCursorRecord(cursorScopeValue())}
+function cursorValue(){
+ var scope=cursorScopeValue(),record=readCursorRecord(scope);
+ if(!record)return 0;
+ if(record.source==='legacy-matching-scope')writeScopedCursor(scope,record.value);
+ return record.value;
+}
+function writeScopedCursor(scope,n){
+ try{var key=cursorStorageKey(scope);localStorage.setItem(key,String(Math.max(0,Number(n)||0)));localStorage.setItem(key+'_scope',scope);return true}catch(e){return false}
+}
+function setCursor(n){writeScopedCursor(cursorScopeValue(),n)}
+window.__dastyarHasScopedDeltaCursor=function(){return cursorScopeMatches()};
+window.__dastyarGetDeltaCursorDiagnostics=function(){
+ var scope=cursorScopeValue(),record=readCursorRecord(scope);
+ return {scopeMatch:!!record,cursor:record?record.value:null,source:record?record.source:'missing'};
+};
 function removeCacheRow(key,pk,id){
  var arr=Array.isArray(cache[key])?cache[key]:[];
  var before=arr.length;
@@ -20095,7 +20124,7 @@ if(typeof originalAdminQaRefresh==='function')window.refreshAdminQaAfterTeacherS
 };
 if(typeof window.refreshDashboardDocumentCache==='function')window.refreshDashboardDocumentCache=async function(){
  if(window.__dastyarDeltaBaselinePending)return (cache.documents||[]).length;
- if(window.__dastyarLocalSnapshotHasDocuments&&localStorage.getItem('dastyar_sync_cursor_v1')!==null&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')return (cache.documents||[]).length;
+ if(window.__dastyarLocalSnapshotHasDocuments&&window.__dastyarHasScopedDeltaCursor&&window.__dastyarHasScopedDeltaCursor()&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1')return (cache.documents||[]).length;
  if(window.__dastyarDeltaSyncReady&&localStorage.getItem('dastyar_delta_docs_hydrated_v1')==='1'){await syncDelta();return (cache.documents||[]).length}
  if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return (cache.documents||[]).length;
  return originalDocsRefresh.apply(this,arguments);
@@ -20254,7 +20283,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   if(window.__dastyarLoginBaselineWait)return await baselinePromise;
   return {ok:true,local:hasLocal,baselinePending:true};
  }
- var cursorPresent=localStorage.getItem(CURSOR_KEY)!==null&&cursorScopeMatches();
+ var cursorPresent=!!readCursorRecord(cursorScopeValue());
  if(!cursorPresent&&window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen())return {ok:false,local:hasLocal,baselineDeferred:true,circuitOpen:true};
  if(cursorPresent&&hasLocal){
   if(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen()){
@@ -20902,9 +20931,9 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    var managerKey='dastyar_manager_baseline_v1_'+encodeURIComponent(String(u.id||u.username||'unknown'));
    var baselineMatch=safeGet(managerKey)===BASELINE_VERSION;
    var scope=[String(u.id||u.username||u.full_name||'unknown'),String(u.role||''),Array.isArray(u.class_ids)?u.class_ids.map(String).sort().join(','):''].join('|');
-   var scopeMatch=safeGet('dastyar_sync_cursor_scope_v1')===scope;
-   var cursorRaw=scopeMatch?safeGet('dastyar_sync_cursor_v1'):null;
-   var cursor=cursorRaw!==null&&Number.isFinite(Number(cursorRaw))?Number(cursorRaw):null;
+   var cursorInfo=window.__dastyarGetDeltaCursorDiagnostics?window.__dastyarGetDeltaCursorDiagnostics():{scopeMatch:false,cursor:null,source:'missing'};
+   var scopeMatch=!!cursorInfo.scopeMatch;
+   var cursor=cursorInfo.cursor;
    var lines=[];
    lines.push('گزارش فنی حافظهٔ محلی دستیار مدرسه');
    lines.push('زمان تهیه: '+new Date().toLocaleString('fa-IR'));
@@ -20936,6 +20965,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    lines.push('۴) همگام‌سازی افزایشی');
    lines.push('تطابق محدودهٔ cursor با کاربر/نقش فعلی: '+yesNo(scopeMatch));
    lines.push('cursor معتبر برای همین محدوده: '+(cursor===null?'ندارد/نامعتبر':String(cursor)));
+   lines.push('منبع cursor: '+(cursorInfo.source==='role-scoped-v2'?'ذخیرهٔ مستقل نقش/کاربر':(cursorInfo.source==='legacy-matching-scope'?'نشانگر قدیمیِ منطبق با همین محدوده':'برای این محدوده ثبت نشده')));
    lines.push('آماده بودن delta در نشست فعلی: '+yesNo(window.__dastyarDeltaSyncReady===true));
    lines.push('زمان آخرین delta در نشست فعلی: '+(window.__dastyarLastDeltaSyncAt?new Date(window.__dastyarLastDeltaSyncAt).toLocaleString('fa-IR'):'در این نشست ثبت نشده'));
    var circuitOpen=!!(window.__dastyarIsDeltaCircuitOpen&&window.__dastyarIsDeltaCircuitOpen());

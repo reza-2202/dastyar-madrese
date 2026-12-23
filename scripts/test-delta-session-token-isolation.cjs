@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 const html = fs.readFileSync('index.html', 'utf8');
 
 assert(html.includes("var studentPhotoSessionToken='',studentPhotoSessionTokenContext='';"), 'sync token must carry a session identity');
@@ -34,3 +35,63 @@ assert(html.includes('if(!isCurrent||isCurrent())refreshDeltaUi(result,isCurrent
 assert(sync.includes("if(!sessionCurrent()||String(e&&e.message||e)==='__DASTYAR_STALE_SESSION__')return false;"), 'stale-session responses must not open the delta circuit');
 
 console.log('Session-bound delta synchronization regression checks passed (24 assertions).');
+
+assert(html.includes("function cursorStorageKey(scope){"), 'delta cursors must use a deterministic role/user-scoped storage key');
+assert(html.includes("return 'dastyar_sync_cursor_v2_'+(hash>>>0).toString(16);"), 'scoped cursor keys must not expose raw user/session identity');
+assert(html.includes("if(raw!==null&&storedScope===scope)"), 'a v2 cursor may only be read when its stored scope matches exactly');
+assert(html.includes("legacyScope===scope"), 'legacy cursor migration must require an exact scope match');
+assert(html.includes("if(record.source==='legacy-matching-scope')writeScopedCursor(scope,record.value);"), 'a matching legacy cursor must migrate without being discarded');
+assert(html.includes("function setCursor(n){writeScopedCursor(cursorScopeValue(),n)}"), 'advancing one role cursor must not overwrite the shared legacy cursor or another role cursor');
+assert(html.includes('window.__dastyarGetDeltaCursorDiagnostics'), 'diagnostics must report the active role-scoped cursor');
+assert(html.includes('var cursorPresent=!!readCursorRecord(cursorScopeValue());'), 'delta-only startup must require a cursor belonging to the current exact scope');
+assert(!html.includes("localStorage.setItem(CURSOR_KEY,String("), 'the legacy shared cursor must never be overwritten by new sessions');
+console.log('Role-isolated delta cursor regression checks passed.');
+
+const cursorStart = html.indexOf('function cursorStorageKey(scope){');
+const cursorEnd = html.indexOf('\nfunction removeCacheRow(', cursorStart);
+assert(cursorStart >= 0 && cursorEnd > cursorStart, 'role-scoped cursor implementation boundaries were not found');
+const cursorSource = html.slice(cursorStart, cursorEnd);
+const storage = new Map();
+const localStorage = {
+  getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+  setItem(key, value) { storage.set(key, String(value)); },
+};
+const managerUser = { id: 'manager-1', username: 'manager', role: 'manager', class_ids: [] };
+const browser = { user: managerUser };
+const cursorContext = { window: browser, user: managerUser, localStorage, Math, Number, String };
+vm.runInNewContext(`
+  var CURSOR_KEY='dastyar_sync_cursor_v1';
+  var CURSOR_SCOPE_KEY='dastyar_sync_cursor_scope_v1';
+  function cursorScopeValue(){
+    var u=window.user||user||{};
+    var classes=Array.isArray(u.class_ids)?u.class_ids.map(String).sort().join(','):'';
+    return [String(u.id||u.username||u.full_name||'unknown'),String(u.role||''),classes].join('|');
+  }
+  ${cursorSource}
+  window.cursorApi={cursorScopeValue:cursorScopeValue,cursorScopeMatches:cursorScopeMatches,cursorValue:cursorValue,setCursor:setCursor,diagnostics:window.__dastyarGetDeltaCursorDiagnostics};
+`, cursorContext);
+const api = browser.cursorApi;
+api.setCursor(1200);
+assert.equal(api.cursorValue(), 1200, 'manager cursor must be readable in its own scope');
+browser.user = cursorContext.user = { id: 'teacher-1', username: 'teacher', role: 'teacher', class_ids: ['class-a'] };
+assert.equal(api.cursorScopeMatches(), false, 'teacher must not inherit the manager cursor');
+assert.equal(api.cursorValue(), 0, 'missing teacher cursor must fail closed to a fresh baseline');
+api.setCursor(2400);
+browser.user = cursorContext.user = managerUser;
+assert.equal(api.cursorScopeMatches(), true, 'manager cursor must remain available after teacher activity');
+assert.equal(api.cursorValue(), 1200, 'teacher cursor writes must not overwrite the manager cursor');
+browser.user = cursorContext.user = { id: 'teacher-1', username: 'teacher', role: 'teacher', class_ids: ['class-a'] };
+assert.equal(api.cursorValue(), 2400, 'teacher cursor must remain independent');
+assert.equal(storage.has('dastyar_sync_cursor_v1'), false, 'new writes must not touch the legacy shared cursor');
+
+storage.clear();
+browser.user = cursorContext.user = managerUser;
+const managerScope = api.cursorScopeValue();
+storage.set('dastyar_sync_cursor_scope_v1', managerScope);
+storage.set('dastyar_sync_cursor_v1', '3300');
+assert.equal(api.cursorValue(), 3300, 'legacy cursor must migrate when its recorded scope exactly matches');
+assert.equal(api.diagnostics().source, 'role-scoped-v2', 'migration must persist the cursor in the new scoped format');
+browser.user = cursorContext.user = { id: 'teacher-1', username: 'teacher', role: 'teacher', class_ids: ['class-a'] };
+assert.equal(api.cursorScopeMatches(), false, 'a legacy manager cursor must never be reused by a teacher');
+console.log('PASS simulated manager → teacher → manager cursor isolation and exact-scope legacy migration.');
+
