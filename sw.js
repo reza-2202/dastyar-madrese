@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v127-20261223-all-teacher-class-timeouts';
+const CACHE = 'dastyar-shell-v128-20261223-manager-attendance-delta-authoritative';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
