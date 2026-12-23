@@ -3055,8 +3055,16 @@ function restoreTeacherScopedSnapshot(target){
 function clearSessionViewCache(){
   invalidateAttendanceBaselineCache('session-view-cleared');
   ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){cache[k]=[];});
-  // Role changes must not reuse dashboard aggregates computed from the previous user's cache.
-  try{window.__dashAttStable={present:0,absent:0,attClasses:0,day:''};window.__dastyarAttendanceAuthoritative=false;}catch(e){}
+  // Role changes must not reuse dashboard aggregates or DOM values painted for the previous user.
+  try{
+    window.__dashAttStable={present:0,absent:0,attClasses:0,day:''};
+    window.__dastyarAttendanceAuthoritative=false;
+    window.__dastyarPendingFileClasses=[];
+    ['st-s','st-c','st-p','st-e','st-qa','st-f','st-f-classes','st-a','st-d','st-abs'].forEach(function(id){
+      var node=document.getElementById(id);
+      if(node)node.textContent='—';
+    });
+  }catch(e){}
 }
 function installTeacherSnapshotIsolation(){
   if(window.__dastyarTeacherSnapshotIsolationInstalled)return;

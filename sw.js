@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v121-20261223-no-post-logout-snapshot-writes';
+const CACHE = 'dastyar-shell-v122-20261223-clear-stale-role-dashboard';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
