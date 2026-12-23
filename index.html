@@ -3599,9 +3599,9 @@ async function reloadAll(forceBaseline){
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
   var serverAuthoritativeTables={};
-  // Every successful teacher-scoped fetch is authoritative, not only the historical
-  // class-2B special case. Local merge below may restore explicitly pending/offline/import
-  // rows, but must not reintroduce an old cached baseline for any teacher's class.
+  // Every successful table response, including every teacher-scoped fetch, is authoritative.
+  // Local merge below may restore explicitly pending/offline/import rows, but must not
+  // reintroduce an old cached baseline for a teacher's class.
   ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(name,i){
     var result=results[i+1];
     serverAuthoritativeTables[name]=!!(result&&!result.error&&Array.isArray(result.data));
@@ -4022,8 +4022,8 @@ async function doLogin(){
   try{
     installTeacherSnapshotIsolation();
     if(user.role==='teacher'){
-      // Keep the already-loaded offline baseline in memory, then restore this teacher's
-      // own snapshot when present. If absent, the fallback is strictly class-scoped.
+      // Restore this teacher's owner-verified snapshot. If absent, use only a complete,
+      // durable manager snapshot; never reuse live memory from the previous session.
       var teacherFallback=captureTeacherSessionFallback(user);
       clearSessionViewCache();
       cache.documents=[];cache.parent_contacts=[];
