@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v118-20261223-manager-network-read-trace';
+const CACHE = 'dastyar-shell-v119-20261223-role-isolated-delta-cursors';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
