@@ -99,19 +99,8 @@
     if(!global.sb||!navigator.onLine||global.isOffline||(global.DastyarOffline&&global.DastyarOffline.isLocalOnly&&global.DastyarOffline.isLocalOnly())){
       throw new Error('برای دریافت اولیه اطلاعات مدرسه، اتصال آنلاین به سرور لازم است.');
     }
-    // A durable complete baseline plus all 11 in-memory core arrays is authoritative.
-    // Never re-fetch the core tables merely because this hydration helper is invoked again.
-    var hasDurableCompleteMarker=localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1';
-    var hasAllCoreCacheTables=TABLES.every(function(item){return Array.isArray(cache[item[1]]);});
-    if(hasDurableCompleteMarker&&hasAllCoreCacheTables){
-      global.__dastyarLocalSnapshotCompleteCore=true;
-      global.__dastyarManagerHydrationReady=true;
-      return TABLES.map(function(t){return {data:cache[t[1]],error:null};});
-    }
     var stage=readStage();
-    // A missing/incomplete in-memory cache must re-enter the resumable full bootstrap,
-    // even if an old durable marker is present.
-    var bootstrap=!hasDurableCompleteMarker||!hasAllCoreCacheTables;
+    var bootstrap=localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1';
     var staged=bootstrap?await loadStagedSnapshot(stage):{};
     var previous={
       users:Array.isArray(cache.users)?cache.users.slice():[],
