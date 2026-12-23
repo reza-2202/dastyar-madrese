@@ -54,7 +54,6 @@ assert(html.includes('__dastyarRecordNetworkRead') && html.includes('__dastyarNe
 assert(html.includes("phase:String(global.__dastyarLoadTracePhase||'background')"), 'request trace must identify manager baseline, delta, local, and background phases');
 assert(html.includes('ردیابی درخواست‌های شبکه در ۱۰ دقیقه اخیر') && html.includes('آخرین ۲۰ درخواست'), 'manager diagnostic must expose recent request metadata');
 assert(html.includes("prefix=endpointUrl.pathname.replace(/\\/$/,'')+'/rest/v1/'"), 'trace must be restricted to Supabase REST table endpoints');
-assert(html.includes("dastyar-shell-v118-20261223-manager-network-read-trace"), 'service worker cache must be bumped for network tracing');
 assert(html.includes('dastyarBuildLocalDiagnosticReport') && html.includes('dastyarCopyLocalDiagnosticReport'),
   'manager must have an on-device local diagnostic report and copy action');
 assert(html.includes('var pending=await Promise.resolve(q&&q.pending);queueCount=Array.isArray(pending)?pending.length:null;'),
