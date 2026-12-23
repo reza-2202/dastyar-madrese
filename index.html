@@ -3192,12 +3192,22 @@ function enforceTeacherSessionCacheScope(target){
   window.__dastyarTeacherBaselineUnavailable=false;
   return true;
 }
-function captureTeacherSessionFallback(){
-  var snapshot={};
+function captureTeacherSessionFallback(target){
+  // Never seed a new teacher session from the live in-memory view of the previous
+  // teacher. A fallback is allowed only from the verified, durable full-school
+  // snapshot written by a completed manager baseline.
+  var snapshot=null,complete=false;
+  try{
+    complete=localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1';
+    if(complete)snapshot=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null');
+  }catch(e){snapshot=null;complete=false;}
+  var required=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
+  if(!complete||!snapshot||!required.every(function(k){return Array.isArray(snapshot[k]);}))return null;
+  var fallback={};
   ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){
-    snapshot[k]=Array.isArray(cache[k])?cache[k].slice():[];
+    fallback[k]=Array.isArray(snapshot[k])?snapshot[k].slice():[];
   });
-  return snapshot;
+  return fallback;
 }
 function restoreTeacherSessionSnapshot(target,fallback){
   var restored=restoreTeacherScopedSnapshot(target);
@@ -3233,7 +3243,9 @@ function mergeLocalSchoolCacheIntoMemory(){
       var map={};
       (cache[name]||[]).forEach(function(r){ if(r&&r.id!=null) map[String(r.id)]=r; });
       if(name==='students'&&snap&&Array.isArray(snap.students)){
-        if(!serverFirst.students)cache.students=mergeLocalStudentSnapshotRows(cache.students,snap.students);
+        // mergeLocalStudentSnapshotRows restores only explicitly pending local rows;
+        // it never revives stale unmarked students, even after a successful server baseline.
+        cache.students=mergeLocalStudentSnapshotRows(cache.students,snap.students);
         return;
       }
       if(snap&&Array.isArray(snap[name])){
@@ -3550,7 +3562,7 @@ async function reloadAll(forceBaseline){
     console.warn('دریافت آنلاین اطلاعات کامل نشد؛ کش محلی حفظ می‌شود و رابط کاربری منتظر سرور نمی‌ماند.',reloadError);
     // Restore only this teacher's own offline view; never fall back to the previous teacher.
     if(teacherScope&&reloadSessionCurrent()){
-      var teacherFallback=captureTeacherSessionFallback();
+      var teacherFallback=captureTeacherSessionFallback(user);
       restoreTeacherSessionSnapshot(user,teacherFallback);
       try{if(typeof refreshDash==='function')refreshDash();}catch(e){}
     }
@@ -3587,15 +3599,13 @@ async function reloadAll(forceBaseline){
   // حذف‌های صریح پرسش‌وپاسخ حتی در صورت بازگشت کش قدیمی، دوباره نمایش داده نمی‌شوند.
   cache.activities=applyQaTombstones(cache.activities);
   var serverAuthoritativeTables={};
-  if(secondBServerFirst||!teacherScope){
-    // After a successful full-school manager baseline, fetched server tables replace stale
-    // device snapshot rows. mergeLocalSchoolCacheIntoMemory still restores explicit pending
-    // offline/import rows, so unsent work is not discarded.
-    ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(name,i){
-      var result=results[i+1];
-      serverAuthoritativeTables[name]=!!(result&&!result.error&&Array.isArray(result.data));
-    });
-  }
+  // Every successful table response, including every teacher-scoped fetch, is authoritative.
+  // Local merge below may restore explicitly pending/offline/import rows, but must not
+  // reintroduce an old cached baseline for a teacher's class.
+  ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'].forEach(function(name,i){
+    var result=results[i+1];
+    serverAuthoritativeTables[name]=!!(result&&!result.error&&Array.isArray(result.data));
+  });
   dastyarPhoneDiagMark('reload:before-local-merge');
   try{ mergeLocalSchoolCacheIntoMemory(serverAuthoritativeTables); }catch(e){ try{ mergePendingAttendanceIntoCache(); }catch(e2){} }
   try{mergeLocalImportedRows(previous);}catch(e){}
@@ -4012,9 +4022,9 @@ async function doLogin(){
   try{
     installTeacherSnapshotIsolation();
     if(user.role==='teacher'){
-      // Keep the already-loaded offline baseline in memory, then restore this teacher's
-      // own snapshot when present. If absent, the fallback is strictly class-scoped.
-      var teacherFallback=captureTeacherSessionFallback();
+      // Restore this teacher's owner-verified snapshot. If absent, use only a complete,
+      // durable manager snapshot; never reuse live memory from the previous session.
+      var teacherFallback=captureTeacherSessionFallback(user);
       clearSessionViewCache();
       cache.documents=[];cache.parent_contacts=[];
       restoreTeacherSessionSnapshot(user,teacherFallback);
