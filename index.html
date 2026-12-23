@@ -229,6 +229,20 @@
   function overlayPending(name,filters,data){return allQueue().then(function(items){var out=clone(data);items.filter(function(i){return i.table===name;}).forEach(function(i){var rows=Array.isArray(out)?out:(out?[out]:[]);if(i.method==='POST'){var payload=Array.isArray(i.payload)?i.payload:[i.payload];payload.forEach(function(p){if(!p)return;var ix=rows.findIndex(function(r){return r&&p.id!=null&&String(r.id)===String(p.id);});if(ix<0&&p.code)ix=rows.findIndex(function(r){return r&&r.code&&String(r.code)===String(p.code);});if(ix<0&&p.username)ix=rows.findIndex(function(r){return r&&r.username&&String(r.username)===String(p.username);});if(ix>=0)rows[ix]=Object.assign({},rows[ix],p);else if(rowMatches(p,filters))rows.push(clone(p));});}else if(i.method==='PATCH'){rows.forEach(function(r){if(rowMatches(r,i.filters))Object.assign(r,clone(i.payload));});}else if(i.method==='DELETE'){rows=rows.filter(function(r){return !rowMatches(r,i.filters);});}out=Array.isArray(out)?rows:(rows[0]||null);});return out;}).catch(function(){return data;});}
   function isNetworkFailure(err){return !global.navigator.onLine||!!(err&&(err.name==='TypeError'||err.name==='AbortError'||/fetch|network|failed|timeout|اتصال|پاسخ نگرفت/i.test(String(err.message||err))));}
   function createClient(url,key){
+    // Read-only, in-memory metadata trace: never records query values, row data, tokens, or response bodies.
+    global.__dastyarNetworkReadTrace=global.__dastyarNetworkReadTrace||[];
+    global.__dastyarRecordNetworkRead=function(requestUrl,method,status){
+      try{
+        var parsed=new URL(String(requestUrl),global.location.href),endpointOrigin=new URL(activeEndpoint).origin,prefix=activeEndpoint+'/rest/v1/';
+        if(parsed.origin!==endpointOrigin||parsed.pathname.indexOf(prefix)!==0)return null;
+        var table=parsed.pathname.slice(prefix.length).split('/')[0];
+        if(!table||table==='rpc')return null;
+        var entry={at:Date.now(),table:table,method:String(method||'GET').toUpperCase(),status:status==null?null:Number(status),phase:String(global.__dastyarLoadTracePhase||'background')};
+        global.__dastyarNetworkReadTrace.push(entry);
+        if(global.__dastyarNetworkReadTrace.length>300)global.__dastyarNetworkReadTrace.splice(0,global.__dastyarNetworkReadTrace.length-300);
+        return entry;
+      }catch(e){return null;}
+    };
     activeEndpoint=String(url).replace(/\/$/,'');
     activeApiKey=String(key||'');
     var base=activeEndpoint+'/rest/v1';
@@ -283,12 +297,14 @@
         if(isWrite&&allowQueue!==false)return queueWrite(method,payload,extraHeaders);
         if(method==='GET'&&(!global.navigator.onLine||forceLocal)){var saved=await getResponse(url).catch(function(){return null;});if(saved){var cached=await overlayPending(name,filters,clone(saved.value));if(api._maybeSingle&&Array.isArray(cached))cached=cached[0]||null;return {data:cached,error:null,status:200,offline:true,cached:true};}return {data:null,error:{message:'این اطلاعات هنوز روی گوشی ذخیره نشده است؛ یک‌بار با اینترنت برنامه را باز کنید.'},status:0,offline:true};}
         var controller=typeof AbortController!=='undefined'?new AbortController():null,timer=controller?setTimeout(function(){controller.abort();},12000):null;
-        try{var res=await fetch(url,{method:method,headers:headers,body:payload!==undefined&&payload!==null?JSON.stringify(payload):undefined,signal:controller?controller.signal:undefined});var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
+        var networkTraceEntry=null;
+        try{if(global.__dastyarRecordNetworkRead)networkTraceEntry=global.__dastyarRecordNetworkRead(url,method,null);}catch(e){}
+        try{var res=await fetch(url,{method:method,headers:headers,body:payload!==undefined&&payload!==null?JSON.stringify(payload):undefined,signal:controller?controller.signal:undefined});if(networkTraceEntry)networkTraceEntry.status=res.status;var txt=await res.text(),data=null;try{data=txt?JSON.parse(txt):null;}catch(e){data=txt;}
           if(!res.ok){var msg=(data&&(data.message||data.error||data.hint))||txt||('HTTP '+res.status);if(isServerLimitFailure({status:res.status,message:String(msg)}))activateServerLimitMode();return {data:null,error:{message:String(msg),code:data&&data.code},status:res.status};}
           if(method==='GET'){await saveResponse(url,data).catch(function(e){console.warn('Offline cache write failed',e);});data=await overlayPending(name,filters,data);}
           if(api._maybeSingle&&Array.isArray(data))data=data[0]||null;
           return {data:data,error:null,status:res.status};
-        }catch(err){if(isWrite&&allowQueue!==false&&isNetworkFailure(err))return queueWrite(method,payload,extraHeaders);if(method==='GET'){var prior=await getResponse(url).catch(function(){return null;});if(prior){var cachedData=await overlayPending(name,filters,clone(prior.value));if(api._maybeSingle&&Array.isArray(cachedData))cachedData=cachedData[0]||null;return {data:cachedData,error:null,status:200,offline:true,cached:true};}}return {data:null,error:{message:(err&&err.name==='AbortError')?'درخواست پس از ۱۲ ثانیه پاسخ نگرفت؛ اتصال اینترنت یا پایگاه‌داده را بررسی کنید.':(err.message||String(err))},status:0};}
+        }catch(err){if(networkTraceEntry)networkTraceEntry.status=0;if(isWrite&&allowQueue!==false&&isNetworkFailure(err))return queueWrite(method,payload,extraHeaders);if(method==='GET'){var prior=await getResponse(url).catch(function(){return null;});if(prior){var cachedData=await overlayPending(name,filters,clone(prior.value));if(api._maybeSingle&&Array.isArray(cachedData))cachedData=cachedData[0]||null;return {data:cachedData,error:null,status:200,offline:true,cached:true};}}return {data:null,error:{message:(err&&err.name==='AbortError')?'درخواست پس از ۱۲ ثانیه پاسخ نگرفت؛ اتصال اینترنت یا پایگاه‌داده را بررسی کنید.':(err.message||String(err))},status:0};}
         finally{if(timer)clearTimeout(timer);updateOfflineBadge();}
       }
       api.then=function(resolve,reject){run('GET').then(resolve,reject);};
@@ -20115,6 +20131,7 @@ if(typeof originalFallback==='function')window.startDashboardDocumentCounterFall
 };
 if(typeof originalReload==='function')window.reloadAll=async function(){
  if(!user||!sb)return originalReload.apply(this,arguments);
+ window.__dastyarLoadTracePhase='manager-reload';
  if(!navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof window.DastyarOffline.isLocalOnly==='function'&&window.DastyarOffline.isLocalOnly())){
   await loadLocalSnapshot();
   return {ok:true,local:true,offline:true};
@@ -20162,6 +20179,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     window.__dastyarLastFullReloadServerSuccess=false;
     window.__dastyarDeltaBaselineTablesSuccess=false;
     window.__dastyarAttendanceFetchWasRemote=false;
+    window.__dastyarLoadTracePhase='full-baseline';
     baseline=await originalReload.apply(window,[]);
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
     var baselineOk=window.__dastyarLastFullReloadServerSuccess===true&&window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true;
@@ -20179,6 +20197,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      try{await originalDocsRefresh()}catch(docError){console.warn('Manager document baseline refreshed; document details will retry later.',docError)}
     }
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
+    window.__dastyarLoadTracePhase='delta';
     var deltaOk=await syncDelta();
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
     var selectIds=['at-class','ac-class','ac-export-class','ev-class','rp-class','sf-class','ch-class','di-class','fin-class'];
@@ -20237,6 +20256,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
    scheduleDastyarDeltaRetry(Number(window.__dastyarDeltaCircuitOpenUntil)||Date.now()+300000,deltaSessionContextKey());
    return {ok:false,local:true,deltaDeferred:true,circuitOpen:true};
   }
+  window.__dastyarLoadTracePhase='delta';
   var ok=await syncDelta();
   if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
   if(user&&user.role==='teacher')window.__dastyarTeacherHydratedUser='';
@@ -20249,6 +20269,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
    baselinePromise=(async function(){
     try{
      var baselineStartCursor=await readDastyarBaselineStartCursor();
+     window.__dastyarLoadTracePhase='fallback-baseline';
      var baseline=await originalReload.apply(window,arguments);
      if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
       setCursor(baselineStartCursor);
@@ -20282,6 +20303,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   return {ok:true,local:true,baselinePending:true};
  }
  var fullStartCursor=await readDastyarBaselineStartCursor();
+ window.__dastyarLoadTracePhase='initial-baseline';
  var full=await originalReload.apply(this,arguments);
  if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
   setCursor(fullStartCursor);
@@ -20855,6 +20877,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
   if(output){output.style.display='none';output.value='';}
   if(copy)copy.style.display='none';
   try{
+   var trace=(Array.isArray(window.__dastyarNetworkReadTrace)?window.__dastyarNetworkReadTrace:[]).filter(function(x){return x&&Number(x.at)>=Date.now()-10*60*1000;});
    var localSnap=parseSnapshot(safeGet('dastyar_school_snapshot_v1'));
    var idbRecord=null,queueCount=null,documentCount=null,idbError='';
    if(window.DastyarOffline){
@@ -20892,7 +20915,17 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    CORE.forEach(function(k){lines.push(k+': '+fa(countArray(chosen,k)));});
    lines.push('زمان به‌روزرسانی snapshot در IndexedDB: '+(idbAt?new Date(idbAt).toLocaleString('fa-IR'):'نامشخص'));
    lines.push('');
-   lines.push('۳) همگام‌سازی افزایشی');
+   lines.push('۳) ردیابی درخواست‌های شبکه در ۱۰ دقیقه اخیر (فقط فراداده؛ بدون محتوا)');
+   lines.push('تعداد درخواست‌های واقعی REST جدول‌ها: '+trace.length);
+   var traceGroups=Object.create(null);
+   trace.forEach(function(x){var key=x.phase+' / '+x.method+' / '+x.table;traceGroups[key]=(traceGroups[key]||0)+1;});
+   var traceKeys=Object.keys(traceGroups).sort();
+   if(traceKeys.length){traceKeys.forEach(function(k){lines.push(k+': '+traceGroups[k]);});}
+   else lines.push('در این بازه درخواست REST جدول ثبت نشده است.');
+   lines.push('آخرین ۲۰ درخواست:');
+   trace.slice(-20).forEach(function(x){lines.push(new Date(x.at).toLocaleTimeString('fa-IR')+' | '+x.phase+' | '+x.method+' | '+x.table+' | '+(x.status===null?'درحال اجرا':x.status));});
+   lines.push('');
+   lines.push('۴) همگام‌سازی افزایشی');
    lines.push('تطابق محدودهٔ cursor با کاربر/نقش فعلی: '+yesNo(scopeMatch));
    lines.push('cursor معتبر برای همین محدوده: '+(cursor===null?'ندارد/نامعتبر':String(cursor)));
    lines.push('آماده بودن delta در نشست فعلی: '+yesNo(window.__dastyarDeltaSyncReady===true));
@@ -20905,12 +20938,12 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    lines.push('زمان آخرین خطای Delta: '+(window.__dastyarLastDeltaSyncErrorAt?new Date(window.__dastyarLastDeltaSyncErrorAt).toLocaleString('fa-IR'):'ثبت نشده'));
    lines.push('تلاش برای baseline کامل در نشست فعلی: '+yesNo(window.__dastyarManagerBaselineAttempted===true));
    lines.push('');
-   lines.push('۴) صف‌های محلی');
+   lines.push('۵) صف‌های محلی');
    lines.push('عملیات در صف همگام‌سازی: '+fa(queueCount));
    lines.push('فایل‌های در انتظار ارسال: '+fa(documentCount));
    if(idbError)lines.push('یادداشت خواندن: '+idbError);
    lines.push('');
-   lines.push('نکته: گزارش فقط وضعیت و شمارنده‌ها را نشان می‌دهد؛ برای اثبات قطعی درخواست‌های شبکهٔ نشست‌های قبلی، به لاگ شبکه نیاز است.');
+   lines.push('نکته: ردیابی از زمان بارگذاری این نسخه و فقط در حافظهٔ همین نشست فعال است؛ درخواست‌های پیش از نصب این نسخه یا نشست‌های قبلی در آن نیستند.');
    if(output){output.value=lines.join('\n');output.style.display='block';}
    if(copy)copy.style.display='inline-block';
    if(status)status.textContent='گزارش آماده شد. متن را کپی کن و همین‌جا بفرست.';
