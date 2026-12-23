@@ -20353,7 +20353,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     if(window.__dastyarOpenDeltaCircuit)window.__dastyarOpenDeltaCircuit();
     console.warn('Manager baseline recovery failed; local snapshot and pending queues are preserved.',e);
     var baselineErrorText=String(e&&e.message||e||'');
-    var baselineQuotaFailure=/(?:\\b402\\b|\\b429\\b|\\b507\\b|\\b509\\b|quota|rate.?limit|billing|سهمیه|محدودیت مصرف|سقف مصرف)/i.test(baselineErrorText);
+    var baselineQuotaFailure=/(?:\b402\b|\b429\b|\b507\b|\b509\b|quota|rate.?limit|billing|سهمیه|محدودیت مصرف|سقف مصرف)/i.test(baselineErrorText);
     if(!navigator.onLine){window.__dastyarManagerBaselineAttempted=false;}
     else if(!baselineQuotaFailure&&Number(window.__dastyarManagerBaselineRetryCount||0)<1){
      window.__dastyarManagerBaselineRetryCount=Number(window.__dastyarManagerBaselineRetryCount||0)+1;
