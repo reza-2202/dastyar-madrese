@@ -42,6 +42,7 @@ on:
       - "scripts/test-durable-delta-sync.cjs"
       - "scripts/test-delta-old-new-class-scope.cjs"
       - "scripts/test-monthly-summary-role-isolation.cjs"
+      - "scripts/test-manager-cross-role-attendance-refresh.cjs"
       - "supabase/migrations/20261223190000_preserve_old_and_new_delta_class_scope.sql"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
@@ -120,6 +121,8 @@ jobs:
         run: node scripts/test-durable-delta-sync.cjs
       - name: Test monthly summary role isolation
         run: node scripts/test-monthly-summary-role-isolation.cjs
+      - name: Test manager cross-role attendance refresh and offline preservation
+        run: node scripts/test-manager-cross-role-attendance-refresh.cjs
       - name: Test delta assessment recalculation
         run: node scripts/test-delta-assessment-recalc.cjs
       - name: Test queue recovery and attendance egress
