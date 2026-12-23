@@ -20133,10 +20133,13 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  if(!user||!sb)return originalReload.apply(this,arguments);
  window.__dastyarLoadTracePhase='manager-reload';
  if(!navigator.onLine||window.isOffline||(window.DastyarOffline&&typeof window.DastyarOffline.isLocalOnly==='function'&&window.DastyarOffline.isLocalOnly())){
+  window.__dastyarLoadTracePhase='local';
   await loadLocalSnapshot();
+  window.__dastyarLoadTracePhase='background';
   return {ok:true,local:true,offline:true};
  }
  var hasLocal=await loadLocalSnapshot();
+ window.__dastyarLoadTracePhase='background';
  var isManager=!!(user&&(user.role==='admin'||user.role==='manager'));
  var managerBaselineVersion='session-bound-delta-token-v2-complete-baseline';
  var managerBaselineKey='dastyar_manager_baseline_v1_'+encodeURIComponent(String(user&&(user.id||user.username)||'unknown'));
@@ -20181,6 +20184,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     window.__dastyarAttendanceFetchWasRemote=false;
     window.__dastyarLoadTracePhase='full-baseline';
     baseline=await originalReload.apply(window,[]);
+    window.__dastyarLoadTracePhase='background';
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
     var baselineOk=window.__dastyarLastFullReloadServerSuccess===true&&window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true;
     if(!baselineOk)throw new Error('بارگذاری کامل اطلاعات مدیر از سرور کامل نشد؛ داده‌های محلی قبلی حفظ شدند.');
@@ -20199,6 +20203,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
     window.__dastyarLoadTracePhase='delta';
     var deltaOk=await syncDelta();
+    window.__dastyarLoadTracePhase='background';
     if(!managerSessionCurrent())return {ok:false,staleSession:true};
     var selectIds=['at-class','ac-class','ac-export-class','ev-class','rp-class','sf-class','ch-class','di-class','fin-class'];
     var selected={};
@@ -20258,6 +20263,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
   }
   window.__dastyarLoadTracePhase='delta';
   var ok=await syncDelta();
+  window.__dastyarLoadTracePhase='background';
   if(ok)return {ok:true,delta:true,syncedAt:window.__dastyarLastDeltaSyncAt||0};
   if(user&&user.role==='teacher')window.__dastyarTeacherHydratedUser='';
   // شکست Delta هرگز مجوز بازخوانی کامل همه جدول‌ها نیست؛ snapshot محلی معتبر می‌ماند.
@@ -20271,6 +20277,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
      var baselineStartCursor=await readDastyarBaselineStartCursor();
      window.__dastyarLoadTracePhase='fallback-baseline';
      var baseline=await originalReload.apply(window,arguments);
+     window.__dastyarLoadTracePhase='background';
      if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
       setCursor(baselineStartCursor);
       if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
@@ -20305,6 +20312,7 @@ if(typeof originalReload==='function')window.reloadAll=async function(){
  var fullStartCursor=await readDastyarBaselineStartCursor();
  window.__dastyarLoadTracePhase='initial-baseline';
  var full=await originalReload.apply(this,arguments);
+ window.__dastyarLoadTracePhase='background';
  if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true){
   setCursor(fullStartCursor);
   if(typeof originalDocsRefresh==='function')await originalDocsRefresh();
