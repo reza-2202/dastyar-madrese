@@ -39,6 +39,14 @@ assert(html.includes("var managerSnapshotComplete=!!(window.__dastyarLocalSnapsh
   'manager local startup must require both all core snapshot arrays and the durable-complete marker');
 assert(html.includes('localStorage.getItem(managerBaselineKey)!==managerBaselineVersion||!managerSnapshotComplete'),
   'an incomplete local snapshot must trigger a full manager baseline even when the baseline version key exists');
+assert(html.includes('Number(window.__dastyarManagerBaselineRetryCount||0)<1'),
+  'a transient manager baseline failure must receive at most one automatic retry per page session');
+assert(html.includes('window.__dastyarManagerBaselineRetryPending=true;') && html.includes('},15000);'),
+  'a transient baseline failure must retry after a short cooldown without requiring site-data deletion');
+assert(html.includes('baselineQuotaFailure') && html.includes('if(!navigator.onLine){window.__dastyarManagerBaselineAttempted=false;}'),
+  'automatic baseline retry must avoid quota/rate-limit failures and allow a later online reconnect retry');
+assert(html.includes('bootstrap=20261223-self-recovery-v126'),
+  'manager hydration helper must use a fresh cache-busting version');
 assert(helper.includes('await global.DastyarOffline.saveSnapshot(finalSnapshot);global.__dastyarLocalSnapshotCompleteCore=true;'),
   'the in-memory complete flag must be set only after the final IndexedDB snapshot write resolves');
 assert(coreKeys.length === 11, 'test must cover all 11 manager core tables');
@@ -47,7 +55,7 @@ for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_s
 }
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v125-20261223-apply-deferred-sw-update'),
+assert(sw.includes('dastyar-shell-v126-20261223-manager-baseline-self-recovery'),
   'service worker must publish the new shell version');
 
 assert(html.includes('__dastyarRecordNetworkRead') && html.includes('__dastyarNetworkReadTrace'), 'read-only request tracing must capture actual REST table requests in memory');

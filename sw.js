@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v125-20261223-apply-deferred-sw-update';
+const CACHE = 'dastyar-shell-v126-20261223-manager-baseline-self-recovery';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
