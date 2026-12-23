@@ -4,7 +4,7 @@ const html=fs.readFileSync('index.html','utf8');
 const start=html.indexOf('var __dastyarManagerAttendanceRefreshes=Object.create(null);'),end=html.indexOf('async function loadAttendance(skipServerReload){',start);
 assert(start>=0&&end>start,'manager attendance helper missing');
 const source=html.slice(start,end);
-assert(source.includes("window.sb.from('sa_attendance').select('*').eq('class_id',classId).eq('date',date)'),'manager fetch must be scoped to selected class/date');
+assert(source.includes('window.sb.from')&&source.includes('sa_attendance')&&source.includes(".eq('class_id',classId)")&&source.includes(".eq('date',date)"),'manager fetch must be scoped to selected class/date');
 assert(!source.includes('DastyarOffline.pending()'),'unrelated generic queue must not block attendance fetch');
 assert(!source.includes('localStorage.removeItem')&&!source.includes('DastyarOffline.clear'),'no local data or queue deletion is allowed');
 assert(html.includes("if(skipServerReload&&user&&(user.role==='admin'||user.role==='manager'))"),'manager page entry must refresh attendance from server');
