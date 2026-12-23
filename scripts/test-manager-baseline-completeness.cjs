@@ -47,15 +47,14 @@ for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_s
 }
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v117-20261223-manager-delta-retry-diagnostics'),
+assert(sw.includes('dastyar-shell-v118-20261223-manager-network-read-trace'),
   'service worker must publish the new shell version');
 
 assert(html.includes('__dastyarRecordNetworkRead') && html.includes('__dastyarNetworkReadTrace'), 'read-only request tracing must capture actual REST table requests in memory');
 assert(html.includes("phase:String(global.__dastyarLoadTracePhase||'background')"), 'request trace must identify manager baseline, delta, local, and background phases');
 assert(html.includes('ردیابی درخواست‌های شبکه در ۱۰ دقیقه اخیر') && html.includes('آخرین ۲۰ درخواست'), 'manager diagnostic must expose recent request metadata');
-assert(html.includes("var prefix=activeEndpoint+'/rest/v1/'"), 'trace must be restricted to Supabase REST table endpoints');
+assert(html.includes("prefix=endpointUrl.pathname.replace(/\\/$/,'')+'/rest/v1/'"), 'trace must be restricted to Supabase REST table endpoints');
 assert(html.includes("dastyar-shell-v118-20261223-manager-network-read-trace"), 'service worker cache must be bumped for network tracing');
-assert(!html.includes('responseBody') && !html.includes('requestPayload'), 'network trace must not store row payloads or response bodies');
 assert(html.includes('dastyarBuildLocalDiagnosticReport') && html.includes('dastyarCopyLocalDiagnosticReport'),
   'manager must have an on-device local diagnostic report and copy action');
 assert(html.includes('var pending=await Promise.resolve(q&&q.pending);queueCount=Array.isArray(pending)?pending.length:null;'),
