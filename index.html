@@ -233,7 +233,7 @@
     global.__dastyarNetworkReadTrace=global.__dastyarNetworkReadTrace||[];
     global.__dastyarRecordNetworkRead=function(requestUrl,method,status){
       try{
-        var parsed=new URL(String(requestUrl),global.location.href),endpointOrigin=new URL(activeEndpoint).origin,prefix=activeEndpoint+'/rest/v1/';
+        var parsed=new URL(String(requestUrl),global.location.href),endpointUrl=new URL(activeEndpoint),endpointOrigin=endpointUrl.origin,prefix=endpointUrl.pathname.replace(/\/$/,'')+'/rest/v1/';
         if(parsed.origin!==endpointOrigin||parsed.pathname.indexOf(prefix)!==0)return null;
         var table=parsed.pathname.slice(prefix.length).split('/')[0];
         if(!table||table==='rpc')return null;
