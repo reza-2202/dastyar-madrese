@@ -3486,9 +3486,10 @@ async function reloadAll(forceBaseline){
     }
     teacherClassIds=Array.from(new Set(teacherClassIds));
   }
-  var secondBServerFirst=!!(teacherScope&&teacherClassIds.length===1&&teacherClassIds[0]==='c2ب');
+  // Apply independent timeouts to every teacher class. Previously this protection
+  // existed only for class 2B, so one slow table in another class could reject the
+  // entire Promise.all and leave that teacher dashboard without its baseline.
   function scopedTeacherRequest(promise,label,ms){
-    if(!secondBServerFirst)return promise;
     return withTimeout(promise,ms,label).catch(function(error){
       return {data:null,error:{message:String(error&&error.message||error||label)}};
     });
@@ -3502,8 +3503,8 @@ async function reloadAll(forceBaseline){
     localUsers.push(currentUser);
     u={data:localUsers,error:null,local:true};
     const [classResult,studentResult]=await withTimeout(Promise.all([
-      scopedTeacherRequest(teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),'مهلت دریافت کلاس دوم ب از سرور تمام شد',11000),
-      scopedTeacherRequest(teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),'مهلت دریافت دانش‌آموزان دوم ب از سرور تمام شد',11000)
+      scopedTeacherRequest(teacherClassIds.length?sb.from('sa_classes').select('*').in('id',teacherClassIds).order('grade'):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),'مهلت دریافت کلاس معلم از سرور تمام شد',11000),
+      scopedTeacherRequest(teacherClassIds.length?sb.from('sa_students').select('*').in('class_id',teacherClassIds):Promise.resolve({data:null,error:{message:'Teacher class scope is unavailable.'}}),'مهلت دریافت دانش‌آموزان کلاس معلم از سرور تمام شد',11000)
     ]),12000,'مهلت دریافت کلاس و دانش‌آموزان تمام شد');
     c=classResult;s=studentResult;
     dastyarPhoneDiagMark('reload:classes-students:done');
@@ -3521,14 +3522,14 @@ async function reloadAll(forceBaseline){
       return sb.from(table).select('*').in('student_id',studentIds);
     }
     [a,sc,co,ac,ev,di,fi,sg]=await withTimeout(Promise.all([
-      scopedTeacherRequest(fetchAllAttendanceRows(teacherClassIds),'مهلت دریافت حضور و غیاب دوم ب از سرور تمام شد',14500),
-      scopedTeacherRequest(studentRows('sa_scores'),'مهلت دریافت نمره‌های دوم ب از سرور تمام شد',11000),
-      scopedTeacherRequest(studentRows('sa_competencies'),'مهلت دریافت شایستگی‌های دوم ب از سرور تمام شد',11000),
-      scopedTeacherRequest(classRows('sa_activities','created_at'),'مهلت دریافت فعالیت‌های دوم ب از سرور تمام شد',11000),
-      scopedTeacherRequest(classRows('sa_evaluations','created_at'),'مهلت دریافت ارزشیابی‌های دوم ب از سرور تمام شد',11000),
-      scopedTeacherRequest(classRows('sa_discipline','created_at'),'مهلت دریافت انضباط دوم ب از سرور تمام شد',11000),
-      scopedTeacherRequest(classRows('sa_finance','created_at'),'مهلت دریافت مالی دوم ب از سرور تمام شد',11000),
-      scopedTeacherRequest(classRows('sa_student_guidance','created_at'),'مهلت دریافت راهنمایی دوم ب از سرور تمام شد',11000)
+      scopedTeacherRequest(fetchAllAttendanceRows(teacherClassIds),'مهلت دریافت حضور و غیاب کلاس معلم از سرور تمام شد',14500),
+      scopedTeacherRequest(studentRows('sa_scores'),'مهلت دریافت نمره‌های کلاس معلم از سرور تمام شد',11000),
+      scopedTeacherRequest(studentRows('sa_competencies'),'مهلت دریافت شایستگی‌های کلاس معلم از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_activities','created_at'),'مهلت دریافت فعالیت‌های کلاس معلم از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_evaluations','created_at'),'مهلت دریافت ارزشیابی‌های کلاس معلم از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_discipline','created_at'),'مهلت دریافت انضباط کلاس معلم از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_finance','created_at'),'مهلت دریافت مالی کلاس معلم از سرور تمام شد',11000),
+      scopedTeacherRequest(classRows('sa_student_guidance','created_at'),'مهلت دریافت راهنمایی کلاس معلم از سرور تمام شد',11000)
     ]),15500,'مهلت دریافت اطلاعات معلم تمام شد');
     dastyarPhoneDiagMark('reload:teacher-tables:done');
   }else{

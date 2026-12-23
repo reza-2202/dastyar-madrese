@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v126-20261223-manager-baseline-self-recovery';
+const CACHE = 'dastyar-shell-v127-20261223-all-teacher-class-timeouts';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
