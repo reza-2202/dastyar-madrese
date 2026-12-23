@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v122-20261223-clear-stale-role-dashboard';
+const CACHE = 'dastyar-shell-v123-20261223-teacher-session-cache-isolation';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
