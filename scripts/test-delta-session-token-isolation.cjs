@@ -82,7 +82,7 @@ assert.equal(api.cursorScopeMatches(), true, 'manager cursor must remain availab
 assert.equal(api.cursorValue(), 1200, 'teacher cursor writes must not overwrite the manager cursor');
 browser.user = cursorContext.user = { id: 'teacher-1', username: 'teacher', role: 'teacher', class_ids: ['class-a'] };
 assert.equal(api.cursorValue(), 2400, 'teacher cursor must remain independent');
-assert.equal(storage.get('dastyar_sync_cursor_v1'), null, 'new writes must not touch the legacy shared cursor');
+assert.equal(storage.has('dastyar_sync_cursor_v1'), false, 'new writes must not touch the legacy shared cursor');
 
 storage.clear();
 browser.user = cursorContext.user = managerUser;
