@@ -8,7 +8,7 @@ assert.match(sw, /if \(isAppShell\)\s*\{[\s\S]*?var cachedAppShell = await cache
 assert.match(sw, /if \(cachedAppShell\)\s*\{[\s\S]*?event\.waitUntil\([\s\S]*?fetch\(event\.request, \{ cache: 'no-store' \}\)[\s\S]*?return cachedAppShell;/, 'cached app shell must be returned while network refresh runs in the background');
 assert.match(sw, /First launch on a device with no cached shell still needs one successful fetch/, 'first-time devices must still fetch the shell');
 assert.match(sw, /if \(isParentPortal\)\s*\{[\s\S]*?fetch\(event\.request, \{ cache: 'no-store' \}\)/, 'parent portal must retain its independent network-first behavior');
-assert.match(sw, /The app shell remains cache-first for instant\/offline startup/, 'document the cache-first app-shell policy');
+assert.match(sw, /The main app shell remains cache-first for instant\/offline startup/, 'document the cache-first app-shell policy');
 assert.match(sw, /if \(!appShell\) throw new Error\('Canonical app shell was not cached; keeping the previous worker active\.'/, 'new worker must not activate without a valid cached app shell');
 
 const appShellStart = sw.indexOf('if (isAppShell) {');
