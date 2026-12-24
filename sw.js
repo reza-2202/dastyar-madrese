@@ -1,4 +1,6 @@
-const CACHE = 'dastyar-shell-v137-20261224-lazy-manager-trend-report';
+const CACHE = 'dastyar-shell-v138-20261224-student-photo-persistent-cache';
+const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
+const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
@@ -92,6 +94,30 @@ async function handleSharedInboxPost(request) {
   return Response.redirect(new URL(BASE + '?shared=1', self.location.origin).href, 303);
 }
 
+function studentPhotoCacheKeyFromPath(photoPath) {
+  var path = String(photoPath || '');
+  if (path.indexOf('students/') !== 0 || path.indexOf('..') >= 0 || path.indexOf(String.fromCharCode(92)) >= 0) return null;
+  var keyUrl = new URL(BASE + '__student_photo_cache__/', self.location.origin);
+  keyUrl.searchParams.set('path', path);
+  return new Request(keyUrl.href, { method: 'GET' });
+}
+function studentPhotoCacheKeyFromRequest(url) {
+  if (!url || url.origin !== SUPABASE_ORIGIN) return null;
+  var prefix = '/storage/v1/object/sign/student-photos/';
+  var at = url.pathname.indexOf(prefix);
+  if (at < 0) return null;
+  var path;
+  try { path = decodeURIComponent(url.pathname.slice(at + prefix.length)); } catch (e) { return null; }
+  return studentPhotoCacheKeyFromPath(path);
+}
+self.addEventListener('message', function(event) {
+  var data = event.data || {};
+  if (data.type !== 'DASTYAR_PURGE_STUDENT_PHOTO') return;
+  var key = studentPhotoCacheKeyFromPath(data.photoPath);
+  if (!key) return;
+  event.waitUntil(caches.open(STUDENT_PHOTO_CACHE).then(function(cache) { return cache.delete(key); }));
+});
+
 function cacheSuccessfulResponse(cache, request, response) {
   if (!response || !response.ok || response.type === 'opaque') return Promise.resolve();
   return cache.put(request, response.clone()).catch(function () {});
@@ -99,6 +125,28 @@ function cacheSuccessfulResponse(cache, request, response) {
 
 self.addEventListener('fetch', function (event) {
   var requestUrl = new URL(event.request.url);
+
+  // Cache student photo binaries by their immutable Storage object path, not by
+  // the 24-hour signed URL. A renewed token for the same photo therefore reuses
+  // the local binary on every screen and remains available offline.
+  if (event.request.method === 'GET') {
+    var studentPhotoKey = studentPhotoCacheKeyFromRequest(requestUrl);
+    if (studentPhotoKey) {
+      event.respondWith((async function() {
+        var photoCache = await caches.open(STUDENT_PHOTO_CACHE);
+        var cachedPhoto = await photoCache.match(studentPhotoKey);
+        if (cachedPhoto) return cachedPhoto;
+        var networkPhoto = await fetch(event.request);
+        if (networkPhoto && (networkPhoto.ok || networkPhoto.type === 'opaque')) {
+          await photoCache.put(studentPhotoKey, networkPhoto.clone()).catch(function(error) {
+            console.warn('[PWA] student photo local cache write deferred', error);
+          });
+        }
+        return networkPhoto;
+      })());
+      return;
+    }
+  }
 
   // Preserve the Android/Web Share Target path exactly as a local IndexedDB handoff.
   if (event.request.method === 'POST' &&
