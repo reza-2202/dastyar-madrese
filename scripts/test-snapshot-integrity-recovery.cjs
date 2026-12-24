@@ -72,6 +72,12 @@ assert.equal(guardCtx.guard(),false,'an authoritative successful full baseline m
 
 assert(html.includes('if(primaryIntegrity.suspicious&&fallbackIntegrity&&!fallbackIntegrity.suspicious)'),
   'older populated local snapshot must be preferred over a newer wholly empty one');
+const restoreStart=html.indexOf('async function restoreOfflineSnapshot(){');
+const restoreEnd=html.indexOf('function mergeLocalStudentSnapshotRows',restoreStart);
+assert(restoreStart>=0&&restoreEnd>restoreStart,'manager offline restore boundaries were not found');
+const restore=html.slice(restoreStart,restoreEnd);
+assert(restore.includes('window.__dastyarEvaluateSnapshotIntegrity(snap,integrityManifest)') && restore.includes('if(chosenIntegrity.suspicious&&alternateIntegrity&&!alternateIntegrity.suspicious)'),
+  'the later login restore must use the same integrity-valid snapshot selection and must not overwrite a recovered local fallback');
 assert(html.includes('if(result===false)return result;'),
   'snapshot wrapper must not bypass a blocked base persistence operation');
 assert(html.includes('localStorage.getItem(managerBaselineKey)!==managerBaselineVersion||!managerSnapshotComplete'),
