@@ -5,6 +5,7 @@ on:
     paths:
       - "index.html"
       - "scripts/test-login-navigation-render-v132.cjs"
+      - "scripts/test-login-navigation-critical-path-v133.cjs"
       - "manager-first-device-hydration.js"
       - "sw.js"
       - "scripts/test-sw-cache-first-startup.cjs"
@@ -47,6 +48,7 @@ on:
       - "scripts/test-monthly-summary-role-isolation.cjs"
       - "scripts/test-manager-cross-role-attendance-refresh.cjs"
       - "scripts/test-snapshot-integrity-recovery.cjs"
+      - "scripts/test-login-navigation-critical-path-v133.cjs"
       - "supabase/migrations/20261223190000_preserve_old_and_new_delta_class_scope.sql"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
@@ -127,6 +129,8 @@ jobs:
         run: node scripts/test-sw-cache-first-startup.cjs
       - name: Test login and section navigation performance safeguards
         run: node scripts/test-login-navigation-render-v132.cjs
+      - name: Test v133 login and navigation critical path
+        run: node scripts/test-login-navigation-critical-path-v133.cjs
       - name: Test snapshot integrity recovery and local preservation
         run: node scripts/test-snapshot-integrity-recovery.cjs
       - name: Test durable delta cursor persistence ordering
