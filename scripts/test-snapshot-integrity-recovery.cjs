@@ -78,4 +78,6 @@ assert(html.includes('localStorage.getItem(managerBaselineKey)!==managerBaseline
   'incomplete snapshot content must force manager baseline recovery');
 assert(html.includes('if(typeof dastyarSnapshotCollapseGuard===\'function\'&&dastyarSnapshotCollapseGuard())'),
   'every direct IndexedDB snapshot write must pass through the collapse guard');
+assert(html.includes("(window.user.role==='admin'||window.user.role==='manager')&&") && html.includes("dastyarSnapshotCollapseGuard())"),
+  'all canonical localStorage snapshot writes must also pass through the collapse guard');
 console.log('PASS snapshot integrity detection, safe fallback selection, collapse-write protection, and legitimate empty-baseline handling');
