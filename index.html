@@ -3101,13 +3101,21 @@ function installTeacherSnapshotIsolation(){
     if(storageProto&&typeof storageProto.setItem==='function'){
       var originalSetItem=storageProto.setItem;
       storageProto.setItem=function(key,value){
-        if(String(key)==='dastyar_school_snapshot_v1'&&(!window.user||window.user.role==='teacher')){
-          if(window.user&&window.user.role==='teacher'){
+        if(String(key)==='dastyar_school_snapshot_v1'){
+          if(!window.user){
+            // No authenticated role may write the canonical school snapshot after logout.
+            return;
+          }
+          if(window.user.role==='teacher'){
             try{var parsed=JSON.parse(String(value));saveTeacherScopedSnapshot(parsed);}
             catch(e){console.warn('ذخیره نسخه اختصاصی معلم ناموفق بود.',e);}
+            return;
           }
-          // No authenticated role may write the canonical school snapshot after logout.
-          return;
+          if((window.user.role==='admin'||window.user.role==='manager')&&
+             typeof dastyarSnapshotCollapseGuard==='function'&&dastyarSnapshotCollapseGuard()){
+            console.warn('localStorage snapshot write blocked: previous complete school history was preserved.');
+            return;
+          }
         }
         return originalSetItem.call(this,key,value);
       };
