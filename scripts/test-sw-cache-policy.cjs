@@ -73,8 +73,9 @@ async function dispatch(request, targetListeners = listeners) {
     method: "GET",
     mode: "navigate"
   });
-  assert.equal(await navigation.text(), "network:" + rootUrl);
-  assert.equal(fetchCalls, beforeNavigation + 1, "app shell navigation must check the latest deployed HTML before using its offline cache");
+  assert.equal(await navigation.text(), "network:/dastyar-madrese/index.html", "app shell navigation must return the already cached canonical HTML immediately");
+  assert.equal(fetchCalls, beforeNavigation + 1, "app shell navigation must start a background refresh without waiting for it");
+  assert.ok(entries.has(shellUrl), "background refresh must continue to update the canonical cached shell");
 
   const beforeParent = fetchCalls;
   const parentPage = await dispatch({
@@ -147,7 +148,7 @@ async function dispatch(request, targetListeners = listeners) {
     method: "GET",
     mode: "navigate"
   }, failedOfflineListeners);
-  assert.equal(await offlineResponse.text(), "cached-app-shell", "cached app shell must remain available offline after network-first navigation");
+  assert.equal(await offlineResponse.text(), "cached-app-shell", "cached app shell must remain available offline");
 
   let activationPromise;
   listeners.activate({ waitUntil(promise) { activationPromise = Promise.resolve(promise); } });

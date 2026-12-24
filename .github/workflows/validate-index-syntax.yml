@@ -6,6 +6,7 @@ on:
       - "index.html"
       - "manager-first-device-hydration.js"
       - "sw.js"
+      - "scripts/test-sw-cache-first-startup.cjs"
       - "scripts/test-class-roster-snapshot-isolation.cjs"
       - "scripts/test-teacher-session-cache-isolation.cjs"
       - "parents.html"
@@ -121,6 +122,8 @@ jobs:
         run: node scripts/test-offline-queue-coalescing.cjs
       - name: Test complete manager baseline and resumable hydration
         run: node scripts/test-manager-baseline-completeness.cjs
+      - name: Test cache-first app-shell startup and background refresh
+        run: node scripts/test-sw-cache-first-startup.cjs
       - name: Test snapshot integrity recovery and local preservation
         run: node scripts/test-snapshot-integrity-recovery.cjs
       - name: Test durable delta cursor persistence ordering

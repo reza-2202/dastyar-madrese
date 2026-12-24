@@ -23,6 +23,7 @@ assert.equal(one.first_name,'Offline edit','non-class pending offline edits shou
 assert.equal(merged.some(x=>x.id==='deleted-student'),false,'unmarked stale local students must not be reintroduced');
 assert.equal(merged.some(x=>x.id==='pending-student'),true,'pending offline-created students must remain available');
 assert.ok(html.includes("String(s.class_id).trim()===String(cf).trim()"),'student roster class filter must compare normalized class IDs');
-assert.ok(sw.includes("if (isAppShell || isParentPortal)"),'app shell must use network-first refresh while online');
-assert.ok(sw.includes("fetch(event.request, { cache: 'no-store' })"),'app shell refresh must bypass browser HTTP cache');
+assert.ok(sw.includes("if (isAppShell)"),'app shell must serve the cached shell before waiting for network');
+assert.ok(sw.includes("event.waitUntil(") && sw.includes("fetch(event.request, { cache: 'no-store' })") && sw.includes("return cachedAppShell;"),'cached app shell must refresh in the background without blocking startup');
+assert.ok(sw.includes("if (isParentPortal)"),'parent portal must retain its independent network-first refresh');
 console.log('Class roster snapshot isolation and app-shell refresh regression tests passed.');
