@@ -3124,6 +3124,10 @@ function installTeacherSnapshotIsolation(){
           return Promise.resolve(true);
         }
         if(window.user.role!=='admin'&&window.user.role!=='manager')return Promise.resolve(false);
+        if(typeof dastyarSnapshotCollapseGuard==='function'&&dastyarSnapshotCollapseGuard()){
+          console.warn('IndexedDB snapshot write blocked: preserving the last known complete school snapshot after an implausible multi-table cache collapse.');
+          return Promise.resolve(false);
+        }
         return originalSave.apply(this,arguments);
       };
       wrappedSave.__teacherScoped=true;
@@ -3136,7 +3140,8 @@ function dastyarSnapshotCollapseGuard(){
   try{
     // A real, successful full baseline may legitimately return empty tables. Only protect
     // an already-complete snapshot from an implausible multi-table in-memory collapse.
-    if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true)return false;
+    var phase=String(window.__dastyarLoadTracePhase||'');
+    if(['full-baseline','fallback-baseline','initial-baseline'].indexOf(phase)>=0&&window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true)return false;
     if(localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1')return false;
     var keys=['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
     var prior=null,manifest=null;
