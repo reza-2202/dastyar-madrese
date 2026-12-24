@@ -20231,9 +20231,10 @@ async function syncDelta(){
    // Commit the changed cache to durable device storage before acknowledging its server cursor.
    // If IndexedDB/local scoped persistence fails, leave the cursor unchanged so this page retries.
    try{
-    if(typeof persistLocalSchoolCache==='function')persistLocalSchoolCache();
+    if(typeof persistLocalSchoolCache==='function'&&persistLocalSchoolCache()===false)throw new Error('ذخیره snapshot به‌دلیل تشخیص خالی‌شدن غیرعادی چند جدول متوقف شد؛ نسخه سالم قبلی حفظ شد.');
     if(!window.DastyarOffline||typeof window.DastyarOffline.saveSnapshot!=='function')throw new Error('ذخیره‌ساز پایدار محلی در دسترس نیست');
-    await withTimeout(window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))),12000,'مهلت ذخیره پایدار تغییرات افزایشی تمام شد');
+    var durableSave=await withTimeout(window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))),12000,'مهلت ذخیره پایدار تغییرات افزایشی تمام شد');
+    if(durableSave===false)throw new Error('ذخیره snapshot توسط محافظ سلامت محلی رد شد؛ cursor جلو نرفت.');
    }catch(snapshotError){throw new Error('تغییرات سرور دریافت شد اما ذخیره پایدار محلی تأیید نشد؛ نشانگر همگام‌سازی جلو نرفت: '+String(snapshotError&&snapshotError.message||snapshotError));}
    if(!sessionCurrent())return false;
    pendingCursor=maxSeq;total+=events.length;
