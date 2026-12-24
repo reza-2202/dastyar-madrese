@@ -3132,12 +3132,37 @@ function installTeacherSnapshotIsolation(){
   }catch(e){console.warn('محافظ IndexedDB snapshot فعال نشد.',e);}
 }
 
+function dastyarSnapshotCollapseGuard(){
+  try{
+    // A real, successful full baseline may legitimately return empty tables. Only protect
+    // an already-complete snapshot from an implausible multi-table in-memory collapse.
+    if(window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true)return false;
+    if(localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1')return false;
+    var keys=['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
+    var prior=null,manifest=null;
+    try{prior=JSON.parse(localStorage.getItem('dastyar_school_snapshot_v1')||'null')}catch(e){}
+    try{manifest=JSON.parse(localStorage.getItem('dastyar_snapshot_integrity_v1')||'null')}catch(e){}
+    var positive=keys.filter(function(key){
+      var count=manifest&&manifest.version===1&&manifest.complete===true&&manifest.counts
+        ?Number(manifest.counts[key])||0
+        :(Array.isArray(prior&&prior[key])?prior[key].length:0);
+      return count>0;
+    });
+    if(positive.length<3)return false;
+    var collapsed=positive.filter(function(key){return !Array.isArray(cache[key])||cache[key].length===0;});
+    return collapsed.length>=3&&collapsed.length/positive.length>=0.75;
+  }catch(e){return false;}
+}
 function persistLocalSchoolCache(){
   // A completed or late callback from a logged-out session must never persist its old view.
   if(typeof user==='undefined'||!user)return false;
   // Keep teacher data in a per-user snapshot; never overwrite the canonical school snapshot.
   if(user.role==='teacher'){saveTeacherScopedSnapshot(cache);return true;}
   if(user.role!=='admin'&&user.role!=='manager')return false;
+  if(dastyarSnapshotCollapseGuard()){
+    console.warn('Snapshot write blocked: multiple previously populated school tables became empty without an authoritative full baseline. Existing local snapshot was preserved.');
+    return false;
+  }
   try{
     var payload={
       users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
@@ -3157,6 +3182,7 @@ function persistLocalSchoolCache(){
       })));
     }
   }catch(e){}
+  return true;
 }
 function mergeLocalStudentSnapshotRows(currentRows,localRows){
   var byId=new Map();
@@ -3677,7 +3703,12 @@ async function reloadAll(forceBaseline){
     if(fullManagerBaselineComplete){
       var fullManagerSnapshotSaved=false;
       try{if(window.DastyarOffline&&typeof window.DastyarOffline.saveSnapshot==='function'){await window.DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));fullManagerSnapshotSaved=true;}}catch(e){console.warn('ذخیره نسخه کامل محلی اطلاعات انجام نشد؛ نشانگر کامل بودن ثبت نشد.',e);}
-      if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;}
+      if(fullManagerSnapshotSaved){
+      var integritySaved=false;
+      try{integritySaved=typeof window.__dastyarWriteSnapshotIntegrityManifest==='function'&&window.__dastyarWriteSnapshotIntegrityManifest(cache)===true;}catch(integrityError){console.warn('ثبت شناسنامه سلامت snapshot ناموفق بود.',integrityError);}
+      if(integritySaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;window.__dastyarLocalSnapshotIntegrityNeedsRecovery=false;}
+      else{try{localStorage.removeItem('dastyar_full_school_snapshot_valid_v2');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=false;window.__dastyarLocalSnapshotIntegrityNeedsRecovery=true;}
+    }
     }
     window.__dastyarTeacherBaselineUnavailable=false;
     if(!reloadSessionCurrent())return;
@@ -19874,6 +19905,32 @@ var TABLES={
  sa_student_guidance:{key:'student_guidance',pk:'id'}
 };
 function readJson(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
+var SNAPSHOT_INTEGRITY_KEY='dastyar_snapshot_integrity_v1';
+var MANAGER_CORE_KEYS=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
+var OPERATIONAL_KEYS=['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
+function evaluateSnapshotIntegrity(snapshot,manifest){
+ var arraysComplete=MANAGER_CORE_KEYS.every(function(k){return Array.isArray(snapshot&&snapshot[k]);});
+ var validManifest=!!(manifest&&manifest.version===1&&manifest.complete===true&&manifest.counts&&typeof manifest.counts==='object');
+ var positive=validManifest?OPERATIONAL_KEYS.filter(function(k){return (Number(manifest.counts[k])||0)>0;}):[];
+ var collapsed=positive.filter(function(k){return !Array.isArray(snapshot&&snapshot[k])||snapshot[k].length===0;});
+ var manifestCollapse=positive.length>=3&&collapsed.length>=3&&collapsed.length/positive.length>=0.75;
+ var allOperationalEmpty=OPERATIONAL_KEYS.every(function(k){return Array.isArray(snapshot&&snapshot[k])&&snapshot[k].length===0;});
+ var legacyCollapse=!validManifest&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1'&&
+  allOperationalEmpty&&Array.isArray(snapshot&&snapshot.students)&&snapshot.students.length>0&&
+  Array.isArray(snapshot&&snapshot.classes)&&snapshot.classes.length>0;
+ return {arraysComplete:arraysComplete,suspicious:!arraysComplete||manifestCollapse||legacyCollapse,
+  reason:!arraysComplete?'missing-core-array':(manifestCollapse?'multi-table-collapse':(legacyCollapse?'legacy-all-operational-tables-empty':'')),
+  baselinePositiveTables:positive.length,collapsedTables:collapsed.length};
+}
+window.__dastyarEvaluateSnapshotIntegrity=evaluateSnapshotIntegrity;
+window.__dastyarWriteSnapshotIntegrityManifest=function(snapshot){
+ try{
+  var counts={};
+  MANAGER_CORE_KEYS.forEach(function(k){counts[k]=Array.isArray(snapshot&&snapshot[k])?snapshot[k].length:0;});
+  localStorage.setItem(SNAPSHOT_INTEGRITY_KEY,JSON.stringify({version:1,complete:true,savedAt:Date.now(),counts:counts}));
+  return true;
+ }catch(e){console.warn('ثبت شناسنامه سلامت snapshot ناموفق بود؛ نشانگر baseline کامل فعال نمی‌شود.',e);return false;}
+};
 async function loadLocalSnapshot(){
  if(snapshotLoaded)return snapshotValid;
  var local=readJson('dastyar_school_snapshot_v1'),idbRecord=null,idbSnap=null;
@@ -19887,28 +19944,37 @@ async function loadLocalSnapshot(){
   }
  }catch(e){console.warn('خواندن snapshot از IndexedDB ناموفق بود؛ نسخه localStorage بررسی می‌شود.',e);}
  function validSnapshot(x){return !!(x&&typeof x==='object'&&Array.isArray(x.users)&&Array.isArray(x.classes)&&Array.isArray(x.students)&&Array.isArray(x.attendance));}
+ function hasOperationalRows(x){return OPERATIONAL_KEYS.some(function(k){return Array.isArray(x&&x[k])&&x[k].length>0;});}
  var idbValid=validSnapshot(idbSnap),localValid=validSnapshot(local);
  if(!idbValid&&!localValid)return false;
  var localAt=Number(local&&local.savedAt)||0;
  var idbAt=Number(idbRecord&&idbRecord.updatedAt)||Number(idbSnap&&idbSnap.savedAt)||0;
  var snap=idbValid&&(!localValid||idbAt>=localAt)?idbSnap:local;
  var fallback=snap===idbSnap?local:idbSnap;
- var managerCoreSnapshotKeys=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
- window.__dastyarLocalSnapshotCompleteCore=managerCoreSnapshotKeys.every(function(k){return Array.isArray(snap&&snap[k]);});
- window.__dastyarLocalSnapshotHasDocuments=Array.isArray(snap.documents);
+ // Never prefer a newer but wholly empty operational snapshot over an older local copy
+ // that still contains school history. The integrity check below then decides whether
+ // a server recovery baseline is required.
+ if(!hasOperationalRows(snap)&&hasOperationalRows(fallback)){var swap=snap;snap=fallback;fallback=swap;}
+ var integritySnapshot=Object.assign({},snap||{});
+ MANAGER_CORE_KEYS.forEach(function(k){if(!Array.isArray(integritySnapshot[k])&&Array.isArray(fallback&&fallback[k]))integritySnapshot[k]=fallback[k];});
+ var integrity=evaluateSnapshotIntegrity(integritySnapshot,readJson(SNAPSHOT_INTEGRITY_KEY));
+ window.__dastyarLocalSnapshotCompleteCore=!!(integrity.arraysComplete&&!integrity.suspicious);
+ window.__dastyarLocalSnapshotIntegrityNeedsRecovery=!!integrity.suspicious;
+ window.__dastyarLocalSnapshotIntegrityDiagnostics=integrity;
+ window.__dastyarLocalSnapshotHasDocuments=Array.isArray(integritySnapshot.documents);
  ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','parent_contacts','student_guidance'].forEach(function(k){
-  if(Array.isArray(snap[k]))cache[k]=snap[k].slice();
+  if(Array.isArray(integritySnapshot[k]))cache[k]=integritySnapshot[k].slice();
   else if(Array.isArray(fallback&&fallback[k]))cache[k]=fallback[k].slice();
   else if(!Array.isArray(cache[k]))cache[k]=[];
  });
- if(snap.customStudentSpecs&&typeof snap.customStudentSpecs==='object')cache.customStudentSpecs=snap.customStudentSpecs;
+ if(integritySnapshot.customStudentSpecs&&typeof integritySnapshot.customStudentSpecs==='object')cache.customStudentSpecs=integritySnapshot.customStudentSpecs;
  else if(fallback&&fallback.customStudentSpecs&&typeof fallback.customStudentSpecs==='object')cache.customStudentSpecs=fallback.customStudentSpecs;
  try{if(typeof mergeLocalSchoolCacheIntoMemory==='function')mergeLocalSchoolCacheIntoMemory()}catch(e){}
  try{if(typeof applyQaTombstones==='function')cache.activities=applyQaTombstones(cache.activities||[])}catch(e){}
  snapshotLoaded=true;snapshotValid=true;
  try{if(typeof refreshDash==='function'&&window.user)refreshDash()}catch(e){}
  return true;
-}
+ }
 function cursorScopeValue(){
  var u=window.user||user||{};
  var classes=Array.isArray(u.class_ids)?u.class_ids.map(String).sort().join(','):'';
@@ -20201,6 +20267,7 @@ window.__dastyarDeltaSyncNow=syncDelta;
 var originalPersist=window.persistLocalSchoolCache;
 if(typeof originalPersist==='function')window.persistLocalSchoolCache=function(){
  var result=originalPersist.apply(this,arguments);
+ if(result===false)return result;
  try{
   var snap=readJson('dastyar_school_snapshot_v1')||{};
   snap.student_guidance=Array.isArray(cache.student_guidance)?cache.student_guidance:[];
