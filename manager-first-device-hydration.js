@@ -163,7 +163,12 @@
     if(typeof __dastyarStudentsFetchAt!=='undefined')__dastyarStudentsFetchAt=Date.now();
     if(bootstrap){
       var finalSnapshot=snapshotPayload(cache);
-      try{await global.DastyarOffline.saveSnapshot(finalSnapshot);global.__dastyarLocalSnapshotCompleteCore=true;}
+      try{
+        await global.DastyarOffline.saveSnapshot(finalSnapshot);
+        var integritySaved=typeof global.__dastyarWriteSnapshotIntegrityManifest==='function'&&global.__dastyarWriteSnapshotIntegrityManifest(finalSnapshot)===true;
+        if(!integritySaved){try{localStorage.removeItem('dastyar_full_school_snapshot_valid_v2');}catch(markerError){}throw new Error('ثبت شناسنامه سلامت نسخه محلی انجام نشد؛ نشانگر کامل بودن فعال نشد.');}
+        global.__dastyarLocalSnapshotCompleteCore=true;
+      }
       catch(finalSaveError){
         showStatus('دریافت اطلاعات از سرور کامل شد، اما ثبت نسخه کامل روی گوشی انجام نشد. دریافت‌های قبلی محفوظ‌اند؛ دوباره وارد شوید تا مرحله ذخیره تکرار شود. جزئیات: '+String(finalSaveError&&finalSaveError.message||finalSaveError),true);
         throw finalSaveError;
