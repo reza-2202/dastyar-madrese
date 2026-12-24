@@ -17,7 +17,7 @@ assert(navStart >= 0 && navEnd > navStart, 'Navigation idle scheduler was not fo
 const scheduler = html.slice(navStart, navEnd);
 assert(scheduler.includes('token!==window.__dastyarNavPaintToken'), 'Stale navigation work must be discarded.');
 assert(scheduler.includes("active.id!=='page-'+pageId"), 'Navigation work must only run for the currently visible page.');
-assert(scheduler.includes('requestIdleCallback(run,{timeout:350})'), 'Page rendering should be deferred until idle with a bounded timeout.');
+assert(scheduler.includes('requestIdleCallback(run,{timeout:120})'), 'Page rendering should be deferred until idle with a bounded timeout.');
 
 const goStart = html.indexOf('function go(p){', navEnd);
 const goEnd = html.indexOf('\nvar __dastyarLiveSyncTimer', goStart);

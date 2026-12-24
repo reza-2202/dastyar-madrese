@@ -36,7 +36,7 @@ assert(sql.includes('scope_class_ids'), 'scope must be persisted in the journal'
 assert(sql.includes('PERFORM pg_advisory_xact_lock(731927, 20261205)'), 'commit-ordered journal lock must remain intact');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v131-20261224-cache-first-app-startup'), 'service worker cache version was not bumped');
+assert(sw.includes('dastyar-shell-v132-20261224-login-navigation-performance'), 'service worker cache version was not bumped');
 
 const refreshStart = html.indexOf('async function refreshDeltaUi(result,isCurrent){');
 const refreshEnd = html.indexOf('\nasync function fetchAuthorizedDeltaPage(after){', refreshStart);

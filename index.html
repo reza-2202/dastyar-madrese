@@ -3093,6 +3093,8 @@ function restoreTeacherScopedSnapshot(target){
   return valid;
 }
 function clearSessionViewCache(){
+  // A role-scoped view must never be mistaken for the complete manager snapshot.
+  window.__dastyarLocalSnapshotCompleteCore=false;
   invalidateAttendanceBaselineCache('session-view-cleared');
   ['classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance','documents','parent_contacts'].forEach(function(k){cache[k]=[];});
   // Role changes must not reuse dashboard aggregates or DOM values painted for the previous user.
@@ -3996,6 +3998,21 @@ function saveRememberedLogin(role, username, password){
 function normalizeLoginName(value){
   return String(value||'').trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').toLowerCase();
 }
+
+// Reuse the already loaded full-school snapshot on a fresh manager login.
+// After a teacher session, clearSessionViewCache invalidates this flag so the
+// manager still performs the required isolated restore from durable storage.
+function hasCompleteManagerSnapshotInMemory(){
+  try{
+    if(window.__dastyarLocalSnapshotCompleteCore!==true)return false;
+    var manifest=JSON.parse(localStorage.getItem('dastyar_snapshot_integrity_v1')||'null');
+    if(!manifest||manifest.version!==1||manifest.complete!==true||!manifest.counts)return false;
+    var keys=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
+    return keys.every(function(key){
+      return Array.isArray(cache[key])&&cache[key].length===(Number(manifest.counts[key])||0);
+    });
+  }catch(e){return false;}
+}
 async function doLogin(){
   // Snapshot the complete directory before teacher isolation narrows cache.users.
   if(!user) rememberFullLoginUsers(cache.users||[]);
@@ -4116,10 +4133,15 @@ async function doLogin(){
     }
     else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1')clearSessionViewCache();
     else if(user.role==='admin'&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1'){
-      // Never paint a teacher-scoped in-memory cache as the manager dashboard.
-      // Clear only the transient view cache; the durable school snapshot and offline queues remain untouched.
-      clearSessionViewCache();
-      await restoreOfflineSnapshot();
+      // The login wrapper has already loaded and integrity-checked the durable
+      // full-school snapshot. Reuse it on a fresh manager login instead of
+      // reading IndexedDB/localStorage a second time.
+      // If a teacher session narrowed the in-memory view, its integrity flag is
+      // false and the normal isolated durable restore remains mandatory.
+      if(!hasCompleteManagerSnapshotInMemory()){
+        clearSessionViewCache();
+        await restoreOfflineSnapshot();
+      }
     }
   }catch(sessionCacheError){console.warn('جداسازی کش نشست کامل نشد؛ از نمایش کش قبلی جلوگیری می‌شود.',sessionCacheError);if(user.role==='teacher')clearSessionViewCache();}
 
@@ -4421,7 +4443,9 @@ function scheduleDastyarNavigationWork(token,pageId,task){
     if(!active||active.id!=='page-'+pageId)return;
     try{task();}catch(e){console.warn('آماده‌سازی بخش '+pageId+' ناموفق بود.',e);}
   };
-  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:350});
+  // The page itself is already painted by go()'s two animation frames.
+  // Avoid leaving a newly opened section blank for up to 350ms waiting for idle time.
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:120});
   else setTimeout(run,0);
 }
 
@@ -4536,8 +4560,10 @@ function fillSelects(){
   ['at-class','ac-class','ac-export-class','ev-class','rp-class','sf-class','ch-class','di-class','fin-class'].forEach(id=>{
     const el=document.getElementById(id);
     if(!el) return;
-    if(id==='sf-class') el.innerHTML='<option value="">همه</option>'+opts;
-    else el.innerHTML=opts||'<option value="">—</option>';
+    const nextHtml=id==='sf-class'?'<option value="">همه</option>'+opts:(opts||'<option value="">—</option>');
+    // Most icon navigations reuse the same class list. Avoid rebuilding identical
+    // option DOM and preserve the user's selected class/date filter.
+    if(el.innerHTML!==nextHtml)el.innerHTML=nextHtml;
   });
   const d=document.getElementById('at-date');
   if(d&&!d.value) d.value=today();
