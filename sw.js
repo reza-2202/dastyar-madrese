@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v130-20261224-snapshot-integrity-recovery';
+const CACHE = 'dastyar-shell-v131-20261224-cache-first-app-startup';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
@@ -128,22 +128,44 @@ self.addEventListener('fetch', function (event) {
       var isParentPortal = requestUrl.pathname === BASE + 'parents.html';
       var pageKey = isAppShell ? BASE + 'index.html' : event.request;
 
-      // The app shell and parent portal are network-first while online so deployed fixes
-      // reach devices that were previously pinned to an older cached shell. Both retain
-      // their last successful cached copy as an offline fallback.
-      if (isAppShell || isParentPortal) {
+      // The app shell is cache-first: a warm device can show the login page
+      // without waiting for GitHub Pages or any other network response.
+      // Refresh the cached shell in the background for the next launch.
+      if (isAppShell) {
+        var cachedAppShell = await cache.match(pageKey) || await cache.match(BASE);
+        if (cachedAppShell) {
+          event.waitUntil(
+            fetch(event.request, { cache: 'no-store' })
+              .then(function (freshPage) {
+                if (freshPage && freshPage.ok) return cacheSuccessfulResponse(cache, pageKey, freshPage);
+              })
+              .catch(function (error) {
+                console.warn('[PWA] app shell background refresh deferred; cached startup remains available', error);
+              })
+          );
+          return cachedAppShell;
+        }
+        // First launch on a device with no cached shell still needs one successful fetch.
+        var firstAppShell = await fetch(event.request, { cache: 'no-store' });
+        if (firstAppShell && firstAppShell.ok) {
+          await cacheSuccessfulResponse(cache, pageKey, firstAppShell);
+        }
+        return firstAppShell;
+      }
+
+      // Keep the parent portal network-first; its import and login workflow is independent.
+      if (isParentPortal) {
         try {
-          // Fetch the app shell from the network when online so every device receives the latest fix.
-          var freshPage = await fetch(event.request, { cache: 'no-store' });
-          if (freshPage && freshPage.ok) {
-            await cacheSuccessfulResponse(cache, pageKey, freshPage);
-            return freshPage;
+          var freshParentPage = await fetch(event.request, { cache: 'no-store' });
+          if (freshParentPage && freshParentPage.ok) {
+            await cacheSuccessfulResponse(cache, pageKey, freshParentPage);
+            return freshParentPage;
           }
-          var fallbackPage = await cache.match(pageKey) || (isAppShell ? await cache.match(BASE) : undefined);
-          return fallbackPage || freshPage;
+          var fallbackParentPage = await cache.match(pageKey);
+          return fallbackParentPage || freshParentPage;
         } catch (error) {
-          var offlinePage = await cache.match(pageKey) || (isAppShell ? await cache.match(BASE) : undefined);
-          if (offlinePage) return offlinePage;
+          var offlineParentPage = await cache.match(pageKey);
+          if (offlineParentPage) return offlineParentPage;
           throw error;
         }
       }
