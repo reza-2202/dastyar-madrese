@@ -15,10 +15,10 @@ assert(html.includes('results.length===11&&results.every(function(r){return !!(r
   'manager snapshot validity must require every core table to be fetched successfully');
 assert(html.includes('window.__dastyarDeltaBaselineTablesSuccess===true'),
   'manager snapshot validity must require all baseline table checks');
-assert(html.includes("if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;}"),
-  'complete marker and in-memory completeness state must follow durable snapshot save');
-assert(html.includes("if(fullManagerSnapshotSaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}catch(e){}window.__dastyarLocalSnapshotCompleteCore=true;}"),
-  'manager completeness state must be updated only after the authoritative full snapshot is durably saved');
+assert(html.includes('window.__dastyarWriteSnapshotIntegrityManifest(cache)===true'),
+  'a full manager baseline must persist content counts after the durable snapshot write');
+assert(html.includes("if(integritySaved){try{localStorage.setItem('dastyar_full_school_snapshot_valid_v2','1');}"),
+  'the durable-complete marker must be written only after the integrity manifest is saved');
 
 assert(helper.includes("var STAGE_KEY='dastyar_manager_initial_hydration_v2';"),
   'new baseline must use a fresh staging generation');
@@ -33,8 +33,16 @@ assert(helper.indexOf('await global.DastyarOffline.saveSnapshot(finalSnapshot)')
   'complete marker must follow final durable snapshot write');
 
 const coreKeys = ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
-assert(html.includes('window.__dastyarLocalSnapshotCompleteCore=managerCoreSnapshotKeys.every(function(k){return Array.isArray(snap&&snap[k]);});'),
-  'a manager snapshot missing any core table must not be trusted for delta-only startup');
+assert(html.includes('window.__dastyarLocalSnapshotCompleteCore=!!(integrity.arraysComplete&&!integrity.suspicious);'),
+  'manager local completeness must require both all core arrays and a non-suspicious content-integrity check');
+assert(html.includes("allOperationalEmpty&&Array.isArray(snapshot&&snapshot.students)&&snapshot.students.length>0"),
+  'legacy snapshots with populated rosters but all operational tables empty must trigger recovery');
+assert(html.includes('manifestCollapse=positive.length>=3&&collapsed.length>=3&&collapsed.length/positive.length>=0.75'),
+  'new snapshots must detect a multi-table collapse against the last authoritative baseline counts');
+assert(html.includes('if(!hasOperationalRows(snap)&&hasOperationalRows(fallback))'),
+  'a newer empty snapshot must not override an older local copy containing operational history');
+assert(html.includes('dastyarSnapshotCollapseGuard()') && html.includes('Snapshot write blocked: multiple previously populated school tables became empty'),
+  'non-authoritative cache writes must not overwrite a healthy snapshot after a multi-table collapse');
 assert(html.includes("var managerSnapshotComplete=!!(window.__dastyarLocalSnapshotCompleteCore===true&&localStorage.getItem('dastyar_full_school_snapshot_valid_v2')==='1');"),
   'manager local startup must require both all core snapshot arrays and the durable-complete marker');
 assert(html.includes('localStorage.getItem(managerBaselineKey)!==managerBaselineVersion||!managerSnapshotComplete'),
@@ -45,17 +53,17 @@ assert(html.includes('window.__dastyarManagerBaselineRetryPending=true;') && htm
   'a transient baseline failure must retry after a short cooldown without requiring site-data deletion');
 assert(html.includes('baselineQuotaFailure') && html.includes('if(!navigator.onLine){window.__dastyarManagerBaselineAttempted=false;}'),
   'automatic baseline retry must avoid quota/rate-limit failures and allow a later online reconnect retry');
-assert(html.includes('bootstrap=20261223-self-recovery-v126'),
+assert(html.includes('bootstrap=20261224-snapshot-integrity-v130'),
   'manager hydration helper must use a fresh cache-busting version');
-assert(helper.includes('await global.DastyarOffline.saveSnapshot(finalSnapshot);global.__dastyarLocalSnapshotCompleteCore=true;'),
-  'the in-memory complete flag must be set only after the final IndexedDB snapshot write resolves');
+assert(helper.includes('await global.DastyarOffline.saveSnapshot(finalSnapshot);') && helper.includes("global.__dastyarWriteSnapshotIntegrityManifest(finalSnapshot)===true") && helper.includes('global.__dastyarLocalSnapshotCompleteCore=true;'),
+  'the in-memory complete flag and baseline marker must follow both durable snapshot and integrity-manifest writes');
 assert(coreKeys.length === 11, 'test must cover all 11 manager core tables');
 for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_scores','sa_competencies','sa_activities','sa_evaluations','sa_discipline','sa_finance','sa_student_guidance']) {
   assert(helper.includes("['"+table+"'"), 'first-device baseline must include '+table);
 }
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v129-20261223-manager-cross-role-attendance-refresh'),
+assert(sw.includes('dastyar-shell-v130-20261224-snapshot-integrity-recovery'),
   'service worker must publish the new shell version');
 
 assert(html.includes('__dastyarRecordNetworkRead') && html.includes('__dastyarNetworkReadTrace'), 'read-only request tracing must capture actual REST table requests in memory');
