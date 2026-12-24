@@ -73,7 +73,7 @@ async function dispatch(request, targetListeners = listeners) {
     method: "GET",
     mode: "navigate"
   });
-  assert.equal(await navigation.text(), "network:" + shellUrl, "app shell navigation must return the already cached canonical HTML immediately");
+  assert.equal(await navigation.text(), "network:" + BASE + "index.html", "app shell navigation must return the already cached canonical HTML immediately");
   assert.equal(fetchCalls, beforeNavigation + 1, "app shell navigation must start a background refresh without waiting for it");
   assert.ok(entries.has(shellUrl), "background refresh must continue to update the canonical cached shell");
 
