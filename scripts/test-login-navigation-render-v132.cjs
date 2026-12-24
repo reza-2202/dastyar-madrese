@@ -36,12 +36,12 @@ const login = bodyOf('async function doLogin()');
 assert.match(login, /if\(!hasCompleteManagerSnapshotInMemory\(\)\)\s*\{\s*clearSessionViewCache\(\);\s*await restoreOfflineSnapshot\(\);/, 'manager still performs isolated durable restore if snapshot is not complete in memory');
 
 const scheduler = bodyOf('function scheduleDastyarNavigationWork(token,pageId,task)');
-assert.match(scheduler, /requestIdleCallback\(run,\{timeout:120\}\)/, 'section rendering must not wait up to 350ms for idle time');
+assert.match(scheduler, /setTimeout\(run,0\)/, 'section rendering must be scheduled immediately after the page paint');
 
 const selects = bodyOf('function fillSelects()');
 assert.match(selects, /if\(el\.innerHTML!==nextHtml\)el\.innerHTML=nextHtml/, 'identical class options must not be rebuilt on every icon navigation');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.match(sw, /dastyar-shell-v132-20261224-login-navigation-performance/, 'this stage must preserve the already deployed cache-first startup worker');
+assert.match(sw, /dastyar-shell-v133-20261224-login-critical-path/, 'this stage must preserve the already deployed cache-first startup worker');
 
 console.log('PASS: manager snapshot reuse is integrity-gated; role changes force durable restore; navigation avoids needless idle delay and identical select DOM rebuilds.');

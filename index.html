@@ -31,13 +31,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet"/>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/samim-font@v4.0.5/dist/font-face.css" rel="stylesheet"/>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/sahel-font@v3.4.0/dist/font-face.css" rel="stylesheet"/>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.0/dist/font-face.css" rel="stylesheet"/>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/tanha-font@v0.9/dist/font-face.css" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;600;700&amp;family=Amiri:wght@400;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" media="print" onload="this.media='all'"/>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/samim-font@v4.0.5/dist/font-face.css" rel="stylesheet" media="print" onload="this.media='all'"/>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/sahel-font@v3.4.0/dist/font-face.css" rel="stylesheet" media="print" onload="this.media='all'"/>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.0/dist/font-face.css" rel="stylesheet" media="print" onload="this.media='all'"/>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/tanha-font@v0.9/dist/font-face.css" rel="stylesheet" media="print" onload="this.media='all'"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;600;700&amp;family=Amiri:wght@400;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
 
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
@@ -4013,6 +4013,38 @@ function hasCompleteManagerSnapshotInMemory(){
     });
   }catch(e){return false;}
 }
+
+function fetchDastyarLoginUser(username){
+  return (async function(){
+    var result=await withTimeout(sb.from('sa_users').select('*').eq('username',username).limit(1),12000,'users');
+    if(result&&!result.error&&Array.isArray(result.data)&&!result.data.length){
+      result=await withTimeout(sb.from('sa_users').select('*').eq('full_name',username).limit(1),12000,'users-name');
+    }
+    return result;
+  })();
+}
+function startDastyarLoginLookupPrefetch(username){
+  username=String(username||'').trim();
+  if(!username||!navigator.onLine||!sb)return false;
+  try{if(localStorage.getItem('dastyar_manual_offline')==='1')return false;}catch(e){}
+  var current=window.__dastyarLoginLookupPrefetch;
+  if(current&&current.username===username&&Date.now()-current.startedAt<20000)return true;
+  var promise=fetchDastyarLoginUser(username).catch(function(error){
+    return {data:null,error:{message:String(error&&error.message||error||'درخواست بررسی حساب ناموفق بود'),_prefetchError:true}};
+  });
+  window.__dastyarLoginLookupPrefetch={username:username,startedAt:Date.now(),promise:promise};
+  return true;
+}
+function takeDastyarLoginUserLookup(username){
+  var pending=window.__dastyarLoginLookupPrefetch;
+  if(pending&&pending.username===String(username||'').trim()&&Date.now()-pending.startedAt<20000){
+    window.__dastyarLoginLookupPrefetch=null;
+    return pending.promise;
+  }
+  window.__dastyarLoginLookupPrefetch=null;
+  return fetchDastyarLoginUser(username);
+}
+
 async function doLogin(){
   // Snapshot the complete directory before teacher isolation narrows cache.users.
   if(!user) rememberFullLoginUsers(cache.users||[]);
@@ -4054,12 +4086,8 @@ async function doLogin(){
   // درخواست احراز هویت آنلاین تنها پس از فعال‌سازی صریح اتصال و رفع محدودیت انجام می‌شود.
   if(navigator.onLine && !loginLocalOnly && sb){
     try{
-      let r=await withTimeout(sb.from('sa_users').select('*').eq('username',username).limit(1),12000,'users');
+      let r=await takeDastyarLoginUserLookup(username);
       if(loginEpoch!==__dastyarSessionEpoch)return;
-      if(r&&!r.error&&Array.isArray(r.data)&&!r.data.length){
-        r=await withTimeout(sb.from('sa_users').select('*').eq('full_name',username).limit(1),12000,'users-name');
-        if(loginEpoch!==__dastyarSessionEpoch)return;
-      }
       if(r&&!r.error&&Array.isArray(r.data)&&r.data.length){
         const incoming=r.data[0], incomingId=String(incoming.id||'');
         const prior=Array.isArray(cache.users)?cache.users:[];
@@ -4445,8 +4473,7 @@ function scheduleDastyarNavigationWork(token,pageId,task){
   };
   // The page itself is already painted by go()'s two animation frames.
   // Avoid leaving a newly opened section blank for up to 350ms waiting for idle time.
-  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:120});
-  else setTimeout(run,0);
+  setTimeout(run,0);
 }
 
 function go(p){
@@ -4468,7 +4495,6 @@ function go(p){
   // ابتدا تغییر صفحه را به مرورگر فرصت نمایش بده؛ بارگذاری‌های سنگین در فریم بعد انجام می‌شوند.
   window.__dastyarNavPaintToken=(window.__dastyarNavPaintToken||0)+1;
   var navPaintToken=window.__dastyarNavPaintToken;
-  requestAnimationFrame(function(){
   requestAnimationFrame(function(){
   if(navPaintToken!==window.__dastyarNavPaintToken)return;
   document.getElementById('ht').textContent=titles[p]||p;
@@ -4508,7 +4534,6 @@ function go(p){
   /* بارگذاری هر بخش در خود go انجام می‌شود؛ از درخواست تکراری پس از هر لمس آیکون جلوگیری کن. */
   if(window.__dastyarBackgroundReloadTimer){clearTimeout(window.__dastyarBackgroundReloadTimer);window.__dastyarBackgroundReloadTimer=null;}
   startDastyarLiveSync();
-  });
   });
 }
 
@@ -20653,6 +20678,10 @@ if(typeof originalLogin==='function')window.doLogin=async function(){
  if(deltaRetryTimer){clearTimeout(deltaRetryTimer);deltaRetryTimer=null;deltaRetryContextKey='';}
  deltaRetryAttempts=0;
  window.__dastyarManagerBaselineAttempted=false;window.__dastyarDeltaSyncReady=false;window.__dastyarDeltaBaselinePending=false;
+ var loginUsername='';
+ try{loginUsername=loginRole==='admin'?String((document.getElementById('u-admin')||{}).value||'').trim():String((document.getElementById('sel-teacher')||{}).value||'').trim();}catch(e){}
+ // Start the same server-side user check before the local snapshot read; both run in parallel.
+ try{startDastyarLoginLookupPrefetch(loginUsername);}catch(prefetchError){}
  await loadLocalSnapshot();
  return originalLogin.apply(this,arguments);
 };

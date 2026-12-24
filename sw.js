@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v132-20261224-login-navigation-performance';
+const CACHE = 'dastyar-shell-v133-20261224-login-critical-path';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
