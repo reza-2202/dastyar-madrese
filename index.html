@@ -2621,6 +2621,19 @@ async function restoreOfflineSnapshot(){
     var localAt=Number(localSnap&&localSnap.savedAt)||0;
     var idbAt=Number(idbRecord&&idbRecord.updatedAt)||Number(idbSnap&&idbSnap.savedAt)||0;
     var snap=(idbSnap&&(!localSnap||idbAt>=localAt))?idbSnap:(localSnap||idbSnap);
+    var alternateSnap=snap===idbSnap?localSnap:idbSnap;
+    var integrityManifest=null;
+    try{integrityManifest=JSON.parse(localStorage.getItem('dastyar_snapshot_integrity_v1')||'null');}catch(e){}
+    if(snap&&typeof window.__dastyarEvaluateSnapshotIntegrity==='function'){
+      var chosenIntegrity=window.__dastyarEvaluateSnapshotIntegrity(snap,integrityManifest);
+      var alternateIntegrity=alternateSnap&&typeof window.__dastyarEvaluateSnapshotIntegrity==='function'
+        ?window.__dastyarEvaluateSnapshotIntegrity(alternateSnap,integrityManifest):null;
+      if(chosenIntegrity.suspicious&&alternateIntegrity&&!alternateIntegrity.suspicious){var swap=snap;snap=alternateSnap;alternateSnap=swap;}
+      var finalIntegrity=window.__dastyarEvaluateSnapshotIntegrity(snap,integrityManifest);
+      window.__dastyarLocalSnapshotCompleteCore=!!(finalIntegrity.arraysComplete&&!finalIntegrity.suspicious);
+      window.__dastyarLocalSnapshotIntegrityNeedsRecovery=!!finalIntegrity.suspicious;
+      window.__dastyarLocalSnapshotIntegrityDiagnostics=finalIntegrity;
+    }
     if(snap&&typeof snap==='object'){
       ['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','documents','parent_contacts'].forEach(function(key){if(!Array.isArray(snap[key]))snap[key]=[];});
       if(!snap.savedAt)snap.savedAt=Math.max(localAt,idbAt,Date.now());
