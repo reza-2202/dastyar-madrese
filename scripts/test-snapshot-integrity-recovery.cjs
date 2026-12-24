@@ -70,7 +70,7 @@ assert.equal(guardCtx.guard(),true,'non-authoritative cache persistence must be 
 guardCtx.window.__dastyarLoadTracePhase='full-baseline';
 assert.equal(guardCtx.guard(),false,'an authoritative successful full baseline may legitimately replace empty tables');
 
-assert(html.includes('if(!hasOperationalRows(snap)&&hasOperationalRows(fallback))'),
+assert(html.includes('if(primaryIntegrity.suspicious&&fallbackIntegrity&&!fallbackIntegrity.suspicious)'),
   'older populated local snapshot must be preferred over a newer wholly empty one');
 assert(html.includes('if(result===false)return result;'),
   'snapshot wrapper must not bypass a blocked base persistence operation');
