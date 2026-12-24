@@ -37,6 +37,7 @@ assert.match(fetchLookup, /12000,'users'/, 'the existing bounded server lookup t
 const prefetch = bodyOf('function startDastyarLoginLookupPrefetch(username)');
 assert.match(prefetch, /navigator\.onLine/);
 assert.match(prefetch, /dastyar_manual_offline/);
+assert.match(prefetch, /DastyarOffline\.isLocalOnly\(\)/, 'prefetch must not use a local-only Supabase client');
 assert.match(prefetch, /fetchDastyarLoginUser\(username\)\.catch/, 'prefetch errors must be safely captured');
 const takeLookup = bodyOf('function takeDastyarLoginUserLookup(username)');
 assert.match(takeLookup, /pending\.username===String\(username\|\|''\)\.trim\(\)/);
@@ -57,5 +58,5 @@ const go = bodyOf('function go(p)');
 assert.equal((go.match(/requestAnimationFrame\(/g) || []).length, 1, 'navigation should use one frame before post-paint work');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.match(sw, /dastyar-shell-v133-20261224-login-critical-path/);
+assert.match(sw, /dastyar-shell-v134-20261224-login-prefetch-guard/);
 console.log('PASS: non-blocking font CSS, overlapped server/local login preparation, and post-paint navigation scheduling.');
