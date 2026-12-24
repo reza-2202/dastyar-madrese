@@ -4027,6 +4027,9 @@ function startDastyarLoginLookupPrefetch(username){
   username=String(username||'').trim();
   if(!username||!navigator.onLine||!sb)return false;
   try{if(localStorage.getItem('dastyar_manual_offline')==='1')return false;}catch(e){}
+  // Do not prefetch through the offline-aware client while it is still in local-only mode.
+  // The regular login path will switch modes first and perform its normal server check.
+  try{if(window.DastyarOffline&&typeof window.DastyarOffline.isLocalOnly==='function'&&window.DastyarOffline.isLocalOnly())return false;}catch(e){}
   var current=window.__dastyarLoginLookupPrefetch;
   if(current&&current.username===username&&Date.now()-current.startedAt<20000)return true;
   var promise=fetchDastyarLoginUser(username).catch(function(error){
@@ -4471,8 +4474,8 @@ function scheduleDastyarNavigationWork(token,pageId,task){
     if(!active||active.id!=='page-'+pageId)return;
     try{task();}catch(e){console.warn('آماده‌سازی بخش '+pageId+' ناموفق بود.',e);}
   };
-  // The page itself is already painted by go()'s two animation frames.
-  // Avoid leaving a newly opened section blank for up to 350ms waiting for idle time.
+  // go() switches the visible page synchronously; this task runs after its next frame.
+  // Avoid an idle-callback wait on phones before starting the selected section's work.
   setTimeout(run,0);
 }
 
@@ -20679,7 +20682,10 @@ if(typeof originalLogin==='function')window.doLogin=async function(){
  deltaRetryAttempts=0;
  window.__dastyarManagerBaselineAttempted=false;window.__dastyarDeltaSyncReady=false;window.__dastyarDeltaBaselinePending=false;
  var loginUsername='';
- try{loginUsername=loginRole==='admin'?String((document.getElementById('u-admin')||{}).value||'').trim():String((document.getElementById('sel-teacher')||{}).value||'').trim();}catch(e){}
+ try{
+  loginUsername=loginRole==='admin'?String((document.getElementById('u-admin')||{}).value||'').trim():String((document.getElementById('sel-teacher')||{}).value||'').trim();
+  if(loginRole!=='admin'&&!loginUsername){var rememberedTeacher=JSON.parse(localStorage.getItem('dastyar_remember_teacher')||'null');loginUsername=String(rememberedTeacher&&rememberedTeacher.username||'').trim();}
+ }catch(e){}
  // Start the same server-side user check before the local snapshot read; both run in parallel.
  try{startDastyarLoginLookupPrefetch(loginUsername);}catch(prefetchError){}
  await loadLocalSnapshot();
