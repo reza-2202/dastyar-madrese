@@ -6,7 +6,8 @@ const vm = require("node:vm");
 const listeners = {};
 const entries = new Map();
 const deletedCaches = [];
-const cacheNames = ["dastyar-shell-old", "other-app-cache"];
+const cacheNames = ["dastyar-shell-old", "other-app-cache", "dastyar-student-photos-v1"];
+const openedCaches = [];
 const origin = "https://reza-2202.github.io";
 const normalize = key => new URL(typeof key === "string" ? key : key.url, origin).href;
 let fetchCalls = 0;
@@ -25,10 +26,14 @@ const context = {
   URL, Response, Request, Promise, Date, Math, console,
   fetch: async request => {
     fetchCalls++;
-    return new Response("network:" + String(request.url || request), { status: 200 });
+    const url = String(request.url || request);
+    if (url.includes('/storage/v1/object/sign/student-photos/')) {
+      return new Response('student-photo-binary', { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+    }
+    return new Response("network:" + url, { status: 200 });
   },
   caches: {
-    async open() { return cache; },
+    async open(name) { openedCaches.push(name); return cache; },
     async keys() { return cacheNames.slice(); },
     async delete(name) { deletedCaches.push(name); return true; }
   },
@@ -100,10 +105,26 @@ async function dispatch(request, targetListeners = listeners) {
   assert.equal(await asset.text(), "network:/dastyar-madrese/icon-192.png");
   assert.equal(fetchCalls, beforeAsset, "cached same-origin assets must be served locally");
 
+  const photoUrl1 = "https://ulaxykeiusmihfvuxnxy.supabase.co/storage/v1/object/sign/student-photos/students/s1/photo.jpg?token=first";
+  const beforeFirstPhoto = fetchCalls;
+  const firstPhoto = await dispatch({ url: photoUrl1, method: "GET", mode: "no-cors" });
+  assert.equal(await firstPhoto.text(), "student-photo-binary", "first student photo request should be downloaded from Storage");
+  assert.equal(fetchCalls, beforeFirstPhoto + 1, "first photo path should cause exactly one binary network read");
+  const photoUrlRenewed = "https://ulaxykeiusmihfvuxnxy.supabase.co/storage/v1/object/sign/student-photos/students/s1/photo.jpg?token=renewed";
+  const renewedPhoto = await dispatch({ url: photoUrlRenewed, method: "GET", mode: "no-cors" });
+  assert.equal(await renewedPhoto.text(), "student-photo-binary", "a renewed signed URL for the same photo path should reuse the local binary");
+  assert.equal(fetchCalls, beforeFirstPhoto + 1, "renewing a 24-hour signed URL must not download the same photo binary again");
+  assert.ok(openedCaches.includes("dastyar-student-photos-v1"), "student photo binaries must use their own persistent cache");
+  const differentPhotoUrl = "https://ulaxykeiusmihfvuxnxy.supabase.co/storage/v1/object/sign/student-photos/students/s1/photo-v2.jpg?token=first";
+  const differentPhoto = await dispatch({ url: differentPhotoUrl, method: "GET", mode: "no-cors" });
+  assert.equal(await differentPhoto.text(), "student-photo-binary", "a changed photo path should be downloaded once");
+  assert.equal(fetchCalls, beforeFirstPhoto + 2, "a genuinely new photo path must trigger one new binary read");
+
+  const beforeMissing = fetchCalls;
   const missingUrl = origin + "/dastyar-madrese/new-asset.js";
   const missing = await dispatch({ url: missingUrl, method: "GET", mode: "cors" });
   assert.equal(await missing.text(), "network:" + missingUrl);
-  assert.equal(fetchCalls, beforeAsset + 1, "cache miss should fetch exactly once");
+  assert.equal(fetchCalls, beforeMissing + 1, "cache miss should fetch exactly once");
   assert.ok(entries.has(missingUrl), "successful network response should be cached");
 
   const offlineEntries = new Map();
@@ -143,6 +164,14 @@ async function dispatch(request, targetListeners = listeners) {
     mode: "cors"
   }, failedOfflineListeners);
   assert.equal(await offlineHelper.text(), "cached-hydration-helper", "last cached manager hydration helper must remain available offline");
+  const offlinePhotoKey = origin + "/dastyar-madrese/__student_photo_cache__/?path=" + encodeURIComponent("students/s1/photo.jpg");
+  offlineEntries.set(offlinePhotoKey, new Response("cached-photo-binary", { status: 200, headers: { "Content-Type": "image/jpeg" } }));
+  const offlinePhoto = await dispatch({
+    url: "https://ulaxykeiusmihfvuxnxy.supabase.co/storage/v1/object/sign/student-photos/students/s1/photo.jpg?token=expired",
+    method: "GET",
+    mode: "no-cors"
+  }, failedOfflineListeners);
+  assert.equal(await offlinePhoto.text(), "cached-photo-binary", "student photo cache must serve the image offline even when its signed URL is expired");
   const offlineResponse = await dispatch({
     url: rootUrl,
     method: "GET",
@@ -153,7 +182,7 @@ async function dispatch(request, targetListeners = listeners) {
   let activationPromise;
   listeners.activate({ waitUntil(promise) { activationPromise = Promise.resolve(promise); } });
   await activationPromise;
-  assert.deepEqual(deletedCaches, ["dastyar-shell-old"], "activation must preserve caches owned by other apps");
+  assert.deepEqual(deletedCaches, ["dastyar-shell-old"], "activation must remove only obsolete shell caches and preserve other apps and the persistent student photo cache");
 
   assert.ok(source.includes("fetch(url, { cache: 'reload' })"), "new worker must bypass the browser HTTP cache while precaching the shell");
   assert.ok(source.includes("if (!appShell) throw new Error"), "new worker must not activate without a cached canonical app shell");
