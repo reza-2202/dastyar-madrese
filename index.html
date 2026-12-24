@@ -17352,7 +17352,7 @@ function build(){
   var trendToggle=el('button','width:100%;text-align:right;border:0;background:transparent;color:#1e3a8a;padding:5px 2px;font:800 .8rem Vazirmatn,Tahoma,sans-serif;cursor:pointer','📈 نمایش داشبورد روند چهار هفته اخیر');
   trendToggle.type='button';trendToggle.setAttribute('aria-expanded','false');
   var trendBody=el('div','display:none;margin-top:8px');trendBody.id=CARD_ID+'-trend-body';
-  trendToggle.onclick=function(){var open=trendBody.style.display==='none';trendBody.style.display=open?'block':'none';trendToggle.setAttribute('aria-expanded',open?'true':'false');trendToggle.textContent=open?'📈 بستن داشبورد روند':'📈 نمایش داشبورد روند چهار هفته اخیر';};
+  trendToggle.onclick=function(){var open=trendBody.style.display==='none';trendBody.style.display=open?'block':'none';trendToggle.setAttribute('aria-expanded',open?'true':'false');trendToggle.textContent=open?'📈 بستن داشبورد روند':'📈 نمایش داشبورد روند چهار هفته اخیر';if(open&&typeof window.refreshManagerPerformanceCenter==='function')window.refreshManagerPerformanceCenter();};
   var trendSummary=el('div','font-size:.72rem;line-height:1.8;color:#475569;margin-bottom:8px','روندها پس از بارگذاری سوابق محاسبه می‌شوند.');trendSummary.id=CARD_ID+'-trend-summary';trendBody.appendChild(trendSummary);
   var trendWeeks=el('div','overflow:hidden');trendWeeks.id=CARD_ID+'-trend-weeks';trendBody.appendChild(trendWeeks);
   var trendClasses=el('div','margin-top:10px');trendClasses.id=CARD_ID+'-trend-classes';trendBody.appendChild(trendClasses);
@@ -17390,7 +17390,6 @@ window.__refreshManagerPerformanceCenterCore=async function(){
   var source=document.getElementById(CARD_ID+'-source');
   if(!summary||!alerts||!rowsBox||!source)return;
   if(!trendSummary||!trendWeeks||!trendClasses)return;
-  var latestTrendReport=buildTrendReport(classes,students,attendance,activities,evaluations);
   var visibleIds=new Set(classes.map(function(c){return String(c&&c.id);}));
   var disciplineByStudent=new Map(),evaluationByStudent=new Map();
   discipline.forEach(function(r){var k=String(r&&r.student_id||'');if(k)disciplineByStudent.set(k,(disciplineByStudent.get(k)||0)+1);});
@@ -17401,6 +17400,17 @@ window.__refreshManagerPerformanceCenterCore=async function(){
   var pendingCount=null;
   try{if(window.DastyarOffline&&typeof window.DastyarOffline.pending==='function'){var pending=await window.DastyarOffline.pending();pendingCount=list(pending).length;}}catch(e){}
   if(seq!==refreshSequence)return;
+  // The four-week trend scans thousands of records and parses Jalali dates.
+  // Keep it off the navigation/login path while its panel is collapsed.
+  var trendBody=document.getElementById(CARD_ID+'-trend-body');
+  var trendReportExpanded=!!(trendBody&&trendBody.style.display!=='none');
+  latestTrendReport={weeks:[],classes:[]};
+  if(trendReportExpanded){
+    var trendStartedAt=typeof performance!=='undefined'?performance.now():Date.now();
+    latestTrendReport=buildTrendReport(classes,students,attendance,activities,evaluations);
+    var trendDuration=Math.round((typeof performance!=='undefined'?performance.now():Date.now())-trendStartedAt);
+    if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('manager-trend-report',{page:'dashboard',syncMs:trendDuration});
+  }
   summary.replaceChildren();alerts.replaceChildren();rowsBox.replaceChildren();
   trendSummary.textContent='مقایسه ثبت‌های موجود در چهار هفته اخیر؛ هفته کاری از شنبه محاسبه می‌شود. این اعداد تعداد ثبت‌ها هستند، نه نمره یا درصد عملکرد.';
   trendWeeks.replaceChildren();trendClasses.replaceChildren();

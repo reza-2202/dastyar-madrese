@@ -63,7 +63,7 @@ for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_s
 }
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v136-20261224-manager-nav-diagnostics'),
+assert(sw.includes('dastyar-shell-v137-20261224-lazy-manager-trend-report'),
   'service worker must publish the new shell version');
 
 assert(html.includes('__dastyarRecordNetworkRead') && html.includes('__dastyarNetworkReadTrace'), 'read-only request tracing must capture actual REST table requests in memory');
@@ -78,4 +78,14 @@ assert(html.includes('window.__dastyarLocalSnapshotCompleteCore===true') &&
        html.includes('dastyar_sync_cursor_scope_v1') &&
        html.includes('dastyar_full_school_snapshot_valid_v2'),
   'diagnostic must report core snapshot, durable baseline marker, and scoped delta cursor status');
+assert(html.includes("if(open&&typeof window.refreshManagerPerformanceCenter==='function')window.refreshManagerPerformanceCenter();"),
+  'opening the four-week trend explicitly requests its report');
+assert(html.includes("var trendReportExpanded=!!(trendBody&&trendBody.style.display!=='none');"),
+  'manager trend report work must be gated by the expanded trend panel');
+assert(html.includes("if(trendReportExpanded){") && html.includes("latestTrendReport=buildTrendReport(classes,students,attendance,activities,evaluations);"),
+  'the expensive full-history Jalali trend scan must only run while the trend panel is open');
+assert(!html.includes("var latestTrendReport=buildTrendReport(classes,students,attendance,activities,evaluations);"),
+  'manager dashboard refresh must not eagerly scan all historical rows while the trend panel is collapsed');
+assert(html.includes("__dastyarRecordNavPerf('manager-trend-report'"),
+  'explicit trend rendering must report its measured duration in the local diagnostic trace');
 console.log('PASS complete manager baseline marker, resumable v2 staging, snapshot field preservation, and all 11 core tables');
