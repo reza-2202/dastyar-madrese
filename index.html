@@ -3578,7 +3578,7 @@ async function reloadAll(forceBaseline){
       await new Promise(function(resolve,reject){
         var script=document.createElement('script'),settled=false;
         var timer=setTimeout(function(){if(settled)return;settled=true;reject(new Error('بارگذاری فایل دریافت اولیه پس از ۱۵ ثانیه کامل نشد.'))},15000);
-        script.src='./manager-first-device-hydration.js?bootstrap=20261223-self-recovery-v126';
+        script.src='./manager-first-device-hydration.js?bootstrap=20261224-snapshot-integrity-v130';
         script.async=true;
         script.onload=function(){
           if(settled)return;settled=true;clearTimeout(timer);
