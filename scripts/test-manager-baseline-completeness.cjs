@@ -39,7 +39,7 @@ assert(html.includes("allOperationalEmpty&&Array.isArray(snapshot&&snapshot.stud
   'legacy snapshots with populated rosters but all operational tables empty must trigger recovery');
 assert(html.includes('manifestCollapse=positive.length>=3&&collapsed.length>=3&&collapsed.length/positive.length>=0.75'),
   'new snapshots must detect a multi-table collapse against the last authoritative baseline counts');
-assert(html.includes('if(!hasOperationalRows(snap)&&hasOperationalRows(fallback))'),
+assert(html.includes('if(primaryIntegrity.suspicious&&fallbackIntegrity&&!fallbackIntegrity.suspicious)'),
   'a newer empty snapshot must not override an older local copy containing operational history');
 assert(html.includes('dastyarSnapshotCollapseGuard()') && html.includes('Snapshot write blocked: multiple previously populated school tables became empty'),
   'non-authoritative cache writes must not overwrite a healthy snapshot after a multi-table collapse');
