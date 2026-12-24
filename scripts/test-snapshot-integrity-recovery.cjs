@@ -47,7 +47,7 @@ assert.equal(collapsed.suspicious,true);
 assert.equal(collapsed.reason,'multi-table-collapse','multi-table content loss must trigger a recovery baseline');
 
 const oneTable={...base,attendance:[{id:'a'}],activities:[{id:'qa'}],evaluations:[{id:'e'}]};
-const oneTableCounts={...counts,attendance:25,activities:25,evaluations:25};
+const oneTableCounts={...counts,attendance:25,activities:25,evaluations:25,scores:0,competencies:0,discipline:0,finance:0,student_guidance:0};
 oneTable.attendance=[];
 const limited=ctx.evaluate(oneTable,{version:1,complete:true,counts:oneTableCounts});
 assert.equal(limited.suspicious,false,'one emptied table must not invalidate an otherwise populated snapshot');
