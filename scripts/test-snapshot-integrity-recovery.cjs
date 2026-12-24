@@ -67,14 +67,15 @@ const guardCtx={
 vm.createContext(guardCtx);
 vm.runInContext(guardSource+';this.guard=dastyarSnapshotCollapseGuard;',guardCtx);
 assert.equal(guardCtx.guard(),true,'non-authoritative cache persistence must be blocked after broad table collapse');
-guardCtx.window.__dastyarDeltaBaselineTablesSuccess=true;
-guardCtx.window.__dastyarAttendanceFetchWasRemote=true;
+guardCtx.window.__dastyarLoadTracePhase='full-baseline';
 assert.equal(guardCtx.guard(),false,'an authoritative successful full baseline may legitimately replace empty tables');
 
 assert(html.includes('if(!hasOperationalRows(snap)&&hasOperationalRows(fallback))'),
   'older populated local snapshot must be preferred over a newer wholly empty one');
 assert(html.includes('if(result===false)return result;'),
   'snapshot wrapper must not bypass a blocked base persistence operation');
-assert(html.includes("if(!managerSnapshotComplete)"),
+assert(html.includes('localStorage.getItem(managerBaselineKey)!==managerBaselineVersion||!managerSnapshotComplete'),
   'incomplete snapshot content must force manager baseline recovery');
+assert(html.includes('if(typeof dastyarSnapshotCollapseGuard===\'function\'&&dastyarSnapshotCollapseGuard())'),
+  'every direct IndexedDB snapshot write must pass through the collapse guard');
 console.log('PASS snapshot integrity detection, safe fallback selection, collapse-write protection, and legitimate empty-baseline handling');
