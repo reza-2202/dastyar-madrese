@@ -120,10 +120,11 @@ async function dispatch(request, targetListeners = listeners) {
   assert.equal(await differentPhoto.text(), "student-photo-binary", "a changed photo path should be downloaded once");
   assert.equal(fetchCalls, beforeFirstPhoto + 2, "a genuinely new photo path must trigger one new binary read");
 
+  const beforeMissing = fetchCalls;
   const missingUrl = origin + "/dastyar-madrese/new-asset.js";
   const missing = await dispatch({ url: missingUrl, method: "GET", mode: "cors" });
   assert.equal(await missing.text(), "network:" + missingUrl);
-  assert.equal(fetchCalls, beforeAsset + 1, "cache miss should fetch exactly once");
+  assert.equal(fetchCalls, beforeMissing + 1, "cache miss should fetch exactly once");
   assert.ok(entries.has(missingUrl), "successful network response should be cached");
 
   const offlineEntries = new Map();
@@ -163,6 +164,14 @@ async function dispatch(request, targetListeners = listeners) {
     mode: "cors"
   }, failedOfflineListeners);
   assert.equal(await offlineHelper.text(), "cached-hydration-helper", "last cached manager hydration helper must remain available offline");
+  const offlinePhotoKey = origin + "/dastyar-madrese/__student_photo_cache__/?path=" + encodeURIComponent("students/s1/photo.jpg");
+  offlineEntries.set(offlinePhotoKey, new Response("cached-photo-binary", { status: 200, headers: { "Content-Type": "image/jpeg" } }));
+  const offlinePhoto = await dispatch({
+    url: "https://ulaxykeiusmihfvuxnxy.supabase.co/storage/v1/object/sign/student-photos/students/s1/photo.jpg?token=expired",
+    method: "GET",
+    mode: "no-cors"
+  }, failedOfflineListeners);
+  assert.equal(await offlinePhoto.text(), "cached-photo-binary", "student photo cache must serve the image offline even when its signed URL is expired");
   const offlineResponse = await dispatch({
     url: rootUrl,
     method: "GET",
