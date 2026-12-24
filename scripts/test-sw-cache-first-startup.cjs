@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.match(sw, /dastyar-shell-v133-20261224-login-critical-path/, 'service worker cache version must be bumped');
+assert.match(sw, /dastyar-shell-v134-20261224-login-prefetch-guard/, 'service worker cache version must be bumped');
 assert.match(sw, /if \(isAppShell\)\s*\{[\s\S]*?var cachedAppShell = await cache\.match\(pageKey\) \|\| await cache\.match\(BASE\);/, 'app shell must check the local cache first');
 assert.match(sw, /if \(cachedAppShell\)\s*\{[\s\S]*?event\.waitUntil\([\s\S]*?fetch\(event\.request, \{ cache: 'no-store' \}\)[\s\S]*?return cachedAppShell;/, 'cached app shell must be returned while network refresh runs in the background');
 assert.match(sw, /First launch on a device with no cached shell still needs one successful fetch/, 'first-time devices must still fetch the shell');
