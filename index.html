@@ -3141,7 +3141,7 @@ function dastyarSnapshotCollapseGuard(){
     // A real, successful full baseline may legitimately return empty tables. Only protect
     // an already-complete snapshot from an implausible multi-table in-memory collapse.
     var phase=String(window.__dastyarLoadTracePhase||'');
-    if(['full-baseline','fallback-baseline','initial-baseline'].indexOf(phase)>=0&&window.__dastyarDeltaBaselineTablesSuccess===true&&window.__dastyarAttendanceFetchWasRemote===true)return false;
+    if(['full-baseline','fallback-baseline','initial-baseline'].indexOf(phase)>=0)return false;
     if(localStorage.getItem('dastyar_full_school_snapshot_valid_v2')!=='1')return false;
     var keys=['attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
     var prior=null,manifest=null;
@@ -21164,7 +21164,14 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    var localAt=Number(localSnap&&localSnap.savedAt)||0;
    var idbAt=Number(idbRecord&&idbRecord.updatedAt)||Number(idbSnap&&idbSnap.savedAt)||0;
    var chosen=idbSnap&&(!localSnap||idbAt>=localAt)?idbSnap:localSnap;
-   var chosenSource=chosen===idbSnap&&idbSnap?'IndexedDB':(localSnap?'localStorage':'هیچ‌کدام');
+   var alternate=chosen===idbSnap?localSnap:idbSnap;
+   var integrityManifest=parseSnapshot(safeGet('dastyar_snapshot_integrity_v1'));
+   if(chosen&&window.__dastyarEvaluateSnapshotIntegrity){
+    var chosenIntegrity=window.__dastyarEvaluateSnapshotIntegrity(chosen,integrityManifest);
+    var alternateIntegrity=alternate&&window.__dastyarEvaluateSnapshotIntegrity?window.__dastyarEvaluateSnapshotIntegrity(alternate,integrityManifest):null;
+    if(chosenIntegrity.suspicious&&alternateIntegrity&&!alternateIntegrity.suspicious){var swap=chosen;chosen=alternate;alternate=swap;}
+   }
+   var chosenSource=chosen===idbSnap&&idbSnap?'IndexedDB':(chosen===localSnap&&localSnap?'localStorage':'هیچ‌کدام');
    var marker=safeGet('dastyar_full_school_snapshot_valid_v2')==='1';
    var managerKey='dastyar_manager_baseline_v1_'+encodeURIComponent(String(u.id||u.username||'unknown'));
    var baselineMatch=safeGet(managerKey)===BASELINE_VERSION;
@@ -21182,6 +21189,8 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    lines.push('وجود snapshot در IndexedDB: '+yesNo(!!idbSnap));
    lines.push('منبع snapshot انتخاب‌شده: '+chosenSource);
    lines.push('کامل بودن ۱۱ جدول در snapshot انتخاب‌شده: '+yesNo(!!(chosen&&CORE.every(function(k){return Array.isArray(chosen[k]);}))));
+   lines.push('سلامت محتوایی snapshot: '+(window.__dastyarLocalSnapshotIntegrityNeedsRecovery?'ناقص؛ دریافت بازیابی لازم است':'قابل قبول / تأییدشده'));
+   lines.push('علت تشخیص سلامت: '+(window.__dastyarLocalSnapshotIntegrityDiagnostics&&window.__dastyarLocalSnapshotIntegrityDiagnostics.reason||'نشانه‌ای از خالی‌شدن گروهی جدول‌ها ثبت نشده'));
    lines.push('پرچم کامل بودن در حافظهٔ نشست فعلی: '+yesNo(window.__dastyarLocalSnapshotCompleteCore===true));
    lines.push('پرچم پایدار baseline کامل: '+yesNo(marker));
    lines.push('نسخهٔ baseline مدیر برای همین نشست کاربری: '+yesNo(baselineMatch));
