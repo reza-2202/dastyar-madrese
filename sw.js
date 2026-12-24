@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v136-20261224-manager-nav-diagnostics';
+const CACHE = 'dastyar-shell-v137-20261224-lazy-manager-trend-report';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
