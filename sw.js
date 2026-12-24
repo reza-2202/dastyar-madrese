@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v129-20261223-manager-cross-role-attendance-refresh';
+const CACHE = 'dastyar-shell-v130-20261224-snapshot-integrity-recovery';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',

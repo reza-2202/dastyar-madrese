@@ -6,7 +6,9 @@ function has(fragment,message){assert.ok(html.includes(fragment),message);}
 has("function teacherScopedSnapshotKey(target)","per-teacher snapshot key is missing");
 has("function saveTeacherScopedSnapshot(snapshot)","per-teacher snapshot writer is missing");
 has("function restoreTeacherScopedSnapshot(target)","per-teacher snapshot restore is missing");
-has("if(String(key)==='dastyar_school_snapshot_v1'&&(!window.user||window.user.role==='teacher'))","logged-out and teacher sessions must not write the canonical localStorage snapshot");
+has("if(String(key)==='dastyar_school_snapshot_v1'){\n          if(!window.user){","logged-out sessions must not write the canonical localStorage snapshot");
+has("if(window.user.role==='teacher'){\n            try{var parsed=JSON.parse(String(value));saveTeacherScopedSnapshot(parsed);","teacher sessions must continue writing only their scoped snapshot");
+has("if((window.user.role==='admin'||window.user.role==='manager')&&\n             typeof dastyarSnapshotCollapseGuard==='function'&&dastyarSnapshotCollapseGuard())","manager localStorage snapshot writes must be protected against broad cache collapse");
 has("if(!window.user)return Promise.resolve(false);\n        if(window.user.role==='teacher'){\n          saveTeacherScopedSnapshot(snapshot);","logged-out callbacks must not write IndexedDB snapshots and teacher writes must stay scoped");
 has("if(typeof user==='undefined'||!user)return false;\n  // Keep teacher data in a per-user snapshot; never overwrite the canonical school snapshot.\n  if(user.role==='teacher'){saveTeacherScopedSnapshot(cache);return true;}\n  if(user.role!=='admin'&&user.role!=='manager')return false;","only an active teacher or manager may persist a session snapshot");
 has("if(!(typeof user!=='undefined'&&user&&user.role==='teacher'))try{localStorage.setItem('dastyar_school_snapshot_v1'","attendance flush still overwrites the school snapshot for teachers");

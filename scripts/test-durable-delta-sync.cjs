@@ -19,6 +19,7 @@ assert(sync.includes('fetchAuthorizedDeltaPage(pendingCursor)'), 'subsequent pag
 assert(sync.includes('Math.max(m,Number(e.seq)||0)},pendingCursor)'), 'each page must advance from the prior staged cursor');
 assert(refreshAt >= 0 && advanceAt > refreshAt, 'delta cursor must advance only after durable side-table refreshes complete');
 assert(sync.includes("throw new Error('ذخیره‌ساز پایدار محلی در دسترس نیست')"), 'missing durable storage must fail closed');
+assert(sync.includes('persistLocalSchoolCache()===false') && sync.includes('durableSave===false'), 'a blocked snapshot integrity write must retain the Delta cursor for safe retry');
 assert(sync.includes('نشانگر همگام‌سازی جلو نرفت'), 'failed persistence must clearly retain the cursor');
 assert(html.includes('scheduleDastyarDeltaRetry(Number(window.__dastyarDeltaCircuitOpenUntil)'), 'manager delta circuit must schedule a safe retry after the cooldown');
 assert(html.includes('window.__dastyarLastDeltaSyncErrorAt=Date.now()'), 'delta failures must record a diagnostic timestamp');
@@ -35,7 +36,7 @@ assert(sql.includes('scope_class_ids'), 'scope must be persisted in the journal'
 assert(sql.includes('PERFORM pg_advisory_xact_lock(731927, 20261205)'), 'commit-ordered journal lock must remain intact');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v129-20261223-manager-cross-role-attendance-refresh'), 'service worker cache version was not bumped');
+assert(sw.includes('dastyar-shell-v130-20261224-snapshot-integrity-recovery'), 'service worker cache version was not bumped');
 
 const refreshStart = html.indexOf('async function refreshDeltaUi(result,isCurrent){');
 const refreshEnd = html.indexOf('\nasync function fetchAuthorizedDeltaPage(after){', refreshStart);

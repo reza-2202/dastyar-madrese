@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "manager-first-device-hydration.js"
       - "sw.js"
       - "scripts/test-class-roster-snapshot-isolation.cjs"
       - "scripts/test-teacher-session-cache-isolation.cjs"
@@ -43,6 +44,7 @@ on:
       - "scripts/test-delta-old-new-class-scope.cjs"
       - "scripts/test-monthly-summary-role-isolation.cjs"
       - "scripts/test-manager-cross-role-attendance-refresh.cjs"
+      - "scripts/test-snapshot-integrity-recovery.cjs"
       - "supabase/migrations/20261223190000_preserve_old_and_new_delta_class_scope.sql"
       - "supabase/migrations/20261205180000_minimal_realtime_sync_pulse.sql"
   push:
@@ -50,7 +52,9 @@ on:
       - main
     paths:
       - "index.html"
+      - "manager-first-device-hydration.js"
       - "sw.js"
+      - "scripts/test-snapshot-integrity-recovery.cjs"
       - "scripts/test-class-roster-snapshot-isolation.cjs"
       - "scripts/test-teacher-session-cache-isolation.cjs"
       - ".github/workflows/validate-index-syntax.yml"
@@ -117,6 +121,8 @@ jobs:
         run: node scripts/test-offline-queue-coalescing.cjs
       - name: Test complete manager baseline and resumable hydration
         run: node scripts/test-manager-baseline-completeness.cjs
+      - name: Test snapshot integrity recovery and local preservation
+        run: node scripts/test-snapshot-integrity-recovery.cjs
       - name: Test durable delta cursor persistence ordering
         run: node scripts/test-durable-delta-sync.cjs
       - name: Test monthly summary role isolation
