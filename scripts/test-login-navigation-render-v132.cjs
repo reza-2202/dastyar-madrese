@@ -42,6 +42,6 @@ const selects = bodyOf('function fillSelects()');
 assert.match(selects, /if\(el\.innerHTML!==nextHtml\)el\.innerHTML=nextHtml/, 'identical class options must not be rebuilt on every icon navigation');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.match(sw, /dastyar-shell-v131-20261224-cache-first-app-startup/, 'this stage must preserve the already deployed cache-first startup worker');
+assert.match(sw, /dastyar-shell-v132-20261224-login-navigation-performance/, 'this stage must preserve the already deployed cache-first startup worker');
 
 console.log('PASS: manager snapshot reuse is integrity-gated; role changes force durable restore; navigation avoids needless idle delay and identical select DOM rebuilds.');
