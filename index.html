@@ -4493,6 +4493,7 @@ function scheduleDastyarNavigationWork(token,pageId,task){
 }
 
 function go(p){
+  window.__dastyarNavPerfStartAt=typeof performance!=='undefined'?performance.now():Date.now();
   if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('navigation-start',{page:String(p||'')});
   if(p==='monthlyreport'&&(!user||(user.role!=='admin'&&user.role!=='manager'))){toast('گزارش ماهانه فقط برای مدیر است');return;}
   // صدور و چاپ دعوتنامه فقط در اختیار مدیر است.
@@ -4514,7 +4515,7 @@ function go(p){
   var navPaintToken=window.__dastyarNavPaintToken;
   requestAnimationFrame(function(){
   if(navPaintToken!==window.__dastyarNavPaintToken)return;
-  if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('navigation-frame',{page:p});
+  if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('navigation-frame',{page:p,elapsedMs:Math.round((performance.now?performance.now():Date.now())-(window.__dastyarNavPerfStartAt||0))});
   document.getElementById('ht').textContent=titles[p]||p;
   try{applyAdminInvitationAccess();}catch(e){}
   if(p==='teacherreport'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{if(typeof initTeacherReportPage==='function')initTeacherReportPage();}catch(e){}});}
@@ -21254,6 +21255,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    navPerf.push({at:Date.now(),kind:String(kind||''),page:page.replace(/^page-/,''),
     target:meta&&meta.page?String(meta.page):'',queueMs:meta&&Number.isFinite(meta.queueMs)?meta.queueMs:null,
     syncMs:meta&&Number.isFinite(meta.syncMs)?meta.syncMs:null,asyncMs:meta&&Number.isFinite(meta.asyncMs)?meta.asyncMs:null,
+    elapsedMs:meta&&Number.isFinite(meta.elapsedMs)?meta.elapsedMs:null,
     role:String(u.role||'')});
    if(navPerf.length>60)navPerf.splice(0,navPerf.length-60);
   }catch(e){}
@@ -21358,7 +21360,7 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    lines.push('۵) ردیابی کندی جابه‌جایی بین بخش‌ها (از زمان بارگذاری همین نسخه؛ فقط مدیر)');
    var navRows=Array.isArray(window.__dastyarNavPerfTrace)?window.__dastyarNavPerfTrace.slice(-40):[];
    if(navRows.length){
-    navRows.forEach(function(x){lines.push(new Date(x.at).toLocaleTimeString('fa-IR')+' | '+x.kind+' | صفحه فعلی: '+(x.page||'—')+' | مقصد: '+(x.target||'—')+' | انتظار: '+(x.queueMs==null?'—':x.queueMs+'ms')+' | اجرای هم‌زمان: '+(x.syncMs==null?'—':x.syncMs+'ms')+' | تا پایان: '+(x.asyncMs==null?'—':x.asyncMs+'ms'));});
+    navRows.forEach(function(x){lines.push(new Date(x.at).toLocaleTimeString('fa-IR')+' | '+x.kind+' | صفحه فعلی: '+(x.page||'—')+' | مقصد: '+(x.target||'—')+' | انتظار: '+(x.queueMs==null?'—':x.queueMs+'ms')+' | اجرای هم‌زمان: '+(x.syncMs==null?'—':x.syncMs+'ms')+' | تا پایان: '+(x.asyncMs==null?'—':x.asyncMs+'ms')+' | تا فریم: '+(x.elapsedMs==null?'—':x.elapsedMs+'ms'));});
    }else lines.push('هنوز جابه‌جایی قابل اندازه‌گیری ثبت نشده است.');
    lines.push('');
    lines.push('۶) صف‌های محلی');
