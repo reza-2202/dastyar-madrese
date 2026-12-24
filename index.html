@@ -19951,13 +19951,15 @@ async function loadLocalSnapshot(){
  var idbAt=Number(idbRecord&&idbRecord.updatedAt)||Number(idbSnap&&idbSnap.savedAt)||0;
  var snap=idbValid&&(!localValid||idbAt>=localAt)?idbSnap:local;
  var fallback=snap===idbSnap?local:idbSnap;
- // Never prefer a newer but wholly empty operational snapshot over an older local copy
- // that still contains school history. The integrity check below then decides whether
- // a server recovery baseline is required.
- if(!hasOperationalRows(snap)&&hasOperationalRows(fallback)){var swap=snap;snap=fallback;fallback=swap;}
+ // Prefer an older local copy when the newer one fails content-integrity checks.
+ // This protects recoverable local history before deciding whether a server baseline is needed.
+ var integrityManifest=readJson(SNAPSHOT_INTEGRITY_KEY);
+ var primaryIntegrity=evaluateSnapshotIntegrity(snap,integrityManifest);
+ var fallbackIntegrity=fallback&&typeof fallback==='object'?evaluateSnapshotIntegrity(fallback,integrityManifest):null;
+ if(primaryIntegrity.suspicious&&fallbackIntegrity&&!fallbackIntegrity.suspicious){var swap=snap;snap=fallback;fallback=swap;}
  var integritySnapshot=Object.assign({},snap||{});
  MANAGER_CORE_KEYS.forEach(function(k){if(!Array.isArray(integritySnapshot[k])&&Array.isArray(fallback&&fallback[k]))integritySnapshot[k]=fallback[k];});
- var integrity=evaluateSnapshotIntegrity(integritySnapshot,readJson(SNAPSHOT_INTEGRITY_KEY));
+ var integrity=evaluateSnapshotIntegrity(integritySnapshot,integrityManifest);
  window.__dastyarLocalSnapshotCompleteCore=!!(integrity.arraysComplete&&!integrity.suspicious);
  window.__dastyarLocalSnapshotIntegrityNeedsRecovery=!!integrity.suspicious;
  window.__dastyarLocalSnapshotIntegrityDiagnostics=integrity;
