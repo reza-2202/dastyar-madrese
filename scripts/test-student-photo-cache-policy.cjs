@@ -5,19 +5,38 @@ const source = fs.readFileSync('index.html', 'utf8');
 const edgeSource = fs.readFileSync('supabase/functions/student-photos/index.ts', 'utf8');
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
-const helperStart = source.indexOf('function shouldReplaceStudentPhotoUrl(');
-const helperEnd = source.indexOf(String.fromCharCode(10) + '}', helperStart) + 2;
-assert(helperStart >= 0 && helperEnd > helperStart, 'Student photo URL reuse policy helper is missing.');
-const sandbox = {};
-vm.runInNewContext(source.slice(helperStart, helperEnd) + '; this.shouldReplaceStudentPhotoUrl = shouldReplaceStudentPhotoUrl;', sandbox);
+const helperStart = source.indexOf('function studentPhotoSignedUrlExpiresSoon(');
+const helperEnd = source.indexOf(String.fromCharCode(10) + 'async function refreshStudentPhotosFromServer', helperStart);
+assert(helperStart >= 0 && helperEnd > helperStart, 'Student photo URL reuse and expiry policy helpers are missing.');
+const sandbox = {
+  Date, URL,
+  location: { href: 'https://reza-2202.github.io/dastyar-madrese/' },
+  atob: value => Buffer.from(value, 'base64').toString('binary')
+};
+vm.runInNewContext(source.slice(helperStart, helperEnd) + '; this.shouldReplaceStudentPhotoUrl = shouldReplaceStudentPhotoUrl; this.studentPhotoUrlNeedsRefresh = studentPhotoUrlNeedsRefresh;', sandbox);
 const shouldReplace = sandbox.shouldReplaceStudentPhotoUrl;
-const student = { id: 's1', photo: 'https://storage.example/photo?token=old', photo_path: 's1/photo.jpg' };
-const samePath = { signed_url: 'https://storage.example/photo?token=new', photo_path: 's1/photo.jpg' };
+const jwt = exp => 'header.' + Buffer.from(JSON.stringify({ exp })).toString('base64url') + '.signature';
+const student = { id: 's1', photo: 'https://storage.example/photo?token=opaque-old', photo_path: 'students/s1/photo.jpg', photo_signed_at: Date.now() };
+const samePath = { signed_url: 'https://storage.example/photo?token=opaque-new', photo_path: 'students/s1/photo.jpg' };
 assert(shouldReplace(student, samePath, false) === false, 'A new signed URL for the same photo object must not trigger a binary image re-download.');
 assert(shouldReplace(student, { ...samePath, photo_path: 's1/photo-v2.jpg' }, false) === true, 'A changed storage path must replace the cached photo URL.');
 assert(shouldReplace({ ...student, photo: '' }, samePath, false) === true, 'A missing cached photo URL must be hydrated.');
 assert(shouldReplace(student, samePath, true) === true, 'A failed image must be able to renew its signed URL.');
 assert(shouldReplace(student, samePath, 'changed') === false, 'A path-change refresh must not invalidate unchanged photo URLs.');
+assert(shouldReplace({ ...student, photo: 'https://storage.example/photo?token=' + jwt(Math.floor(Date.now()/1000)-10) }, samePath, false) === true,
+  'An expired signed URL must be renewed even when the photo storage path is unchanged.');
+assert(shouldReplace({ ...student, photo: 'https://storage.example/photo?token=' + jwt(Math.floor(Date.now()/1000)+3600), photo_signed_at: Date.now() }, samePath, false) === false,
+  'A fresh signed URL for the same photo object must not be needlessly replaced.');
+assert(sandbox.studentPhotoUrlNeedsRefresh({ photo_path:'students/s1/photo.jpg', photo:'https://storage.example/photo?token=opaque-old' }) === true,
+  'Legacy snapshots without signed URL issue time must renew the URL once.');
+assert(source.includes('studentPhotoUrlNeedsRefresh(st)') && source.includes('expiredPhotoInScope'),
+  'Expired or legacy signed URLs must bypass photo-list cooldown and request renewal.');
+const sw = fs.readFileSync('sw.js', 'utf8');
+assert(sw.includes("const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';"), 'student photo binaries must have a dedicated persistent cache');
+assert(sw.includes('studentPhotoCacheKeyFromRequest(requestUrl)'), 'signed photo requests must map to a stable local cache key');
+assert(sw.includes('await photoCache.match(studentPhotoKey)'), 'the service worker must check the local photo cache before network');
+assert(sw.includes('await photoCache.put(studentPhotoKey, networkPhoto.clone())'), 'the first successful photo response must be persisted locally');
+assert(sw.includes("data.type !== 'DASTYAR_PURGE_STUDENT_PHOTO'"), 'photo replacement and deletion must support local cache cleanup');
 assert(shouldReplace(student, samePath, false, true) === true, 'A targeted changed student must receive a fresh signed URL even after its cached photo_path was updated.');
 
 const photoUiStart = source.indexOf('function updateVisibleStudentPhotoNodes(){');
@@ -32,4 +51,4 @@ assert(source.includes('refreshStudentPhotosFromServer(false,!!force,targetId?[t
 assert(edgeSource.includes('body.student_ids'), 'Photo Edge Function must accept an optional list of changed student IDs.');
 assert(edgeSource.includes('query = query.in("id", requestedIds)'), 'Targeted photo list must filter by student IDs at the database request.');
 assert(edgeSource.includes('MAX_TARGETED_STUDENTS = 500'), 'Targeted photo requests must have a bounded ID list.');
-console.log('Student photo cache policy tests passed (12 assertions).');
+console.log('Student photo cache policy tests passed (persistent binary cache, URL renewal, targeted delta and local cleanup).');
