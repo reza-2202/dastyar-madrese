@@ -37,6 +37,7 @@ assert.match(fetchLookup, /12000,'users'/, 'the existing bounded server lookup t
 const prefetch = bodyOf('function startDastyarLoginLookupPrefetch(username)');
 assert.match(prefetch, /navigator\.onLine/);
 assert.match(prefetch, /dastyar_manual_offline/);
+assert.match(prefetch, /DastyarOffline\.isLocalOnly\(\)/, 'prefetch must not use a local-only Supabase client');
 assert.match(prefetch, /fetchDastyarLoginUser\(username\)\.catch/, 'prefetch errors must be safely captured');
 const takeLookup = bodyOf('function takeDastyarLoginUserLookup(username)');
 assert.match(takeLookup, /pending\.username===String\(username\|\|''\)\.trim\(\)/);
