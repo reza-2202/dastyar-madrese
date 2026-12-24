@@ -4468,18 +4468,33 @@ function doLogout(){
 }
 
 function scheduleDastyarNavigationWork(token,pageId,task){
+  var queuedAt=typeof performance!=='undefined'?performance.now():Date.now();
   var run=function(){
     if(token!==window.__dastyarNavPaintToken)return;
     var active=document.querySelector('.page.on');
     if(!active||active.id!=='page-'+pageId)return;
-    try{task();}catch(e){console.warn('آماده‌سازی بخش '+pageId+' ناموفق بود.',e);}
+    var started=typeof performance!=='undefined'?performance.now():Date.now();
+    try{
+      var result=task();
+      var ended=typeof performance!=='undefined'?performance.now():Date.now();
+      if(typeof window.__dastyarRecordNavPerf==='function'){
+        window.__dastyarRecordNavPerf('section-task',{page:pageId,queueMs:Math.round(started-queuedAt),syncMs:Math.round(ended-started)});
+      }
+      if(result&&typeof result.then==='function'){
+        result.then(function(){if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('section-task-settled',{page:pageId,asyncMs:Math.round((performance.now())-started)});},function(){if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('section-task-rejected',{page:pageId,asyncMs:Math.round((performance.now())-started)});});
+      }
+    }catch(e){
+      if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('section-task-error',{page:pageId});
+      console.warn('آماده‌سازی بخش '+pageId+' ناموفق بود.',e);
+    }
   };
-  // go() switches the visible page synchronously; this task runs after its next frame.
-  // Avoid an idle-callback wait on phones before starting the selected section's work.
+  // Diagnostic timings only: task ordering and scheduling remain unchanged.
   setTimeout(run,0);
 }
 
 function go(p){
+  window.__dastyarNavPerfStartAt=typeof performance!=='undefined'?performance.now():Date.now();
+  if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('navigation-start',{page:String(p||'')});
   if(p==='monthlyreport'&&(!user||(user.role!=='admin'&&user.role!=='manager'))){toast('گزارش ماهانه فقط برای مدیر است');return;}
   // صدور و چاپ دعوتنامه فقط در اختیار مدیر است.
   if(p==='invitation' && (!user || user.role!=='admin')){toast('صدور و چاپ دعوتنامه فقط در پنل مدیر مجاز است');return;}
@@ -4500,6 +4515,7 @@ function go(p){
   var navPaintToken=window.__dastyarNavPaintToken;
   requestAnimationFrame(function(){
   if(navPaintToken!==window.__dastyarNavPaintToken)return;
+  if(typeof window.__dastyarRecordNavPerf==='function')window.__dastyarRecordNavPerf('navigation-frame',{page:p,elapsedMs:Math.round((performance.now?performance.now():Date.now())-(window.__dastyarNavPerfStartAt||0))});
   document.getElementById('ht').textContent=titles[p]||p;
   try{applyAdminInvitationAccess();}catch(e){}
   if(p==='teacherreport'){scheduleDastyarNavigationWork(navPaintToken,p,function(){try{if(typeof initTeacherReportPage==='function')initTeacherReportPage();}catch(e){}});}
@@ -21229,6 +21245,32 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
  'use strict';
  var CORE=['users','classes','students','attendance','scores','competencies','activities','evaluations','discipline','finance','student_guidance'];
  var BASELINE_VERSION='session-bound-delta-token-v2-complete-baseline';
+ // Read-only, in-memory navigation profiler for manager-only phone diagnosis.
+ var navPerf=window.__dastyarNavPerfTrace=Array.isArray(window.__dastyarNavPerfTrace)?window.__dastyarNavPerfTrace:[];
+ window.__dastyarRecordNavPerf=function(kind,meta){
+  try{
+   var u=window.user||null;
+   if(!u||(u.role!=='admin'&&u.role!=='manager'))return;
+   var page=(document.querySelector('.page.on')||{}).id||'';
+   navPerf.push({at:Date.now(),kind:String(kind||''),page:page.replace(/^page-/,''),
+    target:meta&&meta.page?String(meta.page):'',queueMs:meta&&Number.isFinite(meta.queueMs)?meta.queueMs:null,
+    syncMs:meta&&Number.isFinite(meta.syncMs)?meta.syncMs:null,asyncMs:meta&&Number.isFinite(meta.asyncMs)?meta.asyncMs:null,
+    elapsedMs:meta&&Number.isFinite(meta.elapsedMs)?meta.elapsedMs:null,
+    role:String(u.role||'')});
+   if(navPerf.length>60)navPerf.splice(0,navPerf.length-60);
+  }catch(e){}
+ };
+ try{
+  if(typeof PerformanceObserver==='function'){
+   var navObserver=new PerformanceObserver(function(list){
+    list.getEntries().forEach(function(entry){
+     if(!window.user||(window.user.role!=='admin'&&window.user.role!=='manager'))return;
+     window.__dastyarRecordNavPerf('long-task',{syncMs:Math.round(entry.duration),page:(document.querySelector('.page.on')||{}).id||''});
+    });
+   });
+   navObserver.observe({type:'longtask',buffered:false});
+  }
+ }catch(e){}
  function safeGet(key){try{return localStorage.getItem(key)}catch(e){return null}}
  function parseSnapshot(raw){try{var v=JSON.parse(raw||'null');return v&&typeof v==='object'?v:null}catch(e){return null}}
  function countArray(snapshot,key){return snapshot&&Array.isArray(snapshot[key])?snapshot[key].length:null}
@@ -21315,7 +21357,13 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    lines.push('زمان آخرین خطای Delta: '+(window.__dastyarLastDeltaSyncErrorAt?new Date(window.__dastyarLastDeltaSyncErrorAt).toLocaleString('fa-IR'):'ثبت نشده'));
    lines.push('تلاش برای baseline کامل در نشست فعلی: '+yesNo(window.__dastyarManagerBaselineAttempted===true));
    lines.push('');
-   lines.push('۵) صف‌های محلی');
+   lines.push('۵) ردیابی کندی جابه‌جایی بین بخش‌ها (از زمان بارگذاری همین نسخه؛ فقط مدیر)');
+   var navRows=Array.isArray(window.__dastyarNavPerfTrace)?window.__dastyarNavPerfTrace.slice(-40):[];
+   if(navRows.length){
+    navRows.forEach(function(x){lines.push(new Date(x.at).toLocaleTimeString('fa-IR')+' | '+x.kind+' | صفحه فعلی: '+(x.page||'—')+' | مقصد: '+(x.target||'—')+' | انتظار: '+(x.queueMs==null?'—':x.queueMs+'ms')+' | اجرای هم‌زمان: '+(x.syncMs==null?'—':x.syncMs+'ms')+' | تا پایان: '+(x.asyncMs==null?'—':x.asyncMs+'ms')+' | تا فریم: '+(x.elapsedMs==null?'—':x.elapsedMs+'ms'));});
+   }else lines.push('هنوز جابه‌جایی قابل اندازه‌گیری ثبت نشده است.');
+   lines.push('');
+   lines.push('۶) صف‌های محلی');
    lines.push('عملیات در صف همگام‌سازی: '+fa(queueCount));
    lines.push('فایل‌های در انتظار ارسال: '+fa(documentCount));
    if(idbError)lines.push('یادداشت خواندن: '+idbError);
