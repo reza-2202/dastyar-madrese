@@ -5872,6 +5872,12 @@ async function migrateLocalStudentPhotosToServer(localMap,serverMap,allowed){
    if(Number(record.nextAttemptAt||0)>now){var wait=Number(record.nextAttemptAt)-now;if(!earliestRetry||wait<earliestRetry)earliestRetry=wait;continue;}
    try{
     var dataUrl=String(record.dataUrl||'');
+    await saveStudentPhotoRecoveryRecord(id,dataUrl,{source:record.source||'offline-edit',photoPath:record.photoPath||'',status:record.status==='pending-persist'?'pending-persist':'pending',attempts:Number(record.attempts||0),nextAttemptAt:Number(record.nextAttemptAt||0),lastError:String(record.lastError||'')});
+    if(serverMap&&serverMap[id]&&serverMap[id].photo_path&&record.photoPath&&String(serverMap[id].photo_path)===String(record.photoPath)){
+     var existing=serverMap[id];st.photo_path=existing.photo_path;st.photo=existing.signed_url||st.photo;st.photo_signed_at=Date.now();
+     await saveStudentPhotoRecoveryRecord(id,null,{status:'pending-persist',source:record.source||'offline-edit',photoPath:existing.photo_path,uploadedAt:Date.now(),lastError:''});
+     completedIds.push(id);cacheChanged=true;continue;
+    }
     if(dataUrl.indexOf('data:image/jpeg')!==0)throw Object.assign(new Error('نسخهٔ پشتیبان JPEG معتبر نیست'),{photoPermanent:true});
     var blob=await fetch(dataUrl).then(function(response){if(!response.ok)throw new Error('خواندن نسخهٔ پشتیبان عکس ناموفق بود');return response.blob();});
     if(!blob||blob.type!=='image/jpeg'||!blob.size||blob.size>256*1024)throw Object.assign(new Error('عکس باید JPEG و حداکثر ۲۵۶ کیلوبایت باشد'),{photoPermanent:true});

@@ -72,14 +72,14 @@ const recovery = source.slice(recoveryStart, recoveryEnd);
 assert(recovery.includes("String(st.class_id||'')!=='c4الف'"), 'Legacy auto-recovery must be restricted to the verified Class 4-A photos.');
 assert(recovery.indexOf('await saveStudentPhotoRecoveryRecord') < recovery.indexOf('await studentPhotoUpload'),
   'A durable local backup must commit before any photo upload.');
-assert(recovery.includes('serverMap[id]&&serverMap[id].photo_path'), 'Retry must reconcile the server list before uploading to prevent duplicate uploads after a lost response.');
+assert(recovery.includes('serverMap&&serverMap[id]&&serverMap[id].photo_path'), 'Retry must reconcile a confirmed server path before uploading again after a lost response.');
 assert(recovery.includes("status:'uploaded'") && recovery.includes("status:permanent?'blocked':'pending'"),
   'Photo recovery must persist acknowledged and retryable states.');
 assert(recovery.includes('nextAttemptAt') && recovery.includes('Math.min(60000*Math.pow'), 'Failed uploads must use persisted exponential retry backoff.');
 assert(source.includes('await queueStudentPhotoRecovery(studentId,dataUrl)') && source.includes("window.addEventListener('online'"),
   'New offline photo edits must enter the durable queue and retry when connectivity returns.');
-assert(source.includes("status:'uploaded',photoPath:result.photo_path") && source.includes('if(dataUrl)next.dataUrl=String(dataUrl)'),
-  'A successful upload must retain the local backup and record the confirmed server path.');
+assert(recovery.includes("status:'pending-persist',source:record.source||'offline-edit',photoPath:result.photo_path") && recovery.includes("status:'uploaded',lastError:''") && source.includes('if(dataUrl)next.dataUrl=String(dataUrl)'),
+  'A successful upload must retain its backup, persist the local snapshot, and only then acknowledge the queue.');
 
 console.log('Student photo cache policy tests passed (persistent binary cache, URL renewal, targeted delta and local cleanup).');
 
