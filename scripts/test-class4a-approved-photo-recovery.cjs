@@ -67,6 +67,8 @@ async function run() {
   assert.ok(html.includes('window.confirm(') && html.includes('dastyar-class4a-photo-backup-v1'), 'The backup must be exported and confirmed before upload.');
   assert.ok(edge.includes('crypto.subtle.digest("SHA-256", bytes)'), 'The Edge Function must use content-addressed upload paths.');
   assert.ok(edge.includes('only_if_empty') && edge.includes('.is("photo_path", null)') && edge.includes('}, 409)'), 'Legacy recovery must conditionally write an empty server photo path.');
+  assert.ok(edge.includes('String(found.data.class_id || "") === "c4الف" && !hasUploadMode'), 'Old cached clients must not auto-upload Class 4-A legacy photos before explicit backup approval is available.');
+  assert.ok(html.includes("form.append('only_if_empty',options&&options.onlyIfEmpty?'true':'false')"), 'The new client must explicitly identify ordinary uploads versus protected recovery uploads.');
   console.log('Class 4-A approved photo recovery tests passed.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

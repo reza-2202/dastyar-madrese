@@ -61,6 +61,11 @@ Deno.serve(async (req: Request) => {
       const hash = Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
       const path = "students/" + studentId + "/" + hash + ".jpg";
       const old = String(found.data.photo_path || "");
+      const hasUploadMode = form.has("only_if_empty");
+      // Older cached clients could automatically migrate legacy Class 4-A photos.
+      // Refuse their unmarked requests until the v141 client with explicit upload intent is active.
+      if (String(found.data.class_id || "") === "c4الف" && !hasUploadMode)
+        return reply({ error: "برای بارگذاری عکس کلاس چهارم الف، برنامه را به نسخهٔ جدید به‌روزرسانی کنید." }, 409);
       const onlyIfEmpty = String(form.get("only_if_empty") || "") === "true";
       if (onlyIfEmpty && old && old !== path)
         return reply({ error: "برای این دانش‌آموز اکنون عکس دیگری روی سرور ثبت شده؛ برای جلوگیری از جایگزینی، بازیابی متوقف شد." }, 409);
