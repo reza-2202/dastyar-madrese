@@ -87,7 +87,7 @@ const migrationStart = source.indexOf('async function migrateLocalStudentPhotosT
 const migrationEnd = source.indexOf('if(!window.__dastyarStudentPhotoRecoveryEventsInstalled)', migrationStart);
 assert(migrationStart >= 0 && migrationEnd > migrationStart, 'Durable photo migration worker must exist.');
 const migration = source.slice(migrationStart, migrationEnd);
-assert(migration.includes('dastyar_class4a_photo_recovery_approved_ids_v1') && migration.includes("record.source==='class4a-legacy-recovery'"),
+assert(migration.includes('dastyar_class4a_photo_recovery_approved_ids_v1') && migration.includes("recordSource==='class4a-legacy-recovery'"),
   'Legacy Class 4-A recovery must be gated by the exact manager-approved student ID list.');
 assert(migration.includes("String(st.class_id||'')!=='c4الف'"),
   'Legacy recovery must be restricted to Class 4-A.');
