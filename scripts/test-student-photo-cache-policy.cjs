@@ -51,4 +51,13 @@ assert(source.includes('refreshStudentPhotosFromServer(false,!!force,targetId?[t
 assert(edgeSource.includes('body.student_ids'), 'Photo Edge Function must accept an optional list of changed student IDs.');
 assert(edgeSource.includes('query = query.in("id", requestedIds)'), 'Targeted photo list must filter by student IDs at the database request.');
 assert(edgeSource.includes('MAX_TARGETED_STUDENTS = 500'), 'Targeted photo requests must have a bounded ID list.');
+const auditStart = source.indexOf('window.dastyarBuildLocalDiagnosticReport=async function(){');
+const auditEnd = source.indexOf('window.dastyarCopyLocalDiagnosticReport=async function(){', auditStart);
+assert(auditStart >= 0 && auditEnd > auditStart, 'The manager local diagnostic report must exist.');
+const audit = source.slice(auditStart, auditEnd);
+assert(audit.includes("loadStudentPhotosMap()") && audit.includes("String(st.class_id||'')==='c4الف'"), 'The report must inspect the local photo map and class 4-A students.');
+assert(audit.includes('class4ALocalWithoutServerPath') && audit.includes('class4AWithServerPath'), 'The report must distinguish local photos lacking a server path from students with a server path.');
+assert(!audit.includes('studentPhotoUpload(') && !audit.includes('studentPhotoJson(') && !audit.includes('fetch('), 'The photo audit must never upload photos or make network requests.');
+assert(!audit.includes('localStorage.setItem(') && !audit.includes('localStorage.removeItem(') && !audit.includes('saveStudentPhotoLocal('), 'The photo audit must not change or delete local photo data.');
+assert(audit.includes('بدون نمایش شناسه یا محتوای عکس'), 'The photo audit must not expose student identifiers or photo contents.');
 console.log('Student photo cache policy tests passed (persistent binary cache, URL renewal, targeted delta and local cleanup).');
