@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "scripts/test-mobile-report-card-flow-v143.cjs"
       - "scripts/test-login-navigation-render-v132.cjs"
       - "scripts/test-login-navigation-critical-path-v133.cjs"
       - "scripts/test-evaluation-overview-index-v135.cjs"
@@ -59,6 +60,7 @@ on:
       - main
     paths:
       - "index.html"
+      - "scripts/test-mobile-report-card-flow-v143.cjs"
       - "manager-first-device-hydration.js"
       - "sw.js"
       - "scripts/test-snapshot-integrity-recovery.cjs"
@@ -136,6 +138,8 @@ jobs:
         run: node scripts/test-login-navigation-critical-path-v133.cjs
       - name: Test evaluation overview indexing and render path
         run: node scripts/test-evaluation-overview-index-v135.cjs
+      - name: Test mobile report-card entry, competency selection, and bulk printing
+        run: node scripts/test-mobile-report-card-flow-v143.cjs
       - name: Test snapshot integrity recovery and local preservation
         run: node scripts/test-snapshot-integrity-recovery.cjs
       - name: Test durable delta cursor persistence ordering
