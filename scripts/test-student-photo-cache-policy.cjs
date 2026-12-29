@@ -76,7 +76,7 @@ assert(recovery.includes("status:'uploaded'") && recovery.includes("status:perma
 assert(recovery.includes('nextAttemptAt') && recovery.includes('Math.min(60000*Math.pow'), 'Failed uploads must use persisted exponential retry backoff.');
 assert(source.includes('await queueStudentPhotoRecovery(studentId,dataUrl)') && source.includes("window.addEventListener('online'"),
   'New offline photo edits must enter the durable queue and retry when connectivity returns.');
-assert(source.includes("status:'uploaded',photoPath:result.photo_path") && source.includes('نسخه پشتیبان روی گوشی حفظ شده است'),
+assert(source.includes("status:'uploaded',photoPath:result.photo_path") && source.includes('if(dataUrl)next.dataUrl=String(dataUrl)'),
   'A successful upload must retain the local backup and record the confirmed server path.');
 
 console.log('Student photo cache policy tests passed (persistent binary cache, URL renewal, targeted delta and local cleanup).');
