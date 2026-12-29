@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "student-photo-recovery.js"
+      - "supabase/functions/student-photos/index.ts"
+      - "scripts/test-student-photo-cache-policy.cjs"
       - "sw.js"
       - "scripts/test-sw-cache-policy.cjs"
       - "scripts/test-sw-cache-first-startup.cjs"

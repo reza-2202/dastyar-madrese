@@ -81,4 +81,25 @@ assert(source.includes('await queueStudentPhotoRecovery(studentId,dataUrl)') && 
 assert(source.includes("status:'uploaded',photoPath:result.photo_path") && source.includes('if(dataUrl)next.dataUrl=String(dataUrl)'),
   'A successful upload must retain the local backup and record the confirmed server path.');
 
+assert(recoverySource.includes('dastyar-class4a-photo-backup-v1') && recoverySource.includes('window.confirm('),
+  'Class 4-A recovery must export an external photo backup and require explicit confirmation before starting upload.');
+assert(recoverySource.indexOf('window.confirm(') < recoverySource.indexOf("localStorage.setItem(key,'1')"),
+  'Recovery approval must not be recorded before the external backup confirmation.');
+assert(recoverySource.includes("EXPECTED_PHOTOS=17") && recoverySource.includes("CLASS_ID='c4الف'"),
+  'The recovery tool must be limited to the 17 verified Class 4-A photos.');
+assert(!recoverySource.includes('studentPhotoUpload(') && !recoverySource.includes('fetch(SB_URL'),
+  'The backup UI must not upload directly; it must hand off to the existing durable retry worker.');
+assert(source.includes('function isClass4APhotoRecoveryApproved()') && source.includes('if(!isClass4APhotoRecoveryApproved())return false'),
+  'The existing photo migration worker must remain gated until manager backup approval.');
+assert(source.includes('var migrated=0;') && source.includes('if(migrateLocal&&!targeted)'),
+  'The existing durable offline photo migration path must remain intact.');
+assert(source.includes('studentPhotoUpload(id,blob,{onlyIfEmpty:true})'),
+  'The durable retry worker must never replace a different existing server photo.');
+assert(edgeSource.includes('form.get("only_if_empty")') && edgeSource.includes('crypto.subtle.digest("SHA-256", bytes)'),
+  'Recovery uploads must use a stable content-addressed path for retry idempotency.');
+assert(edgeSource.includes('.is("photo_path", null).select("id").maybeSingle()'),
+  'Recovery must use an atomic null-only database update to avoid replacing a concurrently added photo.');
+assert(edgeSource.includes('crypto.randomUUID()') && edgeSource.includes('upsert: onlyIfEmpty'),
+  'Ordinary uploads must retain their original unique-path behavior while recovery alone uses idempotent upsert.');
+
 console.log('Student photo cache policy tests passed (persistent binary cache, URL renewal, targeted delta and local cleanup).');

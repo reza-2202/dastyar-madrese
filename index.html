@@ -42,6 +42,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script defer src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script defer src="/dastyar-madrese/student-photo-recovery.js?v=20261229-v140"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 /* Supabase-compatible REST client with IndexedDB offline-first write queue and GET cache. */
@@ -1454,6 +1455,12 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
   <button type="button" class="btn btn-p btn-sm" id="dastyar-diagnostic-copy" onclick="dastyarCopyLocalDiagnosticReport()" style="display:none">کپی گزارش</button>
   <textarea id="dastyar-local-diagnostic-report" readonly rows="15" aria-label="گزارش فنی حافظه محلی" style="display:none;width:100%;box-sizing:border-box;margin-top:9px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:12px;line-height:1.7;direction:rtl;white-space:pre-wrap"></textarea>
   <div id="dastyar-local-diagnostic-status" role="status" style="font-size:.76rem;line-height:1.8;margin-top:6px;color:#475569"></div>
+  <div style="border-top:1px solid #dbeafe;margin-top:12px;padding-top:10px">
+   <div class="ct">🖼️ بازیابی امن عکس‌های کلاس چهارم الف</div>
+   <p style="font-size:.78rem;line-height:1.8;color:#475569;margin:4px 0 8px">ابتدا فایل پشتیبان شامل عکس‌ها و شناسه‌ها را دانلود و در محل امن نگهداری کن؛ سپس با تأیید جداگانه ارسال آغاز می‌شود. عکس‌های اصلی گوشی حذف نمی‌شوند.</p>
+   <button type="button" class="btn btn-p btn-sm" onclick="window.dastyarBackupAndUploadClass4APhotos()">🛟 تهیهٔ پشتیبان و ارسال عکس‌های باقی‌مانده</button>
+   <div id="dastyar-student-photo-recovery-status" role="status" style="font-size:.78rem;line-height:1.9;margin-top:7px;color:#334155">هنوز هیچ عکسی ارسال نشده است.</div>
+  </div>
  </div>
 </div>
 <div class="wel">
@@ -2492,6 +2499,7 @@ function restoreFullLoginUsers(){
 var __dastyarSessionEpoch=0;
 function isDastyarSessionCurrent(epoch, userId){return epoch===__dastyarSessionEpoch && !!user && String(user.id||user.username||'')===String(userId||'');}
 let cache={users:[],classes:[],students:[],attendance:[],parent_contacts:[],scores:[],competencies:[],activities:[],evaluations:[],discipline:[],finance:[],student_guidance:[]};
+window.dastyarGetPhotoRecoveryContext=function(){return {cache:cache,user:typeof user==='undefined'?null:user};};
 
 function uid(){
   try{if(window.crypto&&typeof window.crypto.randomUUID==='function')return window.crypto.randomUUID();}catch(e){}
@@ -5727,7 +5735,7 @@ async function ensureStudentPhotoSession(){
  return studentPhotoSessionToken;
 }
 async function studentPhotoJson(action,extra){var token=await ensureStudentPhotoSession();if(!token)throw new Error('برای همگام‌سازی عکس‌ها اتصال اینترنت لازم است');var res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action,token:token},extra||{}))});var data={};try{data=await res.json();}catch(e){}if(!res.ok||!data.ok)throw new Error(data.error||('خطای سرور عکس: '+res.status));return data;}
-async function studentPhotoUpload(studentId,blob){var token=await ensureStudentPhotoSession();if(!token)throw new Error('نشست عکس فعال نیست');var form=new FormData();form.append('token',token);form.append('student_id',String(studentId));form.append('file',blob,'student-photo.jpg');var res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY},body:form});var data={};try{data=await res.json();}catch(e){}if(!res.ok||!data.ok)throw new Error(data.error||('بارگذاری عکس ناموفق بود: '+res.status));return data;}
+async function studentPhotoUpload(studentId,blob,options){var token=await ensureStudentPhotoSession();if(!token)throw new Error('نشست عکس فعال نیست');var form=new FormData();form.append('token',token);form.append('student_id',String(studentId));form.append('file',blob,'student-photo.jpg');if(options&&options.onlyIfEmpty)form.append('only_if_empty','true');var res=await fetch(SB_URL+'/functions/v1/student-photos',{method:'POST',headers:{'apikey':SB_KEY},body:form});var data={};try{data=await res.json();}catch(e){}if(!res.ok||!data.ok){var error=new Error(data.error||('بارگذاری عکس ناموفق بود: '+res.status));error.status=res.status;throw error;}return data;}
 function updateStudentPhotoDomUrl(oldUrl,newUrl){
  if(!oldUrl||!newUrl||oldUrl===newUrl||!document||!document.images)return;
  Array.prototype.forEach.call(document.images,function(img){
@@ -5876,7 +5884,7 @@ async function migrateLocalStudentPhotosToServer(localMap,serverMap,allowed){
     if(dataUrl.indexOf('data:image/jpeg')!==0)throw Object.assign(new Error('نسخه پشتیبان JPEG معتبر نیست'),{photoPermanent:true});
     var blob=await fetch(dataUrl).then(function(response){return response.blob();});
     if(!blob||blob.type!=='image/jpeg'||!blob.size||blob.size>256*1024)throw Object.assign(new Error('عکس باید JPEG و حداکثر ۲۵۶ کیلوبایت باشد'),{photoPermanent:true});
-    var result=await studentPhotoUpload(id,blob);
+    var result=await studentPhotoUpload(id,blob,{onlyIfEmpty:true});
     if(!result||!result.photo_path)throw new Error('سرور مسیر نهایی عکس را تأیید نکرد');
     serverMap[id]={student_id:id,photo_path:result.photo_path,signed_url:result.signed_url||''};
     st.photo_path=result.photo_path;st.photo=result.signed_url||dataUrl;st.photo_signed_at=Date.now();
@@ -20291,14 +20299,17 @@ function upsertCacheRow(key,pk,row){
  if(ix>=0)arr[ix]=next;else arr.push(next);
  cache[key]=arr;
 }
+function class4APhotoRecoveryApprovalKey(){var u=window.user||user||{};var account=String(u.id||u.username||'');return 'dastyar_student_photo_recovery_approved_v1_'+encodeURIComponent(account);}
+function isClass4APhotoRecoveryApproved(){try{var u=window.user||user||{};return !!(u&&(u.role==='admin'||u.role==='manager')&&String(u.id||u.username||'')&&localStorage.getItem(class4APhotoRecoveryApprovalKey())==='1');}catch(e){return false;}}
 function hasPendingLocalStudentPhotoMigration(){
  try{
+  if(!isClass4APhotoRecoveryApproved())return false;
   var localMap=typeof loadStudentPhotosMap==='function'?loadStudentPhotosMap():{};
   var allowed=new Set((typeof myStudents==='function'?myStudents():[]).map(function(st){return String(st.id);}));
   return Object.keys(localMap||{}).some(function(id){
    if(!allowed.has(String(id))||!String(localMap[id]||'').startsWith('data:image/jpeg'))return false;
    var student=(cache.students||[]).find(function(st){return st&&String(st.id)===String(id);});
-   return !student||!student.photo_path;
+   return !!(student&&String(student.class_id||'')==='c4الف'&&!student.photo_path);
   });
  }catch(e){return false;}
 }

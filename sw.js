@@ -5,6 +5,7 @@ const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
   BASE + 'manager-first-device-hydration.js',
+  BASE + 'student-photo-recovery.js',
   BASE + 'parents.html',
   BASE + 'manifest.webmanifest',
   BASE + 'icon-192.png',

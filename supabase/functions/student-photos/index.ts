@@ -57,16 +57,34 @@ Deno.serve(async (req: Request) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff)
         return reply({ error: "محتوای فایل JPEG معتبر نیست." }, 415);
-      const path = "students/" + studentId + "/" + crypto.randomUUID() + ".jpg";
-      const uploaded = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false, cacheControl: "3600" });
-      if (uploaded.error) return reply({ error: "بارگذاری عکس انجام نشد: " + uploaded.error.message }, 500);
-      const updated = await admin.from("sa_students").update({ photo_path: path }).eq("id", studentId);
-      if (updated.error) {
-        await admin.storage.from(BUCKET).remove([path]);
-        return reply({ error: "ثبت مسیر عکس انجام نشد." }, 500);
-      }
+      const onlyIfEmpty = String(form.get("only_if_empty") || "") === "true";
       const old = String(found.data.photo_path || "");
-      if (old && old !== path) await admin.storage.from(BUCKET).remove([old]);
+      if (onlyIfEmpty && old)
+        return reply({ error: "برای این دانش‌آموز اکنون عکس دیگری روی سرور ثبت شده؛ برای جلوگیری از جایگزینی، بازیابی متوقف شد." }, 409);
+      let path = "students/" + studentId + "/" + crypto.randomUUID() + ".jpg";
+      if (onlyIfEmpty) {
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        const hash = Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
+        path = "students/" + studentId + "/" + hash + ".jpg";
+      }
+      const uploaded = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: onlyIfEmpty, cacheControl: "3600" });
+      if (uploaded.error) return reply({ error: "بارگذاری عکس انجام نشد: " + uploaded.error.message }, 500);
+      if (onlyIfEmpty) {
+        const updated = await admin.from("sa_students").update({ photo_path: path }).eq("id", studentId).is("photo_path", null).select("id").maybeSingle();
+        if (updated.error) return reply({ error: "ثبت مسیر عکس انجام نشد؛ نسخهٔ پشتیبان محلی حفظ شده است." }, 500);
+        if (!updated.data) {
+          const latest = await studentFor(studentId);
+          if (latest.error || !latest.data || String(latest.data.photo_path || "") !== path)
+            return reply({ error: "عکس دیگری هم‌زمان برای این دانش‌آموز ثبت شده؛ برای جلوگیری از جایگزینی، بازیابی متوقف شد." }, 409);
+        }
+      } else {
+        const updated = await admin.from("sa_students").update({ photo_path: path }).eq("id", studentId);
+        if (updated.error) {
+          await admin.storage.from(BUCKET).remove([path]);
+          return reply({ error: "ثبت مسیر عکس انجام نشد." }, 500);
+        }
+        if (old && old !== path) await admin.storage.from(BUCKET).remove([old]);
+      }
       const signed = await admin.storage.from(BUCKET).createSignedUrl(path, 86400);
       return reply({ ok: true, photo_path: path, signed_url: signed.data?.signedUrl || null }, 200);
     }
