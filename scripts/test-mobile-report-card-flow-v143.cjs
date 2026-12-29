@@ -11,7 +11,7 @@ assert.match(html, /تعداد درس‌های این کارنامه/, 'The sele
 assert.match(html, /function selectAllReportPrint\(checked\)/, 'Bulk select/deselect for report printing must exist.');
 assert.match(html, /onclick="printSelectedReports\(\)"/, 'The selected report cards must be printable from the bulk-selection panel.');
 assert.match(html, /rp-print-student-check/, 'Individual print selection must remain available.');
-assert.match(html, /function restoreReportCompSelection\(\)/, 'Teacher competency selection must be restored.');
+assert.match(html, /function restoreReportCompSelection\\(studentId\\)/, 'Teacher competency selection must be restored.');
 assert.match(html, /function refreshReportScoreEditor\(\)/, 'Changing competency selection must refresh the open editor without discarding entered values.');
 assert.match(html, /dastyar_report_comp_selection_v1_/, 'Teacher competency selection must persist locally per account.');
 assert.match(html, /const selectedComps=getSelectedReportComps\(sid\)/, 'The score form must use the teacher selection or this student’s synced competencies.');
