@@ -78,10 +78,10 @@ assert(recovery.includes("status:'uploaded'") && recovery.includes("status:perma
 assert(recovery.includes('nextAttemptAt') && recovery.includes('Math.min(60000*Math.pow'), 'Failed uploads must use persisted exponential retry backoff.');
 assert(source.includes('await queueStudentPhotoRecovery(studentId,dataUrl)') && source.includes("window.addEventListener('online'"),
   'New offline photo edits must enter the durable queue and retry when connectivity returns.');
-assert(recovery.includes("status:'pending-persist',source:record.source||'offline-edit',photoPath:result.photo_path") && recovery.includes("status:'uploaded',lastError:''") && source.includes('if(dataUrl)next.dataUrl=String(dataUrl)'),
+assert(recovery.includes("status:'pending-persist',source:recordSource,photoPath:result.photo_path") && recovery.includes("status:'uploaded',lastError:''") && source.includes('if(dataUrl)next.dataUrl=String(dataUrl)'),
   'A successful upload must retain its backup, persist the local snapshot, and only then acknowledge the queue.');
 
-console.log('Student photo cache policy tests passed (persistent binary cache, URL renewal, targeted delta and local cleanup).');
+
 
 const migrationStart = source.indexOf('async function migrateLocalStudentPhotosToServer(');
 const migrationEnd = source.indexOf('if(!window.__dastyarStudentPhotoRecoveryEventsInstalled)', migrationStart);
@@ -109,3 +109,5 @@ assert(edgeSource.includes('crypto.subtle.digest("SHA-256", bytes)') && edgeSour
 assert(edgeSource.includes('only_if_empty') && edgeSource.includes('.is("photo_path", null)') && edgeSource.includes('}, 409)'),
   'Legacy recovery uploads must conditionally set only an empty server photo path.');
 assert(!edgeSource.includes('crypto.randomUUID()'), 'Photo upload retries must not create duplicate random storage objects.');
+
+console.log('Student photo cache and recovery policy tests passed.');
