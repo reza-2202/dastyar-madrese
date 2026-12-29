@@ -5944,6 +5944,7 @@ window.dastyarPrepareClass4APhotoRecovery=async function(){
   await refreshStudentPhotosFromServer(true,true);
   var after=await readStudentPhotoRecoveryRecords(),rows=after.filter(function(row){return row&&approvedIds.indexOf(String(row.studentId))>=0;}),done=rows.filter(function(row){return row.status==='uploaded';}).length,blocked=rows.filter(function(row){return row.status==='blocked';}).length,pending=rows.filter(function(row){return row.status!=='uploaded'&&row.status!=='blocked';}).length;
   setClass4APhotoRecoveryStatus('نتیجهٔ این نوبت: '+done+' عکس با تأیید ذخیرهٔ محلی تکمیل شد؛ '+pending+' مورد در صف تلاش مجدد و '+blocked+' مورد به‌دلیل تعارض احتمالی با عکس سرور متوقف شد. نسخه‌های پشتیبان حذف نشده‌اند.',pending>0||blocked>0);
+  if(pending>0)scheduleStudentPhotoRecoveryRetry(60000);
  }catch(e){setClass4APhotoRecoveryStatus('عملیات متوقف شد؛ عکس‌های اصلی و نسخه‌های پشتیبان حفظ شده‌اند. علت: '+String(e&&e.message||e),true);}
 };
 async function refreshStudentPhotosFromServer(migrateLocal,forceRefresh,studentIds){

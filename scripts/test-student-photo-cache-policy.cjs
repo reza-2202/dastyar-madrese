@@ -92,6 +92,7 @@ assert(migration.includes('dastyar_class4a_photo_recovery_approved_ids_v1') && m
 assert(migration.includes("String(st.class_id||'')!=='c4الف'"),
   'Legacy recovery must be restricted to Class 4-A.');
 assert(migration.includes("onlyIfEmpty:isLegacy"), 'Legacy recovery must never overwrite a different existing server photo.');
+assert(source.includes('error.status=res.status'), 'The upload helper must preserve HTTP conflict status for safe blocking.');
 assert(migration.includes("status:'pending-persist'") && migration.includes("status:'uploaded'"),
   'A queue item may be acknowledged only after the local snapshot has been persisted.');
 assert(migration.indexOf('await window.DastyarOffline.saveSnapshot') < migration.indexOf("status:'uploaded'"),
