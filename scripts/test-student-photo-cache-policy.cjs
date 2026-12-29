@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('index.html', 'utf8');
+const recoverySource = fs.readFileSync('student-photo-recovery.js', 'utf8');
 const edgeSource = fs.readFileSync('supabase/functions/student-photos/index.ts', 'utf8');
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
@@ -93,8 +94,10 @@ assert(source.includes('function isClass4APhotoRecoveryApproved()') && source.in
   'The existing photo migration worker must remain gated until manager backup approval.');
 assert(source.includes('var migrated=0;') && source.includes('if(migrateLocal&&!targeted)'),
   'The existing durable offline photo migration path must remain intact.');
-assert(source.includes('studentPhotoUpload(id,blob,{onlyIfEmpty:true})'),
-  'The durable retry worker must never replace a different existing server photo.');
+assert(source.includes('recoveryClass4A:true') && source.includes('record.recoveryClass4A?{onlyIfEmpty:true}:undefined'),
+  'Only the explicitly backed-up Class 4-A recovery records may use the null-only upload guard.');
+assert(source.includes('studentPhotoUpload(studentId,blob)'),
+  'Ordinary manual photo uploads must retain their pre-existing behavior.');
 assert(edgeSource.includes('form.get("only_if_empty")') && edgeSource.includes('crypto.subtle.digest("SHA-256", bytes)'),
   'Recovery uploads must use a stable content-addressed path for retry idempotency.');
 assert(edgeSource.includes('.is("photo_path", null).select("id").maybeSingle()'),

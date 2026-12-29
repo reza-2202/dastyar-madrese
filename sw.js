@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v140-20261229-durable-photo-upload-recovery';
+const CACHE = 'dastyar-shell-v141-20261229-class4a-photo-recovery';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';

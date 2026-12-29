@@ -5868,7 +5868,7 @@ async function migrateLocalStudentPhotosToServer(localMap,serverMap,allowed){
    var st=students[i];if(!st||String(st.class_id||'')!=='c4الف')continue;
    var id=String(st.id||''),data=String((localMap||{})[id]||'');
    if(!id||!allowed.has(id)||st.photo_path||serverMap[id]||data.indexOf('data:image/jpeg')!==0)continue;
-   await saveStudentPhotoRecoveryRecord(id,data,{status:'pending',attempts:0,nextAttemptAt:0,lastError:''});
+   await saveStudentPhotoRecoveryRecord(id,data,{status:'pending',attempts:0,nextAttemptAt:0,lastError:'',recoveryClass4A:true});
   }
   var records=await readStudentPhotoRecoveryRecords(),now=Date.now();
   for(var r=0;r<records.length;r++){
@@ -5884,7 +5884,8 @@ async function migrateLocalStudentPhotosToServer(localMap,serverMap,allowed){
     if(dataUrl.indexOf('data:image/jpeg')!==0)throw Object.assign(new Error('نسخه پشتیبان JPEG معتبر نیست'),{photoPermanent:true});
     var blob=await fetch(dataUrl).then(function(response){return response.blob();});
     if(!blob||blob.type!=='image/jpeg'||!blob.size||blob.size>256*1024)throw Object.assign(new Error('عکس باید JPEG و حداکثر ۲۵۶ کیلوبایت باشد'),{photoPermanent:true});
-    var result=await studentPhotoUpload(id,blob,{onlyIfEmpty:true});
+    var uploadOptions=record.recoveryClass4A?{onlyIfEmpty:true}:undefined;
+    var result=await studentPhotoUpload(id,blob,uploadOptions);
     if(!result||!result.photo_path)throw new Error('سرور مسیر نهایی عکس را تأیید نکرد');
     serverMap[id]={student_id:id,photo_path:result.photo_path,signed_url:result.signed_url||''};
     st.photo_path=result.photo_path;st.photo=result.signed_url||dataUrl;st.photo_signed_at=Date.now();
