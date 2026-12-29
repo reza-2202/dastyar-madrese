@@ -60,4 +60,23 @@ assert(audit.includes('class4ALocalWithoutServerPath') && audit.includes('class4
 assert(!audit.includes('studentPhotoUpload(') && !audit.includes('studentPhotoJson(') && !audit.includes('fetch('), 'The photo audit must never upload photos or make network requests.');
 assert(!audit.includes('localStorage.setItem(') && !audit.includes('localStorage.removeItem(') && !audit.includes('saveStudentPhotoLocal('), 'The photo audit must not change or delete local photo data.');
 assert(audit.includes('بدون نمایش شناسه یا محتوای عکس'), 'The photo audit must not expose student identifiers or photo contents.');
+
+const recoveryStart = source.indexOf('async function migrateLocalStudentPhotosToServer(');
+const recoveryEnd = source.indexOf('if(!window.__dastyarStudentPhotoRecoveryEventsInstalled)', recoveryStart);
+assert(source.includes("dastyar_student_photo_recovery_v1") && source.includes("createObjectStore('photos',{keyPath:'studentId'})"),
+  'Offline photo uploads must have a separate durable IndexedDB backup store.');
+assert(recoveryStart >= 0 && recoveryEnd > recoveryStart, 'Durable local photo recovery worker must exist.');
+const recovery = source.slice(recoveryStart, recoveryEnd);
+assert(recovery.includes("String(st.class_id||'')!=='c4الف'"), 'Legacy auto-recovery must be restricted to the verified Class 4-A photos.');
+assert(recovery.indexOf('await saveStudentPhotoRecoveryRecord') < recovery.indexOf('await studentPhotoUpload'),
+  'A durable local backup must commit before any photo upload.');
+assert(recovery.includes('serverMap[id]&&serverMap[id].photo_path'), 'Retry must reconcile the server list before uploading to prevent duplicate uploads after a lost response.');
+assert(recovery.includes("status:'uploaded'") && recovery.includes("status:permanent?'blocked':'pending'"),
+  'Photo recovery must persist acknowledged and retryable states.');
+assert(recovery.includes('nextAttemptAt') && recovery.includes('Math.min(60000*Math.pow'), 'Failed uploads must use persisted exponential retry backoff.');
+assert(source.includes('await queueStudentPhotoRecovery(studentId,dataUrl)') && source.includes("window.addEventListener('online'"),
+  'New offline photo edits must enter the durable queue and retry when connectivity returns.');
+assert(source.includes("status:'uploaded',photoPath:result.photo_path") && source.includes('نسخه پشتیبان روی گوشی حفظ شده است'),
+  'A successful upload must retain the local backup and record the confirmed server path.');
+
 console.log('Student photo cache policy tests passed (persistent binary cache, URL renewal, targeted delta and local cleanup).');
