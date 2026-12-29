@@ -7,6 +7,7 @@ on:
       - "sw.js"
       - "scripts/test-sw-cache-policy.cjs"
       - "scripts/test-sw-cache-first-startup.cjs"
+      - "scripts/test-student-photo-cache-policy.cjs"
       - ".github/workflows/pwa-cache-policy.yml"
   push:
     branches:
@@ -15,6 +16,7 @@ on:
       - "index.html"
       - "sw.js"
       - "scripts/test-sw-cache-policy.cjs"
+      - "scripts/test-student-photo-cache-policy.cjs"
       - ".github/workflows/pwa-cache-policy.yml"
 
 permissions:
@@ -61,3 +63,5 @@ jobs:
         run: node scripts/test-sw-cache-policy.cjs
       - name: Test app-shell background refresh and first-install fallback
         run: node scripts/test-sw-cache-first-startup.cjs
+      - name: Test student photo cache, recovery and hidden-page rendering
+        run: node scripts/test-student-photo-cache-policy.cjs

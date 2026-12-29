@@ -46,6 +46,17 @@ const photoUiEnd = source.indexOf('function shouldReplaceStudentPhotoUrl', photo
 const photoUi = source.slice(photoUiStart, photoUiEnd);
 assert(photoUi.split('ensureStudentPhotosFromServer(true,id)').length - 1 === 2, 'Image load failures must request a recovery refresh.');
 assert(photoUi.includes("if(img.getAttribute('src')!==src)img.setAttribute('src',src)"), 'Visible images should only receive a changed URL.');
+assert(!photoUi.includes("if(studentPage&&!studentPage.classList.contains('on'))return"),
+  'Photo DOM reconciliation must also update a hidden student page so navigation timing cannot strand blank placeholders.');
+assert(photoUi.includes("var cards=box.querySelectorAll('details.student-details[data-student-id]')"),
+  'Photo reconciliation must inspect the student list even when that page is not currently visible.');
+const studentListStart = source.indexOf('function renderStudents(){');
+const studentListEnd = source.indexOf('async function saveStudentContacts', studentListStart);
+assert(studentListStart >= 0 && studentListEnd > studentListStart, 'Student list renderer must exist.');
+const studentList = source.slice(studentListStart, studentListEnd);
+assert(studentList.split("ensureStudentPhotosFromServer(true,\\''+safe(s.id)+'\\')").length - 1 === 2,
+  'Student-list image failures must renew only the affected student photo URL, not request every student photo.');
+
 assert(source.includes('refreshStudentPhotosFromServer(false,false,changedPhotoIds.slice(photoOffset,photoOffset+500))'), 'Incremental photo-path changes must request only the changed student photo IDs.');
 assert(source.includes("studentPhotoJson('list',targeted?{student_ids:targetIds}:{})"), 'Photo refresh must send targeted IDs to the Edge Function when available.');
 assert(!source.includes('!!forceRefresh,forceStudentId'), 'Photo refresh must not reference the previously undefined forceStudentId variable.');
