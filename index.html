@@ -9646,30 +9646,107 @@ function printEvals(){return printMonthlyStudentAssessment();}
 
 
 /* REPORT */
-function renderReportStudentsList(){
- const classId=document.getElementById('rp-class').value,students=sortStudentsByLastName(cache.students.filter(function(st){return st.class_id===classId;}));printSet.clear();const box=document.getElementById('rp-list');
- if(!students.length){box.innerHTML='<div class="empty">دانش‌آموزی نیست</div>';return;}
- box.innerHTML=students.map(function(st){const filled=new Set(cache.scores.filter(function(x){return String(x.student_id)===String(st.id);}).map(function(x){return String(x.subject);})).size;return '<div class="card" style="padding:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><div style="flex:1" onclick="openScore(\''+st.id+'\')"><div class="name">'+st.first_name+' '+st.last_name+'</div><div class="meta">'+(filled?fa(filled)+' درس':'بدون نمره')+'</div></div><label style="font-size:.75rem"><input type="checkbox" onchange="togP(\''+st.id+'\',this.checked)"/> PDF</label><button class="btn btn-p btn-sm" onclick="openScore(\''+st.id+'\')">ثبت نمره</button></div></div>';}).join('');
+function reportStudentProgress(st){
+ const subs=subjectsFor(st.class_id)||[];
+ const rows=(cache.scores||[]).filter(function(x){return String(x.student_id)===String(st.id);});
+ const recorded=new Set(rows.map(function(x){return String(x.subject||'');}));
+ const count=subs.filter(function(sub){return recorded.has(String(sub));}).length;
+ return {total:subs.length,recorded:count,complete:subs.length>0&&count>=subs.length};
+}
+function renderReportStudentOptions(selectedId){
+ const select=document.getElementById('rp-student-select');
+ if(!select)return;
+ const query=String((document.getElementById('rp-student-search')||{}).value||'').trim().toLowerCase();
+ const rows=Array.isArray(window.__dastyarReportStudents)?window.__dastyarReportStudents:[];
+ const filtered=rows.filter(function(st){
+  const name=String((st.first_name||'')+' '+(st.last_name||'')).toLowerCase();
+  return !query||name.indexOf(query)>=0||String(st.code||'').toLowerCase().indexOf(query)>=0;
+ });
+ select.innerHTML='<option value="">'+(filtered.length?'دانش‌آموز را انتخاب کنید':'دانش‌آموزی با این جستجو پیدا نشد')+'</option>'+filtered.map(function(st){
+  const progress=reportStudentProgress(st);
+  const state=progress.complete?'✓ کامل':(progress.recorded?'ناقص':'بدون نمره');
+  return '<option value="'+escHtml(st.id)+'">'+escHtml((st.first_name||'')+' '+(st.last_name||''))+' — '+state+' ('+fa(progress.recorded)+'/'+fa(progress.total)+')</option>';
+ }).join('');
+ if(selectedId&&filtered.some(function(st){return String(st.id)===String(selectedId);}))select.value=String(selectedId);
+}
+function filterReportStudentOptions(){renderReportStudentOptions((document.getElementById('rp-student-select')||{}).value||'');}
+function updateReportPrintCount(){
+ const count=printSet.size,el=document.getElementById('rp-print-count');
+ if(el)el.textContent='انتخاب‌شده برای چاپ: '+fa(count)+' نفر';
+ const all=document.getElementById('rp-print-select-all');
+ if(all){const total=(window.__dastyarReportStudents||[]).length;all.checked=total>0&&count===total;all.indeterminate=count>0&&count<total;}
+}
+function selectAllReportPrint(checked){
+ const rows=Array.isArray(window.__dastyarReportStudents)?window.__dastyarReportStudents:[];
+ printSet.clear();
+ if(checked)rows.forEach(function(st){printSet.add(String(st.id));});
+ Array.prototype.forEach.call(document.querySelectorAll('.rp-print-student-check'),function(box){box.checked=!!checked;});
+ updateReportPrintCount();
+}
+function renderReportStudentsList(selectedId){
+ const classEl=document.getElementById('rp-class');
+ const classId=classEl?String(classEl.value||''):'';
+ const students=sortStudentsByLastName((cache.students||[]).filter(function(st){return String(st.class_id)===classId;}));
+ printSet.clear();
+ window.__dastyarReportStudents=students.slice();
+ const box=document.getElementById('rp-list');
+ if(!box)return;
+ if(!students.length){box.innerHTML='<div class="empty">دانش‌آموزی در این کلاس نیست.</div>';return;}
+ const progress=students.map(reportStudentProgress);
+ const complete=progress.filter(function(x){return x.complete;}).length;
+ const recorded=progress.filter(function(x){return x.recorded>0&&!x.complete;}).length;
+ box.innerHTML='<div class="card" style="padding:12px;margin-bottom:10px">'+
+  '<div style="font-weight:800;margin-bottom:8px">انتخاب دانش‌آموز برای ثبت کارنامه</div>'+
+  '<div class="fg"><label for="rp-student-search">جستجوی نام یا کد دانش‌آموز</label><input id="rp-student-search" type="search" autocomplete="off" placeholder="نام یا کد را بنویسید" oninput="filterReportStudentOptions()"/></div>'+
+  '<div class="fg"><label for="rp-student-select">فهرست کشویی دانش‌آموزان</label><select id="rp-student-select" onchange="openScore(this.value)" style="width:100%"><option value="">دانش‌آموز را انتخاب کنید</option></select></div>'+
+  '<div class="meta" style="line-height:1.9">وضعیت ثبت درس‌ها: '+fa(complete)+' کارنامه کامل، '+fa(recorded)+' ناقص، '+fa(students.length-complete-recorded)+' بدون نمره از '+fa(students.length)+' دانش‌آموز.</div>'+
+  '</div>'+
+  '<details class="card no-print" style="padding:10px;margin-bottom:10px"><summary style="font-weight:800;cursor:pointer">انتخاب کارنامه‌ها برای چاپ</summary>'+
+  '<div style="display:flex;gap:7px;flex-wrap:wrap;margin:10px 0">'+
+  '<label style="display:flex;align-items:center;gap:6px"><input id="rp-print-select-all" type="checkbox" onchange="selectAllReportPrint(this.checked)"/> انتخاب همه</label>'+
+  '<button type="button" class="btn btn-o btn-sm" onclick="selectAllReportPrint(false)">لغو انتخاب همه</button>'+
+  '<span id="rp-print-count" class="meta">انتخاب‌شده برای چاپ: ۰ نفر</span></div>'+
+  '<div id="rp-print-student-list" style="max-height:230px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:8px">'+students.map(function(st){
+   return '<label style="display:flex;align-items:center;gap:7px;padding:5px;border-bottom:1px solid #f1f5f9"><input class="rp-print-student-check" type="checkbox" value="'+escHtml(st.id)+'" onchange="togP(this.value,this.checked)"/><span>'+escHtml((st.first_name||'')+' '+(st.last_name||''))+'</span></label>';
+  }).join('')+'</div></details>';
+ renderReportStudentOptions(selectedId||'');
+ updateReportPrintCount();
 }
 async function loadReportStudents(skipServerReload){
- if(!skipServerReload){await reloadAll();try{await syncQaReportCardAverages();}catch(syncErr){console.warn('همگام‌سازی میانگین پرسش‌وپاسخ با کارنامه ناموفق بود',syncErr);}}renderReportStudentsList();
+ if(!skipServerReload){await reloadAll();try{await syncQaReportCardAverages();}catch(syncErr){console.warn('همگام‌سازی میانگین پرسش‌وپاسخ با کارنامه ناموفق بود',syncErr);}}
+ restoreReportCompSelection();
+ renderReportStudentsList();
 }
-function togP(id,c){if(c)printSet.add(id);else printSet.delete(id);}
+function togP(id,c){
+ const key=String(id);
+ if(c)printSet.add(key);else printSet.delete(key);
+ updateReportPrintCount();
+}
 function openScore(sid){
-  const s=cache.students.find(x=>x.id===sid);if(!s)return;
-  editSid=sid;
-  const subs=subjectsFor(s.class_id);
-  const scMap={};subs.forEach(function(sub){scMap[sub]=getReportScoreRow(sid,sub);});
-  const cpMap={};cache.competencies.filter(x=>x.student_id===sid).forEach(x=>{cpMap[x.name]=x.level;});
-  let subRows=subs.map(sub=>{
-    const e=scMap[sub]||{};
-    return '<div class="row"><div class="sn">'+sub+'</div><input type="number" min="0" max="20" step="0.5" id="sc-'+sub+'" value="'+(e.score!=null?e.score:'')+'" oninput="al(\''+sub+'\')"/><select id="lv-'+sub+'"><option value="">سطح</option><option value="excellent"'+(e.level==='excellent'?' selected':'')+'>خیلی خوب</option><option value="good"'+(e.level==='good'?' selected':'')+'>خوب</option><option value="acceptable"'+(e.level==='acceptable'?' selected':'')+'>قابل قبول</option><option value="needs"'+(e.level==='needs'?' selected':'')+'>نیاز به تلاش</option></select></div>';
-  }).join('');
-  let cpRows=COMPS.map(c=>{
-    const lv=cpMap[c]||'';
-    return '<div class="row"><div class="sn">'+c+'</div><select id="cp-'+c+'" style="flex:1;max-width:none"><option value="">—</option><option value="excellent"'+(lv==='excellent'?' selected':'')+'>خیلی خوب</option><option value="good"'+(lv==='good'?' selected':'')+'>خوب</option><option value="acceptable"'+(lv==='acceptable'?' selected':'')+'>قابل قبول</option><option value="needs"'+(lv==='needs'?' selected':'')+'>نیاز به تلاش</option></select></div>';
-  }).join('');
-  document.getElementById('rp-edit').innerHTML='<div class="card"><div class="ct">کارنامه: '+s.first_name+' '+s.last_name+'</div><div class="st">دروس</div>'+subRows+'<div class="st">شایستگی‌های عمومی</div>'+cpRows+'<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-p" onclick="saveScores()">💾 ذخیره آنلاین</button><button class="btn btn-s btn-sm" onclick="printOne(\''+sid+'\')">📄 PDF</button><button class="btn btn-o btn-sm" onclick="document.getElementById(\'rp-edit\').innerHTML=\'\'">بستن</button></div></div>';
+ const s=(cache.students||[]).find(function(x){return String(x.id)===String(sid);});
+ if(!s)return;
+ editSid=String(sid);
+ const select=document.getElementById('rp-student-select');
+ if(select)select.value=String(sid);
+ const subs=subjectsFor(s.class_id)||[];
+ const scMap={};subs.forEach(function(sub){scMap[sub]=getReportScoreRow(sid,sub);});
+ const cpMap={};(cache.competencies||[]).filter(function(x){return String(x.student_id)===String(sid);}).forEach(function(x){cpMap[x.name]=x.level;});
+ const selectedComps=getSelectedReportComps();
+ const subRows=subs.map(function(sub){
+  const e=scMap[sub]||{};
+  return '<div class="row"><div class="sn">'+escHtml(sub)+'</div><input type="number" min="0" max="20" step="0.5" id="sc-'+escHtml(sub)+'" value="'+(e.score!=null?escHtml(e.score):'')+'" oninput="al(\''+String(sub).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')"/><select id="lv-'+escHtml(sub)+'"><option value="">سطح</option><option value="excellent"'+(e.level==='excellent'?' selected':'')+'>خیلی خوب</option><option value="good"'+(e.level==='good'?' selected':'')+'>خوب</option><option value="acceptable"'+(e.level==='acceptable'?' selected':'')+'>قابل قبول</option><option value="needs"'+(e.level==='needs'?' selected':'')+'>نیاز به تلاش</option></select></div>';
+ }).join('');
+ const cpRows=selectedComps.map(function(c){
+  const lv=cpMap[c]||'';
+  return '<div class="row"><div class="sn">'+escHtml(c)+'</div><select id="cp-'+escHtml(c)+'" style="flex:1;max-width:none"><option value="">—</option><option value="excellent"'+(lv==='excellent'?' selected':'')+'>خیلی خوب</option><option value="good"'+(lv==='good'?' selected':'')+'>خوب</option><option value="acceptable"'+(lv==='acceptable'?' selected':'')+'>قابل قبول</option><option value="needs"'+(lv==='needs'?' selected':'')+'>نیاز به تلاش</option></select></div>';
+ }).join('');
+ const progress=reportStudentProgress(s);
+ const compHint=selectedComps.length?'':'<p class="meta" style="margin:8px 0;color:#92400e">هنوز شایستگی عمومی انتخاب نشده است. ابتدا موارد موردنظر را در بخش «شایستگی‌های عمومی برای چاپ کارنامه» بالای همین صفحه انتخاب کنید. در نبود انتخاب، سوابق قبلی شایستگی‌ها حذف نخواهند شد.</p>';
+ document.getElementById('rp-edit').innerHTML='<div class="card" style="margin-top:10px"><div class="ct">کارنامه: '+escHtml((s.first_name||'')+' '+(s.last_name||''))+'</div>'+
+  '<div class="meta" style="margin:6px 0 12px;line-height:1.8">تعداد درس‌های این کارنامه: <b>'+fa(subs.length)+'</b> درس | ثبت‌شده: <b>'+fa(progress.recorded)+' از '+fa(progress.total)+'</b></div>'+
+  '<div class="st">ثبت نمره درس‌ها ('+fa(subs.length)+' درس)</div>'+subRows+
+  '<div class="st">شایستگی‌های عمومی ('+fa(selectedComps.length)+' مورد انتخاب‌شده)</div>'+compHint+cpRows+
+  '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-p" onclick="saveScores()">💾 ذخیره کارنامه</button><button class="btn btn-s btn-sm" onclick="printOne(\''+String(sid).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')">📄 PDF</button><button class="btn btn-o btn-sm" onclick="document.getElementById(\'rp-edit\').innerHTML=\'\'">بستن</button></div></div>';
 }
 function al(sub){const v=parseFloat(document.getElementById('sc-'+sub).value);if(!isNaN(v))document.getElementById('lv-'+sub).value=scoreLv(v);}
 async function saveScores(){
@@ -9681,7 +9758,7 @@ async function saveScores(){
  const oldManualIds=oldRows.filter(function(x){return !isQaAutoScoreRow(x)&&!isQaManualOverrideRow(x);}).map(function(x){return String(x.id);});
  const localImportedScoreRows=oldRows.filter(function(x){return x&&x._local_import;}),localImportedScoreIds=new Set(localImportedScoreRows.map(function(x){return String(x.id);})),localImportedScoreSubjects=new Set(localImportedScoreRows.map(function(x){return String(x.subject||'');}));
  const oldAuto=oldRows.filter(isQaAutoScoreRow),oldOverrides=oldRows.filter(isQaManualOverrideRow),manualRows=[];
- const oldCompRows=(cache.competencies||[]).filter(function(x){return String(x.student_id)===sid;}),localImportedCompRows=oldCompRows.filter(function(x){return x&&x._local_import;}),localImportedCompIds=new Set(localImportedCompRows.map(function(x){return String(x.id);})),localImportedCompNames=new Set(localImportedCompRows.map(function(x){return String(x.name||'');}));
+ const oldCompRows=(cache.competencies||[]).filter(function(x){return String(x.student_id)===sid;}),selectedComps=getSelectedReportComps(),selectedCompSet=new Set(selectedComps),activeOldCompRows=oldCompRows.filter(function(x){return selectedCompSet.has(String(x.name||''));}),localImportedCompRows=activeOldCompRows.filter(function(x){return x&&x._local_import;}),localImportedCompIds=new Set(localImportedCompRows.map(function(x){return String(x.id);})),localImportedCompNames=new Set(localImportedCompRows.map(function(x){return String(x.name||'');}));
  for(const sub of subs){
   const input=document.getElementById('sc-'+sub),levelEl=document.getElementById('lv-'+sub);
   if(!input||!levelEl)continue;
@@ -9695,12 +9772,12 @@ async function saveScores(){
  const manualSubjects=new Set(manualRows.map(function(x){return String(x.subject);}));
  const keptAuto=oldAuto.filter(function(x){return !manualSubjects.has(String(x.subject));});
  const compRows=[];
- (COMPS||[]).forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv){var compRow={id:sid+'_'+c,student_id:sid,name:c,level:lv};if(localImportedCompIds.has(String(compRow.id))||localImportedCompNames.has(String(c)))compRow._local_import=true;compRows.push(compRow);}});
+ selectedComps.forEach(function(c){const el=document.getElementById('cp-'+c);if(!el)return;const lv=String(el.value||'').trim();if(lv){var compRow={id:sid+'_'+c,student_id:sid,name:c,level:lv};if(localImportedCompIds.has(String(compRow.id))||localImportedCompNames.has(String(c)))compRow._local_import=true;compRows.push(compRow);}});
  // حذف شایستگی‌ها باید فقط با شناسه ردیف‌های همین دانش‌آموز انجام شود؛ فیلتر student_id به‌تنهایی برای صف آفلاین ایمن و قابل‌اعتبارسنجی نیست.
- const compDeleteIds=Array.from(new Set(oldCompRows.filter(function(x){return x&&x.id!=null&&String(x.id)!=='';}).map(function(x){return String(x.id);}).concat((COMPS||[]).map(function(c){return sid+'_'+String(c);})).filter(Boolean)));
+ const compDeleteIds=Array.from(new Set(activeOldCompRows.filter(function(x){return x&&x.id!=null&&String(x.id)!=='';}).map(function(x){return String(x.id);}).concat(selectedComps.map(function(c){return sid+'_'+String(c);})).filter(Boolean)));
  // برای هر دانش‌آموز و درس فقط یک ردیف کارنامه نگه می‌داریم؛ ثبت دستی، ردیف خودکار همان درس را جایگزین می‌کند.
  cache.scores=(cache.scores||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(keptAuto,manualRows);
- cache.competencies=(cache.competencies||[]).filter(function(x){return String(x.student_id)!==sid;}).concat(compRows);
+ cache.competencies=(cache.competencies||[]).filter(function(x){return String(x.student_id)!==sid||!selectedCompSet.has(String(x.name||''));}).concat(compRows);
  try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
  try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]}));}catch(e){}
  if(sb){
@@ -9718,8 +9795,7 @@ async function saveScores(){
    if(compRows.length){const up2=await sb.from('sa_competencies').upsert(compRows);if(up2&&up2.error)console.warn(up2.error);}
   }catch(e){console.warn('ذخیره کارنامه',e);toast('ذخیره محلی انجام شد؛ همگام‌سازی سرور کامل نشد: '+(e.message||e));}
  }
- try{document.getElementById('rp-edit').innerHTML='';}catch(e){}
- try{renderReportStudentsList();}catch(e){}
+ try{renderReportStudentsList(sid);openScore(sid);}catch(e){}
  try{persistLocalSchoolCache();}catch(e){}
  toast(manualRows.length?'کارنامه ذخیره شد':'نمرات دستی کارنامه پاک شد؛ میانگین پرسش‌های ثبت‌شده حفظ می‌شود');
 }
@@ -11099,22 +11175,51 @@ async function manualSyncNow(){
 }
 
 
+function reportCompSelectionStorageKey(){
+ const current=user||{};
+ return 'dastyar_report_comp_selection_v1_'+encodeURIComponent(String(current.id||current.username||current.full_name||'shared'));
+}
+function getSelectedReportComps(){
+ const key=reportCompSelectionStorageKey();
+ let selected=[];
+ if(window.__dastyarReportCompSelectionUserKey===key&&Array.isArray(window.__reportPrintComps))selected=window.__reportPrintComps;
+ else{
+  try{const raw=localStorage.getItem(key);const parsed=raw?JSON.parse(raw):[];if(Array.isArray(parsed))selected=parsed;}catch(e){}
+ }
+ return COMPS.filter(function(name){return selected.indexOf(name)>=0;}).slice(0,3);
+}
+function restoreReportCompSelection(){
+ const key=reportCompSelectionStorageKey();
+ let selected=[];
+ try{
+  const raw=localStorage.getItem(key);
+  if(raw!==null){const parsed=JSON.parse(raw);if(Array.isArray(parsed))selected=parsed;}
+  else if(window.__dastyarReportCompSelectionUserKey===key&&Array.isArray(window.__reportPrintComps))selected=window.__reportPrintComps;
+ }catch(e){}
+ selected=COMPS.filter(function(name){return selected.indexOf(name)>=0;}).slice(0,3);
+ window.__reportPrintComps=selected.slice();
+ window.__dastyarReportCompSelectionUserKey=key;
+ Array.prototype.forEach.call(document.querySelectorAll('.rp-comp-print'),function(box){box.checked=selected.indexOf(box.value)>=0;});
+ var hint=document.getElementById('rp-comp-print-hint');
+ if(hint)hint.textContent=selected.length?'انتخاب‌شده: '+selected.length+' از ۳ — '+selected.join('، '):'هنوز موردی انتخاب نشده (اختیاری)';
+}
 function limitReportCompChecks(el){
-  try{
-    var boxes=Array.prototype.slice.call(document.querySelectorAll('.rp-comp-print'));
-    var checked=boxes.filter(function(b){return b.checked;});
-    if(checked.length>3){
-      if(el) el.checked=false;
-      if(typeof toast==='function') toast('حداکثر ۳ شایستگی برای چاپ قابل انتخاب است');
-      checked=boxes.filter(function(b){return b.checked;});
-    }
-    var hint=document.getElementById('rp-comp-print-hint');
-    if(hint){
-      if(!checked.length) hint.textContent='هنوز موردی انتخاب نشده (اختیاری)';
-      else hint.textContent='انتخاب‌شده: '+checked.length+' از ۳ — '+checked.map(function(b){return b.value;}).join('، ');
-    }
-    window.__reportPrintComps=checked.map(function(b){return b.value;}).slice(0,3);
-  }catch(e){ console.warn(e); }
+ try{
+  var boxes=Array.prototype.slice.call(document.querySelectorAll('.rp-comp-print'));
+  var checked=boxes.filter(function(b){return b.checked;});
+  if(checked.length>3){
+   if(el)el.checked=false;
+   if(typeof toast==='function')toast('حداکثر ۳ شایستگی برای ثبت و چاپ قابل انتخاب است');
+   checked=boxes.filter(function(b){return b.checked;});
+  }
+  var selected=checked.map(function(b){return b.value;}).slice(0,3);
+  window.__reportPrintComps=selected;
+  window.__dastyarReportCompSelectionUserKey=reportCompSelectionStorageKey();
+  try{localStorage.setItem(window.__dastyarReportCompSelectionUserKey,JSON.stringify(selected));}catch(storageError){}
+  var hint=document.getElementById('rp-comp-print-hint');
+  if(hint)hint.textContent=selected.length?'انتخاب‌شده: '+selected.length+' از ۳ — '+selected.join('، '):'هنوز موردی انتخاب نشده (اختیاری)';
+  if(editSid&&typeof toast==='function')toast('انتخاب شایستگی‌ها ذخیره شد؛ فرم دانش‌آموز بعدی با همین انتخاب باز می‌شود.');
+ }catch(e){console.warn(e);}
 }
 
 
