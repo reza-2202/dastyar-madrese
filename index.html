@@ -21420,6 +21420,30 @@ console.info('[دستیار] همگام‌سازی افزایشی پایدار �
    lines.push('فایل‌های در انتظار ارسال: '+fa(documentCount));
    if(idbError)lines.push('یادداشت خواندن: '+idbError);
    lines.push('');
+   lines.push('۷) بررسی فقط‌خواندنی عکس‌های محلی دانش‌آموزان (بدون نمایش شناسه یا محتوای عکس)');
+   var photoMap={},photoMapReadOk=true;
+   try{photoMap=typeof loadStudentPhotosMap==='function'?loadStudentPhotosMap():{};if(!photoMap||typeof photoMap!=='object'||Array.isArray(photoMap))photoMap={};}catch(photoMapError){photoMapReadOk=false;photoMap={};}
+   var photoMapIds=Object.keys(photoMap);
+   var photoMapJpegIds=photoMapIds.filter(function(id){return typeof photoMap[id]==='string'&&photoMap[id].indexOf('data:image/jpeg;base64,')===0;});
+   var photoStudents=Array.isArray(cache&&cache.students)?cache.students:[];
+   var class4AStudents=photoStudents.filter(function(st){return st&&String(st.class_id||'')==='c4الف';});
+   var class4AIds=new Set(class4AStudents.map(function(st){return String(st.id);}));
+   var class4ALocalIds=photoMapJpegIds.filter(function(id){return class4AIds.has(String(id));});
+   var class4AWithServerPath=class4AStudents.filter(function(st){return !!String(st.photo_path||'').trim();}).length;
+   var class4ALocalWithoutServerPath=class4ALocalIds.filter(function(id){var st=class4AStudents.find(function(row){return String(row.id)===String(id);});return st&&!String(st.photo_path||'').trim();}).length;
+   var class4ALocalNotInStudentCache=photoMapJpegIds.filter(function(id){return !class4AIds.has(String(id));}).length;
+   var class4AStudentPhotoDataUrls=class4AStudents.filter(function(st){return typeof st.photo==='string'&&st.photo.indexOf('data:image/jpeg;base64,')===0;}).length;
+   lines.push('خواندن نقشه عکس‌های localStorage: '+(photoMapReadOk?'موفق':'ناموفق'));
+   lines.push('کلیدهای عکس ذخیره‌شده در نقشه محلی (همه کلاس‌ها): '+fa(photoMapIds.length));
+   lines.push('عکس‌های JPEG معتبر از نظر قالب Data URL (همه کلاس‌ها): '+fa(photoMapJpegIds.length));
+   lines.push('تعداد دانش‌آموزان کلاس چهارم الف در cache فعلی: '+fa(class4AStudents.length));
+   lines.push('عکس‌های JPEG محلی متناظر با دانش‌آموزان کلاس چهارم الف: '+fa(class4ALocalIds.length));
+   lines.push('از این عکس‌های محلی، موارد فاقد photo_path سرور: '+fa(class4ALocalWithoutServerPath));
+   lines.push('دانش‌آموزان کلاس چهارم الف دارای photo_path در cache فعلی: '+fa(class4AWithServerPath));
+   lines.push('رکوردهای دارای Data URL در فیلد photo خود cache کلاس چهارم الف: '+fa(class4AStudentPhotoDataUrls));
+   lines.push('عکس‌های JPEG محلی که در فهرست دانش‌آموزان کلاس چهارم الف تطبیق نشدند: '+fa(class4ALocalNotInStudentCache));
+   lines.push('توجه: این بخش فقط کلیدهای localStorage و cache فعلی را می‌خواند؛ وجود فایل در Storage سرور را از روی گوشی اثبات نمی‌کند.');
+   lines.push('');
    lines.push('نکته: ردیابی از زمان بارگذاری این نسخه و فقط در حافظهٔ همین نشست فعال است؛ درخواست‌های پیش از نصب این نسخه یا نشست‌های قبلی در آن نیستند.');
    if(output){output.value=lines.join('\n');output.style.display='block';}
    if(copy)copy.style.display='inline-block';
