@@ -20273,8 +20273,12 @@ async function migrateClass4ALocalStudentPhotos(){
     var st=pending[i],id=String(st.id),item=queue.items[id],data=String(localMap[id]||'');
     if(item.state!=='pending')continue;
     if(item.nextAttemptAt&&item.nextAttemptAt>Date.now()){nextRetry=!nextRetry?item.nextAttemptAt:Math.min(nextRetry,item.nextAttemptAt);continue;}
-    if(data!==String((JSON.parse(localStorage.getItem('dastyar_student_photos_v1')||'{}')||{})[id]||'')||
-       studentPhotoUploadSourceHash(data)!==item.sourceHash){
+    var latestMap;
+    try{latestMap=JSON.parse(localStorage.getItem('dastyar_student_photos_v1')||'{}')||{};}catch(mapError){throw new Error('خواندن نسخه پشتیبان عکس محلی ممکن نشد');}
+    var latestData=String(latestMap[id]||'');
+    if(data!==latestData||studentPhotoUploadSourceHash(data)!==item.sourceHash){
+     if(latestData.indexOf('data:image/jpeg')!==0)throw new Error('نسخه محلی عکس تغییر کرده یا در دسترس نیست');
+     data=latestData;localMap[id]=latestData;
      item.state='pending';item.attempts=0;item.nextAttemptAt=0;item.sourceHash=studentPhotoUploadSourceHash(data);
      queue.items[id]=item;saveStudentPhotoUploadQueue(queue);
     }
