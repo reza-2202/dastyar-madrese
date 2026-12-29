@@ -9708,7 +9708,7 @@ function renderReportStudentsList(selectedId){
   '<span id="rp-print-count" class="meta">انتخاب‌شده برای چاپ: ۰ نفر</span></div>'+
   '<div id="rp-print-student-list" style="max-height:230px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:8px">'+students.map(function(st){
    return '<label style="display:flex;align-items:center;gap:7px;padding:5px;border-bottom:1px solid #f1f5f9"><input class="rp-print-student-check" type="checkbox" value="'+escHtml(st.id)+'" onchange="togP(this.value,this.checked)"/><span>'+escHtml((st.first_name||'')+' '+(st.last_name||''))+'</span></label>';
-  }).join('')+'</div></details>';
+  }).join('')+'</div><button type="button" class="btn btn-p btn-sm" style="margin-top:8px" onclick="printReports()">🖨️ چاپ کارنامه‌های انتخاب‌شده</button></details>';
  renderReportStudentOptions(selectedId||'');
  updateReportPrintCount();
 }
