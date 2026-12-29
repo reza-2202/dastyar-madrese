@@ -11,7 +11,9 @@ assert(helperStart >= 0 && helperEnd > helperStart, 'Student photo URL reuse and
 const sandbox = {
   Date, URL,
   location: { href: 'https://reza-2202.github.io/dastyar-madrese/' },
-  atob: value => Buffer.from(value, 'base64').toString('binary')
+  atob: value => Buffer.from(value, 'base64').toString('binary'),
+  window: { addEventListener() {}, __dastyarStudentPhotoRecoveryEventsInstalled: false },
+  document: { addEventListener() {} }
 };
 vm.runInNewContext(source.slice(helperStart, helperEnd) + '; this.shouldReplaceStudentPhotoUrl = shouldReplaceStudentPhotoUrl; this.studentPhotoUrlNeedsRefresh = studentPhotoUrlNeedsRefresh;', sandbox);
 const shouldReplace = sandbox.shouldReplaceStudentPhotoUrl;
