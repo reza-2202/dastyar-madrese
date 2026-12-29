@@ -6,7 +6,7 @@ on:
       - "index.html"
       - "sw.js"
       - "scripts/test-sw-cache-policy.cjs"
-      - "scripts/test-sw-cache-first-startup.cjs"
+      - "scripts/test-sw-cache-first-startup.cjs"\n      - "scripts/test-student-photo-cache-policy.cjs"\n      - "scripts/test-student-photo-upload-queue.cjs"
       - ".github/workflows/pwa-cache-policy.yml"
   push:
     branches:
