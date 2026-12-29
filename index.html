@@ -9714,6 +9714,8 @@ function renderReportStudentsList(selectedId){
 }
 async function loadReportStudents(skipServerReload){
  if(!skipServerReload){await reloadAll();try{await syncQaReportCardAverages();}catch(syncErr){console.warn('همگام‌سازی میانگین پرسش‌وپاسخ با کارنامه ناموفق بود',syncErr);}}
+ editSid=null;
+ const editBox=document.getElementById('rp-edit');if(editBox)editBox.innerHTML='';
  restoreReportCompSelection();
  renderReportStudentsList();
 }
