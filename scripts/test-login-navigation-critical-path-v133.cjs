@@ -58,5 +58,5 @@ const go = bodyOf('function go(p)');
 assert.equal((go.match(/requestAnimationFrame\(/g) || []).length, 1, 'navigation should use one frame before post-paint work');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.match(sw, /dastyar-shell-v139-20261229-readonly-photo-audit/);
+assert.match(sw, /dastyar-shell-v140-20261229-durable-photo-upload-recovery/);
 console.log('PASS: non-blocking font CSS, overlapped server/local login preparation, and post-paint navigation scheduling.');
