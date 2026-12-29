@@ -104,7 +104,7 @@ assert(source.includes('classRows.length!==21||localRows.length!==19||candidates
 assert(source.includes('window.confirm(') && source.includes('dastyar_class4a_photo_recovery_approved_ids_v1'),
   'No legacy upload may begin before explicit confirmation of the exported backup.');
 assert(source.includes("source:'offline-edit'"), 'New ordinary offline photo edits must continue using the durable queue.');
-assert(edgeSource.includes('crypto.subtle.digest("SHA-256", bytes)') && edgeSource.includes('upsert: true'),
+assert(edgeSource.includes('crypto.subtle.digest("SHA-256", bytes)') && edgeSource.includes('upsert: onlyIfEmpty'),
   'Photo upload paths must be content-addressed for idempotent retries.');
 assert(edgeSource.includes('only_if_empty') && edgeSource.includes('.is("photo_path", null)') && edgeSource.includes('}, 409)'),
   'Legacy recovery uploads must conditionally set only an empty server photo path.');
