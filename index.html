@@ -5865,17 +5865,19 @@ async function migrateLocalStudentPhotosToServer(localMap,serverMap,allowed){
   try{var approvedRaw=JSON.parse(localStorage.getItem('dastyar_class4a_photo_recovery_approved_ids_v1')||'[]');if(Array.isArray(approvedRaw))approvedRaw.forEach(function(id){approvedIds.add(String(id));});}catch(e){}
   var records=await readStudentPhotoRecoveryRecords(),now=Date.now();
   for(var r=0;r<records.length;r++){
-   var record=records[r],id=String(record.studentId||''),st=byId.get(id),isLegacy=record.source==='class4a-legacy-recovery';
+   var record=records[r],id=String(record.studentId||''),st=byId.get(id);
+   var recordSource=record.source||(st&&String(st.class_id||'')==='c4الف'?'class4a-legacy-recovery':'offline-edit');
+   var isLegacy=recordSource==='class4a-legacy-recovery';
    if(!id||!st||record.status==='uploaded'||record.status==='blocked')continue;
    if(isLegacy&&(!isManager||!approvedIds.has(id)||String(st.class_id||'')!=='c4الف'||!allowed.has(id)))continue;
    if(!isLegacy&&!allowed.has(id))continue;
    if(Number(record.nextAttemptAt||0)>now){var wait=Number(record.nextAttemptAt)-now;if(!earliestRetry||wait<earliestRetry)earliestRetry=wait;continue;}
    try{
     var dataUrl=String(record.dataUrl||'');
-    await saveStudentPhotoRecoveryRecord(id,dataUrl,{source:record.source||'offline-edit',photoPath:record.photoPath||'',status:record.status==='pending-persist'?'pending-persist':'pending',attempts:Number(record.attempts||0),nextAttemptAt:Number(record.nextAttemptAt||0),lastError:String(record.lastError||'')});
+    await saveStudentPhotoRecoveryRecord(id,dataUrl,{source:recordSource,photoPath:record.photoPath||'',status:record.status==='pending-persist'?'pending-persist':'pending',attempts:Number(record.attempts||0),nextAttemptAt:Number(record.nextAttemptAt||0),lastError:String(record.lastError||'')});
     if(serverMap&&serverMap[id]&&serverMap[id].photo_path&&record.photoPath&&String(serverMap[id].photo_path)===String(record.photoPath)){
      var existing=serverMap[id];st.photo_path=existing.photo_path;st.photo=existing.signed_url||st.photo;st.photo_signed_at=Date.now();
-     await saveStudentPhotoRecoveryRecord(id,null,{status:'pending-persist',source:record.source||'offline-edit',photoPath:existing.photo_path,uploadedAt:Date.now(),lastError:''});
+     await saveStudentPhotoRecoveryRecord(id,null,{status:'pending-persist',source:recordSource,photoPath:existing.photo_path,uploadedAt:Date.now(),lastError:''});
      completedIds.push(id);cacheChanged=true;continue;
     }
     if(dataUrl.indexOf('data:image/jpeg')!==0)throw Object.assign(new Error('نسخهٔ پشتیبان JPEG معتبر نیست'),{photoPermanent:true});
@@ -5887,14 +5889,14 @@ async function migrateLocalStudentPhotosToServer(localMap,serverMap,allowed){
     if(!result||!result.photo_path)throw new Error('سرور مسیر نهایی عکس را تأیید نکرد');
     serverMap[id]={student_id:id,photo_path:result.photo_path,signed_url:result.signed_url||''};
     st.photo_path=result.photo_path;st.photo=result.signed_url||dataUrl;st.photo_signed_at=Date.now();
-    await saveStudentPhotoRecoveryRecord(id,null,{status:'pending-persist',source:record.source||'offline-edit',photoPath:result.photo_path,uploadedAt:Date.now(),attempts:Number(record.attempts||0),nextAttemptAt:0,lastError:''});
+    await saveStudentPhotoRecoveryRecord(id,null,{status:'pending-persist',source:recordSource,photoPath:result.photo_path,uploadedAt:Date.now(),attempts:Number(record.attempts||0),nextAttemptAt:0,lastError:''});
     completedIds.push(id);uploadedCount++;cacheChanged=true;
     var statusNode=document.getElementById('dastyar-class4a-photo-recovery-status');
     if(isLegacy&&statusNode)statusNode.textContent='ارسال '+uploadedCount+' از ۱۷ عکس انجام شد؛ تأیید ذخیرهٔ محلی در حال انجام است.';
    }catch(error){
     var attempts=Number(record.attempts||0)+1,permanent=!!(error&&error.photoPermanent)||(isLegacy&&Number(error&&error.status)===409);
     var retryDelay=Math.min(60000*Math.pow(2,Math.min(attempts-1,6)),60*60*1000),nextAt=permanent?0:Date.now()+retryDelay;
-    await saveStudentPhotoRecoveryRecord(id,null,{status:permanent?'blocked':'pending',source:record.source||'offline-edit',attempts:attempts,nextAttemptAt:nextAt,lastError:String(error&&error.message||error||'upload failed').slice(0,240)});
+    await saveStudentPhotoRecoveryRecord(id,null,{status:permanent?'blocked':'pending',source:recordSource,attempts:attempts,nextAttemptAt:nextAt,lastError:String(error&&error.message||error||'upload failed').slice(0,240)});
     if(!permanent&&(!earliestRetry||retryDelay<earliestRetry))earliestRetry=retryDelay;
     console.warn('ارسال عکس دانش‌آموز با حفظ نسخهٔ پشتیبان به تعویق افتاد:',id,error);
    }
