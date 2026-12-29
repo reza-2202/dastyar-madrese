@@ -9741,7 +9741,7 @@ function openScore(sid){
   return '<div class="row"><div class="sn">'+escHtml(c)+'</div><select id="cp-'+escHtml(c)+'" style="flex:1;max-width:none"><option value="">—</option><option value="excellent"'+(lv==='excellent'?' selected':'')+'>خیلی خوب</option><option value="good"'+(lv==='good'?' selected':'')+'>خوب</option><option value="acceptable"'+(lv==='acceptable'?' selected':'')+'>قابل قبول</option><option value="needs"'+(lv==='needs'?' selected':'')+'>نیاز به تلاش</option></select></div>';
  }).join('');
  const progress=reportStudentProgress(s);
- const compHint=selectedComps.length?'':'<p class="meta" style="margin:8px 0;color:#92400e">هنوز شایستگی عمومی انتخاب نشده است. ابتدا موارد موردنظر را در بخش «شایستگی‌های عمومی برای چاپ کارنامه» بالای همین صفحه انتخاب کنید. در نبود انتخاب، سوابق قبلی شایستگی‌ها حذف نخواهند شد.</p>';
+ const compHint=selectedComps.length?'':'<p class="meta" style="margin:8px 0;color:#92400e">هنوز شایستگی عمومی انتخاب نشده است. ابتدا موارد موردنظر را در بخش «شایستگی‌های عمومی برای ثبت و چاپ کارنامه» بالای همین صفحه انتخاب کنید. در نبود انتخاب، سوابق قبلی شایستگی‌ها حذف نخواهند شد.</p>';
  document.getElementById('rp-edit').innerHTML='<div class="card" style="margin-top:10px"><div class="ct">کارنامه: '+escHtml((s.first_name||'')+' '+(s.last_name||''))+'</div>'+
   '<div class="meta" style="margin:6px 0 12px;line-height:1.8">تعداد درس‌های این کارنامه: <b>'+fa(subs.length)+'</b> درس | ثبت‌شده: <b>'+fa(progress.recorded)+' از '+fa(progress.total)+'</b></div>'+
   '<div class="st">ثبت نمره درس‌ها ('+fa(subs.length)+' درس)</div>'+subRows+
@@ -11203,6 +11203,25 @@ function restoreReportCompSelection(){
  var hint=document.getElementById('rp-comp-print-hint');
  if(hint)hint.textContent=selected.length?'انتخاب‌شده: '+selected.length+' از ۳ — '+selected.join('، '):'هنوز موردی انتخاب نشده (اختیاری)';
 }
+function refreshReportScoreEditor(){
+ if(!editSid)return;
+ const sid=String(editSid),student=(cache.students||[]).find(function(st){return String(st.id)===sid;});
+ if(!student)return;
+ const subs=subjectsFor(student.class_id)||[],scoreValues={},levelValues={},compValues={};
+ subs.forEach(function(sub){
+  const scoreEl=document.getElementById('sc-'+sub),levelEl=document.getElementById('lv-'+sub);
+  if(scoreEl)scoreValues[sub]=scoreEl.value;
+  if(levelEl)levelValues[sub]=levelEl.value;
+ });
+ (COMPS||[]).forEach(function(name){const el=document.getElementById('cp-'+name);if(el)compValues[name]=el.value;});
+ openScore(sid);
+ subs.forEach(function(sub){
+  const scoreEl=document.getElementById('sc-'+sub),levelEl=document.getElementById('lv-'+sub);
+  if(scoreEl&&Object.prototype.hasOwnProperty.call(scoreValues,sub))scoreEl.value=scoreValues[sub];
+  if(levelEl&&Object.prototype.hasOwnProperty.call(levelValues,sub))levelEl.value=levelValues[sub];
+ });
+ (COMPS||[]).forEach(function(name){const el=document.getElementById('cp-'+name);if(el&&Object.prototype.hasOwnProperty.call(compValues,name))el.value=compValues[name];});
+}
 function limitReportCompChecks(el){
  try{
   var boxes=Array.prototype.slice.call(document.querySelectorAll('.rp-comp-print'));
@@ -11218,7 +11237,8 @@ function limitReportCompChecks(el){
   try{localStorage.setItem(window.__dastyarReportCompSelectionUserKey,JSON.stringify(selected));}catch(storageError){}
   var hint=document.getElementById('rp-comp-print-hint');
   if(hint)hint.textContent=selected.length?'انتخاب‌شده: '+selected.length+' از ۳ — '+selected.join('، '):'هنوز موردی انتخاب نشده (اختیاری)';
-  if(editSid&&typeof toast==='function')toast('انتخاب شایستگی‌ها ذخیره شد؛ فرم دانش‌آموز بعدی با همین انتخاب باز می‌شود.');
+  if(editSid)refreshReportScoreEditor();
+  if(editSid&&typeof toast==='function')toast('انتخاب شایستگی‌ها ذخیره شد و فرم همین دانش‌آموز به‌روز شد.');
  }catch(e){console.warn(e);}
 }
 
