@@ -45,6 +45,10 @@ async function run() {
   const unmarkedLegacy = makeHarness({ user: { role: 'manager' }, student: baseStudent, record: { ...legacyRecord, source: undefined } });
   await unmarkedLegacy.sandbox.runWorker({}, {}, new Set(['s4a']));
   assert.equal(unmarkedLegacy.calls.length, 0, 'Legacy Class 4-A queue rows created by v140 must also wait for explicit approval.');
+  const unmarkedTeacher = makeHarness({ user: { role: 'teacher' }, student: baseStudent, record: { ...legacyRecord, source: undefined }, approvedIds: [] });
+  await unmarkedTeacher.sandbox.runWorker({}, {}, new Set(['s4a']));
+  assert.equal(unmarkedTeacher.calls.length, 1, 'Unmarked offline Class 4-A photo edits on teacher devices must keep syncing after reconnect.');
+  assert.equal(unmarkedTeacher.calls[0].onlyIfEmpty, false, 'Teacher offline edits must retain normal photo replacement semantics.');
   const wrongRole = makeHarness({ user: { role: 'teacher' }, student: baseStudent, record: legacyRecord, approvedIds: ['s4a'] });
   await wrongRole.sandbox.runWorker({}, {}, new Set(['s4a']));
   assert.equal(wrongRole.calls.length, 0, 'Legacy recovery must not run under a teacher session.');

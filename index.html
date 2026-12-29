@@ -5866,7 +5866,7 @@ async function migrateLocalStudentPhotosToServer(localMap,serverMap,allowed){
   var records=await readStudentPhotoRecoveryRecords(),now=Date.now();
   for(var r=0;r<records.length;r++){
    var record=records[r],id=String(record.studentId||''),st=byId.get(id);
-   var recordSource=record.source||(st&&String(st.class_id||'')==='c4الف'?'class4a-legacy-recovery':'offline-edit');
+   var recordSource=record.source||(isManager&&st&&String(st.class_id||'')==='c4الف'?'class4a-legacy-recovery':'offline-edit');
    var isLegacy=recordSource==='class4a-legacy-recovery';
    if(!id||!st||record.status==='uploaded'||record.status==='blocked')continue;
    if(isLegacy&&(!isManager||!approvedIds.has(id)||String(st.class_id||'')!=='c4الف'||!allowed.has(id)))continue;
