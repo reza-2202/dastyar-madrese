@@ -4248,7 +4248,7 @@ async function doLogin(){
         /* ensureClass4BStudents disabled — no auto student injection */
         try{
           if(typeof hasPendingLocalStudentPhotoMigration==='function'&&hasPendingLocalStudentPhotoMigration()){
-            if(typeof migrateClass4ALocalStudentPhotos==='function')await migrateClass4ALocalStudentPhotos();
+            if(typeof migrateClass4ALocalStudentPhotos==='function')setTimeout(function(){migrateClass4ALocalStudentPhotos();},250);
           }else if(typeof ensureStudentPhotosFromServer==='function')await ensureStudentPhotosFromServer(false);
         }catch(photoSyncError){console.warn('student photos sync skipped',photoSyncError);}
         if(!sessionStillCurrent())return;
