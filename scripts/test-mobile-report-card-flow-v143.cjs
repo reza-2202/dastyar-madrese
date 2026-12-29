@@ -9,6 +9,7 @@ assert.match(html, /id="rp-student-search"/, 'The report page must provide a stu
 assert.match(html, /id="rp-student-select"/, 'The report page must use a dropdown to select one student at a time.');
 assert.match(html, /تعداد درس‌های این کارنامه/, 'The selected student form must show the real lesson count.');
 assert.match(html, /function selectAllReportPrint\(checked\)/, 'Bulk select/deselect for report printing must exist.');
+assert.match(html, /onclick="printReports\(\)"/, 'The selected report cards must be printable from the bulk-selection panel.');
 assert.match(html, /rp-print-student-check/, 'Individual print selection must remain available.');
 assert.match(html, /function restoreReportCompSelection\(\)/, 'Teacher competency selection must be restored.');
 assert.match(html, /function refreshReportScoreEditor\(\)/, 'Changing competency selection must refresh the open editor without discarding entered values.');
