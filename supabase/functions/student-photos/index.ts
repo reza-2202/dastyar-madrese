@@ -57,9 +57,6 @@ Deno.serve(async (req: Request) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff)
         return reply({ error: "محتوای فایل JPEG معتبر نیست." }, 415);
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
-      const hash = Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
-      const path = "students/" + studentId + "/" + hash + ".jpg";
       const old = String(found.data.photo_path || "");
       const hasUploadMode = form.has("only_if_empty");
       // Older cached clients could automatically migrate legacy Class 4-A photos.
@@ -67,34 +64,36 @@ Deno.serve(async (req: Request) => {
       if (String(found.data.class_id || "") === "c4الف" && !hasUploadMode)
         return reply({ error: "برای بارگذاری عکس کلاس چهارم الف، برنامه را به نسخهٔ جدید به‌روزرسانی کنید." }, 409);
       const onlyIfEmpty = String(form.get("only_if_empty") || "") === "true";
-      if (onlyIfEmpty && old && old !== path)
-        return reply({ error: "برای این دانش‌آموز اکنون عکس دیگری روی سرور ثبت شده؛ برای جلوگیری از جایگزینی، بازیابی متوقف شد." }, 409);
-      const uploaded = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: true, cacheControl: "3600" });
+      let path: string;
+      if (onlyIfEmpty) {
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        const hash = Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
+        path = "students/" + studentId + "/" + hash + ".jpg";
+        if (old && old !== path)
+          return reply({ error: "برای این دانش‌آموز اکنون عکس دیگری روی سرور ثبت شده؛ برای جلوگیری از جایگزینی، بازیابی متوقف شد." }, 409);
+      } else {
+        // Preserve the established behavior for ordinary user-initiated photo changes.
+        path = "students/" + studentId + "/" + crypto.randomUUID() + ".jpg";
+      }
+      const uploaded = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: onlyIfEmpty, cacheControl: "3600" });
       if (uploaded.error) return reply({ error: "بارگذاری عکس انجام نشد: " + uploaded.error.message }, 500);
-      if (old !== path) {
-        let updated;
-        if (onlyIfEmpty) {
-          updated = await admin.from("sa_students").update({ photo_path: path }).eq("id", studentId).is("photo_path", null).select("id").maybeSingle();
-          if (updated.error) {
-            await admin.storage.from(BUCKET).remove([path]);
-            return reply({ error: "ثبت مسیر عکس انجام نشد." }, 500);
-          }
+      if (onlyIfEmpty) {
+        if (old !== path) {
+          const updated = await admin.from("sa_students").update({ photo_path: path }).eq("id", studentId).is("photo_path", null).select("id").maybeSingle();
+          if (updated.error) return reply({ error: "ثبت مسیر عکس انجام نشد؛ نسخهٔ پشتیبان محلی حفظ شده است." }, 500);
           if (!updated.data) {
             const latest = await studentFor(studentId);
-            if (latest.error || !latest.data || String(latest.data.photo_path || "") !== path) {
-              await admin.storage.from(BUCKET).remove([path]);
+            if (latest.error || !latest.data || String(latest.data.photo_path || "") !== path)
               return reply({ error: "عکس دیگری هم‌زمان برای این دانش‌آموز ثبت شده؛ برای جلوگیری از جایگزینی، بازیابی متوقف شد." }, 409);
-            }
-          }
-        } else {
-          updated = await admin.from("sa_students").update({ photo_path: path }).eq("id", studentId);
-          if (updated.error) {
-            await admin.storage.from(BUCKET).remove([path]);
-            return reply({ error: "ثبت مسیر عکس انجام نشد." }, 500);
           }
         }
-        // Keep the previous object until the database points to the new object.
-        if (old) await admin.storage.from(BUCKET).remove([old]);
+      } else {
+        const updated = await admin.from("sa_students").update({ photo_path: path }).eq("id", studentId);
+        if (updated.error) {
+          await admin.storage.from(BUCKET).remove([path]);
+          return reply({ error: "ثبت مسیر عکس انجام نشد." }, 500);
+        }
+        if (old && old !== path) await admin.storage.from(BUCKET).remove([old]);
       }
       const signed = await admin.storage.from(BUCKET).createSignedUrl(path, 86400);
       return reply({ ok: true, photo_path: path, signed_url: signed.data?.signedUrl || null }, 200);
