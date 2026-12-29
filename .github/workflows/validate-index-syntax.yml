@@ -27,6 +27,8 @@ on:
       - "scripts/test-offline-document-local-first.cjs"
       - "scripts/test-birthday-message-egress.cjs"
       - "scripts/test-student-photo-cache-policy.cjs"
+      - "scripts/test-class4a-approved-photo-recovery.cjs"
+      - "supabase/functions/student-photos/index.ts"
       - "scripts/test-teacher-doc-query-consolidation.cjs"
       - "scripts/test-manager-document-delta-egress.cjs"
       - "scripts/test-referral-delta-egress.cjs"
@@ -172,8 +174,10 @@ jobs:
         run: node scripts/test-offline-document-local-first.cjs
       - name: Test birthday and message egress
         run: node scripts/test-birthday-message-egress.cjs
-      - name: Test student photo URL cache policy
+      - name: Test student photo URL cache and durable recovery policy
         run: node scripts/test-student-photo-cache-policy.cjs
+      - name: Test explicitly approved Class 4-A photo recovery
+        run: node scripts/test-class4a-approved-photo-recovery.cjs
       - name: Test consolidated teacher document scope query
         run: node scripts/test-teacher-doc-query-consolidation.cjs
       - name: Test manager document delta-first egress policy

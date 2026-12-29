@@ -82,3 +82,29 @@ assert(source.includes("status:'uploaded',photoPath:result.photo_path") && sourc
   'A successful upload must retain the local backup and record the confirmed server path.');
 
 console.log('Student photo cache policy tests passed (persistent binary cache, URL renewal, targeted delta and local cleanup).');
+
+const migrationStart = source.indexOf('async function migrateLocalStudentPhotosToServer(');
+const migrationEnd = source.indexOf('if(!window.__dastyarStudentPhotoRecoveryEventsInstalled)', migrationStart);
+assert(migrationStart >= 0 && migrationEnd > migrationStart, 'Durable photo migration worker must exist.');
+const migration = source.slice(migrationStart, migrationEnd);
+assert(migration.includes('dastyar_class4a_photo_recovery_approved_ids_v1') && migration.includes("record.source==='class4a-legacy-recovery'"),
+  'Legacy Class 4-A recovery must be gated by the exact manager-approved student ID list.');
+assert(migration.includes("String(st.class_id||'')!=='c4الف'"),
+  'Legacy recovery must be restricted to Class 4-A.');
+assert(migration.includes("onlyIfEmpty:isLegacy"), 'Legacy recovery must never overwrite a different existing server photo.');
+assert(migration.includes("status:'pending-persist'") && migration.includes("status:'uploaded'"),
+  'A queue item may be acknowledged only after the local snapshot has been persisted.');
+assert(migration.indexOf('await window.DastyarOffline.saveSnapshot') < migration.indexOf("status:'uploaded'"),
+  'The durable queue must not be marked uploaded before IndexedDB snapshot persistence.');
+assert(source.includes('window.dastyarPrepareClass4APhotoRecovery') && source.includes('dastyar-class4a-photo-backup-v1'),
+  'The manager recovery workflow must export an independent photo backup.');
+assert(source.includes('classRows.length!==21||localRows.length!==19||candidates.length!==17||withServerPath.length!==2'),
+  'The recovery workflow must stop if the current phone data no longer matches the audited 21/19/17/2 counts.');
+assert(source.includes('window.confirm(') && source.includes('dastyar_class4a_photo_recovery_approved_ids_v1'),
+  'No legacy upload may begin before explicit confirmation of the exported backup.');
+assert(source.includes("source:'offline-edit'"), 'New ordinary offline photo edits must continue using the durable queue.');
+assert(edgeSource.includes('crypto.subtle.digest("SHA-256", bytes)') && edgeSource.includes('upsert: true'),
+  'Photo upload paths must be content-addressed for idempotent retries.');
+assert(edgeSource.includes('only_if_empty') && edgeSource.includes('.is("photo_path", null)') && edgeSource.includes('}, 409)'),
+  'Legacy recovery uploads must conditionally set only an empty server photo path.');
+assert(!edgeSource.includes('crypto.randomUUID()'), 'Photo upload retries must not create duplicate random storage objects.');
