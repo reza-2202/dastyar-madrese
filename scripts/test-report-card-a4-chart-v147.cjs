@@ -6,9 +6,9 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v150-20261230-selected-report-comps"),'Service worker shell cache must be bumped to v148.');
-must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v149"'),'Both base and v148 print-only report-card styles must exist.');
-must(html.includes('width:22%')&&html.includes('width:8%')&&html.includes('width:44%')&&html.includes('width:26%'),'Subject table must reserve a narrower score column and a distinct descriptive-level/chart pair.');
+must(sw.includes("dastyar-shell-v151-20261230-report-card-header-identity"),'Service worker shell cache must be bumped to v148.');
+must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v151"'),'Both base and v148 print-only report-card styles must exist.');
+must(html.includes('width:22%')&&html.includes('width:8%')&&html.includes('width:48%')&&html.includes('width:22%'),'Subject table must reserve a narrower score column and a distinct descriptive-level/chart pair.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
 must(report.includes('report-row-chart')&&report.includes('نمودار پیشرفت تحصیلی</th>'),'Each subject row must show its own progress chart in a dedicated column.');
 must(report.includes('report-competency-table')&&report.includes('competencyRows.map')&&report.includes('selectedReportComps.indexOf'),'Only teacher-selected general competencies may be rendered from student records.');
