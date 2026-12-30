@@ -10062,17 +10062,26 @@ function printSelectedReports(){
 function applyFluidReportLevelFontSizes(){
   const area=document.getElementById('print-area');
   if(!area)return;
-  area.querySelectorAll('.a4>.rc .report-subject-table').forEach(function(table){
-    const rows=Array.from(table.querySelectorAll('tbody tr'));
-    if(!rows.length)return;
-    const tableHeight=table.getBoundingClientRect().height;
-    const head=table.querySelector('thead');
-    const headHeight=head?head.getBoundingClientRect().height:0;
-    const averageRowMm=Math.max(0,tableHeight-headHeight)/rows.length*25.4/96;
-    const fontPt=Math.max(8.8,Math.min(15.2,8.8+Math.max(0,averageRowMm-5.2)*0.72));
-    rows.forEach(function(row){
-      const label=row.querySelector('td:nth-child(3) .report-level');
-      if(label)label.style.setProperty('font-size',fontPt.toFixed(1)+'pt','important');
+  /* The colored descriptive badges exist in two places:
+     subject assessments (column 3) and general competencies (column 2).
+     Measure each table in print layout and enlarge only the text inside
+     those colored badges; do not change cells, rows, tables, or signatures. */
+  [
+    {selector:'.report-subject-table',cell:3},
+    {selector:'.report-competency-table',cell:2}
+  ].forEach(function(target){
+    area.querySelectorAll('.a4>.rc '+target.selector).forEach(function(table){
+      const rows=Array.from(table.querySelectorAll('tbody tr'));
+      if(!rows.length)return;
+      const tableHeight=table.getBoundingClientRect().height;
+      const head=table.querySelector('thead');
+      const headHeight=head?head.getBoundingClientRect().height:0;
+      const averageRowMm=Math.max(0,tableHeight-headHeight)/rows.length*25.4/96;
+      const fontPt=Math.max(8.8,Math.min(15.2,8.8+Math.max(0,averageRowMm-5.2)*0.72));
+      rows.forEach(function(row){
+        const label=row.querySelector('td:nth-child('+target.cell+') .report-level');
+        if(label)label.style.setProperty('font-size',fontPt.toFixed(1)+'pt','important');
+      });
     });
   });
 }
