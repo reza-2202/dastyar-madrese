@@ -10042,14 +10042,6 @@ function buildReport(sid){
     sr+='<tr><td>'+escHtml(sub)+'</td><td><span class="report-score">'+escHtml(scoreText)+'</span></td><td>'+(lv?'<span class="report-level report-level-'+levelClass+'">'+escHtml(lv)+'</span>':'')+'</td><td>'+chartCell+'</td><td>'+fa(exams.count)+'</td><td>'+examAverage+'</td></tr>';
   });
   const tn=cl&&cl.teacher_name?cl.teacher_name:'—';
-  let examSum=0,examN=0;
-  (cache.activities||[]).filter(function(a){return a&&a.type==='exam'&&String(a.student_id)===String(sid);}).forEach(function(a){
-    var v=(typeof scoreToNum==='function')?scoreToNum(a.level,a.score):Number(a.score);
-    if(Number.isFinite(v)){examSum+=v;examN++;}
-  });
-  const examAvg=examN?Math.round((examSum/examN)*10)/10:null;
-  const examLevel=examAvg==null?'':(examAvg>=18?'excellent':examAvg>=14?'good':examAvg>=10?'acceptable':'needs');
-  const examBlock=examN?('<div class="st">میانگین آزمون‌ها</div><table class="rt"><tbody><tr><td>تعداد آزمون‌ها</td><td>'+fa(examN)+'</td><td>'+(examLevel&&typeof lvl==='function'?lvl(examLevel):'')+'</td></tr><tr><td>میانگین</td><td colspan="2">'+(examAvg!=null?fa(examAvg):'—')+'</td></tr></tbody></table>'):'';
   const compRows=competencyRows.map(function(row){
     const lv=String(row.level||''),label=lvlShort[lv]||(lv&&typeof lvl==='function'?lvl(lv):lv);
     const cls=levelClassMap[lv]||'';
@@ -10065,7 +10057,7 @@ function buildReport(sid){
       '<div><b>نام پدر:</b> '+escHtml(s.father_name||'—')+'</div><div><b>کلاس:</b> '+escHtml(cl?cl.label:'—')+'</div>'+
       '<div><b>تاریخ تولد:</b> '+escHtml(s.birth_date||'—')+'</div><div><b>تاریخ صدور:</b> '+escHtml(today())+'</div>'+
     '</div>'+
-    '<div class="rc-body">'+subjectBlock+examBlock+compBlock+'</div>'+
+    '<div class="rc-body">'+subjectBlock+compBlock+'</div>'+
     '<div class="rc-att">خلاصه حضور و غیاب: <b>حاضر '+fa(p)+'</b> | <b>غایب غیرموجه '+fa(u)+'</b> | <b>غایب موجه '+fa(e)+'</b> | <b>تأخیر '+fa(l)+'</b></div>'+
     '<div class="rs"><div><b>امضای معلم:</b><span class="rs-name">'+escHtml(tn)+'</span></div><div><b>امضای مدیر:</b><span class="rs-name">'+escHtml(PRINCIPAL)+'</span></div></div></div></div>';
 }
