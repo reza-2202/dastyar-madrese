@@ -8367,17 +8367,16 @@ async function deleteExamRecord(examId){
     if(!alreadyAbsent){
       var result=await sb.from('sa_activities').delete().eq('id',targetId).eq('type','exam');
       if(result&&result.error)throw new Error(result.error.message||'حذف از سرور ناموفق بود');
-      var after=await sb.from('sa_activities').select('id').eq('id',targetId).eq('type','exam').limit(1);
-      if(after&&after.error)throw new Error(after.error.message||'تأیید نهایی حذف از سرور ناموفق بود؛ اطلاعات محلی حفظ شد.');
-      if(!after||!Array.isArray(after.data)||after.data.some(function(x){return String(x.id)===targetId;}))throw new Error('سرور حذف این آزمون را تأیید نکرد؛ اطلاعات محلی حفظ شد.');
     }
     cache.activities=(cache.activities||[]).filter(function(a){return !(a&&a.type==='exam'&&String(a.id)===targetId);});
+    if(String(window.editingExamRecordId||'')===targetId)cancelExamEdit();
+    // Update the visible list immediately after the successful DELETE response.
+    loadExams();
+    toast('آزمون با موفقیت حذف شد');
     try{persistLocalSchoolCache();}catch(e){}
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
-    if(String(window.editingExamRecordId||'')===targetId)cancelExamEdit();
     try{await buildClosedMonthQaEvaluations();}catch(e){console.warn('به‌روزرسانی ارزشیابی پس از حذف آزمون ناموفق بود',e);}
     try{await syncQaReportCardAverages([row.student_id]);}catch(e){console.warn('به‌روزرسانی میانگین کارنامه پس از حذف آزمون ناموفق بود',e);}
-    loadExams();toast('ثبت آزمون با موفقیت از سرور و حافظه محلی حذف شد');
   }catch(e){console.error(e);toast('حذف آزمون انجام نشد؛ اطلاعات محلی حفظ شد. '+(e.message||''));}
 }
 async function saveExamRecord(){
@@ -8461,7 +8460,9 @@ function shareExamRecord(examId){
  var st=(cache.students||[]).find(function(x){return String(x.id)===String(row.student_id);});
  var cl=(cache.classes||[]).find(function(x){return String(x.id)===String(row.class_id);});
  var extras=guidanceRows('exam',examId),name=st?((st.first_name||'')+' '+(st.last_name||'')).trim():'دانش‌آموز';
- var msg='دبستان شهید فتح‌الله فلاح‌پور\nگزارش آزمون دانش‌آموز\nدانش‌آموز: '+name+'\nکلاس: '+(cl&&cl.label||'')+'\nآزمون: '+(row.exam_name||row.subject||'')+'\nدرس: '+(row.lesson||'')+'\nمباحث: '+(row.chapters||'—')+'\nتاریخ: '+(row.date||'')+'\nنمره: '+(row.score==null?'ثبت نشده':row.score+'/۲۰')+'\nسطح: '+(row.level||'ثبت نشده')+'\nتوضیحات: '+(row.notes||'—');
+ var levelLabels={excellent:'خیلی خوب',good:'خوب',acceptable:'قابل قبول',needs:'نیاز به تلاش',absent:'غایب در آزمون'};
+ var levelLabel=levelLabels[String(row.level||'')]||'ثبت نشده';
+ var msg='دبستان شهید فتح‌الله فلاح‌پور\nگزارش آزمون دانش‌آموز\nدانش‌آموز: '+name+'\nکلاس: '+(cl&&cl.label||'')+'\nآزمون: '+(row.exam_name||row.subject||'')+'\nدرس: '+(row.lesson||'')+'\nمباحث: '+(row.chapters||'—')+'\nتاریخ: '+(row.date||'')+'\nنمره: '+(row.score==null?'ثبت نشده':row.score+'/۲۰')+'\nسطح: '+levelLabel+'\nتوضیحات: '+(row.notes||'—');
  if(extras.length){msg+='\n\nراهکار معلم و تکلیف:';extras.forEach(function(g,i){msg+='\n'+(i+1)+') راهکار: '+(g.guidance||'—')+'\nتکلیف: '+(g.homework||'—')+(g.duration?'\nمدت/تکرار: '+g.duration:'');});}
  msg+='\n\nمعلم: '+(row.recorded_by||(user&&user.full_name)||'معلم مربوطه');
  if(navigator.share){navigator.share({title:'گزارش آزمون دانش‌آموز',text:msg}).catch(function(e){if(e&&e.name!=='AbortError')copyGuidanceText(msg);});}
