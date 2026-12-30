@@ -6,7 +6,7 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v168-20261230-restore-report-card-v160"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v169-20261231-report-card-exam-columns"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
 must(html.includes('width:18%!important')&&html.includes('width:7%!important')&&html.includes('width:27%!important')&&html.includes('width:16%!important')&&html.includes('width:13%!important')&&html.includes('width:19%!important'),'Subject table must use the scoped six-column layout with narrower descriptive and chart columns plus exam count and average.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
