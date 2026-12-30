@@ -7,7 +7,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 assert.match(html, /<option value="absent">دانش‌آموز در این آزمون غایب بوده<\/option>/, 'The exam form must offer an explicit absent status.');
 assert.match(html, /function syncExamAbsentState\(\)/, 'Absent status must clear and disable the numeric score input.');
 assert.match(html, /scoreEl\.value='';scoreEl\.disabled=true/, 'An absent student must not retain a numeric score.');
-assert.match(html, /background:'#fee2e2'/, 'Absent status must be visually distinct in red.');
+assert.match(html, /levelEl\.style\.background=absent\?'#fee2e2'/, 'Absent status must be visually distinct in red.');
 assert.match(html, /function editExamRecord\(examId\)/, 'Each saved exam must be editable.');
 assert.match(html, /function deleteExamRecord\(examId\)/, 'Each saved exam must be deletable.');
 assert.match(html, /onclick="editExamRecord\\\('/, 'Exam list must expose the edit action.');
