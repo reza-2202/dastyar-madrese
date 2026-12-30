@@ -10015,15 +10015,17 @@ function buildReport(sid){
   const levelClassMap={excellent:'excellent',good:'good',acceptable:'acceptable',needs:'needs'};
   let sr='';
   const subjectExamMap=Object.create(null);
+  subs.forEach(function(sub){subjectExamMap[String(sub).trim()]={count:0,sum:0,valid:0};});
   (cache.activities||[]).filter(function(a){return a&&a.type==='exam'&&String(a.student_id)===String(sid);}).forEach(function(a){
-    const examSubject=String(a.subject||'').trim();
-    if(!examSubject)return;
-    if(!subjectExamMap[examSubject])subjectExamMap[examSubject]={count:0,sum:0,valid:0};
-    const bucket=subjectExamMap[examSubject];bucket.count++;
-    const hasNumericScore=a.score!=null&&String(a.score).trim()!=='';
-    const knownLevel=['excellent','good','acceptable','needs'].indexOf(String(a.level||''))>=0;
     const v=(typeof scoreToNum==='function')?scoreToNum(a.level,a.score):Number(a.score);
-    if(Number.isFinite(v)&&(hasNumericScore||knownLevel)){bucket.sum+=v;bucket.valid++;}
+    subs.forEach(function(sub){
+      const subjectName=String(sub).trim();
+      const examSubject=String(a.subject||'');
+      const examLesson=String(a.lesson||'');
+      if(examSubject.indexOf(subjectName)<0&&examLesson!==subjectName)return;
+      const bucket=subjectExamMap[subjectName];bucket.count++;
+      if(Number.isFinite(v)){bucket.sum+=v;bucket.valid++;}
+    });
   });
   subs.forEach(function(sub){
     const row=scMap[sub]||{},lv=row.level?(lvlShort[row.level]||lvl(row.level)):'';
