@@ -2037,16 +2037,18 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="fg"><label>دانش‌آموز</label><select id="ex-student"></select></div>
 <div class="fg"><label>نمره عددی (۰ تا ۲۰)</label><input id="ex-score" type="number" min="0" max="20" step="0.25" dir="ltr" oninput="syncExamLevelFromScore()"/></div>
 <div class="fg"><label>ارزشیابی توصیفی</label>
-<select id="ex-level">
+<select id="ex-level" onchange="syncExamAbsentState()">
 <option value="excellent">خیلی خوب</option>
 <option value="good">خوب</option>
 <option value="acceptable">قابل قبول</option>
 <option value="needs">نیاز به تلاش</option>
+<option value="absent">دانش‌آموز در این آزمون غایب بوده</option>
 </select>
 </div>
 <div class="fg"><label>توضیحات</label><textarea id="ex-notes" rows="2" placeholder="توضیح اختیاری معلم"></textarea></div>
 <div class="card" style="padding:10px;margin:8px 0;background:#eff6ff;border:1px solid #bfdbfe"><b>✍️ راهکار و تکلیف معلم (اختیاری)</b><p class="meta">می‌توانید هنگام ثبت آزمون، برای همین دانش‌آموز راهکار یا تکلیف اختصاصی تعیین کنید؛ خالی گذاشتن این قسمت مانع ثبت آزمون نیست.</p><div class="fg"><label>راهکار پیشنهادی</label><textarea id="ex-guidance" rows="2" placeholder="راهکار آموزشی یا حمایتی (اختیاری)"></textarea></div><div class="fg"><label>تکلیف اختصاصی دانش‌آموز</label><textarea id="ex-homework" rows="2" placeholder="تمرین یا تکلیف (اختیاری)"></textarea></div><div class="fg"><label>مدت یا تکرار (اختیاری)</label><input id="ex-guidance-duration" placeholder="مثلاً روزانه ۱۰ دقیقه به مدت یک هفته"/></div></div>
-<button type="button" class="btn btn-p" onclick="saveExamRecord()">💾 ثبت آزمون</button>
+<button type="button" class="btn btn-p" id="ex-save-btn" onclick="saveExamRecord()">💾 ثبت آزمون</button>
+<button type="button" class="btn btn-o btn-sm" id="ex-cancel-edit-btn" style="display:none;margin-top:6px" onclick="cancelExamEdit()">لغو ویرایش</button>
 <button type="button" class="btn btn-o btn-sm" style="margin-top:6px" onclick="loadExams()">📋 نمایش آزمون‌های ثبت‌شده</button>
 <div id="ex-list" style="margin-top:10px"></div>
 </div>
@@ -8305,18 +8307,76 @@ function fillExamStudents(){
   sel.innerHTML=list.map(function(s){return '<option value="'+String(s.id)+'">'+String((s.first_name||'')+' '+(s.last_name||'')).trim()+'</option>';}).join('')||'<option value="">دانش‌آموزی نیست</option>';
   if(cur && Array.from(sel.options).some(function(o){return o.value===cur;})) sel.value=cur;
 }
+function syncExamAbsentState(){
+  var levelEl=document.getElementById('ex-level'),scoreEl=document.getElementById('ex-score');
+  if(!levelEl||!scoreEl)return;
+  var absent=levelEl.value==='absent';
+  if(absent){scoreEl.value='';scoreEl.disabled=true;scoreEl.placeholder='غایب — نمره ثبت نمی‌شود';}
+  else{scoreEl.disabled=false;scoreEl.placeholder='';}
+  levelEl.style.color=absent?'#b91c1c':'';
+  levelEl.style.background=absent?'#fee2e2':'';
+  levelEl.style.borderColor=absent?'#ef4444':'';
+}
 function syncExamLevelFromScore(){
   var raw=String((document.getElementById('ex-score')||{}).value||'').trim();
-  if(raw==='') return;
-  var n=Number(raw);
-  if(!Number.isFinite(n)) return;
+  if(raw==='')return;
+  var n=Number(raw);if(!Number.isFinite(n))return;
   var lv=(typeof qaLevelFromScore==='function')?qaLevelFromScore(n):null;
   var el=document.getElementById('ex-level');
-  if(el&&lv) el.value=lv;
+  if(el&&lv){el.value=lv;syncExamAbsentState();}
+}
+function cancelExamEdit(){
+  window.editingExamRecordId='';
+  var btn=document.getElementById('ex-save-btn'),cancel=document.getElementById('ex-cancel-edit-btn');
+  if(btn)btn.textContent='💾 ثبت آزمون';if(cancel)cancel.style.display='none';
+  ['ex-name','ex-subject','ex-chapters','ex-date','ex-score','ex-notes','ex-guidance','ex-homework','ex-guidance-duration'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  var level=document.getElementById('ex-level');if(level)level.value='acceptable';syncExamAbsentState();
+}
+function editExamRecord(examId){
+  var row=(cache.activities||[]).find(function(a){return a&&a.type==='exam'&&String(a.id)===String(examId);});
+  if(!row){toast('آزمون موردنظر پیدا نشد');return;}
+  if(String(row.class_id)!==String((document.getElementById('ex-class')||{}).value||'')){toast('ابتدا کلاس مربوط به این آزمون را انتخاب کنید');return;}
+  window.editingExamRecordId=String(row.id);
+  var subject=String(row.subject||''),lesson=String(row.lesson||''),examName=String(row.exam_name||'');
+  if(!lesson&&!examName){var parts=subject.split(' — ');if(parts.length>1){lesson=parts.shift();examName=parts.join(' — ');}else examName=subject;}
+  var chapters=String(row.chapters||''),notes=String(row.notes||'');
+  if(!chapters&&notes.indexOf('فصل/مباحث: ')===0){var p=notes.split(' | ');chapters=p.shift().replace(/^فصل\/مباحث: /,'');notes=p.join(' | ');}
+  var values={'ex-name':examName,'ex-subject':lesson,'ex-chapters':chapters,'ex-date':row.date||'','ex-score':row.score==null?'':String(row.score),'ex-notes':notes};
+  Object.keys(values).forEach(function(id){var el=document.getElementById(id);if(el)el.value=values[id];});
+  var level=document.getElementById('ex-level');if(level)level.value=row.level||'acceptable';
+  var guidance=guidanceRows('exam',row.id)[0];
+  ['ex-guidance','ex-homework','ex-guidance-duration'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  if(guidance){var g=document.getElementById('ex-guidance'),h=document.getElementById('ex-homework'),d=document.getElementById('ex-guidance-duration');if(g)g.value=guidance.guidance||'';if(h)h.value=guidance.homework||'';if(d)d.value=guidance.duration||'';}
+  var student=document.getElementById('ex-student');if(student)student.value=String(row.student_id);
+  var name=document.getElementById('ex-name');if(name&&name.scrollIntoView)name.scrollIntoView({behavior:'smooth',block:'center'});
+  var btn=document.getElementById('ex-save-btn'),cancel=document.getElementById('ex-cancel-edit-btn');
+  if(btn)btn.textContent='💾 ذخیره ویرایش آزمون';if(cancel)cancel.style.display='inline-flex';
+  syncExamAbsentState();
+}
+async function deleteExamRecord(examId){
+  var row=(cache.activities||[]).find(function(a){return a&&a.type==='exam'&&String(a.id)===String(examId);});
+  if(!row){toast('آزمون موردنظر پیدا نشد');return;}
+  if(!window.confirm('این ثبت آزمون برای همین دانش‌آموز حذف شود؟ این کار قابل بازگشت نیست.'))return;
+  if(!sb||!navigator.onLine||isAppOfflineNow()){toast('برای حذف امن آزمون، ابتدا اتصال اینترنت را برقرار کنید. اطلاعات محلی تغییری نکرد.');return;}
+  try{
+    var result=await sb.from('sa_activities').delete().eq('id',String(row.id)).eq('type','exam').select('id');
+    if(result&&result.error)throw new Error(result.error.message||'حذف از سرور ناموفق بود');
+    if(!result||!Array.isArray(result.data)||!result.data.some(function(x){return String(x.id)===String(row.id);}))throw new Error('سرور حذف این آزمون را تأیید نکرد؛ اطلاعات محلی حفظ شد.');
+    cache.activities=(cache.activities||[]).filter(function(a){return !(a&&a.type==='exam'&&String(a.id)===String(row.id));});
+    try{persistLocalSchoolCache();}catch(e){}
+    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
+    if(String(window.editingExamRecordId||'')===String(row.id))cancelExamEdit();
+    try{await buildClosedMonthQaEvaluations();}catch(e){console.warn('به‌روزرسانی ارزشیابی پس از حذف آزمون ناموفق بود',e);}
+    try{await syncQaReportCardAverages([row.student_id]);}catch(e){console.warn('به‌روزرسانی میانگین کارنامه پس از حذف آزمون ناموفق بود',e);}
+    loadExams();toast('ثبت آزمون حذف شد');
+  }catch(e){console.error(e);toast('حذف آزمون انجام نشد؛ اطلاعات محلی حفظ شد. '+(e.message||''));}
 }
 async function saveExamRecord(){
   try{
-    if(!user){ if(typeof toast==='function') toast('ابتدا وارد شوید'); return; }
+    if(!user){toast('ابتدا وارد شوید');return;}
+    var editingId=String(window.editingExamRecordId||'');
+    var old=editingId?(cache.activities||[]).find(function(a){return a&&a.type==='exam'&&String(a.id)===editingId;}):null;
+    if(editingId&&!old){toast('سابقه آزمون برای ویرایش پیدا نشد');return;}
     var classId=String((document.getElementById('ex-class')||{}).value||'');
     var studentId=String((document.getElementById('ex-student')||{}).value||'');
     var name=String((document.getElementById('ex-name')||{}).value||'').trim();
@@ -8330,86 +8390,61 @@ async function saveExamRecord(){
     var inlineGuidance=String((document.getElementById('ex-guidance')||{}).value||'').trim();
     var inlineHomework=String((document.getElementById('ex-homework')||{}).value||'').trim();
     var inlineDuration=String((document.getElementById('ex-guidance-duration')||{}).value||'').trim();
-    if(!classId){ if(typeof toast==='function') toast('کلاس را انتخاب کنید'); return; }
-    if(!studentId){ if(typeof toast==='function') toast('دانش‌آموز را انتخاب کنید'); return; }
-    if(!name){ if(typeof toast==='function') toast('نام آزمون را وارد کنید'); return; }
-    if(!date){ if(typeof toast==='function') toast('تاریخ آزمون را وارد کنید'); return; }
+    if(!classId||!studentId||!name||!date){toast(!classId?'کلاس را انتخاب کنید':!studentId?'دانش‌آموز را انتخاب کنید':!name?'نام آزمون را وارد کنید':'تاریخ آزمون را وارد کنید');return;}
+    if(editingId&&(!sb||!navigator.onLine||isAppOfflineNow())){toast('برای ویرایش امن آزمون، ابتدا اتصال اینترنت را برقرار کنید. اطلاعات قبلی حفظ شد.');return;}
     var score=null;
-    if(raw!==''){
-      score=Number(raw);
-      if(!Number.isFinite(score)||score<0||score>20){ if(typeof toast==='function') toast('نمره باید بین ۰ تا ۲۰ باشد'); return; }
-    }
-    var subjectLabel=lesson? (lesson+(name?(' — '+name):'')) : name;
-    var noteParts=[];
-    if(chapters) noteParts.push('فصل/مباحث: '+chapters);
-    if(notes) noteParts.push(notes);
+    if(level==='absent'){score=null;}
+    else if(raw!==''){score=Number(raw);if(!Number.isFinite(score)||score<0||score>20){toast('نمره باید بین ۰ تا ۲۰ باشد');return;}}
+    var subjectLabel=lesson?(lesson+' — '+name):name;
+    var noteParts=[];if(chapters)noteParts.push('فصل/مباحث: '+chapters);if(notes)noteParts.push(notes);
     var row={
-      id:(typeof uid==='function'?uid():('ex_'+Date.now())),
-      student_id:studentId,
-      class_id:classId,
-      type:'exam',
-      subject:subjectLabel,
-      weekday:weekday||((typeof weekdayNow==='function')?weekdayNow():''),
-      date:date,
-      score:score,
-      level:level,
-      notes:noteParts.join(' | '),
-      exam_name:name,
-      lesson:lesson,
-      chapters:chapters,
-      recorded_by:(user&&user.full_name)||'',
-      created_at:new Date().toISOString()
+      id:editingId||((typeof uid==='function')?uid():('ex_'+Date.now())),
+      student_id:studentId,class_id:classId,type:'exam',subject:subjectLabel,
+      weekday:weekday||((typeof weekdayNow==='function')?weekdayNow():''),date:date,
+      score:score,level:level,notes:noteParts.join(' | '),exam_name:name,lesson:lesson,chapters:chapters,
+      recorded_by:(user&&user.full_name)||'',created_at:(old&&old.created_at)||new Date().toISOString()
     };
-    cache.activities=(cache.activities||[]).concat([row]);
-    try{ if(window.DastyarOffline&&DastyarOffline.saveSnapshot) await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache))); }catch(e){}
-    try{
-      localStorage.setItem('dastyar_school_snapshot_v1', JSON.stringify({
-        users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,
-        scores:cache.scores,competencies:cache.competencies,activities:cache.activities,
-        evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,
-        documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]
-      }));
-    }catch(e){}
-    if(sb){
-      try{
-        var payload={id:row.id,student_id:row.student_id,class_id:row.class_id,type:'exam',subject:row.subject,weekday:row.weekday,date:row.date,score:row.score,level:row.level,notes:row.notes,recorded_by:row.recorded_by};
-        var res=await sb.from('sa_activities').insert(payload);
-        if(res&&res.error) console.warn('exam server save', res.error);
-      }catch(e){ console.warn(e); }
+    if(editingId){
+      var payload={student_id:row.student_id,class_id:row.class_id,type:'exam',subject:row.subject,weekday:row.weekday,date:row.date,score:row.score,level:row.level,notes:row.notes,recorded_by:row.recorded_by};
+      var result=await sb.from('sa_activities').update(payload).eq('id',editingId).eq('type','exam').select('id');
+      if(result&&result.error)throw new Error(result.error.message||'ویرایش در سرور ناموفق بود');
+      if(!result||!Array.isArray(result.data)||!result.data.some(function(x){return String(x.id)===editingId;}))throw new Error('سرور ویرایش این آزمون را تأیید نکرد؛ اطلاعات قبلی حفظ شد.');
+      var at=(cache.activities||[]).findIndex(function(a){return a&&a.type==='exam'&&String(a.id)===editingId;});
+      if(at>=0)cache.activities[at]=Object.assign({},cache.activities[at],row);
+    }else{
+      cache.activities=(cache.activities||[]).concat([row]);
+      try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
+      try{localStorage.setItem('dastyar_school_snapshot_v1',JSON.stringify({users:cache.users,classes:cache.classes,students:cache.students,attendance:cache.attendance,scores:cache.scores,competencies:cache.competencies,activities:cache.activities,evaluations:cache.evaluations,discipline:cache.discipline,finance:cache.finance,documents:cache.documents||[],parent_contacts:cache.parent_contacts||[]}));}catch(e){}
+      if(sb){try{var payload={id:row.id,student_id:row.student_id,class_id:row.class_id,type:'exam',subject:row.subject,weekday:row.weekday,date:row.date,score:row.score,level:row.level,notes:row.notes,recorded_by:row.recorded_by};var res=await sb.from('sa_activities').insert(payload);if(res&&res.error)console.warn('exam server save',res.error);}catch(e){console.warn(e);}}
     }
     var guidanceSaved=true;
-    if(inlineGuidance||inlineHomework){
-      guidanceSaved=await saveStudentGuidance({student_id:String(studentId),class_id:String(classId),source_type:'exam',source_id:String(row.id),subject:subjectLabel,month:date,guidance:inlineGuidance,homework:inlineHomework,duration:inlineDuration});
-    }
-    if(typeof toast==='function') toast(guidanceSaved?'آزمون ثبت شد':'آزمون ثبت شد، اما ذخیره راهکار/تکلیف ناموفق بود');
-    try{ document.getElementById('ex-notes').value=''; document.getElementById('ex-score').value=''; document.getElementById('ex-guidance').value=''; document.getElementById('ex-homework').value=''; document.getElementById('ex-guidance-duration').value=''; }catch(e){}
-    try{ persistLocalSchoolCache(); }catch(e){}
-    try{await buildClosedMonthQaEvaluations();}catch(monthError){console.warn('به‌روزرسانی میانگین ماهانه پس از ثبت آزمون انجام نشد',monthError);}
-    try{await syncQaReportCardAverages([studentId]);}catch(scoreError){console.warn('به‌روزرسانی نمره کارنامه پس از ثبت آزمون انجام نشد',scoreError);}
-    loadExams();
-  }catch(e){
-    console.error(e);
-    if(typeof toast==='function') toast('ثبت آزمون ناموفق بود');
-  }
+    if(inlineGuidance||inlineHomework){guidanceSaved=await saveStudentGuidance({student_id:String(studentId),class_id:String(classId),source_type:'exam',source_id:String(row.id),subject:subjectLabel,month:date,guidance:inlineGuidance,homework:inlineHomework,duration:inlineDuration});}
+    try{persistLocalSchoolCache();}catch(e){}
+    try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
+    if(editingId){window.editingExamRecordId='';var btn=document.getElementById('ex-save-btn'),cancel=document.getElementById('ex-cancel-edit-btn');if(btn)btn.textContent='💾 ثبت آزمون';if(cancel)cancel.style.display='none';}
+    try{await buildClosedMonthQaEvaluations();}catch(e){console.warn('به‌روزرسانی ارزشیابی ماهانه پس از ثبت/ویرایش آزمون ناموفق بود',e);}
+    try{await syncQaReportCardAverages([studentId,old&&old.student_id]);}catch(e){console.warn('به‌روزرسانی میانگین کارنامه پس از ثبت/ویرایش آزمون ناموفق بود',e);}
+    try{var n=document.getElementById('ex-notes'),sc=document.getElementById('ex-score'),g=document.getElementById('ex-guidance'),h=document.getElementById('ex-homework'),d=document.getElementById('ex-guidance-duration'),lv=document.getElementById('ex-level');if(n)n.value='';if(sc)sc.value='';if(g)g.value='';if(h)h.value='';if(d)d.value='';if(lv)lv.value='acceptable';}catch(e){}
+    loadExams();syncExamAbsentState();toast(guidanceSaved?(editingId?'ویرایش آزمون ذخیره شد':'آزمون ثبت شد'):'آزمون ثبت شد، اما ذخیره راهکار/تکلیف ناموفق بود');
+  }catch(e){console.error(e);toast('ثبت یا ویرایش آزمون ناموفق بود؛ اطلاعات قبلی حفظ شد. '+(e.message||''));}
 }
 function loadExams(){
   try{
-    var classId=String((document.getElementById('ex-class')||{}).value||'');
-    var box=document.getElementById('ex-list'); if(!box) return;
+    var classId=String((document.getElementById('ex-class')||{}).value||''),box=document.getElementById('ex-list');if(!box)return;
     var list=(cache.activities||[]).filter(function(a){return a&&a.type==='exam'&&(!classId||String(a.class_id)===classId);});
     list.sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||String(b.created_at||'').localeCompare(String(a.created_at||''));});
-    if(!list.length){ box.innerHTML='<div class="empty">آزمونی برای این کلاس ثبت نشده</div>'; return; }
+    if(!list.length){box.innerHTML='<div class="empty">آزمونی برای این کلاس ثبت نشده</div>';return;}
     box.innerHTML=list.map(function(a){
       var st=(cache.students||[]).find(function(x){return String(x.id)===String(a.student_id);});
       var name=st?((st.first_name||'')+' '+(st.last_name||'')).trim():'دانش‌آموز';
-      var sc=(a.score!=null&&a.score!=='')?(' | نمره: '+a.score):'';
-      var lv=(typeof badge==='function'&&a.level)?badge(a.level):'';
+      var sc=(a.level==='absent')?' | وضعیت: غایب':((a.score!=null&&a.score!=='')?' | نمره: '+a.score:'');
+      var lv=a.level==='absent'?'<span style="display:inline-block;background:#fee2e2;color:#b91c1c;border:1px solid #ef4444;border-radius:20px;padding:3px 9px;font-weight:700">غایب در آزمون</span>':((typeof badge==='function'&&a.level)?badge(a.level):'');
       var notes=a.notes?('<div class="meta" style="margin-top:4px">'+String(a.notes).replace(/</g,'&lt;')+'</div>'):'';
-      return '<div class="card" style="padding:10px;margin:6px 0"><div class="name">'+name+'</div><div class="meta">📝 '+String(a.subject||'')+' | '+(a.weekday||'')+' '+(a.date||'')+sc+'</div><div style="margin-top:4px">'+lv+'</div>'+notes+'<button type="button" class="btn btn-s btn-sm no-print" style="margin-top:8px" onclick="shareExamRecord(\''+String(a.id).replace(/'/g,'')+'\')">📤 اشتراک‌گذاری گزارش آزمون در شاد و پیام‌رسان‌ها</button>'+renderGuidanceForSource('exam',a.id)+'</div>';
+      var id=String(a.id).replace(/'/g,'');
+      return '<div class="card" style="padding:10px;margin:6px 0"><div class="name">'+name+'</div><div class="meta">📝 '+String(a.subject||'')+' | '+(a.weekday||'')+' '+(a.date||'')+sc+'</div><div style="margin-top:4px">'+lv+'</div>'+notes+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn btn-o btn-sm no-print" onclick="editExamRecord(\''+id+'\')">✏️ ویرایش</button><button type="button" class="btn btn-d btn-sm no-print" onclick="deleteExamRecord(\''+id+'\')">🗑 حذف</button><button type="button" class="btn btn-s btn-sm no-print" onclick="shareExamRecord(\''+id+'\')">📤 اشتراک‌گذاری گزارش آزمون</button></div>'+renderGuidanceForSource('exam',a.id)+'</div>';
     }).join('');
-  }catch(e){ console.warn(e); }
+  }catch(e){console.warn(e);}
 }
-
 
 function shareExamRecord(examId){
  var row=(cache.activities||[]).find(function(x){return x&&x.type==='exam'&&String(x.id)===String(examId);});
@@ -9962,6 +9997,7 @@ function loadChartStudents(){
 }
 
 function scoreToNum(level, score){
+  if(String(level||'')==='absent')return NaN;
   if(score!=null && !isNaN(score)) return Number(score);
   return ({excellent:19,good:16,acceptable:12,needs:7})[level]||0;
 }
