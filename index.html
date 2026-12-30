@@ -10154,33 +10154,48 @@ function printReports(){
       if(header)header.style.setProperty('grid-row','1','important');
       if(info)info.style.setProperty('grid-row','2','important');
       if(body){
-        body.style.setProperty('display','block','important');
+        body.style.setProperty('display','flex','important');
+        body.style.setProperty('flex-direction','column','important');
         body.style.setProperty('grid-row','3','important');
         body.style.setProperty('min-height','0','important');
         body.style.setProperty('height','auto','important');
         body.style.setProperty('overflow','visible','important');
+        body.style.setProperty('gap','.8mm','important');
       }
-      // Slightly compact every report table while retaining all rows/columns.
+      // Restore readable table sizing and let the subject table use spare
+      // vertical room instead of leaving a blank strip beneath the tables.
+      const subjectTable=card.querySelector('.report-subject-table');
+      const competencyTable=card.querySelector('.report-competency-table');
       card.querySelectorAll('.rc-body .rt').forEach(function(table){
         table.style.setProperty('display','table','important');
         table.style.setProperty('table-layout','fixed','important');
         table.style.setProperty('width','100%','important');
         table.style.setProperty('height','auto','important');
-        table.style.setProperty('margin','0 0 .7mm','important');
+        table.style.setProperty('margin','0','important');
         table.querySelectorAll('th,td').forEach(function(cell){
-          cell.style.setProperty('padding','.65px 1.1px','important');
-          cell.style.setProperty('font-size','5.9pt','important');
-          cell.style.setProperty('line-height','1.08','important');
+          cell.style.setProperty('padding','1.2px 1.5px','important');
+          cell.style.setProperty('font-size','6.4pt','important');
+          cell.style.setProperty('line-height','1.18','important');
           cell.style.setProperty('vertical-align','middle','important');
         });
       });
+      if(subjectTable){
+        subjectTable.style.setProperty('flex','1 1 auto','important');
+        subjectTable.style.setProperty('min-height','min-content','important');
+        subjectTable.style.setProperty('margin-bottom','.5mm','important');
+      }
+      if(competencyTable){
+        competencyTable.style.setProperty('flex','0 0 auto','important');
+        competencyTable.style.setProperty('min-height','min-content','important');
+        competencyTable.style.setProperty('margin-top','.5mm','important');
+      }
       card.querySelectorAll('.rc-body .st').forEach(function(label){
-        label.style.setProperty('font-size','6.1pt','important');
-        label.style.setProperty('line-height','1.1','important');
-        label.style.setProperty('margin','.65mm 0 .35mm','important');
+        label.style.setProperty('font-size','6.6pt','important');
+        label.style.setProperty('line-height','1.15','important');
+        label.style.setProperty('margin','.8mm 0 .5mm','important');
       });
       card.querySelectorAll('.report-row-track,.report-mini-track').forEach(function(track){
-        track.style.setProperty('height','1.5mm','important');
+        track.style.setProperty('height','1.8mm','important');
       });
       const attendance=card.querySelector('.rc-att');
       if(attendance){
