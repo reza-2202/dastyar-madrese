@@ -8359,8 +8359,9 @@ async function deleteExamRecord(examId){
   if(!window.confirm('این ثبت آزمون برای همین دانش‌آموز حذف شود؟ این کار قابل بازگشت نیست.'))return;
   if(!sb||!navigator.onLine||isAppOfflineNow()){toast('برای حذف امن آزمون، ابتدا اتصال اینترنت را برقرار کنید. اطلاعات محلی تغییری نکرد.');return;}
   try{
-    var result=await sb.from('sa_activities').delete().eq('id',String(row.id)).eq('type','exam');
+    var result=await sb.from('sa_activities').delete().eq('id',String(row.id)).eq('type','exam').select('id');
     if(result&&result.error)throw new Error(result.error.message||'حذف از سرور ناموفق بود');
+    if(!result||!Array.isArray(result.data)||!result.data.some(function(x){return String(x.id)===String(row.id);}))throw new Error('سرور حذف این آزمون را تأیید نکرد؛ اطلاعات محلی حفظ شد.');
     cache.activities=(cache.activities||[]).filter(function(a){return !(a&&a.type==='exam'&&String(a.id)===String(row.id));});
     try{persistLocalSchoolCache();}catch(e){}
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
@@ -8405,8 +8406,9 @@ async function saveExamRecord(){
     };
     if(editingId){
       var payload={student_id:row.student_id,class_id:row.class_id,type:'exam',subject:row.subject,weekday:row.weekday,date:row.date,score:row.score,level:row.level,notes:row.notes,recorded_by:row.recorded_by};
-      var result=await sb.from('sa_activities').update(payload).eq('id',editingId).eq('type','exam');
+      var result=await sb.from('sa_activities').update(payload).eq('id',editingId).eq('type','exam').select('id');
       if(result&&result.error)throw new Error(result.error.message||'ویرایش در سرور ناموفق بود');
+      if(!result||!Array.isArray(result.data)||!result.data.some(function(x){return String(x.id)===editingId;}))throw new Error('سرور ویرایش این آزمون را تأیید نکرد؛ اطلاعات قبلی حفظ شد.');
       var at=(cache.activities||[]).findIndex(function(a){return a&&a.type==='exam'&&String(a.id)===editingId;});
       if(at>=0)cache.activities[at]=Object.assign({},cache.activities[at],row);
     }else{
@@ -8422,7 +8424,7 @@ async function saveExamRecord(){
     if(editingId){window.editingExamRecordId='';var btn=document.getElementById('ex-save-btn'),cancel=document.getElementById('ex-cancel-edit-btn');if(btn)btn.textContent='💾 ثبت آزمون';if(cancel)cancel.style.display='none';}
     try{await buildClosedMonthQaEvaluations();}catch(e){console.warn('به‌روزرسانی ارزشیابی ماهانه پس از ثبت/ویرایش آزمون ناموفق بود',e);}
     try{await syncQaReportCardAverages([studentId,old&&old.student_id]);}catch(e){console.warn('به‌روزرسانی میانگین کارنامه پس از ثبت/ویرایش آزمون ناموفق بود',e);}
-    try{var n=document.getElementById('ex-notes'),sc=document.getElementById('ex-score'),g=document.getElementById('ex-guidance'),h=document.getElementById('ex-homework'),d=document.getElementById('ex-guidance-duration');if(n)n.value='';if(sc)sc.value='';if(g)g.value='';if(h)h.value='';if(d)d.value='';}catch(e){}
+    try{var n=document.getElementById('ex-notes'),sc=document.getElementById('ex-score'),g=document.getElementById('ex-guidance'),h=document.getElementById('ex-homework'),d=document.getElementById('ex-guidance-duration'),lv=document.getElementById('ex-level');if(n)n.value='';if(sc)sc.value='';if(g)g.value='';if(h)h.value='';if(d)d.value='';if(lv)lv.value='acceptable';}catch(e){}
     loadExams();syncExamAbsentState();toast(guidanceSaved?(editingId?'ویرایش آزمون ذخیره شد':'آزمون ثبت شد'):'آزمون ثبت شد، اما ذخیره راهکار/تکلیف ناموفق بود');
   }catch(e){console.error(e);toast('ثبت یا ویرایش آزمون ناموفق بود؛ اطلاعات قبلی حفظ شد. '+(e.message||''));}
 }
