@@ -10038,7 +10038,9 @@ function buildReport(sid){
       ?'<div class="report-row-chart"><div class="report-row-track"><span style="width:'+pct.toFixed(1)+'%"></span></div><b>'+fa(value)+'</b><small>از ۲۰</small></div>'
       :'<span class="report-row-no-chart">—</span>';
     const exams=subjectExamMap[String(sub).trim()]||{count:0,sum:0,valid:0};
-    const examAverage=exams.valid?fa(Math.round((exams.sum/exams.valid)*10)/10):'—';
+    const examAverageValue=exams.valid?(exams.sum/exams.valid):null;
+    const examAverageLevel=examAverageValue==null?'':(examAverageValue>=18?'excellent':examAverageValue>=14?'good':examAverageValue>=10?'acceptable':'needs');
+    const examAverage=examAverageLevel?'<span class="report-level report-level-'+examAverageLevel+'">'+lvlShort[examAverageLevel]+'</span>':'—';
     sr+='<tr><td>'+escHtml(sub)+'</td><td><span class="report-score">'+escHtml(scoreText)+'</span></td><td>'+(lv?'<span class="report-level report-level-'+levelClass+'">'+escHtml(lv)+'</span>':'')+'</td><td>'+chartCell+'</td><td>'+fa(exams.count)+'</td><td>'+examAverage+'</td></tr>';
   });
   const tn=cl&&cl.teacher_name?cl.teacher_name:'—';
