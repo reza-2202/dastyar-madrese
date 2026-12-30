@@ -22,7 +22,7 @@ const deleteStart = html.indexOf('async function deleteExamRecord(examId){');
 const deleteEnd = html.indexOf('async function saveExamRecord(){', deleteStart);
 assert.ok(deleteStart >= 0 && deleteEnd > deleteStart, 'Exam delete handler must be present.');
 const deleteBody = html.slice(deleteStart, deleteEnd);
-assert.match(deleteBody, /\\.delete\\(\\)\\.eq\\('id',targetId\\)\\.eq\\('type','exam'\\)/, 'Delete must be scoped to the selected exam and then verified by a server read.');
+assert.match(deleteBody, /\.delete\(\)\.eq\('id',targetId\)\.eq\('type','exam'\)/, 'Delete must be scoped to the selected exam and then verified by a server read.');
 assert.match(deleteBody, /اطلاعات محلی تغییری نکرد/, 'Offline deletion must be refused without mutating local data.');
 assert.match(html, /if\(String\(level\|\|''\)==='absent'\)return NaN;/, 'Absence must not be counted as a zero score in averages.');
 assert.match(sw, /dastyar-shell-v145-20261230-daily-qa-exam-delete-confirmation/, 'The shell cache must be versioned for the updated exam UI.');
