@@ -16,4 +16,7 @@ must(html.includes('.a4 .rc-body{flex:1 0 auto;min-height:0;overflow:visible!imp
 must(html.includes('function printReports()')&&html.includes('for(let i=0;i<ids.length;i+=2)'),'Print must continue pairing two students per A4 page.');
 must(html.includes('const studentData=studentSubjectProgressData(sid,subs)'),'Existing student chart must share the same data calculation as the report card.');
 must(html.includes('function saveScores('),'Existing score-save path must remain present.');
+must(html.includes('report-level-excellent')&&html.includes('report-level-good')&&html.includes('report-level-acceptable')&&html.includes('report-level-needs'),'Descriptive levels must have distinct readable print colors.');
+must(html.includes('report-score'),'Numeric scores must be visually emphasized.');
+must(html.includes("excellent:'خیلی خوب'")&&html.includes("acceptable:'قابل قبول'")&&html.includes("needs:'نیاز به تلاش'"),'Descriptive levels must use full Persian phrases with spaces.');
 console.log('PASS: v147 report-card layout, shared student chart data, two-per-A4 structure, and no-clipping guards.');
