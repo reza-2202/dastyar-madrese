@@ -10052,7 +10052,7 @@ function buildReport(sid){
     '</div>'+
     '<div class="rc-body">'+subjectBlock+examBlock+compBlock+'</div>'+
     '<div class="rc-att">خلاصه حضور و غیاب: <b>حاضر '+fa(p)+'</b> | <b>غایب غیرموجه '+fa(u)+'</b> | <b>غایب موجه '+fa(e)+'</b> | <b>تأخیر '+fa(l)+'</b></div>'+
-    '<div class="rs"><div><b>امضای معلم:</b> '+escHtml(tn)+'</div><div><b>امضای مدیر:</b> '+escHtml(PRINCIPAL)+'</div></div></div></div>';
+    '<div class="rs"><div><b>امضای معلم:</b><span class="rs-name">'+escHtml(tn)+'</span></div><div><b>امضای مدیر:</b><span class="rs-name">'+escHtml(PRINCIPAL)+'</span></div></div></div></div>';
 }
 function printOne(id){printSet.clear();printSet.add(id);printReports();}
 function printSelectedReports(){
@@ -19820,6 +19820,39 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
   font-size:0!important;
   line-height:0!important;
  }
+}
+</style>
+<style id="report-card-signature-names-v158">
+@media print {
+ /* Keep both names on the signature line; do not add a second line below it. */
+ #print-area .a4>.rc .rs>div {
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:.8mm!important;
+  width:48%!important;
+  flex:0 0 48%!important;
+  min-width:0!important;
+  height:100%!important;
+  padding:0!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  font-size:7.2pt!important;
+  line-height:1.2!important;
+ }
+ #print-area .a4>.rc .rs>div>b,
+ #print-area .a4>.rc .rs>div>.rs-name {
+  display:inline!important;
+  flex:0 0 auto!important;
+  margin:0!important;
+  padding:0!important;
+  font-size:7.2pt!important;
+  font-weight:700!important;
+  line-height:1.2!important;
+  white-space:nowrap!important;
+ }
+ #print-area .a4>.rc .rs>div:after { content:none!important; display:none!important; }
 }
 </style>
 </body>
