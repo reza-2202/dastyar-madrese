@@ -10,8 +10,8 @@ assert.match(html, /scoreEl\.value='';scoreEl\.disabled=true/, 'An absent studen
 assert.match(html, /levelEl\.style\.background=absent\?'#fee2e2'/, 'Absent status must be visually distinct in red.');
 assert.match(html, /function editExamRecord\(examId\)/, 'Each saved exam must be editable.');
 assert.match(html, /function deleteExamRecord\(examId\)/, 'Each saved exam must be deletable.');
-assert.match(html, /onclick="editExamRecord\\\('/, 'Exam list must expose the edit action.');
-assert.match(html, /onclick="deleteExamRecord\\\('/, 'Exam list must expose the delete action.');
+assert.match(html, /onclick="editExamRecord\(/, 'Exam list must expose the edit action.');
+assert.match(html, /onclick="deleteExamRecord\(/, 'Exam list must expose the delete action.');
 const saveStart = html.indexOf('async function saveExamRecord(){');
 const saveEnd = html.indexOf('function loadExams(){', saveStart);
 assert.ok(saveStart >= 0 && saveEnd > saveStart, 'Exam save handler must be present.');
