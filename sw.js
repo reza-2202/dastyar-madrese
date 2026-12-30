@@ -261,3 +261,5 @@ self.addEventListener('fetch', function (event) {
     return response;
   })());
 });
+
+// v154 publication retry: no runtime behavior change; deploy the already-merged report-card fix.
