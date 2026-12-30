@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v163-20261230-responsive-colored-badges';
+const CACHE = 'dastyar-shell-v164-20261230-measure-report-badges-before-print';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
