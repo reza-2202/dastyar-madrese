@@ -1132,6 +1132,12 @@ function printStudentList(kind='full'){
   .a4 .report-subject-table th:nth-child(3),.a4 .report-subject-table td:nth-child(3){width:61%}
   .a4 .report-subject-table td:nth-child(2){font-size:7.3pt}
   .a4 .report-subject-table td:nth-child(3){font-weight:700}
+  .a4 .report-level{display:inline-block;min-width:19mm;padding:1px 3px;border:1px solid #94a3b8;border-radius:3px;font-weight:700;text-align:center;white-space:normal}
+  .a4 .report-level-excellent{background:#dcfce7;color:#14532d;border-color:#4ade80}
+  .a4 .report-level-good{background:#dbeafe;color:#1e3a8a;border-color:#60a5fa}
+  .a4 .report-level-acceptable{background:#fef3c7;color:#78350f;border-color:#fbbf24}
+  .a4 .report-level-needs{background:#fee2e2;color:#991b1b;border-color:#f87171}
+  .a4 .report-score{display:inline-block;min-width:8mm;padding:1px 2px;border-radius:3px;background:#f1f5f9;font-weight:800;font-size:7.5pt}
   .a4 .report-mini-progress{margin:2px 0 3px;padding:1.5px 2px;border:1px solid #cbd5e1;border-radius:3px;break-inside:avoid;page-break-inside:avoid}
   .a4 .report-mini-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 4px}
   .a4 .report-mini-item{display:grid;grid-template-columns:minmax(0,1fr) 12mm 5mm;align-items:center;gap:2px;min-width:0;font-size:6.3pt;line-height:1.2}
@@ -9900,7 +9906,7 @@ function buildReport(sid){
     if(x.status==='late')l++;
   });
   // Keep the original report-card structure: every subject remains available for both numeric and descriptive grading.
-  let sr='';const lvlShort={excellent:'خیلی‌خوب',good:'خوب',acceptable:'قابل‌قبول',needs:'نیازبه‌تلاش'};subs.forEach(sub=>{const row=scMap[sub]||{};const lv=row.level?(lvlShort[row.level]||lvl(row.level)):'';sr+='<tr><td>'+sub+'</td><td>'+(row.score!=null&&row.score!==''?row.score:'')+'</td><td>'+lv+'</td></tr>';});
+  let sr='';const lvlShort={excellent:'خیلی‌خوب',good:'خوب',acceptable:'قابل‌قبول',needs:'نیازبه‌تلاش'};const levelClassMap={excellent:'excellent',good:'good',acceptable:'acceptable',needs:'needs'};subs.forEach(sub=>{const row=scMap[sub]||{};const lv=row.level?(lvlShort[row.level]||lvl(row.level)):'';const levelClass=levelClassMap[String(row.level||'')]||'';const scoreText=row.score!=null&&row.score!==''?row.score:'';sr+='<tr><td>'+escHtml(sub)+'</td><td><span class="report-score">'+escHtml(scoreText)+'</span></td><td>'+(lv?'<span class="report-level report-level-'+levelClass+'">'+lv+'</span>':'')+'</td></tr>';});
   let cr='';const compsPrint=getSelectedReportComps(sid);compsPrint.forEach(c=>{const lv=cpMap[c];const lvTxt=lv?(lvlShort[lv]||lvl(lv)):'';cr+='<tr><td colspan="2">'+c+'</td><td>'+lvTxt+'</td></tr>';});
   const tn=cl&&cl.teacher_name?cl.teacher_name:'—';
   let examSum=0,examN=0;
