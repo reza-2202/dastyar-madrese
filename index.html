@@ -9960,16 +9960,16 @@ function buildReport(sid){
   }).join('');
   const compBlock=compRows?('<div class="st">شایستگی‌های عمومی</div><table class="rt report-competency-table"><thead><tr><th>عنوان شایستگی</th><th>سطح</th></tr></thead><tbody>'+compRows+'</tbody></table>'):'<div class="st">شایستگی‌های عمومی</div><div class="report-no-competencies">برای این دانش‌آموز شایستگی عمومی ثبت نشده است.</div>';
   const studentCode=s.national_id||s.nationality_id||s.code||'—';
-  const subjectBlock='<div class="st">ارزشیابی دروس و نمودار پیشرفت تحصیلی</div><table class="rt report-subject-table"><colgroup><col style="width:19%"><col style="width:11%"><col style="width:35%"><col style="width:35%"></colgroup><thead><tr><th>نام درس</th><th>نمره</th><th>ارزشیابی توصیفی</th><th>نمودار پیشرفت تحصیلی</th></tr></thead><tbody>'+sr+'</tbody></table>';
-  return '<div class="rc">'+(s.photo?('<img class="rc-photo" decoding="async" src="'+String(s.photo).replace(/"/g,'')+'" alt=""/>'):'')+
+  const subjectBlock='<div class="st">ارزشیابی دروس و نمودار پیشرفت تحصیلی</div><table class="rt report-subject-table"><colgroup><col style="width:22%"><col style="width:8%"><col style="width:38%"><col style="width:32%"></colgroup><thead><tr><th>نام درس</th><th>نمره</th><th>ارزشیابی توصیفی</th><th>نمودار پیشرفت تحصیلی</th></tr></thead><tbody>'+sr+'</tbody></table>';
+  return '<div class="rc"><div class="rc-inner">'+(s.photo?('<img class="rc-photo" decoding="async" src="'+String(s.photo).replace(/"/g,'')+'" alt=""/>'):'')+
     '<div class="rh"><h2>کارنامه تحصیلی هشدار</h2><p class="report-school-name">دبستان شهید فتح‌الله فلاح‌پور — سال تحصیلی ۱۴۰۵–۱۴۰۶</p></div>'+
     '<div class="ri report-info-grid">'+
-      '<div><b>نام:</b> '+escHtml(s.first_name||'—')+'</div><div><b>نام خانوادگی:</b> '+escHtml(s.last_name||'—')+'</div><div><b>کد ملی / دانش‌آموزی:</b> '+escHtml(studentCode)+'</div>'+
+      '<div><b>نام و نام خانوادگی:</b> '+escHtml(((s.first_name||'')+' '+(s.last_name||'')).trim()||'—')+'</div><div><b>کد ملی / دانش‌آموزی:</b> '+escHtml(studentCode)+'</div>'+
       '<div><b>نام پدر:</b> '+escHtml(s.father_name||'—')+'</div><div><b>کلاس:</b> '+escHtml(cl?cl.label:'—')+'</div><div><b>تاریخ:</b> '+escHtml(today())+(s.birth_date?' | تولد: '+escHtml(s.birth_date):'')+'</div>'+
     '</div>'+
     '<div class="rc-body">'+subjectBlock+examBlock+compBlock+'</div>'+
     '<div class="rc-att">خلاصه حضور و غیاب: <b>حاضر '+fa(p)+'</b> | <b>غایب غیرموجه '+fa(u)+'</b> | <b>غایب موجه '+fa(e)+'</b> | <b>تأخیر '+fa(l)+'</b></div>'+
-    '<div class="rs"><div><b>امضای معلم:</b> '+escHtml(tn)+'<br/>............................</div><div><b>امضای مدیر:</b> '+escHtml(PRINCIPAL)+'<br/>............................</div></div></div>';
+    '<div class="rs"><div><b>امضای معلم:</b> '+escHtml(tn)+'<br/>............................</div><div><b>امضای مدیر:</b> '+escHtml(PRINCIPAL)+'<br/>............................</div></div></div></div>';
 }
 function printOne(id){printSet.clear();printSet.add(id);printReports();}
 function printSelectedReports(){
@@ -19565,6 +19565,56 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
 
 
 
+<style id="report-card-fit-v149">
+@media print {
+ @page{size:A4 portrait;margin:5mm!important}
+ html body #print-area .a4{box-sizing:border-box!important;width:100%!important;height:286mm!important;min-height:286mm!important;max-height:286mm!important;margin:0!important;padding:0!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;gap:1mm!important;overflow:hidden!important;page-break-inside:avoid!important;break-inside:avoid-page!important;page-break-after:always!important;break-after:page!important}
+ html body #print-area .a4:last-child{page-break-after:auto!important;break-after:auto!important}
+ html body #print-area .a4>.rc{position:relative!important;display:block!important;box-sizing:border-box!important;flex:0 0 49.5%!important;width:100%!important;height:49.5%!important;min-height:0!important;max-height:49.5%!important;margin:0!important;padding:1.6mm 2.4mm!important;overflow:hidden!important;font-size:6.4pt!important;line-height:1.08!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ #print-area .a4>.rc>.rc-inner{display:block!important;position:relative!important;box-sizing:border-box!important;width:100%;margin:0;padding:0;transform:none;transform-origin:top right}
+ #print-area .a4>.rc .rh{text-align:center!important;padding:0 10mm .6mm!important;margin:0 0 .7mm!important;border-bottom:1px solid #0284c7!important}
+ #print-area .a4>.rc .rh h2{font-size:8.2pt!important;line-height:1.08!important;margin:0 0 .3mm!important}
+ #print-area .a4>.rc .rh p{font-size:6.1pt!important;line-height:1.05!important;margin:0!important}
+ #print-area .a4>.rc .ri.report-info-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto auto!important;gap:.45mm 1mm!important;margin:.5mm 0 .8mm!important;font-size:5.9pt!important;line-height:1.08!important}
+ #print-area .a4>.rc .ri.report-info-grid>div{min-width:0!important;padding:.45mm .7mm!important;line-height:1.08!important;overflow-wrap:anywhere!important}
+ #print-area .a4>.rc .rc-body{display:block!important;min-height:0!important;height:auto!important;overflow:visible!important}
+ #print-area .a4>.rc .st{font-size:6.1pt!important;line-height:1.05!important;margin:.65mm 0 .35mm!important;padding-bottom:.25mm!important}
+ #print-area .a4>.rc .rt{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0 0 .7mm!important;font-size:5.8pt!important}
+ #print-area .a4>.rc .rt th,#print-area .a4>.rc .rt td{padding:.35mm .45mm!important;font-size:5.8pt!important;line-height:1.08!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(1),#print-area .a4>.rc .report-subject-table td:nth-child(1){width:22%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(2),#print-area .a4>.rc .report-subject-table td:nth-child(2){width:8%!important;white-space:nowrap!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(3),#print-area .a4>.rc .report-subject-table td:nth-child(3){width:38%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(4),#print-area .a4>.rc .report-subject-table td:nth-child(4){width:32%!important}
+ #print-area .a4>.rc .report-subject-table tr,#print-area .a4>.rc .report-competency-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
+ #print-area .a4>.rc .report-level{font-size:5.6pt!important;line-height:1.05!important;padding:0 .4mm!important;white-space:normal!important}
+ #print-area .a4>.rc .report-row-chart{display:flex!important;align-items:center!important;gap:.5mm!important}
+ #print-area .a4>.rc .report-row-track{flex:1 1 auto!important;min-width:3mm!important;height:1.1mm!important}
+ #print-area .a4>.rc .report-row-chart b,#print-area .a4>.rc .report-row-chart small{font-size:5.2pt!important;white-space:nowrap!important}
+ #print-area .a4>.rc .rc-att{display:block!important;position:relative!important;font-size:5.9pt!important;line-height:1.1!important;margin:.6mm 0!important;padding:.45mm 0!important;white-space:normal!important}
+ #print-area .a4>.rc .rs{display:flex!important;position:relative!important;justify-content:space-between!important;gap:3mm!important;width:100%!important;margin:.5mm 0 0!important;padding-top:.5mm!important;font-size:5.9pt!important;line-height:1.15!important}
+ #print-area .a4>.rc .rs>div{width:48%!important;flex:0 0 48%!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+ #print-area .a4>.cut{display:none!important}
+ #print-area .a4>.rc[style*="dashed"]{border:0!important}
+}
+</style>
+<script id="report-card-fit-v149-runtime">
+(function(){
+ 'use strict';var saved=[];
+ function fit(){
+  saved=[];
+  document.querySelectorAll('#print-area .a4>.rc>.rc-inner').forEach(function(inner){
+   var card=inner.parentElement;if(!card)return;
+   inner.style.setProperty('transform','none','important');inner.style.setProperty('width','100%','important');
+   var available=Math.max(1,card.clientHeight-2),natural=Math.max(inner.scrollHeight,inner.getBoundingClientRect().height,1),scale=Math.min(1,available/natural);
+   saved.push({inner:inner,transform:inner.style.transform,width:inner.style.width});
+   if(scale<.999){inner.style.setProperty('width',(100/scale).toFixed(3)+'%','important');inner.style.setProperty('transform','scale('+scale.toFixed(4)+')','important');inner.style.setProperty('transform-origin','top right','important');}
+  });
+ }
+ function restore(){saved.forEach(function(x){x.inner.style.transform=x.transform;x.inner.style.width=x.width;});saved=[];}
+ window.addEventListener('beforeprint',fit);window.addEventListener('afterprint',restore);
+ if(window.matchMedia){var mq=window.matchMedia('print');if(mq&&mq.addEventListener)mq.addEventListener('change',function(e){if(e.matches)fit();else restore();});}
+})();
+</script>
 </body>
 </html>
 
