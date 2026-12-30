@@ -9919,7 +9919,8 @@ function buildReport(sid){
   const subs=subjectsFor(s.class_id)||[];
   const scMap={};subs.forEach(function(sub){scMap[sub]=getReportScoreRow(sid,sub)||{};});
   const progressMap={};studentSubjectProgressData(sid,subs).forEach(function(item){progressMap[String(item.subject)]=item;});
-  const competencyRows=(cache.competencies||[]).filter(function(x){return String(x.student_id)===String(sid)&&String(x.name||'').trim();});
+  const selectedReportComps=(typeof getSelectedReportComps==='function'?getSelectedReportComps(sid):[]);
+  const competencyRows=(cache.competencies||[]).filter(function(x){return String(x.student_id)===String(sid)&&String(x.name||'').trim()&&selectedReportComps.indexOf(String(x.name||'').trim())>=0;});
   const cpMap={};competencyRows.forEach(function(x){cpMap[x.name]=x.level;});
   let p=0,e=0,u=0,l=0;
   (cache.attendance||[]).filter(function(x){return String(x.student_id)===String(sid);}).forEach(function(x){
@@ -19575,18 +19576,18 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
  #print-area .a4>.rc .rh{text-align:center!important;padding:0 10mm .6mm!important;margin:0 0 .7mm!important;border-bottom:1px solid #0284c7!important}
  #print-area .a4>.rc .rh h2{font-size:8.2pt!important;line-height:1.08!important;margin:0 0 .3mm!important}
  #print-area .a4>.rc .rh p{font-size:6.1pt!important;line-height:1.05!important;margin:0!important}
- #print-area .a4>.rc .ri.report-info-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto auto!important;gap:.45mm 1mm!important;margin:.5mm 0 .8mm!important;font-size:5.9pt!important;line-height:1.08!important}
+ #print-area .a4>.rc .ri.report-info-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto auto!important;gap:.45mm 1mm!important;margin:.5mm 0 .8mm!important;font-size:5.7pt!important;line-height:1.08!important}
  #print-area .a4>.rc .ri.report-info-grid>div{min-width:0!important;padding:.45mm .7mm!important;line-height:1.08!important;overflow-wrap:anywhere!important}
  #print-area .a4>.rc .rc-body{display:block!important;min-height:0!important;height:auto!important;overflow:visible!important}
  #print-area .a4>.rc .st{font-size:6.1pt!important;line-height:1.05!important;margin:.65mm 0 .35mm!important;padding-bottom:.25mm!important}
- #print-area .a4>.rc .rt{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0 0 .7mm!important;font-size:5.8pt!important}
- #print-area .a4>.rc .rt th,#print-area .a4>.rc .rt td{padding:.35mm .45mm!important;font-size:5.8pt!important;line-height:1.08!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
+ #print-area .a4>.rc .rt{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0 0 .7mm!important;font-size:6.25pt!important}
+ #print-area .a4>.rc .rt th,#print-area .a4>.rc .rt td{padding:.45mm .5mm!important;font-size:6.25pt!important;line-height:1.1!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
  #print-area .a4>.rc .report-subject-table th:nth-child(1),#print-area .a4>.rc .report-subject-table td:nth-child(1){width:22%!important}
  #print-area .a4>.rc .report-subject-table th:nth-child(2),#print-area .a4>.rc .report-subject-table td:nth-child(2){width:8%!important;white-space:nowrap!important}
- #print-area .a4>.rc .report-subject-table th:nth-child(3),#print-area .a4>.rc .report-subject-table td:nth-child(3){width:38%!important}
- #print-area .a4>.rc .report-subject-table th:nth-child(4),#print-area .a4>.rc .report-subject-table td:nth-child(4){width:32%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(3),#print-area .a4>.rc .report-subject-table td:nth-child(3){width:44%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(4),#print-area .a4>.rc .report-subject-table td:nth-child(4){width:26%!important}
  #print-area .a4>.rc .report-subject-table tr,#print-area .a4>.rc .report-competency-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
- #print-area .a4>.rc .report-level{font-size:5.6pt!important;line-height:1.05!important;padding:0 .4mm!important;white-space:normal!important}
+ #print-area .a4>.rc .report-level{font-size:6.05pt!important;line-height:1.08!important;padding:0 .45mm!important;white-space:normal!important}
  #print-area .a4>.rc .report-row-chart{display:flex!important;align-items:center!important;gap:.5mm!important}
  #print-area .a4>.rc .report-row-track{flex:1 1 auto!important;min-width:3mm!important;height:1.1mm!important}
  #print-area .a4>.rc .report-row-chart b,#print-area .a4>.rc .report-row-chart small{font-size:5.2pt!important;white-space:nowrap!important}
