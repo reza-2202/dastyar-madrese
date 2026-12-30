@@ -13,6 +13,7 @@ must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must r
 must(report.includes('report-row-chart')&&report.includes('نمودار پیشرفت تحصیلی</th>'),'Each subject row must show its own progress chart in a dedicated column.');
 must(report.includes('subjectExamMap')&&report.includes("a.type==='exam'")&&report.includes('String(a.student_id)===String(sid)'),'Exam count and average must use only the current student\'s exam activities.');
 must(report.includes('تعداد آزمون</th>')&&report.includes('میانگین نمره آزمون‌ها</th>')&&report.includes('fa(exams.count)')&&report.includes('examAverage'),'Each subject row must display exam count and the arithmetic mean for that subject.');
+must(!report.includes('examBlock')&&!report.includes('میانگین آزمون‌ها</div>')&&!report.includes('تعداد آزمون‌ها</td>'),'Duplicate horizontal exam summary above general competencies must be removed; per-subject vertical exam columns remain.');
 must(report.includes('report-competency-table')&&report.includes('competencyRows.map')&&report.includes('selectedReportComps.indexOf'),'Only teacher-selected general competencies may be rendered from student records.');
 must(report.includes('حاضر ')&&report.includes('غایب غیرموجه ')&&report.includes('غایب موجه ')&&report.includes('تأخیر '),'Attendance summary must include present, unexcused, excused and late counts.');
 must(report.includes('امضای معلم:')&&report.includes('امضای مدیر:'),'Both teacher and manager signature areas must remain at the bottom.');
