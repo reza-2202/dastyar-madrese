@@ -18,7 +18,8 @@ assert.match(html, /const selectedComps=getSelectedReportComps\(sid\)/, 'The sco
 assert.match(html, /selectedComps\.forEach\(function\(c\)/, 'Only selected competencies may be written from the editor.');
 assert.match(html, /شایستگی‌های قبلاً ثبت‌شده و همگام‌شده همان دانش‌آموز/, 'Previously synced competencies must be auto-selected when no teacher preference exists.');
 assert.match(html, /شایستگی‌های انتخاب‌نشده و موارد انتخاب‌شده‌ای که خالی مانده‌اند دست‌نخورده حفظ می‌شوند/, 'Unselected and blank competency records must be preserved.');
-assert.match(html, /const competencyRows=\(cache\.competencies\|\|\[\]\)\.filter/, 'Printed report cards must restore every competency record saved for that student.');
+assert.match(html, /const selectedReportComps=\(typeof getSelectedReportComps==='function'\?getSelectedReportComps\(sid\):\[\]\)/, 'Printed report cards must read the teacher selected competencies.');
+assert.match(html, /selectedReportComps\.indexOf\(String\(x\.name\|\|''\)\.trim\(\)\)>=0/, 'Printed report cards must include only selected competency names, never all six.');
 assert.match(html, /function printSelectedReports\(\)/, 'Bulk printing must require at least one explicitly selected student.');
 assert.match(html, /renderReportStudentsList\(sid\);openScore\(sid\)/,
   'After saving, the same student form must remain available so the teacher can continue without scrolling.');
@@ -37,7 +38,7 @@ assert.match(saveBody, /!manualSubjects\.has\(String\(x\.subject\|\|''\)\)/, 'Gr
 assert.match(saveBody, /replacedRows=oldRows\.filter\(function\(row\).*manualSubjects/, 'Only old rows for explicitly edited subjects may be removed from the server.');
 assert.doesNotMatch(saveBody, /from\('sa_competencies'\)\.delete\(/, 'Saving report cards must never delete prior competency rows.');
 assert.match(saveBody, /if\(compRows\.length\)\{const up2=await sb\.from\('sa_competencies'\)\.upsert\(compRows\)/, 'Competencies must be updated by upsert only.');
-assert.match(sw, /dastyar-shell-v149-20261230-report-card-fit/,
+assert.match(sw, /dastyar-shell-v150-20261230-selected-report-comps/,
   'The service-worker shell cache must be versioned so phones can receive the new report UI.');
 assert.match(sw, /dastyar-student-photos-v1/,
   'The persistent student photo cache must remain unchanged.');
