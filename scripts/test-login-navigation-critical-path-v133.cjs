@@ -58,5 +58,5 @@ const go = bodyOf('function go(p)');
 assert.equal((go.match(/requestAnimationFrame\(/g) || []).length, 1, 'navigation should use one frame before post-paint work');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.match(sw, /dastyar-shell-v169-20261231-report-card-exam-columns/);
+assert.match(sw, /dastyar-shell-v170-20261231-remove-duplicate-exam-summary/);
 console.log('PASS: non-blocking font CSS, overlapped server/local login preparation, and post-paint navigation scheduling.');
