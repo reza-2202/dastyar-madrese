@@ -63,7 +63,7 @@ for (const table of ['sa_users','sa_classes','sa_students','sa_attendance','sa_s
 }
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert(sw.includes('dastyar-shell-v164-20261230-measure-report-badges-before-print'),
+assert(sw.includes('dastyar-shell-v165-20261230-prevent-report-attendance-overlap'),
   'service worker must publish the new shell version');
 
 assert(html.includes('__dastyarRecordNetworkRead') && html.includes('__dastyarNetworkReadTrace'), 'read-only request tracing must capture actual REST table requests in memory');
