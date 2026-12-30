@@ -6,13 +6,16 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v169-20261231-report-card-exam-columns"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v170-20261231-remove-duplicate-exam-summary"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
 must(html.includes('width:18%!important')&&html.includes('width:7%!important')&&html.includes('width:27%!important')&&html.includes('width:16%!important')&&html.includes('width:13%!important')&&html.includes('width:19%!important'),'Subject table must use the scoped six-column layout with narrower descriptive and chart columns plus exam count and average.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
 must(report.includes('report-row-chart')&&report.includes('نمودار پیشرفت تحصیلی</th>'),'Each subject row must show its own progress chart in a dedicated column.');
 must(report.includes('subjectExamMap')&&report.includes("a.type==='exam'")&&report.includes('String(a.student_id)===String(sid)'),'Exam count and average must use only the current student\'s exam activities.');
 must(report.includes('تعداد آزمون</th>')&&report.includes('میانگین نمره آزمون‌ها</th>')&&report.includes('fa(exams.count)')&&report.includes('examAverage'),'Each subject row must display exam count and the arithmetic mean for that subject.');
+must(report.includes("examAverageValue>=18?'excellent':examAverageValue>=14?'good':examAverageValue>=10?'acceptable':'needs'"),'Exam averages must map to the four descriptive levels using the established thresholds.');
+must(report.includes("lvlShort[examAverageLevel]")&&report.includes("report-level-'+examAverageLevel"),'Exam average must display a colored descriptive level label, not a numeric average.');
+must(!report.includes('examBlock')&&!report.includes('میانگین آزمون‌ها</div>')&&!report.includes('تعداد آزمون‌ها</td>'),'Duplicate horizontal exam summary above general competencies must be removed; per-subject vertical exam columns remain.');
 must(report.includes('report-competency-table')&&report.includes('competencyRows.map')&&report.includes('selectedReportComps.indexOf'),'Only teacher-selected general competencies may be rendered from student records.');
 must(report.includes('حاضر ')&&report.includes('غایب غیرموجه ')&&report.includes('غایب موجه ')&&report.includes('تأخیر '),'Attendance summary must include present, unexcused, excused and late counts.');
 must(report.includes('امضای معلم:')&&report.includes('امضای مدیر:'),'Both teacher and manager signature areas must remain at the bottom.');
