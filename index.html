@@ -1114,86 +1114,7 @@ function printStudentList(kind='full'){
   `;
   const markup='<main class="student-roster-print" dir="rtl"><h2>دبستان شهید فتح‌الله فلاح‌پور</h2><h3>'+title+'</h3><div class="roster-meta">کلاس: '+esc(cls?cls.label:'همه کلاس‌ها')+'　 |　 تعداد: '+list.length+' نفر　 |　 سال تحصیلی: ۱۴۰۵–۱۴۰۶</div>'+table+'<footer>مدیر مدرسه: سید حسین نورایی انور</footer></main>';
   w.document.open();
-  w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style><style id="report-card-print-v155-levels-signatures">
-@media print {
- /* Make descriptive level labels legible without wrapping or escaping their own cells. */
- #print-area .a4>.rc .report-subject-table .report-level,
- #print-area .a4>.rc .report-competency-table .report-level{
-  box-sizing:border-box!important;
-  display:inline-block!important;
-  max-width:100%!important;
-  min-width:0!important;
-  padding:.15mm 1mm!important;
-  font-size:7.6pt!important;
-  font-weight:700!important;
-  line-height:1.22!important;
-  white-space:nowrap!important;
-  vertical-align:middle!important;
- }
- /* Reserve a real, non-shrinking signature line below the attendance summary. */
- #print-area .a4>.rc>.rc-inner{
-  display:flex!important;
-  flex-direction:column!important;
-  height:100%!important;
-  min-height:0!important;
-  overflow:visible!important;
- }
- #print-area .a4>.rc .rc-body{
-  display:flex!important;
-  flex:1 1 0!important;
-  flex-direction:column!important;
-  min-height:0!important;
-  height:auto!important;
-  overflow:visible!important;
- }
- #print-area .a4>.rc .rc-body>.report-subject-table{
-  flex:1 1 auto!important;
-  min-height:0!important;
-  height:auto!important;
- }
- #print-area .a4>.rc .rc-att{
-  flex:0 0 auto!important;
-  min-height:0!important;
- }
- #print-area .a4>.rc .rs{
-  box-sizing:border-box!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:space-between!important;
-  flex:0 0 4.4mm!important;
-  height:4.4mm!important;
-  min-height:4.4mm!important;
-  max-height:4.4mm!important;
-  width:100%!important;
-  margin:0!important;
-  padding:.25mm 0!important;
-  border:0!important;
-  gap:2mm!important;
-  font-size:6.1pt!important;
-  line-height:1.25!important;
-  overflow:visible!important;
- }
- #print-area .a4>.rc .rs>div{
-  box-sizing:border-box!important;
-  width:49%!important;
-  flex:0 0 49%!important;
-  margin:0!important;
-  padding:0!important;
-  font-size:6.1pt!important;
-  line-height:1.25!important;
-  white-space:nowrap!important;
-  overflow:visible!important;
-  text-overflow:clip!important;
- }
- #print-area .a4>.rc .rs>div:after{
-  display:inline-block!important;
-  margin-right:.6mm!important;
-  font-size:4.2pt!important;
-  line-height:1.25!important;
-  vertical-align:baseline!important;
- }
-}
-</style>
+  w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style>
 </head><body>'+markup+'</body></html>');
   w.document.close();
   w.focus();
@@ -1537,6 +1458,86 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
   .a4 .rs{font-size:6.3pt!important;display:flex!important;flex-direction:row!important;justify-content:space-between!important;gap:5mm!important;margin-top:1mm!important;padding-top:1mm!important;flex-shrink:0!important}
   .a4 .rs>div{width:48%!important;flex:0 0 48%!important;white-space:normal!important;line-height:1.3!important}
 }
+<style id="report-card-print-v155-levels-signatures">
+@media print {
+ /* Make descriptive level labels legible without wrapping or escaping their own cells. */
+ #print-area .a4>.rc .report-subject-table .report-level,
+ #print-area .a4>.rc .report-competency-table .report-level{
+  box-sizing:border-box!important;
+  display:inline-block!important;
+  max-width:100%!important;
+  min-width:0!important;
+  padding:.15mm 1mm!important;
+  font-size:7.6pt!important;
+  font-weight:700!important;
+  line-height:1.22!important;
+  white-space:nowrap!important;
+  vertical-align:middle!important;
+ }
+ /* Reserve a real, non-shrinking signature line below the attendance summary. */
+ #print-area .a4>.rc>.rc-inner{
+  display:flex!important;
+  flex-direction:column!important;
+  height:100%!important;
+  min-height:0!important;
+  overflow:visible!important;
+ }
+ #print-area .a4>.rc .rc-body{
+  display:flex!important;
+  flex:1 1 0!important;
+  flex-direction:column!important;
+  min-height:0!important;
+  height:auto!important;
+  overflow:visible!important;
+ }
+ #print-area .a4>.rc .rc-body>.report-subject-table{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  height:auto!important;
+ }
+ #print-area .a4>.rc .rc-att{
+  flex:0 0 auto!important;
+  min-height:0!important;
+ }
+ #print-area .a4>.rc .rs{
+  box-sizing:border-box!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  flex:0 0 4.4mm!important;
+  height:4.4mm!important;
+  min-height:4.4mm!important;
+  max-height:4.4mm!important;
+  width:100%!important;
+  margin:0!important;
+  padding:.25mm 0!important;
+  border:0!important;
+  gap:2mm!important;
+  font-size:6.1pt!important;
+  line-height:1.25!important;
+  overflow:visible!important;
+ }
+ #print-area .a4>.rc .rs>div{
+  box-sizing:border-box!important;
+  width:49%!important;
+  flex:0 0 49%!important;
+  margin:0!important;
+  padding:0!important;
+  font-size:6.1pt!important;
+  line-height:1.25!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+ }
+ #print-area .a4>.rc .rs>div:after{
+  display:inline-block!important;
+  margin-right:.6mm!important;
+  font-size:4.2pt!important;
+  line-height:1.25!important;
+  vertical-align:baseline!important;
+ }
+}
+</style>
 </style>
 </head>
 <body>
