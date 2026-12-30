@@ -6,7 +6,7 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v167-20261230-balanced-readable-report-tables"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v168-20261230-restore-report-card-v160"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
 must(html.includes('width:22%!important')&&html.includes('width:8%!important')&&html.includes('width:50%!important')&&html.includes('width:20%!important'),'Subject table must reserve a wider descriptive assessment column and a distinct chart column.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
@@ -49,16 +49,3 @@ must(v160Start>=0&&v160Start<realDocumentClose,'v160 override must be inside the
 must(v160Style.includes('tbody td:nth-child(3)')&&v160Style.includes('font-size:8.2pt!important')&&v160Style.includes('font-size:8.8pt!important'),'Descriptive text and level badges in the actual third subject-table column must be visibly enlarged.');
 must(v160Style.includes('font-size:9.2pt!important')&&!v160Style.includes('.ri.report-info-grid'),'Teacher and manager labels/names must be enlarged without changing student identity styles.');
 must(html.includes('flex:0 0 10mm!important')&&html.includes('height:10mm!important'),'Teacher and manager signature row must retain its existing 10 mm height.');
-
-const fluidStart=html.indexOf('function applyFluidReportLevelFontSizes(){');
-const fluidEnd=html.indexOf('function printReports(){',fluidStart);
-const fluid=html.slice(fluidStart,fluidEnd);
-must(fluidStart>=0&&fluidEnd>fluidStart,'Fluid report assessment sizing helper must exist before printing.');
-must(fluid.includes("selector:'.report-subject-table',cell:3")&&fluid.includes("selector:'.report-competency-table',cell:2")&&fluid.includes("td:nth-child('+target.cell+')"),'Fluid sizing must target the colored descriptive labels in both subject and general-competency tables.');
-must(fluid.includes('getBoundingClientRect()')&&fluid.includes('const minHeightPx=rect.height*.82')&&fluid.includes("setProperty('min-width'")&&fluid.includes("setProperty('padding'")&&fluid.includes("setProperty('font-size'")&&fluid.includes('Math.min(1.65'),'The complete colored badge (text, padding and box dimensions) must scale up or down with its own table cell.');
-must(fluid.includes("setProperty('font-size',fontPt.toFixed(1)+'pt','important')")&&fluid.includes("setProperty('min-height',minHeightPx.toFixed(2)+'px','important')")&&fluid.includes("setProperty('min-width',minWidthPx.toFixed(2)+'px','important')"),'Both badge text and colored box dimensions must scale dynamically.');
-must(html.includes("inner.style.setProperty('display','grid','important')")&&html.includes("grid-template-rows','auto auto minmax(0,1fr) 5.2mm 4.4mm")&&html.includes("attendance.style.setProperty('grid-row','4','important')")&&html.includes("signatures.style.setProperty('grid-row','5','important')"),'Report card must reserve fixed non-overlapping attendance and signature rows beneath compact report tables.');
-must(html.includes("area.style.setProperty('display','block','important')")&&html.includes("area.style.width='190mm'")&&html.includes('void area.offsetHeight;')&&html.includes('applyFluidReportLevelFontSizes();'),'Fluid sizing must run only after an off-screen A4 print area is made measurable and layout is forced.');
-must(html.includes("area.style.visibility='hidden'")&&html.includes("area.style.visibility='visible'")&&html.includes("window.addEventListener('afterprint'"),'The off-screen measurement layout must be revealed only for printing and hidden again afterward.');
-must(!fluid.includes("cell.style")&&!fluid.includes("table.style")&&!fluid.includes("row.style")&&!fluid.includes("style.setProperty('margin'"),'Fluid sizing must not alter table, row or cell geometry, spacing, signatures, or student identity.');
-console.log('PASS: v163 complete colored descriptive badges scale with available cell space without changing table geometry or signatures.');
