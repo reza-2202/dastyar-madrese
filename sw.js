@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v165-20261230-prevent-report-attendance-overlap';
+const CACHE = 'dastyar-shell-v166-20261230-fixed-attendance-row-compact-report-tables';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
