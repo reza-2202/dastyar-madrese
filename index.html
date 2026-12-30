@@ -8357,18 +8357,27 @@ async function deleteExamRecord(examId){
   var row=(cache.activities||[]).find(function(a){return a&&a.type==='exam'&&String(a.id)===String(examId);});
   if(!row){toast('آزمون موردنظر پیدا نشد');return;}
   if(!window.confirm('این ثبت آزمون برای همین دانش‌آموز حذف شود؟ این کار قابل بازگشت نیست.'))return;
-  if(!sb||!navigator.onLine||isAppOfflineNow()){toast('برای حذف امن آزمون، ابتدا اتصال اینترنت را برقرار کنید. اطلاعات محلی تغییری نکرد.');return;}
+  if(!sb||!navigator.onLine||isAppOfflineNow()){toast('برای حذف آزمون، ابتدا اتصال اینترنت را برقرار کنید. اطلاعات محلی تغییری نکرد.');return;}
   try{
-    var result=await sb.from('sa_activities').delete().eq('id',String(row.id)).eq('type','exam').select('id');
-    if(result&&result.error)throw new Error(result.error.message||'حذف از سرور ناموفق بود');
-    if(!result||!Array.isArray(result.data)||!result.data.some(function(x){return String(x.id)===String(row.id);}))throw new Error('سرور حذف این آزمون را تأیید نکرد؛ اطلاعات محلی حفظ شد.');
-    cache.activities=(cache.activities||[]).filter(function(a){return !(a&&a.type==='exam'&&String(a.id)===String(row.id));});
+    var targetId=String(row.id);
+    var before=await sb.from('sa_activities').select('id').eq('id',targetId).eq('type','exam').limit(1);
+    if(before&&before.error)throw new Error(before.error.message||'بررسی آزمون در سرور ناموفق بود');
+    if(!before||!Array.isArray(before.data))throw new Error('پاسخ بررسی سرور معتبر نبود؛ اطلاعات محلی حفظ شد.');
+    var alreadyAbsent=!before.data.some(function(x){return String(x.id)===targetId;});
+    if(!alreadyAbsent){
+      var result=await sb.from('sa_activities').delete().eq('id',targetId).eq('type','exam');
+      if(result&&result.error)throw new Error(result.error.message||'حذف از سرور ناموفق بود');
+      var after=await sb.from('sa_activities').select('id').eq('id',targetId).eq('type','exam').limit(1);
+      if(after&&after.error)throw new Error(after.error.message||'تأیید نهایی حذف از سرور ناموفق بود؛ اطلاعات محلی حفظ شد.');
+      if(!after||!Array.isArray(after.data)||after.data.some(function(x){return String(x.id)===targetId;}))throw new Error('سرور حذف این آزمون را تأیید نکرد؛ اطلاعات محلی حفظ شد.');
+    }
+    cache.activities=(cache.activities||[]).filter(function(a){return !(a&&a.type==='exam'&&String(a.id)===targetId);});
     try{persistLocalSchoolCache();}catch(e){}
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
-    if(String(window.editingExamRecordId||'')===String(row.id))cancelExamEdit();
+    if(String(window.editingExamRecordId||'')===targetId)cancelExamEdit();
     try{await buildClosedMonthQaEvaluations();}catch(e){console.warn('به‌روزرسانی ارزشیابی پس از حذف آزمون ناموفق بود',e);}
     try{await syncQaReportCardAverages([row.student_id]);}catch(e){console.warn('به‌روزرسانی میانگین کارنامه پس از حذف آزمون ناموفق بود',e);}
-    loadExams();toast('ثبت آزمون حذف شد');
+    loadExams();toast('ثبت آزمون با موفقیت از سرور و حافظه محلی حذف شد');
   }catch(e){console.error(e);toast('حذف آزمون انجام نشد؛ اطلاعات محلی حفظ شد. '+(e.message||''));}
 }
 async function saveExamRecord(){

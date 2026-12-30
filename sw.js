@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v144-20261230-daily-qa-exam-management';
+const CACHE = 'dastyar-shell-v145-20261230-daily-qa-exam-delete-confirmation';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
