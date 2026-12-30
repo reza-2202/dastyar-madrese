@@ -6,7 +6,7 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v162-20261230-colored-level-labels"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v163-20261230-responsive-colored-badges"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
 must(html.includes('width:22%!important')&&html.includes('width:8%!important')&&html.includes('width:50%!important')&&html.includes('width:20%!important'),'Subject table must reserve a wider descriptive assessment column and a distinct chart column.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
@@ -55,7 +55,7 @@ const fluidEnd=html.indexOf('function printReports(){',fluidStart);
 const fluid=html.slice(fluidStart,fluidEnd);
 must(fluidStart>=0&&fluidEnd>fluidStart,'Fluid report assessment sizing helper must exist before printing.');
 must(fluid.includes("selector:'.report-subject-table',cell:3")&&fluid.includes("selector:'.report-competency-table',cell:2")&&fluid.includes("td:nth-child('+target.cell+') .report-level"),'Fluid sizing must target the colored descriptive labels in both subject and general-competency tables.');
-must(fluid.includes('getBoundingClientRect()')&&fluid.includes('averageRowMm')&&fluid.includes('Math.min(15.2')&&fluid.includes('Math.max(8.8'),'Font size must respond to available row space in both assessment tables with safe minimum and maximum limits.');
+must(fluid.includes('getBoundingClientRect()')&&fluid.includes('const minHeightPx=rect.height*.82')&&fluid.includes("setProperty('min-width'")&&fluid.includes("setProperty('padding'")&&fluid.includes("setProperty('font-size'")&&fluid.includes('Math.min(1.65'),'The complete colored badge (text, padding and box dimensions) must scale up or down with its own table cell.');
 must(fluid.includes("setProperty('font-size',fontPt.toFixed(1)+'pt','important')"),'Only the descriptive label font size may be changed dynamically.');
 must(html.includes("addEventListener('beforeprint',applyFluidReportLevelFontSizes,{once:true})"),'Fluid sizing must run at print time after print layout is active.');
 must(!fluid.includes('style.height')&&!fluid.includes('style.width')&&!fluid.includes('style.padding')&&!fluid.includes('style.margin'),'Fluid sizing must not alter table dimensions, spacing, signatures, or student identity.');
