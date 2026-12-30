@@ -10059,6 +10059,23 @@ function printSelectedReports(){
  if(!printSet.size){toast('ابتدا دست‌کم یک دانش‌آموز را برای چاپ انتخاب کنید');return;}
  printReports();
 }
+function applyFluidReportLevelFontSizes(){
+  const area=document.getElementById('print-area');
+  if(!area)return;
+  area.querySelectorAll('.a4>.rc .report-subject-table').forEach(function(table){
+    const rows=Array.from(table.querySelectorAll('tbody tr'));
+    if(!rows.length)return;
+    const tableHeight=table.getBoundingClientRect().height;
+    const head=table.querySelector('thead');
+    const headHeight=head?head.getBoundingClientRect().height:0;
+    const averageRowMm=Math.max(0,tableHeight-headHeight)/rows.length*25.4/96;
+    const fontPt=Math.max(8.8,Math.min(15.2,8.8+Math.max(0,averageRowMm-5.2)*0.72));
+    rows.forEach(function(row){
+      const label=row.querySelector('td:nth-child(3) .report-level');
+      if(label)label.style.setProperty('font-size',fontPt.toFixed(1)+'pt','important');
+    });
+  });
+}
 function printReports(){
   let ids=Array.from(printSet);
   if(!ids.length&&editSid) ids=[editSid];
@@ -10068,6 +10085,7 @@ function printReports(){
     html+='<div class="a4">'+buildReport(ids[i])+'<div class="cut">✂ خط برش</div>'+(ids[i+1]?buildReport(ids[i+1]):'<div class="rc" style="border:1px dashed #cbd5e1"></div>')+'</div>';
   }
   document.getElementById('print-area').innerHTML=html;
+  window.addEventListener('beforeprint',applyFluidReportLevelFontSizes,{once:true});
   toast('Save as PDF را انتخاب کنید');
   setTimeout(()=>window.print(),250);
 }

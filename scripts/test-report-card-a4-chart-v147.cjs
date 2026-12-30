@@ -6,7 +6,7 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v160-20261230-larger-report-text"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v161-20261230-fluid-report-levels"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
 must(html.includes('width:22%!important')&&html.includes('width:8%!important')&&html.includes('width:50%!important')&&html.includes('width:20%!important'),'Subject table must reserve a wider descriptive assessment column and a distinct chart column.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
@@ -49,3 +49,14 @@ must(v160Start>=0&&v160Start<realDocumentClose,'v160 override must be inside the
 must(v160Style.includes('tbody td:nth-child(3)')&&v160Style.includes('font-size:8.2pt!important')&&v160Style.includes('font-size:8.8pt!important'),'Descriptive text and level badges in the actual third subject-table column must be visibly enlarged.');
 must(v160Style.includes('font-size:9.2pt!important')&&!v160Style.includes('.ri.report-info-grid'),'Teacher and manager labels/names must be enlarged without changing student identity styles.');
 must(html.includes('flex:0 0 10mm!important')&&html.includes('height:10mm!important'),'Teacher and manager signature row must retain its existing 10 mm height.');
+
+const fluidStart=html.indexOf('function applyFluidReportLevelFontSizes(){');
+const fluidEnd=html.indexOf('function printReports(){',fluidStart);
+const fluid=html.slice(fluidStart,fluidEnd);
+must(fluidStart>=0&&fluidEnd>fluidStart,'Fluid report assessment sizing helper must exist before printing.');
+must(fluid.includes("querySelectorAll('.a4>.rc .report-subject-table')")&&fluid.includes("td:nth-child(3) .report-level"),'Fluid sizing must target only descriptive labels in the subject assessment column.');
+must(fluid.includes('getBoundingClientRect()')&&fluid.includes('averageRowMm')&&fluid.includes('Math.min(15.2')&&fluid.includes('Math.max(8.8'),'Font size must respond to the available subject-table row space with safe minimum and maximum limits.');
+must(fluid.includes("setProperty('font-size',fontPt.toFixed(1)+'pt','important')"),'Only the descriptive label font size may be changed dynamically.');
+must(html.includes("addEventListener('beforeprint',applyFluidReportLevelFontSizes,{once:true})"),'Fluid sizing must run at print time after print layout is active.');
+must(!fluid.includes('style.height')&&!fluid.includes('style.width')&&!fluid.includes('style.padding')&&!fluid.includes('style.margin'),'Fluid sizing must not alter table dimensions, spacing, signatures, or student identity.');
+console.log('PASS: v161 fluid descriptive level text sizing uses available report-table space without changing report layout.');
