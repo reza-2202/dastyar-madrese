@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v155-20261230-readable-levels-signature-reserve';
+const CACHE = 'dastyar-shell-v156-20261230-readable-levels-signature-reserve';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
@@ -262,4 +262,4 @@ self.addEventListener('fetch', function (event) {
   })());
 });
 
-// v155 report-card typography and reserved signature-line layout.
+// v156 report-card typography, signature-line layout, and corrected stylesheet placement.
