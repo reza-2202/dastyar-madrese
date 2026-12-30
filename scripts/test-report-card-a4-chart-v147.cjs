@@ -6,7 +6,7 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v158-20261230-inline-signature-names"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v159-20261230-readable-assessment-signatures"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
 must(html.includes('width:22%!important')&&html.includes('width:8%!important')&&html.includes('width:50%!important')&&html.includes('width:20%!important'),'Subject table must reserve a wider descriptive assessment column and a distinct chart column.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
@@ -40,3 +40,5 @@ must(html.includes('flex:1 1 0!important')&&html.includes('height:auto!important
 
 must(html.includes('class="rs-name"')&&html.includes('report-card-signature-names-v158'),'Teacher and manager names must appear inline beside their signature labels.');
 must(html.includes('font-size:7.2pt!important')&&html.includes('content:none!important'),'Signer names must be enlarged on the same line and the extra dotted line below must be removed.');
+
+must(html.includes('report-card-readable-assessment-signatures-v159')&&html.includes('font-size:7.1pt!important')&&html.includes('font-size:8pt!important'),'v159 must enlarge only descriptive assessment text and signer labels/names without changing student identity layout.');
