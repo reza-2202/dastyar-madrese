@@ -9965,7 +9965,7 @@ function buildReport(sid){
     '<div class="rh"><h2>کارنامه تحصیلی هشدار</h2><p class="report-school-name">دبستان شهید فتح‌الله فلاح‌پور — سال تحصیلی ۱۴۰۵–۱۴۰۶</p></div>'+
     '<div class="ri report-info-grid">'+
       '<div><b>نام:</b> '+escHtml(s.first_name||'—')+'</div><div><b>نام خانوادگی:</b> '+escHtml(s.last_name||'—')+'</div><div><b>کد ملی / دانش‌آموزی:</b> '+escHtml(studentCode)+'</div>'+
-      '<div><b>نام پدر:</b> '+escHtml(s.father_name||'—')+'</div><div><b>کلاس:</b> '+escHtml(cl?cl.label:'—')+'</div><div><b>تاریخ تولد:</b> '+escHtml(s.birth_date||'—')+'</div>'+
+      '<div><b>نام پدر:</b> '+escHtml(s.father_name||'—')+'</div><div><b>کلاس:</b> '+escHtml(cl?cl.label:'—')+'</div><div><b>تاریخ:</b> '+escHtml(today())+(s.birth_date?' | تولد: '+escHtml(s.birth_date):'')+'</div>'+
     '</div>'+
     '<div class="rc-body">'+subjectBlock+examBlock+compBlock+'</div>'+
     '<div class="rc-att">خلاصه حضور و غیاب: <b>حاضر '+fa(p)+'</b> | <b>غایب غیرموجه '+fa(u)+'</b> | <b>غایب موجه '+fa(e)+'</b> | <b>تأخیر '+fa(l)+'</b></div>'+
