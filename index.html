@@ -9899,7 +9899,7 @@ function buildReport(sid){
     if(x.status==='late')l++;
   });
   // Keep the original report-card structure: every subject remains available for both numeric and descriptive grading.
-  let sr='';const lvlShort={excellent:'خیلی‌خوب',good:'خوب',acceptable:'قابل‌قبول',needs:'نیازبه‌تلاش'};const levelClassMap={excellent:'excellent',good:'good',acceptable:'acceptable',needs:'needs'};subs.forEach(sub=>{const row=scMap[sub]||{};const lv=row.level?(lvlShort[row.level]||lvl(row.level)):'';const levelClass=levelClassMap[String(row.level||'')]||'';const scoreText=row.score!=null&&row.score!==''?row.score:'';sr+='<tr><td>'+escHtml(sub)+'</td><td><span class="report-score">'+escHtml(scoreText)+'</span></td><td>'+(lv?'<span class="report-level report-level-'+levelClass+'">'+lv+'</span>':'')+'</td></tr>';});
+  let sr='';const lvlShort={excellent:'خیلی خوب',good:'خوب',acceptable:'قابل قبول',needs:'نیاز به تلاش'};const levelClassMap={excellent:'excellent',good:'good',acceptable:'acceptable',needs:'needs'};subs.forEach(sub=>{const row=scMap[sub]||{};const lv=row.level?(lvlShort[row.level]||lvl(row.level)):'';const levelClass=levelClassMap[String(row.level||'')]||'';const scoreText=row.score!=null&&row.score!==''?row.score:'';sr+='<tr><td>'+escHtml(sub)+'</td><td><span class="report-score">'+escHtml(scoreText)+'</span></td><td>'+(lv?'<span class="report-level report-level-'+levelClass+'">'+lv+'</span>':'')+'</td></tr>';});
   let cr='';const compsPrint=getSelectedReportComps(sid);compsPrint.forEach(c=>{const lv=cpMap[c];const lvTxt=lv?(lvlShort[lv]||lvl(lv)):'';cr+='<tr><td colspan="2">'+c+'</td><td>'+lvTxt+'</td></tr>';});
   const tn=cl&&cl.teacher_name?cl.teacher_name:'—';
   let examSum=0,examN=0;
