@@ -16,6 +16,7 @@ must(report.includes('حاضر ')&&report.includes('غایب غیرموجه ')&&
 must(report.includes('امضای معلم:')&&report.includes('امضای مدیر:'),'Both teacher and manager signature areas must remain at the bottom.');
 must(report.includes('کارنامه تحصیلی هشدار')&&report.includes('report-school-name'),'The report title and readable school name must be present.');
 must(report.includes('report-info-grid')&&report.includes('نام خانوادگی:')&&report.includes('کد ملی / دانش‌آموزی:')&&report.includes('نام پدر:'),'Student identity must be displayed in a two-row three-column details grid.');
+must(report.includes('escHtml(today())')&&report.includes('تاریخ:'),'The original report issue date must be preserved in the details grid.');
 must(html.includes('flex:0 0 48.5%'),'Two report cards must retain the existing half-page layout.');
 must(html.includes('.a4>.rc{position:relative;flex:0 0 48.5%;height:48.5%;min-height:0;max-height:none!important;overflow:visible!important'),'Report cards must not clip overflow text.');
 must(html.includes('.a4 .rc-body{flex:1 0 auto;min-height:0;overflow:visible!important}')&&html.includes('.a4 .rc-body{flex:1 1 auto!important;min-height:0!important;overflow:visible!important}'),'Report body must remain visible and be allowed to fit the complete card.');
