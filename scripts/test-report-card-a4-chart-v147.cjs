@@ -6,12 +6,12 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v149-20261230-report-card-fit"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v150-20261230-selected-report-comps"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v149"'),'Both base and v148 print-only report-card styles must exist.');
-must(html.includes('width:22%')&&html.includes('width:8%')&&html.includes('width:38%')&&html.includes('width:32%'),'Subject table must reserve a narrower score column and a distinct descriptive-level/chart pair.');
+must(html.includes('width:22%')&&html.includes('width:8%')&&html.includes('width:44%')&&html.includes('width:26%'),'Subject table must reserve a narrower score column and a distinct descriptive-level/chart pair.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
 must(report.includes('report-row-chart')&&report.includes('نمودار پیشرفت تحصیلی</th>'),'Each subject row must show its own progress chart in a dedicated column.');
-must(report.includes('report-competency-table')&&report.includes('competencyRows.map'),'All saved general competencies must be rendered from student records.');
+must(report.includes('report-competency-table')&&report.includes('competencyRows.map')&&report.includes('selectedReportComps.indexOf'),'Only teacher-selected general competencies may be rendered from student records.');
 must(report.includes('حاضر ')&&report.includes('غایب غیرموجه ')&&report.includes('غایب موجه ')&&report.includes('تأخیر '),'Attendance summary must include present, unexcused, excused and late counts.');
 must(report.includes('امضای معلم:')&&report.includes('امضای مدیر:'),'Both teacher and manager signature areas must remain at the bottom.');
 must(report.includes('کارنامه تحصیلی هشدار')&&report.includes('report-school-name'),'The report title and readable school name must be present.');
@@ -25,4 +25,5 @@ must(html.includes('const studentData=studentSubjectProgressData(sid,subs)'),'Ex
 must(html.includes('function saveScores('),'Existing score-save path must remain present.');
 must(html.includes('report-level-excellent')&&html.includes('report-level-good')&&html.includes('report-level-acceptable')&&html.includes('report-level-needs'),'Descriptive levels must have distinct readable print colors.');
 must(html.includes("excellent:'خیلی خوب'")&&html.includes("acceptable:'قابل قبول'")&&html.includes("needs:'نیاز به تلاش'"),'Descriptive levels must use full Persian phrases with spaces.');
-console.log('PASS: v149 complete report-card sections, adaptive two-per-A4 layout, per-subject chart, compact identity grid, and no-data-write safeguards.');
+must(html.includes('font-size:6.25pt!important')&&html.includes('font-size:6.05pt!important'),'Descriptive assessment text and level labels must use the additional space for improved legibility.');
+console.log('PASS: v150 selected competencies, complete report-card sections, adaptive two-per-A4 layout, per-subject chart, compact identity grid, and no-data-write safeguards.');
