@@ -1114,45 +1114,7 @@ function printStudentList(kind='full'){
   `;
   const markup='<main class="student-roster-print" dir="rtl"><h2>دبستان شهید فتح‌الله فلاح‌پور</h2><h3>'+title+'</h3><div class="roster-meta">کلاس: '+esc(cls?cls.label:'همه کلاس‌ها')+'　 |　 تعداد: '+list.length+' نفر　 |　 سال تحصیلی: ۱۴۰۵–۱۴۰۶</div>'+table+'<footer>مدیر مدرسه: سید حسین نورایی انور</footer></main>';
   w.document.open();
-  w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style><style id="report-card-print-v147">
-@media print{
-  @page{size:A4 portrait;margin:5mm}
-  .a4{width:100%;height:277mm;max-height:277mm;display:flex;flex-direction:column;justify-content:flex-start;overflow:visible!important;box-sizing:border-box;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid}
-  .a4:last-child{break-after:auto;page-break-after:auto}
-  .a4>.rc{position:relative;flex:0 0 48.5%;height:48.5%;min-height:0;max-height:none!important;overflow:visible!important;margin:0;border-radius:0;padding:2mm 2.8mm 1.8mm;font-size:7.1pt;line-height:1.28;display:flex;flex-direction:column;box-sizing:border-box}
-  .a4 .rc-body{flex:1 0 auto;min-height:0;overflow:visible!important}
-  .a4 .rh h2{font-size:9.4pt}
-  .a4 .rh p{font-size:6.7pt!important}
-  .a4 .ri,.a4 .ri-3row{font-size:6.8pt;gap:2px 4px;margin:2px 0}
-  .a4 .ri div{padding:1.5px 2px;line-height:1.25}
-  .a4 .st{font-size:7.1pt;margin:2.5px 0 1.5px}
-  .a4 .rt{font-size:7pt;table-layout:fixed;margin-bottom:3px}
-  .a4 .rt th,.a4 .rt td{padding:1.5px 2px!important;line-height:1.28;vertical-align:middle;white-space:normal!important;overflow:visible!important;overflow-wrap:normal!important}
-  .a4 .report-subject-table th:nth-child(2),.a4 .report-subject-table td:nth-child(2){width:15%;font-weight:700}
-  .a4 .report-subject-table th:nth-child(3),.a4 .report-subject-table td:nth-child(3){width:61%}
-  .a4 .report-subject-table td:nth-child(2){font-size:7.3pt}
-  .a4 .report-subject-table td:nth-child(3){font-weight:700}
-  .a4 .report-level{display:inline-block;min-width:19mm;padding:1px 3px;border:1px solid #94a3b8;border-radius:3px;font-weight:700;text-align:center;white-space:normal}
-  .a4 .report-level-excellent{background:#dcfce7;color:#14532d;border-color:#4ade80}
-  .a4 .report-level-good{background:#dbeafe;color:#1e3a8a;border-color:#60a5fa}
-  .a4 .report-level-acceptable{background:#fef3c7;color:#78350f;border-color:#fbbf24}
-  .a4 .report-level-needs{background:#fee2e2;color:#991b1b;border-color:#f87171}
-  .a4 .report-score{display:inline-block;min-width:8mm;padding:1px 2px;border-radius:3px;background:#f1f5f9;font-weight:800;font-size:7.5pt}
-  .a4 .report-mini-progress{margin:2px 0 3px;padding:1.5px 2px;border:1px solid #cbd5e1;border-radius:3px;break-inside:avoid;page-break-inside:avoid}
-  .a4 .report-mini-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 4px}
-  .a4 .report-mini-item{display:grid;grid-template-columns:minmax(0,1fr) 12mm 5mm;align-items:center;gap:2px;min-width:0;font-size:6.3pt;line-height:1.2}
-  .a4 .report-mini-label{overflow:visible;white-space:normal;overflow-wrap:anywhere}
-  .a4 .report-mini-track{height:2mm;background:#e2e8f0;border-radius:99px;overflow:hidden}
-  .a4 .report-mini-track span{display:block;height:100%;background:#0284c7;border-radius:99px}
-  .a4 .report-mini-item b{font-size:6.3pt;text-align:left}
-  .a4 .report-mini-empty{font-size:6.2pt;margin:2px 0}
-  .a4 .badge,.a4 .rt .badge{font-size:6.4pt!important;padding:1px 3px!important;line-height:1.2!important}
-  .a4 .rc-att{font-size:6.6pt;margin:2px 0;white-space:normal;overflow:visible}
-  .a4 .rs{font-size:6.6pt;margin-top:2px;padding-top:2px;gap:4px;flex-shrink:0!important}
-  .a4 .rs div{white-space:normal;overflow:visible;text-overflow:clip}
-  .cut{flex:0 0 auto;line-height:1;padding:.6mm 0;overflow:visible}
-}
-</style></head><body>'+markup+'</body></html>');
+  w.document.write('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+style+'</style></head><body>'+markup+'</body></html>');
   w.document.close();
   w.focus();
   setTimeout(()=>{try{w.print();}catch(e){toast('چاپ در این مرورگر اجرا نشد');}},500);
@@ -1437,7 +1399,38 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
   #dastyar-install-bar{left:50%;right:auto;transform:translateX(-50%);width:min(440px,94vw);bottom:18px;border-radius:18px}
 }
 </style>
-</head>
+<style id="report-card-print-v147">
+@media print{
+  @page{size:A4 portrait;margin:5mm}
+  .a4{width:100%;height:277mm;max-height:277mm;display:flex;flex-direction:column;justify-content:flex-start;overflow:visible!important;box-sizing:border-box;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid}
+  .a4:last-child{break-after:auto;page-break-after:auto}
+  .a4>.rc{position:relative;flex:0 0 48.5%;height:48.5%;min-height:0;max-height:none!important;overflow:visible!important;margin:0;border-radius:0;padding:2mm 2.8mm 1.8mm;font-size:7.1pt;line-height:1.28;display:flex;flex-direction:column;box-sizing:border-box}
+  .a4 .rc-body{flex:1 0 auto;min-height:0;overflow:visible!important}
+  .a4 .rh h2{font-size:9.4pt}.a4 .rh p{font-size:6.7pt!important}
+  .a4 .ri,.a4 .ri-3row{font-size:6.8pt;gap:2px 4px;margin:2px 0}.a4 .ri div{padding:1.5px 2px;line-height:1.25}
+  .a4 .st{font-size:7.1pt;margin:2.5px 0 1.5px}.a4 .rt{font-size:7pt;table-layout:fixed;margin-bottom:3px}
+  .a4 .rt th,.a4 .rt td{padding:1.5px 2px!important;line-height:1.28;vertical-align:middle;white-space:normal!important;overflow:visible!important;overflow-wrap:normal!important}
+  .a4 .report-subject-table th:nth-child(2),.a4 .report-subject-table td:nth-child(2){width:15%;font-weight:700}
+  .a4 .report-subject-table th:nth-child(3),.a4 .report-subject-table td:nth-child(3){width:61%}
+  .a4 .report-subject-table td:nth-child(2){font-size:7.3pt}.a4 .report-subject-table td:nth-child(3){font-weight:700}
+  .a4 .report-level{display:inline-block;min-width:19mm;padding:1px 3px;border:1px solid #94a3b8;border-radius:3px;font-weight:700;text-align:center;white-space:normal}
+  .a4 .report-level-excellent{background:#dcfce7;color:#14532d;border-color:#4ade80}
+  .a4 .report-level-good{background:#dbeafe;color:#1e3a8a;border-color:#60a5fa}
+  .a4 .report-level-acceptable{background:#fef3c7;color:#78350f;border-color:#fbbf24}
+  .a4 .report-level-needs{background:#fee2e2;color:#991b1b;border-color:#f87171}
+  .a4 .report-score{display:inline-block;min-width:8mm;padding:1px 2px;border-radius:3px;background:#f1f5f9;font-weight:800;font-size:7.5pt}
+  .a4 .report-mini-progress{margin:2px 0 3px;padding:1.5px 2px;border:1px solid #cbd5e1;border-radius:3px;break-inside:avoid;page-break-inside:avoid}
+  .a4 .report-mini-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 4px}
+  .a4 .report-mini-item{display:grid;grid-template-columns:minmax(0,1fr) 12mm 5mm;align-items:center;gap:2px;min-width:0;font-size:6.3pt;line-height:1.2}
+  .a4 .report-mini-label{overflow:visible;white-space:normal;overflow-wrap:anywhere}
+  .a4 .report-mini-track{height:2mm;background:#e2e8f0;border-radius:99px;overflow:hidden}.a4 .report-mini-track span{display:block;height:100%;background:#0284c7;border-radius:99px}
+  .a4 .report-mini-item b{font-size:6.3pt;text-align:left}.a4 .report-mini-empty{font-size:6.2pt;margin:2px 0}
+  .a4 .badge,.a4 .rt .badge{font-size:6.4pt!important;padding:1px 3px!important;line-height:1.2!important}
+  .a4 .rc-att{font-size:6.6pt;margin:2px 0;white-space:normal;overflow:visible}
+  .a4 .rs{font-size:6.6pt;margin-top:2px;padding-top:2px;gap:4px;flex-shrink:0!important}.a4 .rs div{white-space:normal;overflow:visible;text-overflow:clip}
+  .cut{flex:0 0 auto;line-height:1;padding:.6mm 0;overflow:visible}
+}
+</style></head>
 <body>
 <div class="loading hidden" id="boot">در حال اتصال به سرور...</div>
 <div id="login-screen">

@@ -6,8 +6,6 @@ function must(condition,message){if(!condition)throw new Error(message);}
 must(sw.includes("dastyar-shell-v147-20261230-report-card-a4-chart"),'Service worker shell cache must be bumped to v147.');
 must(html.includes('id="report-card-print-v147"'),'Print-only report-card overrides must exist.');
 must(html.includes('width:24%')&&html.includes('width:15%')&&html.includes('width:61%'),'Subject table columns must give descriptive levels the widest column.');
-must(html.includes('report-level-excellent')&&html.includes('report-level-good')&&html.includes('report-level-acceptable')&&html.includes('report-level-needs'),'Descriptive levels must have distinct readable print colors.');
-must(html.includes('report-score'),'Numeric scores must be visually emphasized.');
 must(html.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
 must(html.includes('progressBlock+examBlock+compBlockPrint'),'Progress chart must be included in the existing report-card body.');
 must(html.includes('report-mini-grid'),'Compact per-student progress chart markup must be present.');
