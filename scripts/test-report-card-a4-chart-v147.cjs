@@ -6,7 +6,7 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v154-20261230-descriptive-table-space"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v155-20261230-descriptive-level-readable"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
 must(html.includes('width:22%!important')&&html.includes('width:8%!important')&&html.includes('width:50%!important')&&html.includes('width:20%!important'),'Subject table must reserve a wider descriptive assessment column and a distinct chart column.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
@@ -26,7 +26,9 @@ must(html.includes('const studentData=studentSubjectProgressData(sid,subs)'),'Ex
 must(html.includes('function saveScores('),'Existing score-save path must remain present.');
 must(html.includes('report-level-excellent')&&html.includes('report-level-good')&&html.includes('report-level-acceptable')&&html.includes('report-level-needs'),'Descriptive levels must have distinct readable print colors.');
 must(html.includes("excellent:'خیلی خوب'")&&html.includes("acceptable:'قابل قبول'")&&html.includes("needs:'نیاز به تلاش'"),'Descriptive levels must use full Persian phrases with spaces.');
-must(html.includes('font-size:6.7pt!important')&&html.includes('font-size:6.6pt!important')&&html.includes('width:50%!important'),'Descriptive assessment text and column must use the recovered space for improved legibility.');
+must(html.includes('font-size:6.7pt!important')&&html.includes('font-size:8pt!important')&&html.includes('font-weight:800!important')&&html.includes('width:50%!important'),'Descriptive assessment phrases must be larger and bold inside the widened assessment column.');
+must(html.includes('white-space:nowrap!important')&&html.includes('max-width:100%!important')&&html.includes('overflow:visible!important'),'Descriptive assessment phrases must remain on one visible line without clipping.');
+must(html.includes("n.classList.contains('report-level')&&n.closest('.report-subject-table')"),'The print fit routine must not shrink the enlarged descriptive assessment phrases.');
 must(html.includes('.rs>div:after')&&html.includes('display:inline!important')&&html.includes('margin:0!important;padding:0!important'),'Signature area must be reduced by placing signature guides inline and removing excess vertical spacing while retaining both signature labels.');
 must(html.includes('.rh h2{font-size:10.2pt!important')&&html.includes('.rh p{font-size:10.2pt!important'),'School name and academic year must match the 10.2pt report title.');
-console.log('PASS: v152 corrected header and signature spacing, selected competencies, school header and identity alignment, complete report-card sections, adaptive two-per-A4 layout, per-subject chart, compact identity grid, and no-data-write safeguards.');
+console.log('PASS: v155 larger single-line descriptive levels, signature spacing, selected competencies, school header and identity alignment, complete report-card sections, adaptive two-per-A4 layout, per-subject chart, compact identity grid, and no-data-write safeguards.');
