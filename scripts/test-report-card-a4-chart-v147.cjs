@@ -43,7 +43,7 @@ must(html.includes('font-size:7.2pt!important')&&html.includes('content:none!imp
 
 const v160Start=html.indexOf('<style id="report-card-readable-assessment-signatures-v160">');
 const v160End=html.indexOf('</style>',v160Start);
-const realDocumentClose=html.lastIndexOf('</body>\\n</html>\\n\\n<style id="dastyar-quick-access-all-control');
+const realDocumentClose=html.lastIndexOf('</body>\n</html>\n\n<style id="dastyar-quick-access-all-control');
 const v160Style=html.slice(v160Start,v160End+8);
 must(v160Start>=0&&v160Start<realDocumentClose,'v160 override must be inside the main document body, not inside a generated print-window string.');
 must(v160Style.includes('tbody td:nth-child(3)')&&v160Style.includes('font-size:8.2pt!important')&&v160Style.includes('font-size:8.8pt!important'),'Descriptive text and level badges in the actual third subject-table column must be visibly enlarged.');
