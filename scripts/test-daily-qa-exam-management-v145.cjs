@@ -25,6 +25,7 @@ const deleteBody = html.slice(deleteStart, deleteEnd);
 assert.match(deleteBody, /\\.delete\\(\\)\\.eq\\('id',targetId\\)\\.eq\\('type','exam'\\)/, 'Delete must be scoped to the selected exam and followed by a server absence check.');
 assert.match(deleteBody, /اطلاعات محلی تغییری نکرد/, 'Offline deletion must be refused without mutating local data.');
 assert.match(deleteBody, /var before=await sb\.from\('sa_activities'\)\.select\('id'\)\.eq\('id',targetId\)\.eq\('type','exam'\)/, 'The target exam must be verified on the server before deletion.');
+assert.match(deleteBody, /var alreadyAbsent=!before\.data\.some/, 'A record already absent from the server must still be removable from the local list.');
 assert.match(deleteBody, /var after=await sb\.from\('sa_activities'\)\.select\('id'\)\.eq\('id',targetId\)\.eq\('type','exam'\)/, 'The server must be checked again to verify deletion.');
 assert.ok(deleteBody.indexOf('var after=await')<deleteBody.indexOf('cache.activities='), 'Local cache must only change after server deletion is verified.');
 assert.match(html, /if\(String\(level\|\|''\)==='absent'\)return NaN;/, 'Absence must not be counted as a zero score in averages.');
