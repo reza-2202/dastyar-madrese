@@ -38,7 +38,7 @@ assert.match(saveBody, /!manualSubjects\.has\(String\(x\.subject\|\|''\)\)/, 'Gr
 assert.match(saveBody, /replacedRows=oldRows\.filter\(function\(row\).*manualSubjects/, 'Only old rows for explicitly edited subjects may be removed from the server.');
 assert.doesNotMatch(saveBody, /from\('sa_competencies'\)\.delete\(/, 'Saving report cards must never delete prior competency rows.');
 assert.match(saveBody, /if\(compRows\.length\)\{const up2=await sb\.from\('sa_competencies'\)\.upsert\(compRows\)/, 'Competencies must be updated by upsert only.');
-assert.match(sw, /dastyar-shell-v167-20261230-balanced-readable-report-tables/,
+assert.match(sw, /dastyar-shell-v160-20261230-larger-report-text/,
   'The service-worker shell cache must be versioned so phones can receive the new report UI.');
 assert.match(sw, /dastyar-student-photos-v1/,
   'The persistent student photo cache must remain unchanged.');
