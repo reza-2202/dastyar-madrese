@@ -41,7 +41,11 @@ must(html.includes('flex:1 1 0!important')&&html.includes('height:auto!important
 must(html.includes('class="rs-name"')&&html.includes('report-card-signature-names-v158'),'Teacher and manager names must appear inline beside their signature labels.');
 must(html.includes('font-size:7.2pt!important')&&html.includes('content:none!important'),'Signer names must be enlarged on the same line and the extra dotted line below must be removed.');
 
-must(html.includes('id="report-card-readable-assessment-signatures-v160"'),'v160 print typography override must be present inside the document body.');
-must(html.includes('tbody td:nth-child(3)')&&html.includes('font-size:8.2pt!important')&&html.includes('font-size:8.8pt!important'),'Descriptive text and level badges in the actual third subject-table column must be visibly enlarged.');
-must(html.includes('font-size:9.2pt!important')&&html.includes('flex:0 0 10mm!important')&&html.includes('height:10mm!important'),'Teacher and manager labels and full names must be enlarged while preserving the 10 mm signature row.');
-must(!/report-card-readable-assessment-signatures-v160[\\s\\S]*?\\.ri\\.report-info-grid/.test(html),'Student identity styles must not be changed by the v160 override.');
+const v160Start=html.indexOf('<style id="report-card-readable-assessment-signatures-v160">');
+const v160End=html.indexOf('</style>',v160Start);
+const realDocumentClose=html.lastIndexOf('</body>\\n</html>\\n\\n<style id="dastyar-quick-access-all-control');
+const v160Style=html.slice(v160Start,v160End+8);
+must(v160Start>=0&&v160Start<realDocumentClose,'v160 override must be inside the main document body, not inside a generated print-window string.');
+must(v160Style.includes('tbody td:nth-child(3)')&&v160Style.includes('font-size:8.2pt!important')&&v160Style.includes('font-size:8.8pt!important'),'Descriptive text and level badges in the actual third subject-table column must be visibly enlarged.');
+must(v160Style.includes('font-size:9.2pt!important')&&!v160Style.includes('.ri.report-info-grid'),'Teacher and manager labels/names must be enlarged without changing student identity styles.');
+must(html.includes('flex:0 0 10mm!important')&&html.includes('height:10mm!important'),'Teacher and manager signature row must retain its existing 10 mm height.');
