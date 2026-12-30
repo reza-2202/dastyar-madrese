@@ -10014,6 +10014,17 @@ function buildReport(sid){
   const lvlShort={excellent:'خیلی خوب',good:'خوب',acceptable:'قابل قبول',needs:'نیاز به تلاش'};
   const levelClassMap={excellent:'excellent',good:'good',acceptable:'acceptable',needs:'needs'};
   let sr='';
+  const subjectExamMap=Object.create(null);
+  (cache.activities||[]).filter(function(a){return a&&a.type==='exam'&&String(a.student_id)===String(sid);}).forEach(function(a){
+    const examSubject=String(a.subject||'').trim();
+    if(!examSubject)return;
+    if(!subjectExamMap[examSubject])subjectExamMap[examSubject]={count:0,sum:0,valid:0};
+    const bucket=subjectExamMap[examSubject];bucket.count++;
+    const hasNumericScore=a.score!=null&&String(a.score).trim()!=='';
+    const knownLevel=['excellent','good','acceptable','needs'].indexOf(String(a.level||''))>=0;
+    const v=(typeof scoreToNum==='function')?scoreToNum(a.level,a.score):Number(a.score);
+    if(Number.isFinite(v)&&(hasNumericScore||knownLevel)){bucket.sum+=v;bucket.valid++;}
+  });
   subs.forEach(function(sub){
     const row=scMap[sub]||{},lv=row.level?(lvlShort[row.level]||lvl(row.level)):'';
     const levelClass=levelClassMap[String(row.level||'')]||'';
@@ -10024,7 +10035,9 @@ function buildReport(sid){
     const chartCell=hasProgress
       ?'<div class="report-row-chart"><div class="report-row-track"><span style="width:'+pct.toFixed(1)+'%"></span></div><b>'+fa(value)+'</b><small>از ۲۰</small></div>'
       :'<span class="report-row-no-chart">—</span>';
-    sr+='<tr><td>'+escHtml(sub)+'</td><td><span class="report-score">'+escHtml(scoreText)+'</span></td><td>'+(lv?'<span class="report-level report-level-'+levelClass+'">'+escHtml(lv)+'</span>':'')+'</td><td>'+chartCell+'</td></tr>';
+    const exams=subjectExamMap[String(sub).trim()]||{count:0,sum:0,valid:0};
+    const examAverage=exams.valid?fa(Math.round((exams.sum/exams.valid)*10)/10):'—';
+    sr+='<tr><td>'+escHtml(sub)+'</td><td><span class="report-score">'+escHtml(scoreText)+'</span></td><td>'+(lv?'<span class="report-level report-level-'+levelClass+'">'+escHtml(lv)+'</span>':'')+'</td><td>'+chartCell+'</td><td>'+fa(exams.count)+'</td><td>'+examAverage+'</td></tr>';
   });
   const tn=cl&&cl.teacher_name?cl.teacher_name:'—';
   let examSum=0,examN=0;
@@ -10042,7 +10055,7 @@ function buildReport(sid){
   }).join('');
   const compBlock=compRows?('<div class="st">شایستگی‌های عمومی</div><table class="rt report-competency-table"><thead><tr><th>عنوان شایستگی</th><th>سطح</th></tr></thead><tbody>'+compRows+'</tbody></table>'):'<div class="st">شایستگی‌های عمومی</div><div class="report-no-competencies">برای این دانش‌آموز شایستگی عمومی ثبت نشده است.</div>';
   const studentCode=s.national_id||s.nationality_id||s.code||'—';
-  const subjectBlock='<div class="st">ارزشیابی دروس و نمودار پیشرفت تحصیلی</div><table class="rt report-subject-table"><colgroup><col style="width:22%"><col style="width:8%"><col style="width:38%"><col style="width:32%"></colgroup><thead><tr><th>نام درس</th><th>نمره</th><th>ارزشیابی توصیفی</th><th>نمودار پیشرفت تحصیلی</th></tr></thead><tbody>'+sr+'</tbody></table>';
+  const subjectBlock='<div class="st">ارزشیابی دروس و نمودار پیشرفت تحصیلی</div><table class="rt report-subject-table"><colgroup><col style="width:18%"><col style="width:7%"><col style="width:27%"><col style="width:16%"><col style="width:13%"><col style="width:19%"></colgroup><thead><tr><th>نام درس</th><th>نمره</th><th>ارزشیابی توصیفی</th><th>نمودار پیشرفت تحصیلی</th><th>تعداد آزمون</th><th>میانگین نمره آزمون‌ها</th></tr></thead><tbody>'+sr+'</tbody></table>';
   return '<div class="rc"><div class="rc-inner">'+(s.photo?('<img class="rc-photo" decoding="async" src="'+String(s.photo).replace(/"/g,'')+'" alt=""/>'):'')+
     '<div class="rh"><h2>کارنامه تحصیلی هشدار</h2><p class="report-school-name">دبستان شهید فتح‌الله فلاح‌پور — سال تحصیلی ۱۴۰۵–۱۴۰۶</p></div>'+
     '<div class="ri report-info-grid">'+
@@ -19889,6 +19902,22 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
   line-height:1.15!important;
   font-weight:800!important;
  }
+}
+</style>
+
+<style id="report-card-subject-exams-v161">
+@media print {
+ /* Only subject-table column widths and progress-chart dimensions change here.
+    Font sizes, line heights, placement, and all other report sections remain untouched. */
+ #print-area .a4>.rc .report-subject-table{table-layout:fixed!important;width:100%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(1),#print-area .a4>.rc .report-subject-table td:nth-child(1){width:18%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(2),#print-area .a4>.rc .report-subject-table td:nth-child(2){width:7%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(3),#print-area .a4>.rc .report-subject-table td:nth-child(3){width:27%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(4),#print-area .a4>.rc .report-subject-table td:nth-child(4){width:16%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(5),#print-area .a4>.rc .report-subject-table td:nth-child(5){width:13%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(6),#print-area .a4>.rc .report-subject-table td:nth-child(6){width:19%!important}
+ #print-area .a4>.rc .report-row-chart{max-width:100%!important;min-width:0!important;gap:.25mm!important}
+ #print-area .a4>.rc .report-row-track{min-width:1.5mm!important;max-width:100%!important}
 }
 </style>
 </body>
