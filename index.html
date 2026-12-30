@@ -19603,6 +19603,39 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
  #print-area .a4>.rc[style*="dashed"]{border:0!important}
 }
 </style>
+<style id="report-card-signature-height-v153">
+@media print {
+ /* Keep the signature area to one compact line; route the recovered height into assessment tables. */
+ #print-area .a4>.rc>.rc-inner{
+  display:flex!important;flex-direction:column!important;
+  height:100%!important;min-height:0!important;
+ }
+ #print-area .a4>.rc .rc-body{
+  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+  min-height:0!important;height:auto!important;overflow:visible!important;
+ }
+ #print-area .a4>.rc .rc-body>.st{flex:0 0 auto!important}
+ #print-area .a4>.rc .rc-body>.rt{
+  flex:1 1 auto!important;min-height:0!important;height:100%!important;
+  margin-bottom:.45mm!important;vertical-align:middle!important;
+ }
+ #print-area .a4>.rc .rs{
+  box-sizing:border-box!important;display:flex!important;align-items:center!important;
+  flex:0 0 2.6mm!important;height:2.6mm!important;min-height:2.6mm!important;max-height:2.6mm!important;
+  width:100%!important;margin:0!important;padding:0!important;border:0!important;
+  gap:2mm!important;font-size:5.2pt!important;line-height:1!important;overflow:hidden!important;
+ }
+ #print-area .a4>.rc .rs>div{
+  box-sizing:border-box!important;width:49%!important;flex:0 0 49%!important;
+  margin:0!important;padding:0!important;line-height:1!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;
+ }
+ #print-area .a4>.rc .rs>div:after{
+  display:inline-block!important;margin-right:.5mm!important;
+  font-size:4.2pt!important;line-height:1!important;vertical-align:baseline!important;
+ }
+}
+</style>
 <script id="report-card-fit-v149-runtime">
 (function(){
  'use strict';var saved=[];
