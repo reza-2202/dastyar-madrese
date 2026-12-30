@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v154-20261230-descriptive-table-space';
+const CACHE = 'dastyar-shell-v155-20261230-readable-levels-signature-reserve';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
@@ -262,4 +262,4 @@ self.addEventListener('fetch', function (event) {
   })());
 });
 
-// v154 publication retry: no runtime behavior change; deploy the already-merged report-card fix.
+// v155 report-card typography and reserved signature-line layout.
