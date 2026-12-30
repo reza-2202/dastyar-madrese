@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v169-20261231-report-card-exam-columns';
+const CACHE = 'dastyar-shell-v170-20261231-remove-duplicate-exam-summary';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
