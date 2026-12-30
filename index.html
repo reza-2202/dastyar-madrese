@@ -10062,25 +10062,43 @@ function printSelectedReports(){
 function applyFluidReportLevelFontSizes(){
   const area=document.getElementById('print-area');
   if(!area)return;
-  /* The colored descriptive badges exist in two places:
-     subject assessments (column 3) and general competencies (column 2).
-     Measure each table in print layout and enlarge only the text inside
-     those colored badges; do not change cells, rows, tables, or signatures. */
+  /* Scale the complete colored badge (text + colored box) to its own cell.
+     A taller row gets a larger badge; a tighter row gets a smaller one.
+     Only the badge is styled: table/cell geometry and signatures stay intact. */
   [
     {selector:'.report-subject-table',cell:3},
     {selector:'.report-competency-table',cell:2}
   ].forEach(function(target){
     area.querySelectorAll('.a4>.rc '+target.selector).forEach(function(table){
-      const rows=Array.from(table.querySelectorAll('tbody tr'));
-      if(!rows.length)return;
-      const tableHeight=table.getBoundingClientRect().height;
-      const head=table.querySelector('thead');
-      const headHeight=head?head.getBoundingClientRect().height:0;
-      const averageRowMm=Math.max(0,tableHeight-headHeight)/rows.length*25.4/96;
-      const fontPt=Math.max(8.8,Math.min(15.2,8.8+Math.max(0,averageRowMm-5.2)*0.72));
-      rows.forEach(function(row){
-        const label=row.querySelector('td:nth-child('+target.cell+') .report-level');
-        if(label)label.style.setProperty('font-size',fontPt.toFixed(1)+'pt','important');
+      table.querySelectorAll('tbody tr').forEach(function(row){
+        const cell=row.querySelector('td:nth-child('+target.cell+')');
+        const label=cell&&cell.querySelector('.report-level');
+        if(!cell||!label)return;
+        const rect=cell.getBoundingClientRect();
+        if(!rect.height||!rect.width)return;
+        const baseRowPx=5.3*96/25.4;
+        const scale=Math.max(.68,Math.min(1.65,rect.height/baseRowPx));
+        const fontPt=Math.max(6.0,Math.min(14.5,8.8*scale));
+        const minWidthPx=Math.min(rect.width*.92,19*scale*96/25.4);
+        const minHeightPx=rect.height*.82;
+        const padXPx=.8*scale*96/25.4;
+        const radiusPx=3*scale*96/25.4;
+        label.style.setProperty('box-sizing','border-box','important');
+        label.style.setProperty('display','inline-flex','important');
+        label.style.setProperty('align-items','center','important');
+        label.style.setProperty('justify-content','center','important');
+        label.style.setProperty('min-width',minWidthPx.toFixed(2)+'px','important');
+        label.style.setProperty('max-width','92%','important');
+        label.style.setProperty('min-height',minHeightPx.toFixed(2)+'px','important');
+        label.style.setProperty('padding','0 '+padXPx.toFixed(2)+'px','important');
+        label.style.setProperty('border-width',Math.max(.7,scale).toFixed(2)+'px','important');
+        label.style.setProperty('border-radius',radiusPx.toFixed(2)+'px','important');
+        label.style.setProperty('font-size',fontPt.toFixed(1)+'pt','important');
+        label.style.setProperty('line-height','1.05','important');
+        label.style.setProperty('font-weight','800','important');
+        label.style.setProperty('white-space','normal','important');
+        label.style.setProperty('overflow-wrap','anywhere','important');
+        label.style.setProperty('vertical-align','middle','important');
       });
     });
   });
