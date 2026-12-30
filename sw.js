@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v156-20261230-readable-levels-signature-reserve';
+const CACHE = 'dastyar-shell-v157-20261230-one-cm-signature-reserve';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
