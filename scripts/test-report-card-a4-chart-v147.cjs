@@ -6,7 +6,7 @@ function must(condition,message){if(!condition)throw new Error(message);}
 const reportStart=html.indexOf('function buildReport(sid){');
 const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
-must(sw.includes("dastyar-shell-v165-20261230-prevent-report-attendance-overlap"),'Service worker shell cache must be bumped to v148.');
+must(sw.includes("dastyar-shell-v166-20261230-fixed-attendance-row-compact-report-tables"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
 must(html.includes('width:22%!important')&&html.includes('width:8%!important')&&html.includes('width:50%!important')&&html.includes('width:20%!important'),'Subject table must reserve a wider descriptive assessment column and a distinct chart column.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
