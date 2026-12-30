@@ -11,7 +11,7 @@ assert(html.includes("if(skipServerReload&&user&&(user.role==='admin'||user.role
 assert(html.includes('setInterval(tick,45000)')&&html.includes('window.__dastyarRefreshDashboardAttendanceNow=tick'),'dashboard must run immediate/45-second safety refresh');
 assert(html.includes('مهلت دریافت آمار حضور و غیاب داشبورد تمام شد'),'stalled dashboard fetch must time out');
 const sw=fs.readFileSync('sw.js','utf8');
-assert(sw.includes('dastyar-shell-v146-20261230-persian-exam-share-immediate-delete'),'service worker cache version missing');
+assert(sw.includes('dastyar-shell-v147-20261230-report-card-a4-chart'),'service worker cache version missing');
 const store=new Map(),queue=[{class_id:'other',date:'1405/10/02',rows:[{id:'unrelated',class_id:'other',date:'1405/10/02'}]},{class_id:'A',date:'1405/10/02',deleteStudentIds:['old'],rows:[{id:'offline',class_id:'A',date:'1405/10/02',student_id:'off',status:'present'}]}];
 store.set('dastyar_pending_attendance_v1',JSON.stringify(queue));
 let filters=[],saved=0,persisted=0,rendered=0;
