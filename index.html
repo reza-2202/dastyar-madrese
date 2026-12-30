@@ -8362,12 +8362,15 @@ async function deleteExamRecord(examId){
     var targetId=String(row.id);
     var before=await sb.from('sa_activities').select('id').eq('id',targetId).eq('type','exam').limit(1);
     if(before&&before.error)throw new Error(before.error.message||'بررسی آزمون در سرور ناموفق بود');
-    if(!before||!Array.isArray(before.data)||!before.data.some(function(x){return String(x.id)===targetId;}))throw new Error('این آزمون در سرور پیدا نشد؛ اطلاعات محلی حفظ شد.');
-    var result=await sb.from('sa_activities').delete().eq('id',targetId).eq('type','exam');
-    if(result&&result.error)throw new Error(result.error.message||'حذف از سرور ناموفق بود');
-    var after=await sb.from('sa_activities').select('id').eq('id',targetId).eq('type','exam').limit(1);
-    if(after&&after.error)throw new Error(after.error.message||'تأیید نهایی حذف از سرور ناموفق بود؛ اطلاعات محلی حفظ شد.');
-    if(!after||!Array.isArray(after.data)||after.data.some(function(x){return String(x.id)===targetId;}))throw new Error('سرور حذف این آزمون را تأیید نکرد؛ اطلاعات محلی حفظ شد.');
+    if(!before||!Array.isArray(before.data))throw new Error('پاسخ بررسی سرور معتبر نبود؛ اطلاعات محلی حفظ شد.');
+    var alreadyAbsent=!before.data.some(function(x){return String(x.id)===targetId;});
+    if(!alreadyAbsent){
+      var result=await sb.from('sa_activities').delete().eq('id',targetId).eq('type','exam');
+      if(result&&result.error)throw new Error(result.error.message||'حذف از سرور ناموفق بود');
+      var after=await sb.from('sa_activities').select('id').eq('id',targetId).eq('type','exam').limit(1);
+      if(after&&after.error)throw new Error(after.error.message||'تأیید نهایی حذف از سرور ناموفق بود؛ اطلاعات محلی حفظ شد.');
+      if(!after||!Array.isArray(after.data)||after.data.some(function(x){return String(x.id)===targetId;}))throw new Error('سرور حذف این آزمون را تأیید نکرد؛ اطلاعات محلی حفظ شد.');
+    }
     cache.activities=(cache.activities||[]).filter(function(a){return !(a&&a.type==='exam'&&String(a.id)===targetId);});
     try{persistLocalSchoolCache();}catch(e){}
     try{if(window.DastyarOffline&&DastyarOffline.saveSnapshot)await DastyarOffline.saveSnapshot(JSON.parse(JSON.stringify(cache)));}catch(e){}
