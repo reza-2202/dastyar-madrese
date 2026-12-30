@@ -9966,7 +9966,8 @@ function buildReport(sid){
     '<div class="rh"><h2>کارنامه تحصیلی هشدار</h2><p class="report-school-name">دبستان شهید فتح‌الله فلاح‌پور — سال تحصیلی ۱۴۰۵–۱۴۰۶</p></div>'+
     '<div class="ri report-info-grid">'+
       '<div><b>نام و نام خانوادگی:</b> '+escHtml(((s.first_name||'')+' '+(s.last_name||'')).trim()||'—')+'</div><div><b>کد ملی / دانش‌آموزی:</b> '+escHtml(studentCode)+'</div>'+
-      '<div><b>نام پدر:</b> '+escHtml(s.father_name||'—')+'</div><div><b>کلاس:</b> '+escHtml(cl?cl.label:'—')+'</div><div><b>تاریخ:</b> '+escHtml(today())+(s.birth_date?' | تولد: '+escHtml(s.birth_date):'')+'</div>'+
+      '<div><b>نام پدر:</b> '+escHtml(s.father_name||'—')+'</div><div><b>کلاس:</b> '+escHtml(cl?cl.label:'—')+'</div>'+
+      '<div><b>تاریخ تولد:</b> '+escHtml(s.birth_date||'—')+'</div><div><b>تاریخ صدور:</b> '+escHtml(today())+'</div>'+
     '</div>'+
     '<div class="rc-body">'+subjectBlock+examBlock+compBlock+'</div>'+
     '<div class="rc-att">خلاصه حضور و غیاب: <b>حاضر '+fa(p)+'</b> | <b>غایب غیرموجه '+fa(u)+'</b> | <b>غایب موجه '+fa(e)+'</b> | <b>تأخیر '+fa(l)+'</b></div>'+
@@ -19575,25 +19576,25 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
  #print-area .a4>.rc>.rc-inner{display:block!important;position:relative!important;box-sizing:border-box!important;width:100%;margin:0;padding:0;transform:none;transform-origin:top right}
  #print-area .a4>.rc .rh{text-align:center!important;padding:0 10mm .6mm!important;margin:0 0 .7mm!important;border-bottom:1px solid #0284c7!important}
  #print-area .a4>.rc .rh h2{font-size:8.2pt!important;line-height:1.08!important;margin:0 0 .3mm!important}
- #print-area .a4>.rc .rh p{font-size:6.1pt!important;line-height:1.05!important;margin:0!important}
- #print-area .a4>.rc .ri.report-info-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto auto!important;gap:.45mm 1mm!important;margin:.5mm 0 .8mm!important;font-size:5.7pt!important;line-height:1.08!important}
- #print-area .a4>.rc .ri.report-info-grid>div{min-width:0!important;padding:.45mm .7mm!important;line-height:1.08!important;overflow-wrap:anywhere!important}
+ #print-area .a4>.rc .rh p{font-size:8.2pt!important;font-weight:800!important;line-height:1.08!important;margin:0!important}
+ #print-area .a4>.rc .ri.report-info-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto auto!important;gap:.65mm 1.4mm!important;margin:.55mm 0 .8mm!important;font-size:5.8pt!important;line-height:1.1!important}
+ #print-area .a4>.rc .ri.report-info-grid>div{min-width:0!important;padding:.45mm .7mm!important;line-height:1.1!important;overflow-wrap:anywhere!important;box-sizing:border-box!important} #print-area .a4>.rc .ri.report-info-grid>div:nth-child(1),#print-area .a4>.rc .ri.report-info-grid>div:nth-child(4){text-align:right!important} #print-area .a4>.rc .ri.report-info-grid>div:nth-child(2),#print-area .a4>.rc .ri.report-info-grid>div:nth-child(5){text-align:center!important} #print-area .a4>.rc .ri.report-info-grid>div:nth-child(3),#print-area .a4>.rc .ri.report-info-grid>div:nth-child(6){text-align:left!important}
  #print-area .a4>.rc .rc-body{display:block!important;min-height:0!important;height:auto!important;overflow:visible!important}
  #print-area .a4>.rc .st{font-size:6.1pt!important;line-height:1.05!important;margin:.65mm 0 .35mm!important;padding-bottom:.25mm!important}
- #print-area .a4>.rc .rt{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0 0 .7mm!important;font-size:6.25pt!important}
+ #print-area .a4>.rc .rt{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0 0 .7mm!important;#print-area .a4>.rc .rt{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:0 0 .7mm!important;font-size:6.45pt!important} #print-area .a4>.rc .rt th,#print-area .a4>.rc .rt td{padding:.5mm .55mm!important;font-size:6.45pt!important;line-height:1.12!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
  #print-area .a4>.rc .rt th,#print-area .a4>.rc .rt td{padding:.45mm .5mm!important;font-size:6.25pt!important;line-height:1.1!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
  #print-area .a4>.rc .report-subject-table th:nth-child(1),#print-area .a4>.rc .report-subject-table td:nth-child(1){width:22%!important}
  #print-area .a4>.rc .report-subject-table th:nth-child(2),#print-area .a4>.rc .report-subject-table td:nth-child(2){width:8%!important;white-space:nowrap!important}
- #print-area .a4>.rc .report-subject-table th:nth-child(3),#print-area .a4>.rc .report-subject-table td:nth-child(3){width:44%!important}
- #print-area .a4>.rc .report-subject-table th:nth-child(4),#print-area .a4>.rc .report-subject-table td:nth-child(4){width:26%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(3),#print-area .a4>.rc .report-subject-table td:nth-child(3){#print-area .a4>.rc .report-subject-table th:nth-child(3),#print-area .a4>.rc .report-subject-table td:nth-child(3){width:48%!important}
+ #print-area .a4>.rc .report-subject-table th:nth-child(4),#print-area .a4>.rc .report-subject-table td:nth-child(4){#print-area .a4>.rc .report-subject-table th:nth-child(4),#print-area .a4>.rc .report-subject-table td:nth-child(4){width:22%!important}
  #print-area .a4>.rc .report-subject-table tr,#print-area .a4>.rc .report-competency-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
- #print-area .a4>.rc .report-level{font-size:6.05pt!important;line-height:1.08!important;padding:0 .45mm!important;white-space:normal!important}
+ #print-area .a4>.rc .report-level{font-size:6.3pt!important;line-height:1.12!important;padding:0 .5mm!important;white-space:normal!important}
  #print-area .a4>.rc .report-row-chart{display:flex!important;align-items:center!important;gap:.5mm!important}
  #print-area .a4>.rc .report-row-track{flex:1 1 auto!important;min-width:3mm!important;height:1.1mm!important}
  #print-area .a4>.rc .report-row-chart b,#print-area .a4>.rc .report-row-chart small{font-size:5.2pt!important;white-space:nowrap!important}
  #print-area .a4>.rc .rc-att{display:block!important;position:relative!important;font-size:5.9pt!important;line-height:1.1!important;margin:.6mm 0!important;padding:.45mm 0!important;white-space:normal!important}
- #print-area .a4>.rc .rs{display:flex!important;position:relative!important;justify-content:space-between!important;gap:3mm!important;width:100%!important;margin:.5mm 0 0!important;padding-top:.5mm!important;font-size:5.9pt!important;line-height:1.15!important}
- #print-area .a4>.rc .rs>div{width:48%!important;flex:0 0 48%!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+ #print-area .a4>.rc .rs{display:flex!important;position:relative!important;justify-content:space-between!important;gap:3mm!important;width:100%!important;#print-area .a4>.rc .rs{display:flex!important;position:relative!important;justify-content:space-between!important;gap:3mm!important;width:100%!important;margin:.2mm 0 0!important;padding-top:.2mm!important;font-size:5.5pt!important;line-height:1!important}
+ #print-area .a4>.rc .rs>div{width:48%!important;flex:0 0 48%!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1!important} #print-area .a4>.rc .rs br{display:none!important} #print-area .a4>.rc .rs>div:after{content:'........................';display:block;line-height:1!important;font-size:5pt!important}
  #print-area .a4>.cut{display:none!important}
  #print-area .a4>.rc[style*="dashed"]{border:0!important}
 }
