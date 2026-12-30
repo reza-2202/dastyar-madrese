@@ -19603,7 +19603,7 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
  #print-area .a4>.rc[style*="dashed"]{border:0!important}
 }
 </style>
-<style id="report-card-signature-height-v153">
+<style id="report-card-signature-height-v154">
 @media print {
  /* Keep the signature area to one compact line; route the recovered height into assessment tables. */
  #print-area .a4>.rc>.rc-inner{
@@ -19615,8 +19615,10 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
   min-height:0!important;height:auto!important;overflow:visible!important;
  }
  #print-area .a4>.rc .rc-body>.st{flex:0 0 auto!important}
- #print-area .a4>.rc .rc-body>.rt{
-  flex:1 1 auto!important;min-height:0!important;height:100%!important;
+ /* Only the descriptive subject-assessment table receives the recovered vertical space.
+    General competencies and exam-summary tables keep their natural height. */
+ #print-area .a4>.rc .rc-body>.report-subject-table{
+  display:table!important;flex:1 1 auto!important;min-height:0!important;height:100%!important;
   margin-bottom:.45mm!important;vertical-align:middle!important;
  }
  #print-area .a4>.rc .rs{
