@@ -10138,9 +10138,39 @@ function printReports(){
       const inner=card.querySelector('.rc-inner');
       const body=card.querySelector('.rc-body');
       if(inner){inner.style.setProperty('display','flex','important');inner.style.setProperty('flex-direction','column','important');inner.style.setProperty('height','100%','important');inner.style.setProperty('min-height','0','important');}
-      if(body){body.style.setProperty('display','flex','important');body.style.setProperty('flex-direction','column','important');body.style.setProperty('flex','1 1 auto','important');body.style.setProperty('min-height','0','important');}
+      // Keep report sections in normal document flow. Stretching the subject
+      // table to 100% of rc-body made it occupy the same vertical space as the
+      // following competency table, so attendance could paint over its rows.
+      if(body){
+        body.style.setProperty('display','block','important');
+        body.style.setProperty('flex','1 1 auto','important');
+        body.style.setProperty('height','auto','important');
+        body.style.setProperty('min-height','0','important');
+        body.style.setProperty('overflow','visible','important');
+      }
       const subject=card.querySelector('.report-subject-table');
-      if(subject){subject.style.setProperty('flex','1 1 auto','important');subject.style.setProperty('height','100%','important');subject.style.setProperty('min-height','0','important');}
+      if(subject){
+        subject.style.setProperty('display','table','important');
+        subject.style.setProperty('flex','0 0 auto','important');
+        subject.style.setProperty('height','auto','important');
+        subject.style.setProperty('min-height','0','important');
+        subject.style.setProperty('margin-bottom','1mm','important');
+      }
+      const competency=card.querySelector('.report-competency-table');
+      if(competency){
+        competency.style.setProperty('display','table','important');
+        competency.style.setProperty('flex','0 0 auto','important');
+        competency.style.setProperty('height','auto','important');
+        competency.style.setProperty('min-height','0','important');
+      }
+      const attendance=card.querySelector('.rc-att');
+      if(attendance){
+        attendance.style.setProperty('display','block','important');
+        attendance.style.setProperty('flex','0 0 auto','important');
+        attendance.style.setProperty('height','auto','important');
+        attendance.style.setProperty('position','static','important');
+        attendance.style.setProperty('margin-top','1mm','important');
+      }
     });
   });
   // Force layout while the off-screen A4 report is measurable.
