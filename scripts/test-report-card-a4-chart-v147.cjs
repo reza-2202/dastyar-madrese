@@ -8,7 +8,7 @@ const reportEnd=html.indexOf('function printOne(id)',reportStart);
 const report=html.slice(reportStart,reportEnd);
 must(sw.includes("dastyar-shell-v152-20261230-report-card-signature-space"),'Service worker shell cache must be bumped to v148.');
 must(html.includes('id="report-card-print-v147"')&&html.includes('id="report-card-print-v148"')&&html.includes('id="report-card-fit-v152"'),'Both base and v148 print-only report-card styles must exist.');
-must(html.includes('width:22%')&&html.includes('width:8%')&&html.includes('width:48%')&&html.includes('width:22%'),'Subject table must reserve a narrower score column and a distinct descriptive-level/chart pair.');
+must(html.includes('width:22%!important')&&html.includes('width:8%!important')&&html.includes('width:50%!important')&&html.includes('width:20%!important'),'Subject table must reserve a wider descriptive assessment column and a distinct chart column.');
 must(report.includes('studentSubjectProgressData(sid,subs)'),'Report card must reuse the per-student chart data function.');
 must(report.includes('report-row-chart')&&report.includes('نمودار پیشرفت تحصیلی</th>'),'Each subject row must show its own progress chart in a dedicated column.');
 must(report.includes('report-competency-table')&&report.includes('competencyRows.map')&&report.includes('selectedReportComps.indexOf'),'Only teacher-selected general competencies may be rendered from student records.');
