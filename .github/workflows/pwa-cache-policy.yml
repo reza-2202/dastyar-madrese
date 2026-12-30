@@ -8,7 +8,7 @@ on:
       - "scripts/test-sw-cache-policy.cjs"
       - "scripts/test-sw-cache-first-startup.cjs"
       - "scripts/test-student-photo-cache-policy.cjs"
-      - "scripts/test-daily-qa-exam-management-v144.cjs"
+      - "scripts/test-daily-qa-exam-management-v146.cjs"
       - ".github/workflows/pwa-cache-policy.yml"
   push:
     branches:
@@ -67,4 +67,4 @@ jobs:
       - name: Test student photo cache, recovery and hidden-page rendering
         run: node scripts/test-student-photo-cache-policy.cjs
       - name: Test daily QA exam editing, deletion and absent status
-        run: node scripts/test-daily-qa-exam-management-v144.cjs
+        run: node scripts/test-daily-qa-exam-management-v146.cjs
