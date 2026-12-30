@@ -13956,7 +13956,7 @@ var downloadFileSequence=0;
       size-=0.35; el.style.setProperty('font-size',size+'px','important');
       el.querySelectorAll('p,div,span,small,b,strong,h1,h2,h3').forEach(function(n){
         var cs=parseFloat(getComputedStyle(n).fontSize)||size;
-        n.style.setProperty('font-size',Math.max(size,Math.min(cs,size+1))+'px','important');
+        if(n.classList&&n.classList.contains('report-level')&&n.closest&&n.closest('.report-subject-table'))return;n.style.setProperty('font-size',Math.max(size,Math.min(cs,size+1))+'px','important');
         n.style.setProperty('line-height','1.12','important');
       });
     }
@@ -19635,6 +19635,18 @@ if(typeof oldGenerate==='function')window.generateParentPortalLink=async functio
  #print-area .a4>.rc .rs>div:after{
   display:inline-block!important;margin-right:.5mm!important;
   font-size:4.2pt!important;line-height:1!important;vertical-align:baseline!important;
+ }
+}
+</style>
+<style id="report-card-descriptive-level-readable-v155">
+@media print {
+ /* Larger, bold descriptive levels; the wide assessment column keeps every phrase on one visible line. */
+ #print-area .a4>.rc .report-subject-table .report-level{
+  display:inline-block!important;box-sizing:border-box!important;
+  max-width:100%!important;padding:.12mm .6mm!important;
+  font-size:8pt!important;font-weight:800!important;line-height:1.2!important;
+  white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;
+  vertical-align:middle!important;
  }
 }
 </style>
