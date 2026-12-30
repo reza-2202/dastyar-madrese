@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v168-20261230-restore-report-card-v160';
+const CACHE = 'dastyar-shell-v169-20261231-report-card-exam-columns';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
