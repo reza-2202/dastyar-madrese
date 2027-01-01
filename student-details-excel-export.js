@@ -208,8 +208,8 @@
     workbook.created = new Date();
     workbook.calcProperties = { calcMode: 'auto', fullCalcOnLoad: true, forceFullCalc: true };
 
-    var management = addManagementSheet(workbook);
     var sheet = workbook.addWorksheet('اطلاعات دانش‌آموزان', { properties: { defaultRowHeight: 24 } });
+    addManagementSheet(workbook);
     sheet.views = [{ rightToLeft: true, state: 'frozen', ySplit: 1, xSplit: 2, showGridLines: false }];
 
     var keys = FIELD_ORDER.slice();
@@ -242,7 +242,9 @@
     students.forEach(function (student) {
       var values = [classLabel(student, cache.classes)];
       keys.forEach(function (key) {
-        values.push(safeValue(student[key]));
+        var value = safeValue(student[key]);
+        if (key === 'low_income' && typeof value === 'boolean') value = value ? 'بله' : 'خیر';
+        values.push(value);
       });
       for (var j = 0; j < CUSTOM_COLUMN_COUNT; j++) values.push('');
       var row = sheet.addRow(values);
