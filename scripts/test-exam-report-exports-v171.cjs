@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-assert.match(sw, /dastyar-shell-v172-20270101-student-details-excel/, 'The app shell cache must be bumped for the new exam report UI.');
+assert.match(sw, /dastyar-shell-v173-20270101-remove-global-word-panel/, 'The app shell cache must be bumped for the new exam report UI.');
 assert.match(html, /id="ex-report-panel"/, 'Exam reports must be contained inside the registered-exams panel.');
 assert.match(html, /id="ex-report-student"/, 'The report must support all students or one selected student.');
 assert.match(html, /id="ex-report-from"/, 'The report must support a Jalali start-date filter.');

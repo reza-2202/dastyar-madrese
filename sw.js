@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v172-20270101-student-details-excel';
+const CACHE = 'dastyar-shell-v173-20270101-remove-global-word-panel';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
