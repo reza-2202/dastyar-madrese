@@ -29,5 +29,9 @@ var guide=[{عنوان:'راهنما',توضیحات:'فیلتر هر ستون �
 function boot(){addManagementPanel();var root=$('page-students');if(root&&!root.dataset.v172Click){root.dataset.v172Click='1';root.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-student-spec-edit],[data-spec-edit]'))setTimeout(installDropdownObserver,0)})}}
 var old=window.exportStudentsExcel;window.exportStudentsExcel=exportExcel;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
-var mo=new MutationObserver(function(){boot();installDropdownObserver()});mo.observe(document.documentElement,{childList:true,subtree:true});
+// Do not observe the whole document: the app continuously updates its UI during
+// server hydration and sync. A global subtree observer here can amplify every
+// mutation and freeze the main thread before the login screen becomes usable.
+// The dropdown editor has its own narrowly scoped observer, installed only
+// when the student-spec editor is opened.
 })();
