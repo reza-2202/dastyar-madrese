@@ -101,22 +101,22 @@
   }
 
   function visibleStudents(source) {
-    if (typeof global.cache === 'undefined' || !global.cache || !Array.isArray(global.cache.students)) {
+    if (typeof cache === 'undefined' || !cache || !Array.isArray(cache.students)) {
       throw new Error('فهرست دانش‌آموزان در حافظه برنامه در دسترس نیست');
     }
     var list;
     if (source === 'admin') {
       if (typeof global.studentDataAdmin !== 'function' || !global.studentDataAdmin()) return [];
-      list = global.cache.students.slice();
+      list = cache.students.slice();
     } else {
-      if (!global.user || ['admin', 'manager', 'teacher'].indexOf(global.user.role) < 0) {
+      if (!window.user || ['admin', 'manager', 'teacher'].indexOf(window.user.role) < 0) {
         throw new Error('دسترسی به خروجی مشخصات دانش‌آموزان مجاز نیست');
       }
-      if (global.user.role === 'teacher') {
+      if (window.user.role === 'teacher') {
         if (typeof global.myStudents !== 'function') throw new Error('فهرست کلاس‌های مجاز معلم در دسترس نیست');
         list = global.myStudents();
       } else {
-        list = global.cache.students.slice();
+        list = cache.students.slice();
       }
       var classSelect = document.getElementById('sf-class');
       if (classSelect && classSelect.value) {
@@ -223,7 +223,7 @@
     keys = keys.concat(extraKeys);
 
     var headers = ['نام کلاس'].concat(keys.map(function (key) {
-      return LABELS[key] || (typeof global.STUDENT_FIELD_LABELS !== 'undefined' && global.STUDENT_FIELD_LABELS[key]) || key.replace(/_/g, ' ');
+      return LABELS[key] || (typeof STUDENT_FIELD_LABELS !== 'undefined' && STUDENT_FIELD_LABELS[key]) || key.replace(/_/g, ' ');
     }));
     headers = headers.concat(Array.from({ length: CUSTOM_COLUMN_COUNT }, function (_, index) {
       return 'ستون سفارشی ' + (index + 1);
@@ -240,7 +240,7 @@
     }
 
     students.forEach(function (student) {
-      var values = [classLabel(student, global.cache.classes)];
+      var values = [classLabel(student, cache.classes)];
       keys.forEach(function (key) {
         values.push(safeValue(student[key]));
       });
