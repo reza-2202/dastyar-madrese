@@ -3,9 +3,9 @@ name: PWA cache policy tests
 on:
   pull_request:
     paths:
-      - "index.html"
+      - "index.html"\n      - "student-details-excel-export.js"
       - "sw.js"
-      - "scripts/test-sw-cache-policy.cjs"
+      - "scripts/test-sw-cache-policy.cjs"\n      - "scripts/test-student-details-excel-v172.cjs"
       - "scripts/test-sw-cache-first-startup.cjs"
       - "scripts/test-student-photo-cache-policy.cjs"
       - "scripts/test-daily-qa-exam-management-v146.cjs"
