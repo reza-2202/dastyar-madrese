@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "student-details-excel-export.js"
+      - "scripts/test-manager-baseline-completeness.cjs"
       - "scripts/test-mobile-report-card-flow-v143.cjs"
       - "scripts/test-login-navigation-render-v132.cjs"
       - "scripts/test-login-navigation-critical-path-v133.cjs"
@@ -60,6 +62,8 @@ on:
       - main
     paths:
       - "index.html"
+      - "student-details-excel-export.js"
+      - "scripts/test-manager-baseline-completeness.cjs"
       - "scripts/test-mobile-report-card-flow-v143.cjs"
       - "manager-first-device-hydration.js"
       - "sw.js"
@@ -81,6 +85,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Check isolated student Excel export syntax
+        run: node --check student-details-excel-export.js
       - name: Parse every inline JavaScript block
         run: |
           node <<'NODE'
