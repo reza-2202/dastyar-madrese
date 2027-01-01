@@ -69,7 +69,7 @@ async function dispatch(request, targetListeners = listeners) {
   const parentUrl = origin + "/dastyar-madrese/parents.html";
   assert.ok(entries.has(parentUrl), "install should precache the distinct parent portal page");
   assert.ok(!entries.has(rootUrl), "install should not download the same HTML shell twice");
-  assert.equal(fetchCalls, 8, "install should fetch all eight distinct shell resources directly from the network");
+  assert.equal(fetchCalls, 7, "install should fetch the seven distinct shell resources directly from the network");
   assert.equal(skipWaitingCalls, 1, "new worker may activate only after the canonical shell is cached");
 
   const beforeNavigation = fetchCalls;
