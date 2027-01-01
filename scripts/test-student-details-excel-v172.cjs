@@ -16,7 +16,7 @@ for (const expected of [
   '<script defer src="student-details-excel-export.js"></script>'
 ]) assert.ok(html.includes(expected), 'Missing existing/new UI action: ' + expected);
 
-assert.ok(sw.includes('dastyar-shell-v172-20270101-student-details-excel'));
+assert.ok(sw.includes('dastyar-shell-v173-20270101-remove-global-word-panel'));
 assert.ok(sw.includes("BASE + 'student-details-excel-export.js'"));
 
 for (const required of [
