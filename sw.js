@@ -1,10 +1,11 @@
-const CACHE = 'dastyar-shell-v171-20270101-exam-report-exports';
+const CACHE = 'dastyar-shell-v172-20270101-student-details-excel';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
   BASE + 'manager-first-device-hydration.js',
+  BASE + 'student-details-excel-export.js',
   BASE + 'parents.html',
   BASE + 'manifest.webmanifest',
   BASE + 'icon-192.png',
