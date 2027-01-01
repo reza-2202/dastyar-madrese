@@ -38,6 +38,6 @@ const shareBody = html.slice(shareStart, shareEnd);
 assert.match(shareBody, /excellent:'خیلی خوب'.*good:'خوب'.*acceptable:'قابل قبول'.*needs:'نیاز به تلاش'.*absent:'غایب در آزمون'/s, 'All exam levels, including absence, must be translated into Persian.');
 assert.ok(shareBody.includes("'\\nسطح: '+levelLabel"), 'Shared report must output the Persian level label rather than the internal code.');
 assert.ok(!shareBody.includes("'\\nسطح: '+(row.level"), 'Shared report must not expose raw internal level codes.');
-assert.match(sw, /dastyar-shell-v171-20270101-exam-report-exports/, 'The shell cache must be versioned for the updated exam UI.');
+assert.match(sw, /dastyar-shell-v172-20270101-student-profile-excel/, 'The shell cache must be versioned for the updated exam UI.');
 assert.match(sw, /dastyar-student-photos-v1/, 'The existing student photo cache must remain intact.');
 console.log('PASS: daily QA exam edit/delete, immediate local list update after server DELETE, absent status, and safe score aggregation.');
