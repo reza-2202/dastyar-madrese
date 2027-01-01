@@ -5,10 +5,8 @@ on:
     paths:
       - "index.html"
       - "student-details-excel-export.js"
-      - "student-details-excel-export.js"
       - "sw.js"
       - "scripts/test-sw-cache-policy.cjs"
-      - "scripts/test-student-details-excel-v172.cjs"
       - "scripts/test-student-details-excel-v172.cjs"
       - "scripts/test-sw-cache-first-startup.cjs"
       - "scripts/test-student-photo-cache-policy.cjs"
