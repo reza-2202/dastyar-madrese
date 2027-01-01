@@ -1,4 +1,4 @@
-const CACHE = 'dastyar-shell-v171-20270101-exam-report-exports';
+const CACHE = 'dastyar-shell-v172-20270101-student-profile-excel';
 const STUDENT_PHOTO_CACHE = 'dastyar-student-photos-v1';
 const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
