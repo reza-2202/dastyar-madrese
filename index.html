@@ -2191,6 +2191,19 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <button type="button" class="btn btn-o btn-sm" id="ex-cancel-edit-btn" style="display:none;margin-top:6px" onclick="cancelExamEdit()">لغو ویرایش</button>
 <button type="button" class="btn btn-o btn-sm" style="margin-top:6px" onclick="loadExams()">📋 نمایش آزمون‌های ثبت‌شده</button>
 <div id="ex-list" style="margin-top:10px"></div>
+<div class="card no-print" id="ex-report-panel" style="margin-top:12px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1">
+ <div class="ct">📊 گزارش آزمون‌های ثبت‌شده</div>
+ <p class="meta" style="line-height:1.8">گزارش از آزمون‌های همین کلاس تهیه می‌شود. می‌توانید گزارش همه دانش‌آموزان یا یک دانش‌آموز را در بازه دلخواه دریافت کنید.</p>
+ <div class="fg"><label for="ex-report-student">دانش‌آموز</label><select id="ex-report-student"><option value="all">همه دانش‌آموزان کلاس</option></select></div>
+ <div class="fg"><label for="ex-report-from">از تاریخ شمسی</label><input id="ex-report-from" placeholder="خالی = از ابتدا"/></div>
+ <div class="fg"><label for="ex-report-to">تا تاریخ شمسی</label><input id="ex-report-to" placeholder="خالی = تا امروز"/></div>
+ <div class="meta" style="margin:4px 0 8px">در صورت خالی‌بودن تاریخ‌ها، تمام آزمون‌های ثبت‌شده کلاس در گزارش قرار می‌گیرد.</div>
+ <div style="display:flex;gap:7px;flex-wrap:wrap">
+  <button type="button" class="btn btn-p btn-sm" onclick="printExamReport()">🖨️ چاپ گزارش / PDF</button>
+  <button type="button" class="btn btn-o btn-sm" onclick="exportExamReportWord()">📝 دریافت Word</button>
+  <button type="button" class="btn btn-s btn-sm" onclick="exportExamReportExcel()">📊 دریافت Excel</button>
+ </div>
+</div>
 </div>
 </div>
 <div id="qa-export-panel" style="display:none">
@@ -8578,7 +8591,7 @@ async function saveExamRecord(){
 }
 function loadExams(){
   try{
-    var classId=String((document.getElementById('ex-class')||{}).value||''),box=document.getElementById('ex-list');if(!box)return;
+    var classId=String((document.getElementById('ex-class')||{}).value||''),box=document.getElementById('ex-list');if(!box)return;fillExamReportStudents();
     var list=(cache.activities||[]).filter(function(a){return a&&a.type==='exam'&&(!classId||String(a.class_id)===classId);});
     list.sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||String(b.created_at||'').localeCompare(String(a.created_at||''));});
     if(!list.length){box.innerHTML='<div class="empty">آزمونی برای این کلاس ثبت نشده</div>';return;}
@@ -8592,6 +8605,90 @@ function loadExams(){
       return '<div class="card" style="padding:10px;margin:6px 0"><div class="name">'+name+'</div><div class="meta">📝 '+String(a.subject||'')+' | '+(a.weekday||'')+' '+(a.date||'')+sc+'</div><div style="margin-top:4px">'+lv+'</div>'+notes+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn btn-o btn-sm no-print" onclick="editExamRecord(\''+id+'\')">✏️ ویرایش</button><button type="button" class="btn btn-d btn-sm no-print" onclick="deleteExamRecord(\''+id+'\')">🗑 حذف</button><button type="button" class="btn btn-s btn-sm no-print" onclick="shareExamRecord(\''+id+'\')">📤 اشتراک‌گذاری گزارش آزمون</button></div>'+renderGuidanceForSource('exam',a.id)+'</div>';
     }).join('');
   }catch(e){console.warn(e);}
+}
+
+function fillExamReportStudents(){
+ var sel=document.getElementById('ex-report-student'),classId=String((document.getElementById('ex-class')||{}).value||'');
+ if(!sel)return;
+ var old=sel.value;
+ var students=sortStudentsByLastName((cache.students||[]).filter(function(st){return String(st.class_id)===classId;}));
+ sel.innerHTML='<option value="all">همه دانش‌آموزان کلاس</option>'+students.map(function(st){return '<option value="'+escHtml(st.id)+'">'+escHtml((st.first_name||'')+' '+(st.last_name||''))+'</option>';}).join('');
+ if(Array.from(sel.options).some(function(o){return o.value===old;}))sel.value=old;
+}
+function getExamReportData(){
+ var classId=String((document.getElementById('ex-class')||{}).value||''),studentId=String((document.getElementById('ex-report-student')||{}).value||'all');
+ var from=String((document.getElementById('ex-report-from')||{}).value||'').trim(),to=String((document.getElementById('ex-report-to')||{}).value||'').trim();
+ function norm(v){return String(v||'').replace(/[۰-۹]/g,function(c){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c));}).replace(/[٠-٩]/g,function(c){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(c));}).trim();}
+ from=norm(from);to=norm(to);
+ if(!classId){toast('ابتدا کلاس گزارش را انتخاب کنید');return null;}
+ if(user&&user.role==='teacher'&&typeof myClasses==='function'&&!myClasses().some(function(c){return String(c.id)===classId;})){toast('به اطلاعات این کلاس دسترسی ندارید');return null;}
+ if(from&&typeof parseJalali==='function'&&!parseJalali(from)){toast('تاریخ شروع گزارش معتبر نیست');return null;}
+ if(to&&typeof parseJalali==='function'&&!parseJalali(to)){toast('تاریخ پایان گزارش معتبر نیست');return null;}
+ if(from&&to&&from>to){toast('تاریخ شروع نباید بعد از تاریخ پایان باشد');return null;}
+ var cl=(cache.classes||[]).find(function(c){return String(c.id)===classId;});
+ var students=cache.students||[];
+ var levelLabels={excellent:'خیلی خوب',good:'خوب',acceptable:'قابل قبول',needs:'نیاز به تلاش',absent:'غایب در آزمون'};
+ var rows=(cache.activities||[]).filter(function(a){
+  if(!a||a.type!=='exam'||String(a.class_id)!==classId)return false;
+  if(studentId!=='all'&&String(a.student_id)!==studentId)return false;
+  var date=norm(a.date||'');
+  if(from&&(!date||date<from))return false;
+  if(to&&(!date||date>to))return false;
+  return true;
+ }).map(function(a){
+  var st=students.find(function(x){return String(x.id)===String(a.student_id);});
+  var extras=typeof guidanceRows==='function'?guidanceRows('exam',a.id):[];
+  return {id:a.id,studentId:a.student_id,studentName:st?((st.first_name||'')+' '+(st.last_name||'')).trim():'دانش‌آموز',exam:a.exam_name||a.subject||'—',lesson:a.lesson||'—',chapters:a.chapters||'—',date:a.date||'—',weekday:a.weekday||'—',score:a.level==='absent'?'غایب':(a.score==null||a.score===''?'—':String(a.score)+'/۲۰'),level:levelLabels[String(a.level||'')]||'ثبت نشده',notes:a.notes||'—',guidance:extras.map(function(g){return g.guidance||'';}).filter(Boolean).join('؛ ')||'—',homework:extras.map(function(g){return g.homework||'';}).filter(Boolean).join('؛ ')||'—',duration:extras.map(function(g){return g.duration||'';}).filter(Boolean).join('؛ ')||'—',teacher:a.recorded_by||'—'};
+ }).sort(function(a,b){return String(a.date).localeCompare(String(b.date))||a.studentName.localeCompare(b.studentName,'fa');});
+ if(!rows.length){toast('در محدوده انتخاب‌شده آزمونی برای گزارش وجود ندارد');return null;}
+ return {classId:classId,className:cl&&cl.label||'—',studentId:studentId,from:from,to:to,rows:rows};
+}
+function examReportHtml(data){
+ var esc=typeof escHtml==='function'?escHtml:function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+ var headers=['ردیف','دانش‌آموز','نام آزمون','درس','فصل / مباحث','تاریخ','روز','نمره','سطح ارزشیابی','توضیحات','راهکار معلم','تکلیف'];
+ var rows=data.rows.map(function(r,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.exam)+'</td><td>'+esc(r.lesson)+'</td><td>'+esc(r.chapters)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.weekday)+'</td><td>'+esc(r.score)+'</td><td>'+esc(r.level)+'</td><td>'+esc(r.notes)+'</td><td>'+esc(r.guidance)+'</td><td>'+esc(r.homework)+'</td></tr>';}).join('');
+ var scope=data.studentId==='all'?'همه دانش‌آموزان کلاس':(data.rows[0]&&data.rows[0].studentName||'دانش‌آموز انتخاب‌شده');
+ return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش آزمون‌ها</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#172033;font-size:9pt}h2{text-align:center;color:#174a7e;margin:0 0 5mm}p{margin:2mm 0}table{width:100%;border-collapse:collapse;table-layout:auto;font-size:8pt}thead{display:table-header-group}th{background:#174a7e;color:#fff;font-weight:bold}th,td{border:1px solid #94a3b8;padding:5px 4px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#eff6ff}.meta{color:#475569;text-align:center;margin-bottom:5mm}</style></head><body dir="rtl"><h2>گزارش آزمون‌های دبستان شهید فتح‌الله فلاح‌پور</h2><p class="meta">کلاس: '+esc(data.className)+' | دامنه: '+esc(scope)+' | بازه: '+esc(data.from||'از ابتدا')+' تا '+esc(data.to||'تا امروز')+' | تعداد آزمون: '+data.rows.length+' | تاریخ تهیه: '+esc(today())+'</p><table><thead><tr>'+headers.map(function(x){return '<th>'+x+'</th>';}).join('')+'</tr></thead><tbody>'+rows+'</tbody></table></body></html>';
+}
+function printExamReport(){
+ var data=getExamReportData();if(!data)return;
+ var area=document.getElementById('print-area');if(!area){toast('بخش چاپ در دسترس نیست');return;}
+ var full=examReportHtml(data),styleStart=full.indexOf('<style>'),styleEnd=full.indexOf('</style>'),bodyStart=full.indexOf('<body'),bodyOpenEnd=full.indexOf('>',bodyStart),bodyEnd=full.lastIndexOf('</body>');
+ area.innerHTML=(styleStart>=0&&styleEnd>styleStart?full.slice(styleStart,styleEnd+8):'')+(bodyOpenEnd>=0&&bodyEnd>bodyOpenEnd?full.slice(bodyOpenEnd+1,bodyEnd):full);
+ area.style.display='block';
+ setTimeout(function(){window.print();},250);
+}
+function exportExamReportWord(){
+ var data=getExamReportData();if(!data)return;
+ if(typeof window.downloadWordHtml!=='function'){toast('ابزار ساخت فایل Word در دسترس نیست');return;}
+ window.downloadWordHtml('گزارش-آزمون‌ها-'+data.className,examReportHtml(data),true);
+}
+function exportExamReportExcel(){
+ var data=getExamReportData();if(!data)return;
+ if(typeof XLSX==='undefined'){toast('کتابخانه Excel بارگذاری نشده؛ اتصال اینترنت را بررسی کنید');return;}
+ try{
+  var rows=data.rows.map(function(r,i){return {'ردیف':i+1,'نام دانش‌آموز':r.studentName,'نام آزمون':r.exam,'درس':r.lesson,'فصل / مباحث':r.chapters,'تاریخ':r.date,'روز هفته':r.weekday,'نمره':r.score,'سطح ارزشیابی':r.level,'توضیحات':r.notes,'راهکار معلم':r.guidance,'تکلیف':r.homework,'مدت / تکرار':r.duration,'معلم ثبت‌کننده':r.teacher};});
+  var wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(rows);
+  ws['!cols']=[{wch:7},{wch:24},{wch:22},{wch:16},{wch:22},{wch:14},{wch:12},{wch:12},{wch:16},{wch:32},{wch:32},{wch:32},{wch:22},{wch:22}];
+  ws['!views']=[{RTL:true}];
+  var range=XLSX.utils.decode_range(ws['!ref']||'A1:A1');
+  for(var R=range.s.r;R<=range.e.r;R++)for(var C=range.s.c;C<=range.e.c;C++){
+   var addr=XLSX.utils.encode_cell({r:R,c:C});if(!ws[addr])continue;
+   var head=R===0;
+   ws[addr].s={alignment:{horizontal:'right',vertical:'center',readingOrder:2,wrapText:true},font:{name:'Tahoma',sz:10,bold:head,color:{rgb:head?'FFFFFF':'243447'}},fill:{patternType:'solid',fgColor:{rgb:head?'174A7E':(R%2?'EAF3FF':'FFFFFF')}},border:{top:{style:'thin',color:{rgb:'D6E3F0'}},bottom:{style:'thin',color:{rgb:'D6E3F0'}},left:{style:'thin',color:{rgb:'D6E3F0'}},right:{style:'thin',color:{rgb:'D6E3F0'}}}};
+  }
+  ws['!rows']=Array.from({length:range.e.r+1},function(_,i){return {hpt:i===0?32:26};});
+  XLSX.utils.book_append_sheet(wb,ws,'گزارش آزمون‌ها');
+  var absent=data.rows.filter(function(r){return r.score==='غایب';}).length;
+  var numeric=data.rows.map(function(r){return Number(String(r.score).replace('/۲۰',''));}).filter(function(n){return Number.isFinite(n);});
+  var summary=XLSX.utils.json_to_sheet([{'مدرسه':'دبستان شهید فتح‌الله فلاح‌پور','کلاس':data.className,'تعداد آزمون':data.rows.length,'تعداد غیبت':absent,'میانگین نمره عددی':numeric.length?Math.round(numeric.reduce(function(a,b){return a+b;},0)/numeric.length*100)/100:'—','بازه شروع':data.from||'از ابتدا','بازه پایان':data.to||'تا امروز','تاریخ تهیه':today()}]);
+  summary['!views']=[{RTL:true}];summary['!cols']=Object.keys(XLSX.utils.sheet_to_json(summary,{header:1})[0]||[]).map(function(){return {wch:22};});
+  XLSX.utils.book_append_sheet(wb,summary,'خلاصه');
+  wb.Workbook=wb.Workbook||{};wb.Workbook.Views=[{RTL:true}];
+  var blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  window.downloadExcelBlob(blob,'گزارش-آزمون‌ها-'+data.className+'.xlsx');
+  toast('گزارش Excel آزمون‌ها آماده دانلود شد');
+ }catch(e){console.error(e);toast('ساخت فایل Excel ناموفق بود: '+(e&&e.message||e));}
 }
 
 function shareExamRecord(examId){
