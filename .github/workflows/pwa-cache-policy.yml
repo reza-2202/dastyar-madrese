@@ -4,8 +4,10 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "student-details-excel-export.js"
       - "sw.js"
       - "scripts/test-sw-cache-policy.cjs"
+      - "scripts/test-student-details-excel-v172.cjs"
       - "scripts/test-sw-cache-first-startup.cjs"
       - "scripts/test-student-photo-cache-policy.cjs"
       - "scripts/test-daily-qa-exam-management-v146.cjs"
@@ -17,8 +19,10 @@ on:
       - main
     paths:
       - "index.html"
+      - "student-details-excel-export.js"
       - "sw.js"
       - "scripts/test-sw-cache-policy.cjs"
+      - "scripts/test-student-details-excel-v172.cjs"
       - "scripts/test-sw-cache-first-startup.cjs"
       - "scripts/test-student-photo-cache-policy.cjs"
       - ".github/workflows/pwa-cache-policy.yml"
@@ -63,6 +67,10 @@ jobs:
           echo "Shell cache version changed from $old_cache to $new_cache."
       - name: Check service worker syntax
         run: node --check sw.js
+      - name: Check isolated student Excel export syntax
+        run: node --check student-details-excel-export.js
+      - name: Test isolated student details Excel export
+        run: node scripts/test-student-details-excel-v172.cjs
       - name: Test cache-first launch, assets, offline fallback and cache cleanup
         run: node scripts/test-sw-cache-policy.cjs
       - name: Test app-shell background refresh and first-install fallback
