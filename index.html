@@ -41,6 +41,7 @@
 
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script defer src="student-details-excel-export.js"></script>
 <script defer src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
@@ -1930,7 +1931,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 <div class="fg" style="margin-top:10px"><label for="export-principal-name">نام مدیر مدرسه (در فایل خروجی هم ثبت می‌شود)</label><input id="export-principal-name" placeholder="نام و نام خانوادگی مدیر" type="text" value="سید حسین نورایی انور"/></div>
 <button class="btn btn-o" onclick="saveExportPrincipalName()" style="margin-bottom:8px">💾 ذخیره نام مدیر روی همین گوشی</button>
 <div class="meta" id="export-principal-status" style="margin-bottom:8px"></div>
-<button class="btn btn-s" onclick="exportStudentsExcel()">📊 دریافت خروجی کامل Excel</button>
+<button class="btn btn-s" onclick="exportStudentDetailsExcel('admin')">📊 دریافت خروجی اکسل استاندارد مشخصات</button>
 <button class="btn btn-p" onclick="importFirstAStudents()" style="margin-top:8px">👨‍🎓 ثبت/تکمیل اطلاعات ۴۱ دانش‌آموز اول الف</button>
 <div class="meta" id="first-a-import-status" style="margin-top:8px;white-space:pre-wrap"></div>
 <button class="btn btn-p" onclick="importThirdAStudents()" style="margin-top:8px">👨‍🎓 ثبت اطلاعات ۲۴ دانش‌آموز سوم الف</button>
@@ -1976,7 +1977,7 @@ body.app-ready #dastyar-update-check { display:inline-block !important; }
 
 <button class="btn btn-p btn-sm" id="student-roster-toggle" onclick="toggleStudentRoster()">👥 مشاهده فهرست دانش‌آموزان</button>
 <button class="btn btn-o btn-sm" onclick="showAddStudent()">＋ افزودن دانش‌آموز</button>
-<button class="btn btn-o btn-sm" onclick="printStudentList('full')">🖨️ چاپ مشخصات کامل</button> <button class="btn btn-o btn-sm" onclick="printStudentList('full')">📄 PDF مشخصات کامل</button> <button class="btn btn-o btn-sm" onclick="downloadStudentRosterWord('full')">📝 دریافت Word مشخصات</button> <button class="btn btn-o btn-sm" onclick="printStudentList('grades')">📝 چاپ برگه ثبت نمره</button> <button class="btn btn-o btn-sm" onclick="printStudentList('grades')">📄 PDF برگه نمره</button> <button class="btn btn-o btn-sm" onclick="downloadStudentRosterWord('grades')">📝 دریافت Word برگه نمره</button>
+<button class="btn btn-o btn-sm" onclick="printStudentList('full')">🖨️ چاپ مشخصات کامل</button> <button class="btn btn-o btn-sm" onclick="printStudentList('full')">📄 PDF مشخصات کامل</button> <button class="btn btn-o btn-sm" onclick="downloadStudentRosterWord('full')">📝 دریافت Word مشخصات</button> <button class="btn btn-s btn-sm" onclick="exportStudentDetailsExcel('students')">📊 خروجی اکسل مشخصات</button> <button class="btn btn-o btn-sm" onclick="printStudentList('grades')">📝 چاپ برگه ثبت نمره</button> <button class="btn btn-o btn-sm" onclick="printStudentList('grades')">📄 PDF برگه نمره</button> <button class="btn btn-o btn-sm" onclick="downloadStudentRosterWord('grades')">📝 دریافت Word برگه نمره</button>
 </div>
 <div class="card no-print" id="public-invite-panel">
 <div class="ct">📣 دعوتنامه‌های عمومی و قالب‌های آماده</div>
