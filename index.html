@@ -8653,7 +8653,8 @@ function examReportHtml(data){
 function printExamReport(){
  var data=getExamReportData();if(!data)return;
  var area=document.getElementById('print-area');if(!area){toast('بخش چاپ در دسترس نیست');return;}
- area.innerHTML=examReportHtml(data).replace(/^<!doctype html>[\s\S]*?<body[^>]*>/i,'').replace(/<\/body>[\s\S]*$/i,'');
+ var full=examReportHtml(data),styleMatch=full.match(/<style>([\\s\\S]*?)<\\/style>/i),bodyMatch=full.match(/<body[^>]*>([\\s\\S]*?)<\\/body>/i);
+ area.innerHTML=(styleMatch?'<style>'+styleMatch[1]+'</style>':'')+(bodyMatch?bodyMatch[1]:full);
  area.style.display='block';
  setTimeout(function(){window.print();},250);
 }
