@@ -10,6 +10,8 @@ on:
       - "scripts/test-student-photo-cache-policy.cjs"
       - "scripts/test-daily-qa-exam-management-v146.cjs"
       - "scripts/test-exam-report-exports-v171.cjs"
+      - "scripts/test-student-profile-excel-v172.cjs"
+      - "student-profile-excel-v172.js"
       - "scripts/test-report-card-a4-chart-v147.cjs"
       - ".github/workflows/pwa-cache-policy.yml"
   push:
@@ -73,5 +75,9 @@ jobs:
         run: node scripts/test-daily-qa-exam-management-v146.cjs
       - name: Test daily exam report print, Word and Excel exports
         run: node scripts/test-exam-report-exports-v171.cjs
+      - name: Check student profile Excel module syntax
+        run: node --check student-profile-excel-v172.js
+      - name: Test student profile Excel filters, dropdowns and custom columns
+        run: node scripts/test-student-profile-excel-v172.cjs
       - name: Test A4 report cards, readable grades and student progress chart
         run: node scripts/test-report-card-a4-chart-v147.cjs
