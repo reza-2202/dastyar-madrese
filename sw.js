@@ -4,6 +4,7 @@ const SUPABASE_ORIGIN = 'https://ulaxykeiusmihfvuxnxy.supabase.co';
 const BASE = '/dastyar-madrese/';
 const SHELL = [
   BASE + 'index.html',
+  BASE + 'student-profile-excel-v172.js',
   BASE + 'manager-first-device-hydration.js',
   BASE + 'parents.html',
   BASE + 'manifest.webmanifest',
