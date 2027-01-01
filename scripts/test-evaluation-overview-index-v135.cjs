@@ -42,5 +42,5 @@ assert.match(overview, /host\.innerHTML=html/);
 // The original one-argument helper remains the fallback for all other screens and callers.
 assert.match(html, /monthlyAssessmentRowsForStudent\([^,()]+\)/);
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.match(sw, /dastyar-shell-v171-20270101-exam-report-exports/);
+assert.match(sw, /dastyar-shell-v172-20270101-student-details-excel/);
 console.log('PASS: evaluation overview indexes assessment records once per selected class and preserves the original fallback.');
